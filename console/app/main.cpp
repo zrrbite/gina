@@ -16,6 +16,7 @@
 #include "gina/deglitch.hpp"
 #include "gina/history.hpp"
 #include "gina/idle.hpp"
+#include "gina/pourgoal.hpp"
 #include "gina/profile.hpp"
 #include "gina/session.hpp"
 #include "gina/settings.hpp"
@@ -530,6 +531,10 @@ public:
         v.commandActive = commandActive_;
         v.command = command_;
         v.brews = brews_;
+        v.pourGoalS = settings_.pourGoalS;
+        v.pourMarginS = settings_.pourMarginS;
+        v.pouredAt = pour_.pouredAt();
+        v.fireworksT = fireworksAt_ >= 0.0 ? _now - fireworksAt_ : -1.0;
         v.asleep = sleep_.asleep();
         v.abandoned = session_.abandoned();
         v.tapHint = opts_.touch ? tapHint() : std::string();
@@ -582,6 +587,26 @@ private:
     {
         const bool running = session_.phase() == Phase::Brewing;
         runner_.update(session_.water(), session_.elapsed(_now), running, settings_.toleranceG);
+        if (running)
+        {
+            // The pour goal: all the water in by 1:45 earns fireworks.
+            const double full =
+                runner_.profile() != nullptr ? runner_.profile()->waterG : settings_.waterG;
+            if (pour_.update(session_.water(), full, settings_.toleranceG, session_.elapsed(_now)))
+            {
+                const double at = *pour_.pouredAt();
+                if (onTime(at, settings_.pourGoalS, settings_.pourMarginS))
+                {
+                    fireworksAt_ = _now;
+                    say("All water in " + clockLabel(at) + ", right on time!");
+                }
+                else if (settings_.pourGoalS > 0.0)
+                {
+                    say("All water in " + clockLabel(at) + " (goal " +
+                        clockLabel(settings_.pourGoalS) + ")");
+                }
+            }
+        }
         if (running && runner_.done())
         {
             finish(_now);
@@ -711,6 +736,8 @@ private:
         }
         session_.tare();
         runner_.reset();
+        pour_.reset();
+        fireworksAt_ = -1.0;
         say(session_.hasReading() ? "Tared. Add the coffee." : "Tared.");
     }
 
@@ -966,8 +993,10 @@ private:
     bool quit_ = false;
     std::string historyPath_;
     int brews_ = 0;
-    double now_ = 0.0;       // the source clock at the last frame
-    double messageAt_ = 0.0; // when message_ was said
+    PourTimer pour_;
+    double fireworksAt_ = -1.0; // when the fireworks started, on the source clock
+    double now_ = 0.0;          // the source clock at the last frame
+    double messageAt_ = 0.0;    // when message_ was said
     Activity activity_{0.0};
     SleepState sleep_;
     std::unique_ptr<Backlight> backlight_;

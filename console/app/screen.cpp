@@ -1,5 +1,6 @@
 #include "screen.hpp"
 
+#include "fireworks.hpp"
 #include "huge.hpp"
 #include "textkit/panel.hpp"
 
@@ -303,6 +304,22 @@ std::vector<std::string> mainBody(const View &_v, int _cols, int _rows)
                          RED);
         }
     }
+    // The pour goal: all the water in by 1:45, and how it went.
+    if (clockRows > 3 && _v.pourGoalS > 0.0)
+    {
+        const std::string goal = clockLabel(_v.pourGoalS);
+        if (_v.pouredAt)
+        {
+            const bool hit = std::fabs(*_v.pouredAt - _v.pourGoalS) <= _v.pourMarginS + 1e-9;
+            facts[3].add("all water in " + clockLabel(*_v.pouredAt) +
+                             (hit ? ", on time" : " (goal " + goal + ")"),
+                         hit ? GREEN : YELLOW);
+        }
+        else if (!dosing)
+        {
+            facts[3].add("all water by " + goal, DIM);
+        }
+    }
     const std::vector<std::string> clockGlyphs =
         clockScale > 0 ? hugeNumber(clock, 1) : std::vector<std::string>{clock};
     const int clockW = clockScale > 0 ? hugeWidth("88:88", 1) : 6;
@@ -385,6 +402,8 @@ std::vector<Line> settingsLines(const View &_v)
         "the profile to start with",
         "screen off after this many unused minutes; 0 never",
         "auto, none, or a /sys/class/backlight path",
+        "all the water in by this, for fireworks; off",
+        "seconds either side of the goal that count",
     };
     std::vector<Line> out;
     out.push_back(Line().add("SETTINGS", TITLE));
@@ -559,6 +578,15 @@ std::vector<std::string> render(const View &_v)
     while (static_cast<int>(out.size()) < rows)
     {
         out.insert(out.end() - 1, textkit::emptyRow(cols, _v.mode));
+    }
+    // Fireworks over everything, for all the water in on time.
+    for (const Spark &sp : fireworks(cols, rows, _v.fireworksT, 1379))
+    {
+        std::string &row = out[static_cast<std::size_t>(sp.row)];
+        row = textkit::overlayInto(
+            row, sp.col,
+            textkit::paint(std::string(1, sp.glyph), static_cast<uint8_t>(sp.colour), _v.mode),
+            _v.mode);
     }
     return out;
 }

@@ -64,9 +64,13 @@ struct View
     std::string settingsPath;
 
     int brews = 0;          // finished brews, ever, on this console
-    bool asleep = false;    // the screen is off: draw nothing
-    bool abandoned = false; // the last brew was ended for lack of anyone
-    std::string tapHint;    // what a tap on the screen does now; empty without touch
+    double pourGoalS = 0.0; // all the water in by this; 0: no goal
+    double pourMarginS = 0.0;
+    std::optional<double> pouredAt; // when the water was all in, this brew
+    double fireworksT = -1.0;       // seconds into the fireworks; < 0: none
+    bool asleep = false;            // the screen is off: draw nothing
+    bool abandoned = false;         // the last brew was ended for lack of anyone
+    std::string tapHint;            // what a tap on the screen does now; empty without touch
 
     std::string message; // the last command's answer
     bool messageIsError = false;

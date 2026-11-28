@@ -18,11 +18,12 @@ add_library(gina_core STATIC
     core/src/sleep.cpp
     core/src/tap.cpp
     core/src/history.cpp
+    core/src/pourgoal.cpp
 )
 target_include_directories(gina_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/core/include)
 target_compile_options(gina_core PRIVATE -Wall -Wextra)
 
-foreach(suite decode deglitch session zone profile settings command capture idle sleep tap history)
+foreach(suite decode deglitch session zone profile settings command capture idle sleep tap history pourgoal)
     add_executable(gina-test-${suite} core/tests/test_${suite}.cpp)
     target_compile_options(gina-test-${suite} PRIVATE -Wall -Wextra)
     target_link_libraries(gina-test-${suite} PRIVATE gina_core)
@@ -65,6 +66,7 @@ target_include_directories(gina_textkit PUBLIC ${GINA_BULLET_DIR}/text/include)
 add_library(gina_screen STATIC
     app/screen.cpp
     app/huge.cpp
+    app/fireworks.cpp
     app/mouse.cpp
     app/backlight.cpp
     app/touchscreen.cpp
@@ -82,7 +84,7 @@ target_compile_options(gina-test-att PRIVATE -Wall -Wextra)
 target_link_libraries(gina-test-att PRIVATE gina_att)
 add_test(NAME app_att COMMAND gina-test-att)
 
-foreach(suite screen mouse backlight huge)
+foreach(suite screen mouse backlight huge fireworks)
     add_executable(gina-test-${suite} app/tests/test_${suite}.cpp)
     target_compile_options(gina-test-${suite} PRIVATE -Wall -Wextra)
     target_link_libraries(gina-test-${suite} PRIVATE gina_screen)

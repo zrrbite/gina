@@ -15,6 +15,8 @@
  *   sleep-after      minutes       screen off after this long unused; 0 never
  *   backlight        auto | none | path   what to switch off: auto is the
  *                                  single entry under /sys/class/backlight
+ *   pour-goal        m:ss | off    all the water in by this, for fireworks
+ *   pour-margin      seconds       how close to the goal counts
  */
 
 #include <cstdint>
@@ -36,6 +38,8 @@ struct Settings
     std::string profile;      // empty: a free brew
     double sleepAfterMin = 5.0;
     std::string backlight = "auto";
+    double pourGoalS = 105.0; // 1:45; 0 is off
+    double pourMarginS = 5.0;
 };
 
 const std::vector<std::string> &settingKeys();

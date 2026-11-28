@@ -240,6 +240,33 @@ static void testTheBrewCountIsKept()
     CHECK(gina::render(v)[0].find("1 brew ") != std::string::npos); // not "1 brews"
 }
 
+static void testThePourGoalIsOnScreen()
+{
+    View v = brewing();
+    v.pourGoalS = 105;
+    v.pourMarginS = 5;
+    CHECK(contains(gina::render(v), "all water by 1:45"));
+    v.pouredAt = 103.0;
+    CHECK(contains(gina::render(v), "all water in 1:43, on time"));
+    v.pouredAt = 125.0;
+    CHECK(contains(gina::render(v), "all water in 2:05 (goal 1:45)"));
+}
+
+static void testFireworksAreDrawnOverTheScreen()
+{
+    View v = brewing();
+    const auto plain = gina::render(v);
+    v.fireworksT = 1.0;
+    const auto show = gina::render(v);
+    CHECK(show != plain);
+    for (const std::string &r : show)
+    {
+        CHECK(textkit::displayWidth(r) == v.cols); // still exactly the screen
+    }
+    v.fireworksT = 9.0; // over
+    CHECK(gina::render(v) == plain);
+}
+
 static void testTheCommandLineShowsWhatIsTyped()
 {
     View v = brewing();
@@ -263,6 +290,8 @@ int main()
     testTheTimerIsStillThere();
     testOverlays();
     testTheCommandLineShowsWhatIsTyped();
+    testThePourGoalIsOnScreen();
+    testFireworksAreDrawnOverTheScreen();
     testTheBrewCountIsKept();
     testAsleepTheScreenIsBlank();
     testTheFooterSaysWhatATapDoes();

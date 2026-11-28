@@ -4,8 +4,8 @@
  *
  * The timeline follows the Pour-over profile so it can be walked through:
  * coffee at 4 s, the bloom from 12 s, 150 g by about 1:15 on the brew clock,
- * 250 g by about 2:00, then nothing changes -- on the Gina the drawdown
- * doesn't show, because the carafe is on the scale too.
+ * all 250 g in at about 1:44 (on time for the pour goal), then nothing changes -- on the Gina the
+ * drawdown doesn't show, because the carafe is on the scale too.
  */
 
 #include "gina/decode.hpp"
@@ -33,7 +33,7 @@ const std::pair<double, double> TIMELINE[] = {
     {52, COFFEE_G + 30}, // ...until 0:40 on the brew clock
     {80, COFFEE_G + 150},
     {85, COFFEE_G + 150},
-    {125, COFFEE_G + 251}, // a gram over: green, not red
+    {117, COFFEE_G + 251}, // a gram over: green, not red; all in at about 1:44
 };
 
 double gramsAt(double _t)

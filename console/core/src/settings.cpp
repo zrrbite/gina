@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <sstream>
 
@@ -93,6 +94,7 @@ bool setOne(Settings &_s, const std::string &_key, const std::string &_value, st
         {"water", &Settings::waterG, 1.0, 2000.0},
         {"tolerance", &Settings::toleranceG, 0.0, 50.0},
         {"sleep-after", &Settings::sleepAfterMin, 0.0, 240.0},
+        {"pour-margin", &Settings::pourMarginS, 0.0, 60.0},
     };
     for (const Grams &g : GRAMS)
     {
@@ -101,8 +103,10 @@ bool setOne(Settings &_s, const std::string &_key, const std::string &_value, st
             double x = 0;
             if (!parseNumber(v, x) || x < g.lo || x > g.hi)
             {
-                _error = _key + (_key == "sleep-after" ? " is minutes, " : " is grams, ") +
-                         number(g.lo) + " to " + number(g.hi);
+                const char *unit = _key == "sleep-after"   ? " is minutes, "
+                                   : _key == "pour-margin" ? " is seconds, "
+                                                           : " is grams, ";
+                _error = _key + unit + number(g.lo) + " to " + number(g.hi);
                 return false;
             }
             _s.*g.field = x;
@@ -125,6 +129,36 @@ bool setOne(Settings &_s, const std::string &_key, const std::string &_value, st
         }
         _s.countsPerKg = static_cast<uint32_t>(x);
         return true;
+    }
+
+    if (_key == "pour-goal")
+    {
+        if (lv == "off" || lv == "0")
+        {
+            _s.pourGoalS = 0.0;
+            return true;
+        }
+        // "m:ss", or plain seconds.
+        double secs = 0;
+        double m = 0;
+        double sec = 0;
+        const auto colon = v.find(':');
+        const bool parsed =
+            colon == std::string::npos
+                ? parseNumber(v, secs)
+                : (parseNumber(v.substr(0, colon), m) && parseNumber(v.substr(colon + 1), sec) &&
+                   m >= 0 && m == std::floor(m) && sec >= 0 && sec < 60);
+        if (parsed && colon != std::string::npos)
+        {
+            secs = m * 60 + sec;
+        }
+        if (parsed && secs > 0 && secs <= 3600)
+        {
+            _s.pourGoalS = secs;
+            return true;
+        }
+        _error = "pour-goal is a brew-clock time like 1:45, or off";
+        return false;
     }
 
     if (_key == "backlight")
@@ -174,8 +208,8 @@ bool doseOrderOk(const Settings &_s, std::string &_error)
 const std::vector<std::string> &settingKeys()
 {
     static const std::vector<std::string> keys = {
-        "auto-start", "start-threshold", "dose-min", "dose-max",    "water",
-        "tolerance",  "calibration",     "profile",  "sleep-after", "backlight",
+        "auto-start",  "start-threshold", "dose-min",    "dose-max",  "water",     "tolerance",
+        "calibration", "profile",         "sleep-after", "backlight", "pour-goal", "pour-margin",
     };
     return keys;
 }
@@ -217,6 +251,21 @@ std::string settingValue(const Settings &_s, const std::string &_key)
     if (_key == "sleep-after")
     {
         return number(_s.sleepAfterMin);
+    }
+    if (_key == "pour-goal")
+    {
+        if (_s.pourGoalS <= 0.0)
+        {
+            return "off";
+        }
+        const long t = static_cast<long>(std::lround(_s.pourGoalS));
+        char buf[16];
+        std::snprintf(buf, sizeof buf, "%ld:%02ld", t / 60, t % 60);
+        return buf;
+    }
+    if (_key == "pour-margin")
+    {
+        return number(_s.pourMarginS);
     }
     if (_key == "backlight")
     {

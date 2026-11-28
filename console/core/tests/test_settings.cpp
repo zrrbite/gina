@@ -40,7 +40,7 @@ static void testEveryKeyIsInTheFile()
     {
         CHECK(text.find(k + " = ") != std::string::npos);
     }
-    CHECK(gina::settingKeys().size() == 10);
+    CHECK(gina::settingKeys().size() == 12);
 }
 
 static void testSetAcceptsGoodValues()
@@ -82,6 +82,25 @@ static void testTheScreenTimeoutSettings()
     CHECK(!gina::setSetting(s, "backlight", "bright", err)); // not a path
     CHECK(gina::settingValue(s, "sleep-after") == "1.5");
     CHECK(gina::settingValue(s, "backlight") == "auto");
+}
+
+static void testThePourGoal()
+{
+    Settings s;
+    CHECK(s.pourGoalS == 105.0 && s.pourMarginS == 5.0);
+    CHECK(gina::settingValue(s, "pour-goal") == "1:45");
+    std::string err;
+    CHECK(gina::setSetting(s, "pour-goal", "2:10", err));
+    CHECK(s.pourGoalS == 130.0);
+    CHECK(gina::setSetting(s, "pour-goal", "95", err)); // plain seconds work too
+    CHECK(s.pourGoalS == 95.0 && gina::settingValue(s, "pour-goal") == "1:35");
+    CHECK(gina::setSetting(s, "pour-goal", "off", err));
+    CHECK(s.pourGoalS == 0.0 && gina::settingValue(s, "pour-goal") == "off");
+    CHECK(!gina::setSetting(s, "pour-goal", "soon", err));
+    CHECK(!gina::setSetting(s, "pour-goal", "1:75", err)); // not a time
+    CHECK(gina::setSetting(s, "pour-margin", "8", err));
+    CHECK(s.pourMarginS == 8.0);
+    CHECK(!gina::setSetting(s, "pour-margin", "-1", err));
 }
 
 static void testSetRejectsBadValuesAndChangesNothing()
@@ -138,6 +157,7 @@ int main()
     testEveryKeyIsInTheFile();
     testSetAcceptsGoodValues();
     testTheScreenTimeoutSettings();
+    testThePourGoal();
     testSetRejectsBadValuesAndChangesNothing();
     testABrokenLineDoesNotLoseTheRest();
     testValuesReadBackAsTheFileSpellsThem();

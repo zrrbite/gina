@@ -1,0 +1,55 @@
+/*
+ * The pour goal: all the water in by 1:45, give or take 5 s.
+ */
+
+#include "check.hpp"
+#include "gina/pourgoal.hpp"
+
+using gina::onTime;
+using gina::PourTimer;
+
+static void testTheMomentTheWaterIsAllIn()
+{
+    PourTimer t;
+    CHECK(!t.update(30.0, 250.0, 2.0, 20.0));   // the bloom
+    CHECK(!t.update(247.9, 250.0, 2.0, 100.0)); // a hair short of the tolerance
+    CHECK(t.update(248.0, 250.0, 2.0, 103.0));  // in
+    CHECK(t.pouredAt().has_value());
+    NEAR(*t.pouredAt(), 103.0, 1e-9);
+}
+
+static void testItFiresOnce()
+{
+    PourTimer t;
+    t.update(250.0, 250.0, 2.0, 103.0);
+    CHECK(!t.update(251.0, 250.0, 2.0, 104.0));
+    NEAR(*t.pouredAt(), 103.0, 1e-9); // the first moment, not the latest
+}
+
+static void testANewBrewStartsOver()
+{
+    PourTimer t;
+    t.update(250.0, 250.0, 2.0, 103.0);
+    t.reset();
+    CHECK(!t.pouredAt().has_value());
+    CHECK(t.update(250.0, 250.0, 2.0, 90.0));
+}
+
+static void testOnTimeIsTheGoalGiveOrTakeTheMargin()
+{
+    CHECK(onTime(105.0, 105.0, 5.0));
+    CHECK(onTime(100.0, 105.0, 5.0)); // the edges count
+    CHECK(onTime(110.0, 105.0, 5.0));
+    CHECK(!onTime(99.9, 105.0, 5.0)); // too fast is a miss too
+    CHECK(!onTime(110.1, 105.0, 5.0));
+    CHECK(!onTime(105.0, 0.0, 5.0)); // no goal, no fireworks
+}
+
+int main()
+{
+    testTheMomentTheWaterIsAllIn();
+    testItFiresOnce();
+    testANewBrewStartsOver();
+    testOnTimeIsTheGoalGiveOrTakeTheMargin();
+    return ginatest::summary("pourgoal");
+}
