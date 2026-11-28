@@ -314,6 +314,13 @@ private:
     std::ofstream out_;
 };
 
+std::string printGrams(double _g)
+{
+    char buf[32];
+    std::snprintf(buf, sizeof buf, "%.1f", _g);
+    return buf;
+}
+
 class Console
 {
 public:
@@ -457,6 +464,13 @@ public:
         {
         case TapAction::Tare:
             tare();
+            break;
+        case TapAction::LockDose:
+            if (session_.lockDose())
+            {
+                say("Coffee locked at " + printGrams(*session_.dose()) +
+                    " g. Pour: the water counts from here.");
+            }
             break;
         case TapAction::ConfirmStep:
             runner_.confirm();
@@ -613,7 +627,7 @@ private:
     TapAction currentTap() const
     {
         return tapAction(session_.phase(), runner_.waitingForTap(), runner_.profile() == nullptr,
-                         settings_.autoStart);
+                         settings_.autoStart, session_.net() >= session_.config().minDoseG);
     }
 
     std::string tapHint() const
@@ -623,6 +637,8 @@ private:
         case TapAction::Tare:
             return session_.phase() == Phase::WaitingForDose ? "tap the screen to zero the scale"
                                                              : "tap the screen to start a brew";
+        case TapAction::LockDose:
+            return "tap when the coffee is in, to zero for the water";
         case TapAction::ConfirmStep:
             return "tap when done: " + describe(runner_.profile()->steps[runner_.index()]);
         case TapAction::Start:

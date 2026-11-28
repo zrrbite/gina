@@ -3,7 +3,8 @@
 namespace gina
 {
 
-TapAction tapAction(Phase _phase, bool _waitingForTap, bool _freeBrew, bool _autoStart)
+TapAction tapAction(Phase _phase, bool _waitingForTap, bool _freeBrew, bool _autoStart,
+                    bool _coffeeOnScale)
 {
     if (_waitingForTap)
     {
@@ -11,8 +12,9 @@ TapAction tapAction(Phase _phase, bool _waitingForTap, bool _freeBrew, bool _aut
     }
     switch (_phase)
     {
-    case Phase::WaitingForZero:
     case Phase::WaitingForDose:
+        return _coffeeOnScale ? TapAction::LockDose : TapAction::Tare;
+    case Phase::WaitingForZero:
     case Phase::Done:
         return TapAction::Tare;
     case Phase::Ready:

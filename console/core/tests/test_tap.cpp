@@ -11,40 +11,52 @@ using gina::tapAction;
 
 static void testATapStartsANewBrew()
 {
-    CHECK(tapAction(Phase::Done, false, true, true) == TapAction::Tare);
-    CHECK(tapAction(Phase::WaitingForDose, false, true, true) == TapAction::Tare);
-    CHECK(tapAction(Phase::WaitingForZero, false, true, true) == TapAction::Tare);
+    CHECK(tapAction(Phase::Done, false, true, true, false) == TapAction::Tare);
+    CHECK(tapAction(Phase::WaitingForDose, false, true, true, false) == TapAction::Tare);
+    CHECK(tapAction(Phase::WaitingForZero, false, true, true, false) == TapAction::Tare);
 }
 
 static void testAStepWaitingForATapComesFirst()
 {
     // "Open the valve" before the coffee goes in, and mid-brew.
-    CHECK(tapAction(Phase::WaitingForDose, true, false, true) == TapAction::ConfirmStep);
-    CHECK(tapAction(Phase::Brewing, true, false, true) == TapAction::ConfirmStep);
-    CHECK(tapAction(Phase::Ready, true, false, true) == TapAction::ConfirmStep);
+    CHECK(tapAction(Phase::WaitingForDose, true, false, true, false) == TapAction::ConfirmStep);
+    CHECK(tapAction(Phase::Brewing, true, false, true, false) == TapAction::ConfirmStep);
+    CHECK(tapAction(Phase::Ready, true, false, true, false) == TapAction::ConfirmStep);
+}
+
+static void testWithCoffeeOnTheScaleATapLocksItForTheWater()
+{
+    // Coffee first, then a tap: water counts from here. Re-taring instead
+    // would wipe the dose and leave the brew waiting for coffee that's in.
+    CHECK(tapAction(Phase::WaitingForDose, false, true, true, true) == TapAction::LockDose);
+    // A step waiting for a tap still comes first ("Open the valve").
+    CHECK(tapAction(Phase::WaitingForDose, true, false, true, true) == TapAction::ConfirmStep);
+    // After a brew, coffee grounds on the scale don't matter: a new brew.
+    CHECK(tapAction(Phase::Done, false, true, true, true) == TapAction::Tare);
 }
 
 static void testAFreeBrewStopsOnATap()
 {
-    CHECK(tapAction(Phase::Brewing, false, true, true) == TapAction::Stop);
+    CHECK(tapAction(Phase::Brewing, false, true, true, false) == TapAction::Stop);
 }
 
 static void testAProfileMidPourIgnoresTaps()
 {
     // Pours end on weight and waits on the clock; a stray tap must not stop it.
-    CHECK(tapAction(Phase::Brewing, false, false, true) == TapAction::None);
+    CHECK(tapAction(Phase::Brewing, false, false, true, false) == TapAction::None);
 }
 
 static void testTheClockStartsOnATapOnlyWithoutAutoStart()
 {
-    CHECK(tapAction(Phase::Ready, false, true, false) == TapAction::Start);
-    CHECK(tapAction(Phase::Ready, false, true, true) == TapAction::None);
+    CHECK(tapAction(Phase::Ready, false, true, false, false) == TapAction::Start);
+    CHECK(tapAction(Phase::Ready, false, true, true, false) == TapAction::None);
 }
 
 int main()
 {
     testATapStartsANewBrew();
     testAStepWaitingForATapComesFirst();
+    testWithCoffeeOnTheScaleATapLocksItForTheWater();
     testAFreeBrewStopsOnATap();
     testAProfileMidPourIgnoresTaps();
     testTheClockStartsOnATapOnlyWithoutAutoStart();
