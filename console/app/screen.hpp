@@ -63,8 +63,11 @@ struct View
     Settings settings; // for the settings overlay
     std::string settingsPath;
 
-    int brews = 0;          // finished brews, ever, on this console
-    double pourGoalS = 0.0; // all the water in by this; 0: no goal
+    int brews = 0;  // finished brews, ever, on this console
+    int streak = 0; // on-time pours in a row, up to now
+    int bestStreak = 0;
+    std::optional<double> closestS; // the pour time nearest the goal, ever
+    double pourGoalS = 0.0;         // all the water in by this; 0: no goal
     double pourMarginS = 0.0;
     std::optional<double> pouredAt; // when the water was all in, this brew
     double fireworksT = -1.0;       // seconds into the fireworks; < 0: none

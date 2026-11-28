@@ -267,6 +267,22 @@ static void testFireworksAreDrawnOverTheScreen()
     CHECK(gina::render(v) == plain);
 }
 
+static void testTheGameShowsTheStreak()
+{
+    View v = brewing();
+    v.brews = 12;
+    v.streak = 3;
+    v.bestStreak = 5;
+    v.closestS = 105.0;
+    v.pourGoalS = 105.0; // "closest" is against the goal
+    CHECK(gina::render(v)[0].find("3 in a row") != std::string::npos);
+    v.phase = Phase::Done;
+    CHECK(contains(gina::render(v), "On time 3 in a row (best 5); closest 1:45"));
+    v.streak = 0;
+    CHECK(gina::render(v)[0].find("in a row") == std::string::npos);
+    CHECK(contains(gina::render(v), "Best run 5; closest 1:45"));
+}
+
 static void testTheCommandLineShowsWhatIsTyped()
 {
     View v = brewing();
@@ -290,6 +306,7 @@ int main()
     testTheTimerIsStillThere();
     testOverlays();
     testTheCommandLineShowsWhatIsTyped();
+    testTheGameShowsTheStreak();
     testThePourGoalIsOnScreen();
     testFireworksAreDrawnOverTheScreen();
     testTheBrewCountIsKept();

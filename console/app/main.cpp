@@ -344,8 +344,9 @@ public:
             (std::filesystem::path(opts_.settingsPath).parent_path() / "brews.csv").string();
         if (readFile(historyPath_, text))
         {
-            brews_ = countBrews(text);
+            history_ = parseHistory(text);
         }
+        stats_ = brewStats(history_, settings_.pourGoalS);
         backlight_ = std::make_unique<Backlight>(settings_.backlight);
         if (!backlight_->problem().empty())
         {
@@ -530,7 +531,10 @@ public:
         v.messageIsError = messageIsError_;
         v.commandActive = commandActive_;
         v.command = command_;
-        v.brews = brews_;
+        v.brews = stats_.brews;
+        v.streak = stats_.streak;
+        v.bestStreak = stats_.bestStreak;
+        v.closestS = stats_.closestS;
         v.pourGoalS = settings_.pourGoalS;
         v.pourMarginS = settings_.pourMarginS;
         v.pouredAt = pour_.pouredAt();
@@ -675,6 +679,11 @@ private:
         r.doseG = session_.dose().value_or(0.0);
         r.waterG = session_.water();
         r.seconds = session_.elapsed(_now);
+        r.pourS = pour_.pouredAt();
+        if (r.pourS && settings_.pourGoalS > 0.0)
+        {
+            r.onTime = onTime(*r.pourS, settings_.pourGoalS, settings_.pourMarginS);
+        }
 
         std::error_code ec;
         std::filesystem::create_directories(std::filesystem::path(historyPath_).parent_path(), ec);
@@ -685,7 +694,8 @@ private:
             out << historyHeader();
         }
         out << formatRecord(r);
-        ++brews_;
+        history_.push_back(r);
+        stats_ = brewStats(history_, settings_.pourGoalS);
         if (!out)
         {
             say("couldn't save the brew to " + historyPath_, true);
@@ -992,7 +1002,8 @@ private:
     bool messageIsError_ = false;
     bool quit_ = false;
     std::string historyPath_;
-    int brews_ = 0;
+    std::vector<BrewRecord> history_;
+    BrewStats stats_;
     PourTimer pour_;
     double fireworksAt_ = -1.0; // when the fireworks started, on the source clock
     double now_ = 0.0;          // the source clock at the last frame

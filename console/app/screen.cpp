@@ -102,6 +102,26 @@ std::string stepPrompt(const View &_v, const Step &_s)
     return p;
 }
 
+// The game, in a line: the run of on-time pours and the best pour yet.
+std::string gameLine(const View &_v)
+{
+    std::string out;
+    if (_v.streak > 0)
+    {
+        out = "On time " + std::to_string(_v.streak) + " in a row (best " +
+              std::to_string(_v.bestStreak) + ")";
+    }
+    else if (_v.bestStreak > 0)
+    {
+        out = "Best run " + std::to_string(_v.bestStreak);
+    }
+    if (_v.closestS && _v.pourGoalS > 0.0)
+    {
+        out += (out.empty() ? "Closest " : "; closest ") + clockLabel(*_v.closestS);
+    }
+    return out.empty() ? "t tares for the next." : out + ".";
+}
+
 std::string prompt(const View &_v)
 {
     const std::string range = printf1("%g", _v.doseMinG) + "-" + printf1("%g", _v.doseMaxG) + " g";
@@ -151,7 +171,7 @@ std::string prompt(const View &_v)
         if (_v.brews > 0)
         {
             return "Brew #" + std::to_string(_v.brews) + ", done in " + clockLabel(_v.elapsed) +
-                   ". t tares for the next.";
+                   ". " + gameLine(_v);
         }
         return "Done in " + clockLabel(_v.elapsed) + ". t tares for the next brew.";
     }
@@ -450,6 +470,21 @@ std::vector<Line> profileLines(const View &_v)
 
 std::string titleRow(const View &_v)
 {
+    // The right side (profile, count, streak) is the game and always shows;
+    // the left gives up its least useful part, the calibration, when the two
+    // don't fit.
+    std::string right = _v.profile != nullptr ? _v.profile->name : "free brew";
+    if (_v.brews > 0)
+    {
+        right += "  \xC2\xB7  " + std::to_string(_v.brews) + (_v.brews == 1 ? " brew" : " brews");
+    }
+    if (_v.streak > 0)
+    {
+        right += "  \xC2\xB7  " + std::to_string(_v.streak) + " in a row";
+    }
+    right += " ";
+    const int rightW = textkit::displayWidth(right);
+
     Row left(_v.mode);
     left.add(" GINA ", TITLE);
     left.add("  ");
@@ -460,17 +495,13 @@ std::string titleRow(const View &_v)
     }
     if (_v.countsPerKg > 0)
     {
-        left.add("  \xC2\xB7  " + std::to_string(_v.countsPerKg) + " counts/kg (" +
-                     _v.calibrationFrom + ")",
-                 DIM);
+        const std::string cal = "  \xC2\xB7  " + std::to_string(_v.countsPerKg) + " counts/kg (" +
+                                _v.calibrationFrom + ")";
+        if (left.w + textkit::displayWidth(cal) + rightW <= _v.cols)
+        {
+            left.add(cal, DIM);
+        }
     }
-    std::string right = _v.profile != nullptr ? _v.profile->name : "free brew";
-    if (_v.brews > 0)
-    {
-        right += "  \xC2\xB7  " + std::to_string(_v.brews) + (_v.brews == 1 ? " brew" : " brews");
-    }
-    right += " ";
-    const int rightW = textkit::displayWidth(right);
     left.pad(_v.cols - rightW);
     left.add(right, TITLE);
     return left.finish(_v.cols);

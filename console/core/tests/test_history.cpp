@@ -20,18 +20,22 @@ static BrewRecord pourOver()
 
 static void testARowSaysWhatWasBrewed()
 {
-    CHECK(gina::historyHeader() == "when,profile,dose_g,water_g,seconds\n");
-    CHECK(gina::formatRecord(pourOver()) == "2026-11-28 16:50,Pour-over,15.4,251.0,127\n");
+    CHECK(gina::historyHeader() == "when,profile,dose_g,water_g,seconds,pour_s,on_time\n");
+    CHECK(gina::formatRecord(pourOver()) == "2026-11-28 16:50,Pour-over,15.4,251.0,127,,\n");
     BrewRecord free = pourOver();
     free.profile.clear();
-    CHECK(gina::formatRecord(free) == "2026-11-28 16:50,free brew,15.4,251.0,127\n");
+    free.pourS = 103.4;
+    free.onTime = true;
+    CHECK(gina::formatRecord(free) == "2026-11-28 16:50,free brew,15.4,251.0,127,103,yes\n");
+    free.onTime = false;
+    CHECK(gina::formatRecord(free) == "2026-11-28 16:50,free brew,15.4,251.0,127,103,no\n");
 }
 
 static void testACommaInAProfileNameCantSplitTheRow()
 {
     BrewRecord r = pourOver();
     r.profile = "Mine, slow";
-    CHECK(gina::formatRecord(r) == "2026-11-28 16:50,Mine; slow,15.4,251.0,127\n");
+    CHECK(gina::formatRecord(r) == "2026-11-28 16:50,Mine; slow,15.4,251.0,127,,\n");
 }
 
 static void testTheCountIsTheRows()
@@ -44,8 +48,77 @@ static void testTheCountIsTheRows()
     CHECK(gina::countBrews(one + one) == 2); // a file that lost its header
 }
 
+static BrewRecord poured(double _s, std::optional<bool> _onTime)
+{
+    BrewRecord r = pourOver();
+    r.pourS = _s;
+    r.onTime = _onTime;
+    return r;
+}
+
+static std::string file(const std::vector<BrewRecord> &_rs)
+{
+    std::string text = gina::historyHeader();
+    for (const auto &r : _rs)
+    {
+        text += gina::formatRecord(r);
+    }
+    return text;
+}
+
+static void testRowsReadBackAsTheyWereWritten()
+{
+    const auto rs = gina::parseHistory(file({poured(103.0, true), pourOver()}));
+    CHECK(rs.size() == 2);
+    CHECK(rs[0].profile == "Pour-over" && rs[0].doseG == 15.4 && rs[0].waterG == 251.0);
+    CHECK(rs[0].pourS && *rs[0].pourS == 103.0 && rs[0].onTime == true);
+    CHECK(!rs[1].pourS && !rs[1].onTime);
+}
+
+static void testRowsFromBeforeTheGameStillCount()
+{
+    // The first version wrote five columns.
+    const std::string old = "when,profile,dose_g,water_g,seconds\n"
+                            "2026-11-28 16:49,free brew,15.4,251.0,138\n";
+    const auto rs = gina::parseHistory(old);
+    CHECK(rs.size() == 1 && !rs[0].pourS);
+    CHECK(gina::brewStats(rs, 105).brews == 1);
+}
+
+static void testTheStreakIsOnTimeInARowUpToNow()
+{
+    const auto stats = gina::brewStats({poured(104, true), poured(103, true), poured(130, false),
+                                        poured(106, true), poured(105, true), poured(101, true)},
+                                       105);
+    CHECK(stats.brews == 6);
+    CHECK(stats.onTime == 5);
+    CHECK(stats.streak == 3);
+    CHECK(stats.bestStreak == 3);
+    CHECK(stats.closestS && *stats.closestS == 105);
+}
+
+static void testAMissEndsTheStreak()
+{
+    const auto stats =
+        gina::brewStats({poured(104, true), poured(103, true), poured(120, false)}, 105);
+    CHECK(stats.streak == 0);
+    CHECK(stats.bestStreak == 2);
+    // A brew that never got all its water in breaks it too.
+    CHECK(gina::brewStats({poured(104, true), pourOver()}, 105).streak == 0);
+}
+
+static void testNoPoursNoClosest()
+{
+    CHECK(!gina::brewStats({pourOver()}, 105).closestS);
+}
+
 int main()
 {
+    testRowsReadBackAsTheyWereWritten();
+    testRowsFromBeforeTheGameStillCount();
+    testTheStreakIsOnTimeInARowUpToNow();
+    testAMissEndsTheStreak();
+    testNoPoursNoClosest();
     testARowSaysWhatWasBrewed();
     testACommaInAProfileNameCantSplitTheRow();
     testTheCountIsTheRows();
