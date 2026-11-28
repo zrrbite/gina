@@ -107,6 +107,17 @@ static void testAMissEndsTheStreak()
     CHECK(gina::brewStats({poured(104, true), pourOver()}, 105).streak == 0);
 }
 
+static void testABrewNobodyFinishedButFullyPouredCounts()
+{
+    BrewRecord r = poured(104, true);
+    r.seconds = -1; // its drawdown was never marked
+    const std::string row = gina::formatRecord(r);
+    CHECK(row == "2026-11-28 16:50,Pour-over,15.4,251.0,,104,yes\n");
+    const auto rs = gina::parseHistory(gina::historyHeader() + row);
+    CHECK(rs.size() == 1 && rs[0].seconds < 0 && rs[0].onTime == true);
+    CHECK(gina::brewStats(rs, 105).brews == 1 && gina::brewStats(rs, 105).streak == 1);
+}
+
 static void testNoPoursNoClosest()
 {
     CHECK(!gina::brewStats({pourOver()}, 105).closestS);
@@ -119,6 +130,7 @@ int main()
     testTheStreakIsOnTimeInARowUpToNow();
     testAMissEndsTheStreak();
     testNoPoursNoClosest();
+    testABrewNobodyFinishedButFullyPouredCounts();
     testARowSaysWhatWasBrewed();
     testACommaInAProfileNameCantSplitTheRow();
     testTheCountIsTheRows();

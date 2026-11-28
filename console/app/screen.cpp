@@ -186,6 +186,11 @@ std::string prompt(const View &_v)
         }
         return _v.profile == nullptr ? "Pour to " + wholeGrams(_v.target) + " g" : "Profile done";
     case Phase::Done:
+        if (_v.abandoned && _v.pouredAt && _v.brews > 0)
+        {
+            return "Brew #" + std::to_string(_v.brews) +
+                   ": all the water went in, so it counts. Nobody marked the end. " + gameLine(_v);
+        }
         if (_v.abandoned)
         {
             return "Nobody finished that brew, so it ended after 10 quiet minutes.";

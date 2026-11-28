@@ -657,6 +657,10 @@ private:
         {
             session_.abandon(_now);
             message_.clear();
+            if (pour_.pouredAt())
+            {
+                record(-1.0); // all the water went in: it counts
+            }
         }
         // Short idle: the screensaver, still connected so a cup wakes it.
         // Long idle: off and disconnected.
@@ -764,12 +768,20 @@ private:
     void finish(double _now)
     {
         session_.stop(_now);
+        record(session_.elapsed(_now));
+        message_.clear(); // the prompt says "Brew #N, done in m:ss"
+    }
+
+    // Counts a brew and keeps a row of it. _seconds < 0: its end is unknown
+    // (abandoned, but all the water went in, so it counts).
+    void record(double _seconds)
+    {
         BrewRecord r;
         r.when = nowStamp();
         r.profile = runner_.profile() != nullptr ? runner_.profile()->name : "";
         r.doseG = session_.dose().value_or(0.0);
         r.waterG = session_.water();
-        r.seconds = session_.elapsed(_now);
+        r.seconds = _seconds;
         r.pourS = pour_.pouredAt();
         if (r.pourS && settings_.pourGoalS > 0.0)
         {
@@ -782,9 +794,7 @@ private:
         if (!saved)
         {
             say("couldn't save the brew to " + historyPath_, true);
-            return;
         }
-        message_.clear(); // the prompt says "Brew #N, done in m:ss"
     }
 
     void wake()

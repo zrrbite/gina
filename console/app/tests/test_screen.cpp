@@ -344,6 +344,18 @@ static void testEverySettingIsDescribed()
     }
 }
 
+static void testAnUnfinishedButFullyPouredBrewCounts()
+{
+    View v = brewing();
+    v.phase = Phase::Done;
+    v.abandoned = true;
+    v.pouredAt = 104.0;
+    v.brews = 5;
+    CHECK(contains(gina::render(v), "Brew #5: all the water went in, so it counts"));
+    v.pouredAt.reset(); // never got all its water: not counted
+    CHECK(contains(gina::render(v), "Nobody finished that brew"));
+}
+
 static void testTheCommandLineShowsWhatIsTyped()
 {
     View v = brewing();
@@ -367,6 +379,7 @@ int main()
     testTheTimerIsStillThere();
     testOverlays();
     testTheCommandLineShowsWhatIsTyped();
+    testAnUnfinishedButFullyPouredBrewCounts();
     testTheScreensaverIsABouncingClock();
     testEverySettingIsDescribed();
     testTheFinishWindowIsJudged();

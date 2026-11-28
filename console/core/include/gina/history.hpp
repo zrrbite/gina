@@ -28,7 +28,8 @@ struct BrewRecord
     std::string profile; // empty for a free brew
     double doseG = 0.0;
     double waterG = 0.0;
-    double seconds = 0.0;
+    double seconds = 0.0;        // the whole brew; < 0 when unknown (nobody finished
+                                 // it, but all the water went in, so it counts)
     std::optional<double> pourS; // all the water in, on the brew clock
     std::optional<bool> onTime;  // against the pour goal; none without one
 };
