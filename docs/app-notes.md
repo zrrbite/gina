@@ -17,6 +17,15 @@ What gets in the way so far:
   water on every brew. The owner's recipe never changes (15–16 g of coffee to
   250 g of water), so there should be nothing to choose.
 
+## Platform
+
+A **native iPhone app in Swift**, using Core Bluetooth. That's decided. Web
+Bluetooth was never an option, since Safari doesn't support it. The owner's
+`bullet-ios` app (Swift, BLE) is the nearest prior work.
+
+Open: whether the app lives in this repo or its own, as `bullet-ios`
+does.
+
 ## Brew profiles
 
 Step-by-step recipes that use the Gina's valve: pour-over, full immersion and
@@ -74,7 +83,5 @@ The one check so far, 209 g read as 208.5 g, is within that.
 
 ## Open
 
-- **Platform.** Guess: a native iPhone app in Swift, like `bullet-ios`.
-  Safari has no Web Bluetooth, so a web app wouldn't run on an iPhone.
 - **The BREW screen:** what to show while pouring, and how large.
 - **Tare during a brew:** is hiding it right, or is there a case for it?
