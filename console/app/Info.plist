@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Embedded into gina-console's __TEXT,__info_plist section, because a
+  command-line tool has no bundle to put it in. Without
+  NSBluetoothAlwaysUsageDescription, macOS does not deny Bluetooth access: it
+  kills the process the moment it touches Core Bluetooth.
+-->
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key>
+    <string>dk.zrrbite.gina-console</string>
+    <key>CFBundleName</key>
+    <string>gina-console</string>
+    <key>NSBluetoothAlwaysUsageDescription</key>
+    <string>Connects to the Gina coffee maker's built-in scale to read the weight while you brew.</string>
+</dict>
+</plist>

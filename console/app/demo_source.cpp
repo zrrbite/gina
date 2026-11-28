@@ -1,0 +1,114 @@
+/*
+ * A brew without a Gina: what the scale would send during a pour-over, at
+ * the real calibration, with the real noise and the real glitch rhythm.
+ *
+ * The timeline follows the Pour-over profile so it can be walked through:
+ * coffee at 4 s, the bloom from 12 s, 150 g by about 1:15 on the brew clock,
+ * 250 g by about 2:00, then nothing changes -- on the Gina the drawdown
+ * doesn't show, because the carafe is on the scale too.
+ */
+
+#include "gina/decode.hpp"
+#include "source.hpp"
+
+#include <cmath>
+#include <utility>
+
+namespace gina
+{
+
+namespace
+{
+
+constexpr uint32_t EMPTY_COUNTS = 26944; // the empty Gina, from the first capture
+constexpr double COFFEE_G = 15.4;
+
+// (demo seconds, grams on the scale above empty), joined by straight lines.
+const std::pair<double, double> TIMELINE[] = {
+    {0, 0},
+    {4, 0},
+    {6, COFFEE_G},
+    {12, COFFEE_G},
+    {17, COFFEE_G + 30}, // the bloom
+    {52, COFFEE_G + 30}, // ...until 0:40 on the brew clock
+    {80, COFFEE_G + 150},
+    {85, COFFEE_G + 150},
+    {125, COFFEE_G + 251}, // a gram over: green, not red
+};
+
+double gramsAt(double _t)
+{
+    const auto n = std::size(TIMELINE);
+    if (_t <= TIMELINE[0].first)
+    {
+        return TIMELINE[0].second;
+    }
+    for (std::size_t i = 1; i < n; ++i)
+    {
+        const auto &[t1, g1] = TIMELINE[i];
+        if (_t <= t1)
+        {
+            const auto &[t0, g0] = TIMELINE[i - 1];
+            return g0 + (g1 - g0) * (_t - t0) / (t1 - t0);
+        }
+    }
+    return TIMELINE[n - 1].second;
+}
+
+class DemoSource : public Source
+{
+public:
+    explicit DemoSource(double _speed) : speed_(_speed > 0 ? _speed : 1.0) {}
+
+    double clock(double _real) const override
+    {
+        return _real * speed_;
+    }
+
+    std::vector<Event> poll(double _now) override
+    {
+        std::vector<Event> out;
+        if (!started_)
+        {
+            started_ = true;
+            out.push_back({Event::Kind::Connected, 0, "demo Gina", _now});
+            out.push_back({Event::Kind::Calibration, DEFAULT_COUNTS_PER_KG, "", _now});
+            out.push_back({Event::Kind::Battery, 88, "", _now});
+        }
+        // One sample per 0.1 demo seconds, as the Gina sends them.
+        while (nextSample_ <= _now)
+        {
+            out.push_back({Event::Kind::Weight, sample(nextSample_), "", nextSample_});
+            nextSample_ += 0.1;
+            ++n_;
+        }
+        return out;
+    }
+
+private:
+    uint32_t sample(double _t) const
+    {
+        // A one-sample glitch about every 27 s, alternating high and low.
+        if (n_ > 0 && n_ % 270 == 0)
+        {
+            return (n_ / 270) % 2 == 1 ? 37767u : 2994u;
+        }
+        const double noise = std::sin(_t * 7.3) * 1.5 + std::sin(_t * 2.1) * 1.0;
+        const double counts = EMPTY_COUNTS + gramsAt(_t) * DEFAULT_COUNTS_PER_KG / 1000.0 + noise;
+        return static_cast<uint32_t>(std::lround(counts));
+    }
+
+    double speed_;
+    bool started_ = false;
+    double nextSample_ = 0.0;
+    long n_ = 0;
+};
+
+} // namespace
+
+std::unique_ptr<Source> makeDemoSource(double _speed)
+{
+    return std::make_unique<DemoSource>(_speed);
+}
+
+} // namespace gina

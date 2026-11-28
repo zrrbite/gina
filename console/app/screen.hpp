@@ -1,0 +1,74 @@
+#pragma once
+
+/*
+ * The console's screens, as a pure function: a View in, exactly _rows strings
+ * of exactly _cols display columns out. Everything the screen shows is in the
+ * View, so a screen can be tested without a terminal, a Gina or a clock.
+ */
+
+#include "gina/profile.hpp"
+#include "gina/session.hpp"
+#include "gina/settings.hpp"
+#include "gina/zone.hpp"
+#include "textkit/row.hpp"
+
+#include <cstddef>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace gina
+{
+
+enum class Overlay
+{
+    None,
+    Help,
+    Settings,
+    Profiles
+};
+
+struct View
+{
+    int cols = 80;
+    int rows = 24;
+    textkit::Mode mode = textkit::Mode::NONE;
+
+    // The link: "connected GINA1379", "scanning for a Gina", "demo", ...
+    std::string link;
+    int battery = -1;            // percent, or -1 before it is known
+    uint32_t countsPerKg = 0;    // the factor in use
+    std::string calibrationFrom; // "device", "local" or "default"
+
+    Phase phase = Phase::WaitingForZero;
+    bool hasReading = false;
+    double net = 0.0;
+    double water = 0.0;
+    std::optional<double> dose;
+    bool doseInRange = false;
+    double doseMinG = 15.0;
+    double doseMaxG = 16.0;
+    double minDoseG = 3.0;
+    bool autoStart = true;
+
+    double elapsed = 0.0;
+    double target = 250.0;
+    double toleranceG = 2.0;
+
+    const Profile *profile = nullptr; // nullptr: a free brew
+    std::size_t stepIndex = 0;
+    bool waitingForTap = false;
+
+    Overlay overlay = Overlay::None;
+    Settings settings; // for the settings overlay
+    std::string settingsPath;
+
+    std::string message; // the last command's answer
+    bool messageIsError = false;
+    bool commandActive = false;
+    std::string command; // the line being typed, with its "/"
+};
+
+std::vector<std::string> render(const View &_v);
+
+} // namespace gina

@@ -6,11 +6,11 @@ coffee maker, so it can be driven by an app other than the official one.
 
 ## Status
 
-Early, but probably most of the way there. Reading weight works and the
-units are worked out. The official app's features (dose, ratio, water target,
-brew timer) look like app-side logic on top of the weight stream, so a new app
-may need nothing more. Two of the four custom characteristics are still
-unexplained.
+Early, but probably most of the way there. Reading weight works, the units
+are worked out, and `gina-console` (below) shows a live brew from it. The
+official app's features (dose, ratio, water target, brew timer) look like
+app-side logic on top of the weight stream, so a new app may need nothing
+more. Two of the four custom characteristics are still unexplained.
 
 | | |
 |---|---|
@@ -29,6 +29,41 @@ unexplained.
 - [docs/brew-profiles.md](docs/brew-profiles.md): draft brew profiles for the
   app (pour-over, immersion and hybrids using the Gina's valve) and their format
 - [captures/](captures): raw data the notebook refers to
+
+## gina-console
+
+A full-screen terminal brew display, macOS for now: live weight from the
+Gina, a brew timer, a band that goes yellow, green or red against the target,
+and the brew profiles. It is C++17. The brewing logic (`console/core`) has no
+OS dependencies, so it can move to an STM32 display later. The terminal side
+(`console/app`) is built on termio and textkit from the bullet-ble repo, the
+way that repo's roasting console is.
+
+```sh
+cmake --preset debug && cmake --build --preset debug && ctest --preset debug
+
+build/console/gina-console              # the first Gina in range
+build/console/gina-console --demo       # a pour-over brew, no Gina needed
+build/console/gina-console --replay captures/2026-11-28-handson.csv --speed 4
+```
+
+**Building it needs a bullet-ble checkout** next to this repo
+(`../bullet-ble.git`, or `-DGINA_BULLET_DIR=<path>`). That repo is private for
+now, so the core and its tests build anywhere, but the console builds only
+where bullet-ble is.
+
+| Key | |
+|---|---|
+| Enter | the next thing: lock the dose, confirm a step, start the clock |
+| `t` | tare (not while the clock runs) |
+| `p` / `s` / `?` | profiles / settings / help |
+| `/` | a command: `/tare`, `/start`, `/stop`, `/profile [n\|name]`, `/settings`, `/set <key> <value>`, `/quit` |
+| `q` | quit |
+
+A brew goes like this. Tare, add the coffee, and it locks once the scale has
+been steady for 2 s, with a tick if it is 15–16 g. The clock then starts by
+itself when water arrives (`/set auto-start off` makes that a keypress).
+Settings live in `~/.config/gina/settings`.
 
 ## Tools
 

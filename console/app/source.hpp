@@ -1,0 +1,90 @@
+#pragma once
+
+/*
+ * Where readings come from: the Gina over Bluetooth, a replayed capture, or a
+ * built-in demo brew. The console polls a Source once per frame and handles
+ * whatever happened since; it never learns which kind it is talking to.
+ */
+
+#include "gina/capture.hpp"
+
+#include <cstdint>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <vector>
+
+namespace gina
+{
+
+struct Event
+{
+    enum class Kind
+    {
+        Status,    // text: what the link is doing ("scanning for a Gina")
+        Connected, // text: the device's name
+        Disconnected,
+        Weight,      // value: raw counts from 0x91341522
+        Calibration, // value: counts per kg from 0x91341523
+        Battery      // value: percent
+    };
+    Kind kind = Kind::Status;
+    uint32_t value = 0;
+    std::string text;
+    double t = 0.0; // when it happened, on the source's clock
+};
+
+class Source
+{
+public:
+    virtual ~Source() = default;
+
+    // The source's clock at _real seconds since the console started. Live it
+    // is the same; a demo or replay at 10x runs ten times as fast, and the
+    // brew clock runs on it, so a sped-up brew is sped up throughout.
+    virtual double clock(double _real) const
+    {
+        return _real;
+    }
+
+    // Everything that happened up to _now on the source's clock, each event
+    // stamped with its own time: a sped-up source delivers several samples per
+    // frame, and the dose's steadiness is judged on their times, not the frame's.
+    virtual std::vector<Event> poll(double _now) = 0;
+};
+
+// For sources whose events arrive on another thread (Core Bluetooth's queue).
+class EventQueue
+{
+public:
+    void push(Event _e)
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        events_.push_back(std::move(_e));
+    }
+
+    std::vector<Event> drain()
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        std::vector<Event> out;
+        out.swap(events_);
+        return out;
+    }
+
+private:
+    std::mutex mutex_;
+    std::vector<Event> events_;
+};
+
+// A pour-over brew from tare to drawdown, glitches included, at _speed times
+// real time.
+std::unique_ptr<Source> makeDemoSource(double _speed);
+
+// A capture from tools/log_session.py, at _speed times real time.
+std::unique_ptr<Source> makeReplaySource(std::vector<CaptureEvent> _events, std::string _name,
+                                         double _speed);
+
+// The first Gina in range, over Core Bluetooth. Reconnects on its own.
+std::unique_ptr<Source> makeBleSource();
+
+} // namespace gina

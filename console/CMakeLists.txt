@@ -2,6 +2,7 @@
 #
 #   core/  gina_core: the brewing logic, plain C++17 with no OS dependencies,
 #          so it can move into the STM32 display's firmware unchanged.
+#   app/   gina-console: the terminal, the Bluetooth link, the screens.
 
 # -- the core --------------------------------------------------------------------
 add_library(gina_core STATIC
@@ -23,3 +24,68 @@ foreach(suite decode deglitch session zone profile settings command capture)
     target_link_libraries(gina-test-${suite} PRIVATE gina_core)
     add_test(NAME core_${suite} COMMAND gina-test-${suite})
 endforeach()
+
+if(NOT APPLE)
+    message(STATUS "gina-console: macOS only for now; building the core and its tests")
+    return()
+endif()
+
+# -- termio and textkit, from a local bullet-ble checkout ------------------------
+# They live in the private bullet-ble repo. Building them from its working tree
+# keeps their source out of this public one; whether they get their own public
+# repos is still open. Only the library sources are compiled, not their suites.
+set(GINA_BULLET_DIR "${CMAKE_SOURCE_DIR}/../bullet-ble.git" CACHE PATH
+    "A bullet-ble checkout, for its termio and textkit libraries")
+if(NOT EXISTS "${GINA_BULLET_DIR}/term/include/termio/term.hpp")
+    message(FATAL_ERROR
+        "gina-console needs termio and textkit from bullet-ble, looked in "
+        "${GINA_BULLET_DIR}. Set -DGINA_BULLET_DIR=<path to bullet-ble>.")
+endif()
+
+add_library(gina_termio STATIC
+    ${GINA_BULLET_DIR}/term/src/present.cpp
+    ${GINA_BULLET_DIR}/term/src/io.cpp
+    ${GINA_BULLET_DIR}/term/src/term.cpp
+)
+target_include_directories(gina_termio PUBLIC ${GINA_BULLET_DIR}/term/include)
+
+add_library(gina_textkit STATIC
+    ${GINA_BULLET_DIR}/text/src/row.cpp
+    ${GINA_BULLET_DIR}/text/src/panel.cpp
+    ${GINA_BULLET_DIR}/text/src/figures.cpp
+    ${GINA_BULLET_DIR}/text/src/keys.cpp
+)
+target_include_directories(gina_textkit PUBLIC ${GINA_BULLET_DIR}/text/include)
+
+# -- the screens: pure, so they get tests ----------------------------------------
+add_library(gina_screen STATIC
+    app/screen.cpp
+    app/art.cpp
+)
+target_include_directories(gina_screen PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/app)
+target_compile_options(gina_screen PRIVATE -Wall -Wextra)
+target_link_libraries(gina_screen PUBLIC gina_core gina_textkit)
+
+add_executable(gina-test-screen app/tests/test_screen.cpp)
+target_compile_options(gina-test-screen PRIVATE -Wall -Wextra)
+target_link_libraries(gina-test-screen PRIVATE gina_screen)
+add_test(NAME app_screen COMMAND gina-test-screen)
+
+# -- gina-console ----------------------------------------------------------------
+add_executable(gina-console
+    app/main.cpp
+    app/demo_source.cpp
+    app/replay_source.cpp
+    app/ble_source_mac.mm
+)
+set_source_files_properties(app/ble_source_mac.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+target_compile_options(gina-console PRIVATE -Wall -Wextra)
+target_link_libraries(gina-console PRIVATE gina_screen gina_termio
+    "-framework Foundation" "-framework CoreBluetooth")
+
+# macOS kills (SIGABRT) any process that touches CoreBluetooth without saying
+# why. A command-line tool has no bundle, so the reason is embedded in the
+# executable itself. Same fix as bullet-ble's.
+set(GINA_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/app/Info.plist")
+target_link_options(gina-console PRIVATE "-Wl,-sectcreate,__TEXT,__info_plist,${GINA_INFO_PLIST}")
+set_property(TARGET gina-console APPEND PROPERTY LINK_DEPENDS "${GINA_INFO_PLIST}")

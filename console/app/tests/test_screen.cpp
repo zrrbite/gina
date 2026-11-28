@@ -1,0 +1,182 @@
+/*
+ * The screens: always exactly the terminal's size, and saying what matters.
+ *
+ * The size contract is the one termio's frames depend on -- a row one column
+ * too wide wraps and scrolls the frame -- so it is checked at several sizes,
+ * including ones too small to fit everything.
+ */
+
+#include "../../core/tests/check.hpp"
+#include "screen.hpp"
+
+#include <string>
+#include <vector>
+
+using gina::Overlay;
+using gina::Phase;
+using gina::View;
+
+static bool contains(const std::vector<std::string> &_rows, const std::string &_s)
+{
+    for (const std::string &r : _rows)
+    {
+        if (r.find(_s) != std::string::npos)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+static View brewing()
+{
+    View v;
+    v.cols = 100;
+    v.rows = 30;
+    v.link = "connected GINA1379";
+    v.battery = 97;
+    v.countsPerKg = 21728;
+    v.calibrationFrom = "device";
+    v.phase = Phase::Brewing;
+    v.hasReading = true;
+    v.dose = 15.4;
+    v.doseInRange = true;
+    v.net = 15.4 + 120.0;
+    v.water = 120.0;
+    v.elapsed = 65.0;
+    v.target = 150.0;
+    v.profile = gina::findProfile("Pour-over");
+    v.stepIndex = 3;
+    return v;
+}
+
+static void checkSize(const View &_v)
+{
+    for (Overlay o : {Overlay::None, Overlay::Help, Overlay::Settings, Overlay::Profiles})
+    {
+        View v = _v;
+        v.overlay = o;
+        const auto rows = gina::render(v);
+        CHECK(static_cast<int>(rows.size()) == v.rows);
+        for (const std::string &r : rows)
+        {
+            CHECK(textkit::displayWidth(r) == v.cols);
+        }
+    }
+}
+
+static void testEveryScreenIsExactlyTheTerminalsSize()
+{
+    View v = brewing();
+    checkSize(v);
+    for (auto [c, r] : {std::pair{80, 24}, std::pair{40, 12}, std::pair{200, 50}, std::pair{20, 5}})
+    {
+        v.cols = c;
+        v.rows = r;
+        checkSize(v);
+    }
+    v = brewing();
+    v.mode = textkit::Mode::ANSI256; // escapes must not count as width
+    checkSize(v);
+}
+
+static void testTheHeaderNamesTheLink()
+{
+    const auto rows = gina::render(brewing());
+    CHECK(rows[0].find("GINA") != std::string::npos);
+    CHECK(rows[0].find("connected GINA1379") != std::string::npos);
+    CHECK(rows[0].find("97 %") != std::string::npos);
+    CHECK(rows[0].find("Pour-over") != std::string::npos);
+}
+
+static void testTheZoneIsSpelledOut()
+{
+    View v = brewing();
+    v.water = 120.0;
+    CHECK(contains(gina::render(v), "UNDER"));
+    v.water = 150.5;
+    CHECK(contains(gina::render(v), "ON TARGET"));
+    v.water = 160.0;
+    CHECK(contains(gina::render(v), "OVER by 10 g"));
+}
+
+static void testTheStepsShowWhereYouAre()
+{
+    const auto rows = gina::render(brewing());
+    CHECK(contains(rows, "Pour to 150 g by 1:15"));
+    CHECK(contains(rows, "> 4")); // the current step, numbered from 1
+    CHECK(contains(rows, "Wait until 0:40"));
+}
+
+static void testTheDoseIsChecked()
+{
+    View v = brewing();
+    CHECK(contains(gina::render(v), "coffee 15.4 g ok"));
+    v.doseInRange = false;
+    v.dose = 17.1;
+    CHECK(contains(gina::render(v), "coffee 17.1 g, outside 15-16 g"));
+}
+
+static void testWhileDosingTheScreenAsksForCoffee()
+{
+    View v = brewing();
+    v.phase = Phase::WaitingForDose;
+    v.dose.reset();
+    v.net = 0.0;
+    v.water = 0.0;
+    v.elapsed = 0.0;
+    v.stepIndex = 0;
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, "COFFEE"));
+    CHECK(contains(rows, "Add the coffee"));
+}
+
+static void testGinaIsThereWhenThereIsRoom()
+{
+    View v = brewing();
+    CHECK(contains(gina::render(v), "G I N A"));
+    v.cols = 60;
+    CHECK(!contains(gina::render(v), "G I N A"));
+}
+
+static void testOverlays()
+{
+    View v = brewing();
+    v.overlay = Overlay::Settings;
+    v.settingsPath = "~/.config/gina/settings";
+    auto rows = gina::render(v);
+    CHECK(contains(rows, "auto-start"));
+    CHECK(contains(rows, "/set"));
+    v.overlay = Overlay::Profiles;
+    rows = gina::render(v);
+    CHECK(contains(rows, "Hybrid: pour-over first"));
+    CHECK(contains(rows, "Free brew"));
+    v.overlay = Overlay::Help;
+    rows = gina::render(v);
+    CHECK(contains(rows, "/tare"));
+}
+
+static void testTheCommandLineShowsWhatIsTyped()
+{
+    View v = brewing();
+    v.commandActive = true;
+    v.command = "/set auto-start off";
+    CHECK(contains(gina::render(v), "/set auto-start off"));
+    v.commandActive = false;
+    v.message = "auto-start is off";
+    CHECK(contains(gina::render(v), "auto-start is off"));
+}
+
+int main()
+{
+    testEveryScreenIsExactlyTheTerminalsSize();
+    testTheHeaderNamesTheLink();
+    testTheZoneIsSpelledOut();
+    testTheStepsShowWhereYouAre();
+    testTheDoseIsChecked();
+    testWhileDosingTheScreenAsksForCoffee();
+    testGinaIsThereWhenThereIsRoom();
+    testOverlays();
+    testTheCommandLineShowsWhatIsTyped();
+    return ginatest::summary("screen");
+}

@@ -1,0 +1,690 @@
+/*
+ * gina-console: a full-screen brew display for the Goat Story Gina.
+ *
+ *   gina-console                      the first Gina in range, over Bluetooth
+ *   gina-console --demo [--speed N]   a built-in pour-over, no Gina needed
+ *   gina-console --replay <csv>       a capture from tools/log_session.py
+ *
+ * The loop, 20 times a second: drain the source's events into the session,
+ * let the profile catch up, handle keys, draw. The logic is all in
+ * console/core; this file only wires it to a terminal.
+ */
+
+#include "gina/command.hpp"
+#include "gina/decode.hpp"
+#include "gina/deglitch.hpp"
+#include "gina/profile.hpp"
+#include "gina/session.hpp"
+#include "gina/settings.hpp"
+#include "screen.hpp"
+#include "source.hpp"
+#include "termio/term.hpp"
+#include "textkit/keys.hpp"
+
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <thread>
+#include <utility>
+#include <vector>
+
+namespace
+{
+
+using namespace gina;
+
+std::string defaultSettingsPath()
+{
+    if (const char *xdg = std::getenv("XDG_CONFIG_HOME"); xdg != nullptr && *xdg != '\0')
+    {
+        return std::string(xdg) + "/gina/settings";
+    }
+    const char *home = std::getenv("HOME");
+    return std::string(home != nullptr ? home : ".") + "/.config/gina/settings";
+}
+
+bool readFile(const std::string &_path, std::string &_out)
+{
+    std::ifstream in(_path);
+    if (!in)
+    {
+        return false;
+    }
+    std::ostringstream ss;
+    ss << in.rdbuf();
+    _out = ss.str();
+    return true;
+}
+
+struct Options
+{
+    enum class Mode
+    {
+        Live,
+        Demo,
+        Replay
+    } mode = Mode::Live;
+    std::string replayPath;
+    double speed = 1.0;
+    std::string settingsPath = defaultSettingsPath();
+    double exitAfter = -1;  // seconds; < 0 runs until quit
+    int cols = 0, rows = 0; // forced size, for frames printed off a terminal
+    std::vector<std::pair<double, std::string>> presses; // scripted keys, for testing
+};
+
+void usage()
+{
+    std::printf("usage: gina-console [--demo | --replay <capture.csv>] [--speed N]\n"
+                "                    [--settings <path>] [--exit-after S] [--size COLSxROWS]\n"
+                "                    [--press S=KEYS]...\n"
+                "\n"
+                "  (no source)      connect to the first Gina in range over Bluetooth\n"
+                "  --demo           a built-in pour-over brew, no Gina needed\n"
+                "  --replay <csv>   play back a capture from tools/log_session.py\n"
+                "  --speed N        demo or replay at N times real time\n"
+                "  --settings <p>   the settings file (default ~/.config/gina/settings)\n"
+                "  --exit-after S   quit after S seconds; off a terminal, print the last frame\n"
+                "  --size CxR       the frame size off a terminal (default 100x30)\n"
+                "  --press S=KEYS   type KEYS at S seconds on the source's clock: enter, esc,\n"
+                "                   a /command, or literal keys\n");
+}
+
+bool parseArgs(int _argc, char **_argv, Options &_o)
+{
+    for (int i = 1; i < _argc; ++i)
+    {
+        const std::string a = _argv[i];
+        auto next = [&](std::string &_v)
+        {
+            if (i + 1 >= _argc)
+            {
+                std::fprintf(stderr, "gina-console: %s needs a value\n", a.c_str());
+                return false;
+            }
+            _v = _argv[++i];
+            return true;
+        };
+        std::string v;
+        if (a == "--demo")
+        {
+            _o.mode = Options::Mode::Demo;
+        }
+        else if (a == "--replay")
+        {
+            if (!next(_o.replayPath))
+            {
+                return false;
+            }
+            _o.mode = Options::Mode::Replay;
+        }
+        else if (a == "--speed" || a == "--exit-after")
+        {
+            if (!next(v))
+            {
+                return false;
+            }
+            (a == "--speed" ? _o.speed : _o.exitAfter) = std::atof(v.c_str());
+        }
+        else if (a == "--settings")
+        {
+            if (!next(_o.settingsPath))
+            {
+                return false;
+            }
+        }
+        else if (a == "--size")
+        {
+            if (!next(v) || std::sscanf(v.c_str(), "%dx%d", &_o.cols, &_o.rows) != 2)
+            {
+                std::fprintf(stderr, "gina-console: --size is COLSxROWS, e.g. 100x30\n");
+                return false;
+            }
+        }
+        else if (a == "--press")
+        {
+            if (!next(v) || v.find('=') == std::string::npos)
+            {
+                std::fprintf(stderr, "gina-console: --press is SECONDS=KEYS\n");
+                return false;
+            }
+            const auto eq = v.find('=');
+            std::string keys = v.substr(eq + 1);
+            if (keys == "enter")
+            {
+                keys = "\r";
+            }
+            else if (keys == "esc")
+            {
+                keys = "\x1b";
+            }
+            else if (!keys.empty() && keys[0] == '/')
+            {
+                keys += "\r"; // a command is typed and entered
+            }
+            _o.presses.emplace_back(std::atof(v.substr(0, eq).c_str()), keys);
+        }
+        else if (a == "-h" || a == "--help")
+        {
+            usage();
+            std::exit(0);
+        }
+        else
+        {
+            std::fprintf(stderr, "gina-console: unknown option %s\n", a.c_str());
+            usage();
+            return false;
+        }
+    }
+    return true;
+}
+
+class Console
+{
+public:
+    explicit Console(const Options &_o) : opts_(_o)
+    {
+        std::string text;
+        if (readFile(opts_.settingsPath, text))
+        {
+            std::vector<std::string> errors;
+            settings_ = parseSettings(text, &errors);
+            if (!errors.empty())
+            {
+                say("settings: " + errors.front(), true);
+            }
+        }
+        runner_ = ProfileRunner(findProfile(settings_.profile));
+        applySettings();
+    }
+
+    bool quit() const
+    {
+        return quit_;
+    }
+
+    void handle(const std::vector<Event> &_events, double _now)
+    {
+        for (const Event &e : _events)
+        {
+            switch (e.kind)
+            {
+            case Event::Kind::Status:
+                link_ = e.text;
+                break;
+            case Event::Kind::Connected:
+                link_ = "connected " + e.text;
+                break;
+            case Event::Kind::Disconnected:
+                link_ = "disconnected, looking again";
+                deglitch_.reset();
+                break;
+            case Event::Kind::Calibration:
+                deviceCountsPerKg_ = e.value;
+                applySettings();
+                break;
+            case Event::Kind::Battery:
+                battery_ = static_cast<int>(e.value);
+                break;
+            case Event::Kind::Weight:
+                if (auto raw = deglitch_.push(e.value))
+                {
+                    session_.update(*raw, e.t);
+                }
+                break;
+            }
+        }
+        follow(_now);
+    }
+
+    void keys(const std::string &_k, double _now)
+    {
+        for (std::size_t i = 0; i < _k.size();)
+        {
+            std::size_t used = 1;
+            const char c = _k[i];
+            if (c == '\x1b' && textkit::parseArrowKey(_k, i, used) != textkit::ArrowKey::NONE)
+            {
+                i += used; // arrows mean nothing here yet
+                continue;
+            }
+            if (commandActive_)
+            {
+                commandKey(c, _now);
+            }
+            else
+            {
+                plainKey(c, _now);
+            }
+            i += 1;
+        }
+        follow(_now);
+    }
+
+    View view(int _cols, int _rows, textkit::Mode _mode, double _now) const
+    {
+        View v;
+        v.cols = _cols;
+        v.rows = _rows;
+        v.mode = _mode;
+        v.link = link_;
+        v.battery = battery_;
+        v.countsPerKg = session_.countsPerKg();
+        v.calibrationFrom = settings_.countsPerKg > 0 ? "local"
+                            : deviceCountsPerKg_ > 0  ? "device"
+                                                      : "default";
+        v.phase = session_.phase();
+        v.hasReading = session_.hasReading();
+        v.net = session_.net();
+        v.water = session_.water();
+        v.dose = session_.dose();
+        v.doseInRange = session_.doseInRange();
+        v.doseMinG = session_.config().doseMinG;
+        v.doseMaxG = session_.config().doseMaxG;
+        v.minDoseG = session_.config().minDoseG;
+        v.autoStart = settings_.autoStart;
+        v.elapsed = session_.elapsed(_now);
+        v.target = runner_.target(settings_.waterG);
+        v.toleranceG = settings_.toleranceG;
+        v.profile = runner_.profile();
+        v.stepIndex = runner_.index();
+        v.waitingForTap = runner_.waitingForTap();
+        v.overlay = overlay_;
+        v.settings = settings_;
+        v.settingsPath = opts_.settingsPath;
+        v.message = message_;
+        v.messageIsError = messageIsError_;
+        v.commandActive = commandActive_;
+        v.command = command_;
+        return v;
+    }
+
+private:
+    void say(const std::string &_m, bool _error = false)
+    {
+        message_ = _m;
+        messageIsError_ = _error;
+    }
+
+    // Settings and the profile decide the session's rules and calibration.
+    void applySettings()
+    {
+        SessionConfig c = session_.config();
+        const Profile *p = runner_.profile();
+        c.doseMinG = p != nullptr ? p->doseMinG : settings_.doseMinG;
+        c.doseMaxG = p != nullptr ? p->doseMaxG : settings_.doseMaxG;
+        c.autoStart = settings_.autoStart;
+        c.startThresholdG = settings_.startThresholdG;
+        session_.setConfig(c);
+        session_.setCountsPerKg(settings_.countsPerKg > 0 ? settings_.countsPerKg
+                                : deviceCountsPerKg_ > 0  ? deviceCountsPerKg_
+                                                          : DEFAULT_COUNTS_PER_KG);
+    }
+
+    void save()
+    {
+        std::error_code ec;
+        std::filesystem::create_directories(std::filesystem::path(opts_.settingsPath).parent_path(),
+                                            ec);
+        std::ofstream out(opts_.settingsPath);
+        out << formatSettings(settings_);
+        if (!out)
+        {
+            say("couldn't save " + opts_.settingsPath, true);
+        }
+    }
+
+    // Let the profile catch up with the readings, and end the brew with it.
+    void follow(double _now)
+    {
+        const bool running = session_.phase() == Phase::Brewing;
+        runner_.update(session_.water(), session_.elapsed(_now), running, settings_.toleranceG);
+        if (running && runner_.done())
+        {
+            session_.stop(_now);
+            say("Done in " + clockLabel(session_.elapsed(_now)) + ". Enjoy it.");
+        }
+    }
+
+    void tare()
+    {
+        if (session_.phase() == Phase::Brewing)
+        {
+            say("The clock is running: /stop first, then tare", true);
+            return;
+        }
+        session_.tare();
+        runner_.reset();
+        say(session_.hasReading() ? "Tared. Add the coffee." : "Tared.");
+    }
+
+    // Enter: whatever comes next. With no coffee on the scale yet, a pending
+    // step ("Open the valve") comes before locking a dose of nothing.
+    void next(double _now)
+    {
+        const bool noCoffeeYet = session_.net() < session_.config().minDoseG;
+        if (session_.phase() == Phase::WaitingForDose && !(noCoffeeYet && runner_.waitingForTap()))
+        {
+            session_.lockDose();
+            say("Dose locked.");
+        }
+        else if (runner_.waitingForTap())
+        {
+            runner_.confirm();
+        }
+        else if (session_.phase() == Phase::Ready)
+        {
+            session_.start(_now);
+        }
+        else if (session_.phase() == Phase::Done)
+        {
+            say("t tares for the next brew");
+        }
+    }
+
+    void pickProfile(const Profile *_p)
+    {
+        if (session_.phase() == Phase::Brewing)
+        {
+            say("A brew is running: /stop first, then pick a profile", true);
+            return;
+        }
+        runner_ = ProfileRunner(_p);
+        settings_.profile = _p != nullptr ? _p->name : "";
+        applySettings();
+        save();
+        overlay_ = Overlay::None;
+        say(_p != nullptr ? "Profile: " + _p->name : "Free brew");
+    }
+
+    void plainKey(char _c, double _now)
+    {
+        if (overlay_ == Overlay::Profiles && _c >= '0' && _c <= '9')
+        {
+            if (_c == '0')
+            {
+                pickProfile(nullptr);
+            }
+            else if (const Profile *p = findProfile(std::string(1, _c)))
+            {
+                pickProfile(p);
+            }
+            return;
+        }
+        switch (_c)
+        {
+        case '\r':
+        case '\n':
+            if (overlay_ != Overlay::None)
+            {
+                overlay_ = Overlay::None;
+            }
+            else
+            {
+                next(_now);
+            }
+            break;
+        case '\x1b':
+            overlay_ = Overlay::None;
+            break;
+        case '/':
+            commandActive_ = true;
+            command_ = "/";
+            break;
+        case 't':
+            tare();
+            break;
+        case 'p':
+            overlay_ = overlay_ == Overlay::Profiles ? Overlay::None : Overlay::Profiles;
+            break;
+        case 's':
+            overlay_ = overlay_ == Overlay::Settings ? Overlay::None : Overlay::Settings;
+            break;
+        case '?':
+        case 'h':
+            overlay_ = overlay_ == Overlay::Help ? Overlay::None : Overlay::Help;
+            break;
+        case 'q':
+            quit_ = true;
+            break;
+        default:
+            break;
+        }
+    }
+
+    void commandKey(char _c, double _now)
+    {
+        if (_c == '\r' || _c == '\n')
+        {
+            commandActive_ = false;
+            run(parseCommand(command_), _now);
+            command_.clear();
+        }
+        else if (_c == '\x1b' || _c == 3) // Esc, or Ctrl-C
+        {
+            commandActive_ = false;
+            command_.clear();
+        }
+        else if (_c == 0x7f || _c == '\b')
+        {
+            if (command_.size() > 1)
+            {
+                command_.pop_back();
+            }
+            else
+            {
+                commandActive_ = false;
+                command_.clear();
+            }
+        }
+        else if (static_cast<unsigned char>(_c) >= 0x20)
+        {
+            command_ += _c;
+        }
+    }
+
+    void run(const Command &_cmd, double _now)
+    {
+        switch (_cmd.cmd)
+        {
+        case Cmd::None:
+            break;
+        case Cmd::Tare:
+            tare();
+            break;
+        case Cmd::Start:
+            if (session_.phase() == Phase::Brewing)
+            {
+                say("The clock is already running");
+            }
+            else
+            {
+                session_.start(_now);
+                say(session_.phase() == Phase::Brewing ? "Clock started" : "Nothing to start yet",
+                    session_.phase() != Phase::Brewing);
+            }
+            break;
+        case Cmd::Stop:
+            if (session_.phase() == Phase::Brewing)
+            {
+                session_.stop(_now);
+                say("Stopped at " + clockLabel(session_.elapsed(_now)));
+            }
+            else
+            {
+                say("The clock isn't running");
+            }
+            break;
+        case Cmd::Settings:
+            overlay_ = Overlay::Settings;
+            break;
+        case Cmd::Help:
+            overlay_ = Overlay::Help;
+            break;
+        case Cmd::Quit:
+            quit_ = true;
+            break;
+        case Cmd::Profile:
+        {
+            if (_cmd.args.empty())
+            {
+                overlay_ = Overlay::Profiles;
+                break;
+            }
+            std::string name;
+            for (const auto &a : _cmd.args)
+            {
+                name += (name.empty() ? "" : " ") + a;
+            }
+            if (name == "0" || name == "none" || name == "free")
+            {
+                pickProfile(nullptr);
+            }
+            else if (const Profile *p = findProfile(name))
+            {
+                pickProfile(p);
+            }
+            else
+            {
+                say("No profile called " + name + " (p lists them)", true);
+            }
+            break;
+        }
+        case Cmd::Set:
+        {
+            if (_cmd.args.size() < 2)
+            {
+                say("/set <key> <value>, e.g. /set auto-start off (s shows the keys)", true);
+                break;
+            }
+            std::string value;
+            for (std::size_t i = 1; i < _cmd.args.size(); ++i)
+            {
+                value += (i > 1 ? " " : "") + _cmd.args[i];
+            }
+            std::string error;
+            if (!setSetting(settings_, _cmd.args[0], value, error))
+            {
+                say(error, true);
+                break;
+            }
+            if (_cmd.args[0] == "profile")
+            {
+                runner_ = ProfileRunner(findProfile(settings_.profile));
+            }
+            applySettings();
+            save();
+            say(_cmd.args[0] + " is " + settingValue(settings_, _cmd.args[0]));
+            break;
+        }
+        case Cmd::Unknown:
+            say("Unknown command " + _cmd.word + " (? shows them)", true);
+            break;
+        }
+    }
+
+    Options opts_;
+    Settings settings_;
+    Session session_;
+    Deglitch deglitch_;
+    ProfileRunner runner_;
+    std::string link_ = "starting";
+    int battery_ = -1;
+    uint32_t deviceCountsPerKg_ = 0;
+    Overlay overlay_ = Overlay::None;
+    bool commandActive_ = false;
+    std::string command_;
+    std::string message_;
+    bool messageIsError_ = false;
+    bool quit_ = false;
+};
+
+} // namespace
+
+int main(int _argc, char **_argv)
+{
+    Options opts;
+    if (!parseArgs(_argc, _argv, opts))
+    {
+        return 2;
+    }
+
+    std::unique_ptr<Source> source;
+    switch (opts.mode)
+    {
+    case Options::Mode::Live:
+        source = makeBleSource();
+        break;
+    case Options::Mode::Demo:
+        source = makeDemoSource(opts.speed);
+        break;
+    case Options::Mode::Replay:
+    {
+        std::string csv;
+        if (!readFile(opts.replayPath, csv))
+        {
+            std::fprintf(stderr, "gina-console: can't read %s\n", opts.replayPath.c_str());
+            return 1;
+        }
+        const std::string name = std::filesystem::path(opts.replayPath).filename().string();
+        source = makeReplaySource(parseCapture(csv), name, opts.speed);
+        break;
+    }
+    }
+
+    Console console(opts);
+    termio::Term term;
+    const bool tty = term.isTty();
+    const textkit::Mode mode = tty ? textkit::Mode::ANSI256 : textkit::Mode::NONE;
+
+    using clock = std::chrono::steady_clock;
+    const auto t0 = clock::now();
+    auto seconds = [&] { return std::chrono::duration<double>(clock::now() - t0).count(); };
+    std::size_t pressed = 0;
+
+    auto frame = [&](double _now)
+    {
+        int cols = 100, rows = 30;
+        if (tty)
+        {
+            term.size(cols, rows);
+        }
+        if (opts.cols > 0)
+        {
+            cols = opts.cols;
+            rows = opts.rows;
+        }
+        return render(console.view(cols, rows, mode, _now));
+    };
+
+    while (!console.quit())
+    {
+        const double now = source->clock(seconds());
+        console.handle(source->poll(now), now);
+        while (pressed < opts.presses.size() && opts.presses[pressed].first <= now)
+        {
+            console.keys(opts.presses[pressed++].second, now);
+        }
+        if (tty)
+        {
+            console.keys(term.readKeys(), now);
+            term.draw(frame(now));
+        }
+        if (opts.exitAfter >= 0 && seconds() >= opts.exitAfter)
+        {
+            break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
+
+    if (!tty)
+    {
+        // Off a terminal, one frame at the end: greppable, and testable.
+        term.draw(frame(source->clock(seconds())));
+    }
+    term.restore();
+    return 0;
+}
