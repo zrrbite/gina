@@ -7,26 +7,26 @@ namespace gina
 
 std::optional<uint32_t> Deglitch::push(uint32_t _raw)
 {
-    window_[0] = window_[1];
-    window_[1] = window_[2];
-    window_[2] = _raw;
-    if (count_ < 3)
+    window_[next_] = _raw;
+    next_ = (next_ + 1) % WINDOW;
+    if (count_ < WINDOW)
     {
         ++count_;
     }
-    if (count_ < 3)
+    if (count_ < WINDOW)
     {
         return std::nullopt;
     }
-    const uint32_t a = window_[0];
-    const uint32_t b = window_[1];
-    const uint32_t c = window_[2];
-    return std::max(std::min(a, b), std::min(std::max(a, b), c));
+    uint32_t sorted[WINDOW];
+    std::copy(window_, window_ + WINDOW, sorted);
+    std::nth_element(sorted, sorted + WINDOW / 2, sorted + WINDOW);
+    return sorted[WINDOW / 2];
 }
 
 void Deglitch::reset()
 {
     count_ = 0;
+    next_ = 0;
 }
 
 } // namespace gina

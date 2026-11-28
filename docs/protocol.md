@@ -74,8 +74,13 @@ change (it dropped from 100 to 97 during the first hands-on test). **confirmed**
   connecting. **confirmed**
 - **guess:** some periodic firmware task, such as a battery measurement,
   briefly disturbs the load-cell reading.
-- A client must drop a sample that jumps and then reverts on the next one,
-  and tolerate a 0.5 s gap. A short median filter (3 samples) does both.
+- **Most glitches last one sample, but not all.** At 249.4 s the capture has
+  two bogus samples in a row (35658, 35658), right after a 0.5 s gap. A
+  3-sample median lets that through as a 400 g jump. **confirmed**
+- A client must drop bursts of up to two samples that jump and then revert,
+  and tolerate a 0.5 s gap. A 5-sample median does both, at 200 ms of lag.
+  Over the whole 5-minute capture it lets no glitch through.
+  `console/core` uses it.
 
 ## Calibration (`91341523`)
 

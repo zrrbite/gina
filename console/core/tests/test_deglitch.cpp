@@ -25,11 +25,13 @@ static std::vector<uint32_t> run(const std::vector<uint32_t> &_in)
     return out;
 }
 
-static void testNothingUntilThreeSamples()
+static void testNothingUntilTheWindowIsFull()
 {
     Deglitch d;
-    CHECK(!d.push(26944).has_value());
-    CHECK(!d.push(26944).has_value());
+    for (int i = 1; i < Deglitch::WINDOW; ++i)
+    {
+        CHECK(!d.push(26944).has_value());
+    }
     CHECK(d.push(26944).has_value());
 }
 
@@ -51,30 +53,50 @@ static void testASpikeDownIsDropped()
     }
 }
 
-static void testAStepUpPassesThroughOneSampleLate()
+static void testATwoSampleGlitchIsDropped()
 {
-    // Putting 209 g on: the filtered reading reaches the new level.
-    const auto out = run({26944, 26944, 26944, 31472, 31474, 31472});
-    CHECK(out.back() == 31472);
-    CHECK(out.front() == 26944);
+    // 2026-11-28 capture, t = 249.4 s: two bogus samples in a row, right after
+    // one of the Gina's 0.5 s pauses. A 3-sample median let these through.
+    const auto out = run({26946, 26945, 26946, 26945, 35658, 35658, 26945, 26946, 26945, 26946});
+    CHECK(!out.empty());
+    for (uint32_t v : out)
+    {
+        CHECK(v < 27000);
+    }
+}
+
+static void testAStepUpPassesThroughTwoSamplesLate()
+{
+    // Putting 209 g on: the filtered reading reaches the new level on the
+    // third sample at it.
+    Deglitch d;
+    for (int i = 0; i < Deglitch::WINDOW; ++i)
+    {
+        d.push(26944);
+    }
+    CHECK(d.push(31472) == 26944u);
+    CHECK(d.push(31474) == 26944u);
+    CHECK(d.push(31472) == 31472u);
 }
 
 static void testResetForgetsTheWindow()
 {
     Deglitch d;
-    d.push(26944);
-    d.push(26944);
-    d.push(26944);
+    for (int i = 0; i < Deglitch::WINDOW; ++i)
+    {
+        d.push(26944);
+    }
     d.reset();
     CHECK(!d.push(31472).has_value());
 }
 
 int main()
 {
-    testNothingUntilThreeSamples();
+    testNothingUntilTheWindowIsFull();
     testASpikeUpIsDropped();
     testASpikeDownIsDropped();
-    testAStepUpPassesThroughOneSampleLate();
+    testATwoSampleGlitchIsDropped();
+    testAStepUpPassesThroughTwoSamplesLate();
     testResetForgetsTheWindow();
     return ginatest::summary("deglitch");
 }
