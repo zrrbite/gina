@@ -1,0 +1,80 @@
+# App notes
+
+Running notes on the app this protocol work is for, gathered while the
+design is still being talked through. They become a proper design document
+once the open points below are settled.
+
+## What it is for
+
+The official Gina app works, but its UI gets in the way. This app should do
+the same job with less friction. The device side looks small: weight, the
+calibration factor and battery ([protocol.md](protocol.md)). So almost all
+of the work is the app itself.
+
+What gets in the way so far:
+
+- **The ratio.** The official SET screen asks for a ratio and works out the
+  water on every brew. The owner's recipe never changes (15–16 g of coffee to
+  250 g of water), so there should be nothing to choose.
+
+## Brew profiles
+
+Step-by-step recipes that use the Gina's valve: pour-over, full immersion and
+hybrids of the two. They use fixed grams, with the dose checked against
+15–16 g. See [brew-profiles.md](brew-profiles.md).
+
+## Tare
+
+A **Tare** button sets the app's zero to the current reading. The Gina has
+no tare of its own; it always sends raw counts, so tare is a number the app
+keeps.
+
+My calls, to revisit:
+
+- **Tare waits for a steady reading**: about half a second within ±1 g,
+  after the glitch filter. That way a hand still on the Gina doesn't get
+  baked into the zero.
+- **During a brew, Tare is hidden.** A tare mid-brew would reset the water
+  count the profile is following. Before a brew, after a brew and outside
+  profiles it is always there.
+
+## Calibration
+
+Done entirely in the app. **Nothing is written to the Gina.**
+
+- **The default factor is the Gina's own,** read from `…1523` on connect
+  (21728 counts/kg on ours), so the app works with no setup.
+- **Check scale.** You put a known weight on, and the app shows measured
+  against known, in grams and %. The known weight is entered once and
+  remembered. Every check is logged: date, known, measured, the factor in
+  use, and the empty reading. The log shows whether the scale drifts.
+- **Recalibrate.** If a check is off by more than a threshold (my call:
+  0.5 %, about 1 g at 250 g), the app offers a new factor from the same
+  weighing, Δcounts × 1000 / known grams. It is stored on the phone, per
+  device. Its own button can reset to the Gina's factor.
+- **The empty reading is logged at every tare** as well, so zero drift shows
+  up for free. Tare cancels zero drift on every brew, so this is only a
+  health signal. A sudden jump would suggest something has changed
+  mechanically.
+
+There are two kinds of drift. *Zero drift* (the empty reading creeps) is
+harmless because of tare. *Span drift* (counts per gram changes) makes
+every reading proportionally wrong, and only a known weight catches it.
+
+**Why not write the factor to the Gina?** The device very likely accepts it,
+since `…1523` is writable, and the official app's calibration probably does
+exactly that. But writing it would only make the official app agree with
+ours. The format hasn't been captured yet, and a wrong value breaks the
+official app's readings. If it's ever wanted, the capture shows how.
+
+**The reference weight:** heavier is better, close to the 250–400 g range a
+brew uses. It should be weighed on a scale finer than 1 g if possible: at 1 g
+resolution a 209 g reference can only confirm calibration to about ±0.25 %.
+The one check so far, 209 g read as 208.5 g, is within that.
+
+## Open
+
+- **Platform.** Guess: a native iPhone app in Swift, like `bullet-ios`.
+  Safari has no Web Bluetooth, so a web app wouldn't run on an iPhone.
+- **The BREW screen:** what to show while pouring, and how large.
+- **Tare during a brew:** is hiding it right, or is there a case for it?

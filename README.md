@@ -24,6 +24,8 @@ unexplained.
 - [docs/protocol.md](docs/protocol.md): the protocol as far as it is known,
   with a confidence label on every claim
 - [docs/notebook.md](docs/notebook.md): dated record of each experiment
+- [docs/app-notes.md](docs/app-notes.md): running notes on the app: what it's
+  for, tare, calibration done in the app
 - [docs/brew-profiles.md](docs/brew-profiles.md): draft brew profiles for the
   app (pour-over, immersion and hybrids using the Gina's valve) and their format
 - [captures/](captures): raw data the notebook refers to
