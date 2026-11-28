@@ -8,9 +8,12 @@ platform is chosen. Until then this document is the definition.
 ## Why the Gina needs them
 
 The Gina's valve at the bottom of the brew chamber changes what kind of brewer
-it is:
+it is. It is fully manual and turns smoothly from fully open to fully closed
+(0–100 % closed), so it sets a flow rate, not just on or off:
 
 - **valve open:** water runs straight through: pour-over (percolation)
+- **valve part-way closed:** slower percolation, for more contact time
+  in a pour-over, or a slow drip for cold drip
 - **valve closed:** water stays with the coffee: full immersion
 - **closed, then open, or the other way round:** a hybrid of the two, in one
   brew
@@ -49,11 +52,16 @@ Each **step** has an action, an optional amount or time, and the way it ends:
 
 | Action | Parameters | Ends | Example |
 |---|---|---|---|
-| `valve` | `open` or `closed` | tap | "Close the valve" |
+| `valve` | `closed_pct`: 0 (fully open) to 100 (fully closed) | tap | "Close the valve", "Set the valve to about 70 % closed" |
 | `pour` | `to`: cumulative water, as `%` of total water or `×dose` | when the scale reaches it | "Pour to 96 g" |
 | `wait` | `until`: brew clock time | timer | "Steep until 2:30" |
 | `stir` | none | tap | "Stir three times" |
 | `drawdown` | none | tap | "Wait for it to drain, then tap" |
+
+**Drawdown** is the last phase of a brew: after the final pour, or after the
+valve opens on an immersion, the water left in the chamber drains through the
+coffee and filter into the carafe. It ends when the dripping stops. Its length
+is a common grind check: a slow drawdown usually means too fine.
 | `note` | text | tap | anything else to show |
 
 These rules are my calls, to revisit with the app:
@@ -72,6 +80,9 @@ These rules are my calls, to revisit with the app:
   1:15") but never enforced.
 - **A pour step completes within 2 g of the target,** after the glitch
   filter, so a reading a hair under the target doesn't stall the step.
+- **The valve position counts % closed,** 0 to 100, since that's how the
+  valve turns. The app shows 0 as "open" and 100 as "closed", and anything in
+  between as a percentage.
 
 ## Starter set
 
@@ -138,11 +149,12 @@ Percolate the first part for clarity, then close and steep the rest for body.
 
 ### Cold drip (sketch)
 
-The Gina is sold as a cold-drip brewer too, with the valve partly open for a
+The Gina is sold as a cold-drip brewer too, with the valve nearly closed for a
 slow drip of iced water over several hours. Needs filling in: how the Gina is
-set up for it, and what valve position gives a sensible drip rate. If the scale
-weighs the whole stack, the app can't follow the drip by weight, so this
-profile would be a long timer with a reminder or two.
+set up for it, and what valve position gives a sensible drip rate (likely
+somewhere above 90 % closed, found by trial). If the scale weighs the whole
+stack, the app can't follow the drip by weight, so this profile would be a
+long timer with a reminder or two.
 
 ## Example as data
 
@@ -157,14 +169,14 @@ How *Hybrid: pour-over first* might look as a file. The format isn't final.
   "temp_c": 94,
   "grind": "medium",
   "steps": [
-    { "action": "valve", "state": "open" },
+    { "action": "valve", "closed_pct": 0 },
     { "action": "pour", "to": "2xdose", "label": "Bloom" },
     { "action": "wait", "until": "0:30" },
     { "action": "pour", "to": "40%", "by": "0:50" },
-    { "action": "valve", "state": "closed" },
+    { "action": "valve", "closed_pct": 100 },
     { "action": "pour", "to": "100%" },
     { "action": "wait", "until": "2:30" },
-    { "action": "valve", "state": "open" },
+    { "action": "valve", "closed_pct": 0 },
     { "action": "drawdown" }
   ]
 }
@@ -174,8 +186,9 @@ How *Hybrid: pour-over first* might look as a file. The format isn't final.
 
 - Does the scale weigh the whole stack, so drawdown doesn't show? One test
   with `tools/log_session.py` settles it.
-- Is the valve open/closed only, or can it be set part-way? A part-way setting
-  matters for cold drip, and maybe for slowing a pour-over.
+- Does the valve have markings, or is a part-way setting judged by eye? If
+  by eye, "70 % closed" is a rough guide, and a profile might describe it
+  by drip rate instead ("about one drop a second").
 - How much water does the brew chamber hold? Profiles shouldn't ask for more
   than fits with the valve closed.
 - Should profiles be editable in the app, shareable as files, or both?
