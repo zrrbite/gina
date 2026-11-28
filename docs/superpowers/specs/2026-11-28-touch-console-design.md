@@ -297,7 +297,8 @@ Logged in as `pi` over SSH (key installed with `ssh-copy-id`).
 - **tmux on the text console:** does it pass the console's output through
   unchanged, and does the touch reader (which bypasses the terminal) still
   work with the console inside tmux? It should, since evdev is read directly.
-- **Whether the Gina accepts a second connection.**
+- ~~Whether the Gina accepts a second connection.~~ She doesn't: one at a
+  time (seen on the Pi, 2026-11-28).
 
 ## Order of work
 

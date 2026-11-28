@@ -24,7 +24,9 @@ data is in [`captures/`](../captures).
 | Advertising rate when idle | slow: a 10 s scan missed it, a 30 s scan found it | confirmed |
 
 No pairing or bonding is needed: reads and notifications work on a plain
-connection. macOS negotiated an ATT MTU of 23 (the minimum), which is enough
+connection. **The Gina takes one connection at a time.** On 2026-11-28 a
+second console on the Pi couldn't connect while another held the link.
+**confirmed** macOS negotiated an ATT MTU of 23 (the minimum), which is enough
 for every value seen so far.
 
 ## GATT table
@@ -145,7 +147,8 @@ grams = (raw − zero) × 1000 / calibration
 - What do `91341524` and `91341525` do, if anything? The official app may
   not use them at all.
 - Do the glitch samples mean anything?
-- Does the Gina stop advertising or drop the connection when idle?
+- Does the Gina drop the connection when idle? (She doesn't advertise while
+  connected, and accepts only one connection.)
 - What does the raw zero represent? 26944 counts is about 1240 g at the
   inferred calibration, which could be the weight of the parts resting on the
   load cell, or just an ADC offset.
