@@ -1,7 +1,6 @@
 #include "screen.hpp"
 
-#include "art.hpp"
-#include "textkit/figures.hpp"
+#include "huge.hpp"
 #include "textkit/panel.hpp"
 
 #include <algorithm>
@@ -26,10 +25,7 @@ constexpr int YELLOW = 220;
 constexpr int GREEN = 46;
 constexpr int RED = 196;
 
-// Below this width Gina gives her room to the numbers.
-constexpr int ART_MIN_COLS = 96;
-
-// One line of the right-hand column, as painted segments.
+// One line of text, as painted segments.
 struct Line
 {
     std::vector<std::pair<std::string, int>> segs;
@@ -61,23 +57,6 @@ std::string gramsText(double _g)
 std::string wholeGrams(double _g)
 {
     return printf1("%.0f", _g);
-}
-
-// The brew clock in big digits. bigDigits has no colon, so one is spliced in:
-// a dot at the bottom of the first row and the top of the third.
-std::vector<std::string> bigClock(double _seconds)
-{
-    const std::string label = clockLabel(_seconds);
-    const auto colon = label.find(':');
-    const auto mins = textkit::bigDigits(label.substr(0, colon));
-    const auto secs = textkit::bigDigits(label.substr(colon + 1));
-    static const char *const DOTS[3] = {"\xE2\x96\x84 ", "  ", "\xE2\x96\x80 "}; // ▄ ▀
-    std::vector<std::string> out(3);
-    for (std::size_t i = 0; i < 3; ++i)
-    {
-        out[i] = mins[i] + DOTS[i] + secs[i];
-    }
-    return out;
 }
 
 int zoneColour(Zone _z)
@@ -173,88 +152,7 @@ std::string prompt(const View &_v)
     return std::string();
 }
 
-// The headline: water (or coffee, while dosing) and the clock, the band, the
-// target and dose line, and what to do now.
-std::vector<Line> mainLines(const View &_v, int _width)
-{
-    std::vector<Line> out;
-    const bool dosing = !brewStarted(_v);
-    const double shown = dosing ? _v.net : _v.water;
-    const std::string value = _v.hasReading ? gramsText(shown) : "---";
-    const auto big = textkit::bigDigits(value);
-    const auto clock = bigClock(_v.elapsed);
-    const int bigW = std::max(textkit::displayWidth(big[0]), 20);
-
-    const Zone zone = zoneFor(_v.water, _v.target, _v.toleranceG);
-    const int zc = dosing ? DIM : zoneColour(zone);
-    const bool clockRunning = _v.phase == Phase::Brewing;
-
-    out.push_back(Line()
-                      .add(textkit::padDisplay(dosing ? "COFFEE  g" : "WATER  g", bigW + 4), DIM)
-                      .add("TIME", DIM));
-    for (std::size_t i = 0; i < 3; ++i)
-    {
-        out.push_back(Line()
-                          .add(textkit::padDisplay(big[i], bigW + 4), dosing ? TEXT : zc)
-                          .add(clock[i], clockRunning ? TEXT : DIM));
-    }
-    out.emplace_back();
-
-    // The band: the colour that can be read out of the corner of an eye.
-    const int bandW = std::max(4, std::min(24, _width / 3));
-    std::string band;
-    std::string label;
-    if (dosing)
-    {
-        for (int i = 0; i < bandW; ++i)
-        {
-            band += "\xE2\x96\x91"; // ░
-        }
-        label = "weighing the coffee";
-    }
-    else
-    {
-        for (int i = 0; i < bandW; ++i)
-        {
-            band += "\xE2\x96\x88"; // █
-        }
-        switch (zone)
-        {
-        case Zone::Under:
-            label = "UNDER  " + wholeGrams(_v.target - _v.water) + " g to go";
-            break;
-        case Zone::On:
-            label = "ON TARGET";
-            break;
-        case Zone::Over:
-            label = "OVER by " + wholeGrams(_v.water - _v.target) + " g";
-            break;
-        }
-    }
-    out.push_back(Line().add(band, zc).add("  ").add(label, zc));
-
-    Line facts;
-    facts.add("target " + wholeGrams(_v.target) + " g +-" + printf1("%g", _v.toleranceG) + " g",
-              DIM);
-    if (_v.dose)
-    {
-        facts.add("     ");
-        if (_v.doseInRange)
-        {
-            facts.add("coffee " + gramsText(*_v.dose) + " g ok", GREEN);
-        }
-        else
-        {
-            facts.add("coffee " + gramsText(*_v.dose) + " g, outside " +
-                          printf1("%g", _v.doseMinG) + "-" + printf1("%g", _v.doseMaxG) + " g",
-                      RED);
-        }
-    }
-    out.push_back(facts);
-    out.push_back(Line().add(prompt(_v), TEXT));
-    return out;
-}
-
+// The steps around the current one: the step before, the current, the next.
 std::vector<Line> stepLines(const View &_v, int _rows)
 {
     std::vector<Line> out;
@@ -290,6 +188,156 @@ std::vector<Line> stepLines(const View &_v, int _rows)
             out.push_back(Line().add("  " + n + "  " + text, TEXT));
         }
     }
+    return out;
+}
+
+std::string bandLabel(const View &_v, Zone _zone)
+{
+    if (!brewStarted(_v))
+    {
+        return "weighing the coffee";
+    }
+    switch (_zone)
+    {
+    case Zone::Under:
+        return "UNDER  " + wholeGrams(_v.target - _v.water) + " g to go";
+    case Zone::On:
+        return "ON TARGET";
+    case Zone::Over:
+        return "OVER by " + wholeGrams(_v.water - _v.target) + " g";
+    }
+    return std::string();
+}
+
+// The main screen's body, exactly _rows rows of _cols columns. The weight is
+// the headline: as big as the space allows, right-aligned in a block sized for
+// "888.8" so the decimal point stays put as the number grows, and coloured by
+// the zone. Under it the band, then the brew time with the target and dose,
+// what to do now, and the steps.
+std::vector<std::string> mainBody(const View &_v, int _cols, int _rows)
+{
+    const bool dosing = !brewStarted(_v);
+    const double shown = dosing ? _v.net : _v.water;
+    const std::string value = _v.hasReading ? gramsText(shown) : "---";
+    const Zone zone = zoneFor(_v.water, _v.target, _v.toleranceG);
+    const int zc = dosing ? TEXT : zoneColour(zone);
+    const bool clockRunning = _v.phase == Phase::Brewing;
+    const std::string clock = clockLabel(_v.elapsed);
+
+    const int stepRows = _v.profile != nullptr ? 3 : 1;
+    // label, band, clock block, prompt, steps; the weight gets the rest.
+    const int clockScale = hugeScaleFor("88:88", _cols / 3, 4) > 0 ? 1 : 0;
+    const int clockRows = clockScale > 0 ? hugeRows(1) : 1;
+    const int fixed = 1 + 1 + clockRows + 1 + stepRows;
+    const std::string widest = value.size() > 5 ? value : std::string("888.8");
+    const int scale = hugeScaleFor(widest, _cols - 2, _rows - fixed - 1);
+
+    std::vector<std::string> out;
+    auto push = [&](const Row &_r) { out.push_back(_r.finish(_cols)); };
+    auto line = [&](const std::string &_text, int _colour)
+    {
+        Row r(_v.mode);
+        r.add(" ");
+        r.add(_text, _colour);
+        push(r);
+    };
+
+    line(dosing ? "COFFEE  g" : "WATER  g", DIM);
+    if (scale > 0)
+    {
+        const int blockW = hugeWidth(widest, scale);
+        const int left = std::max(0, (_cols - blockW) / 2) + (blockW - hugeWidth(value, scale));
+        for (const std::string &g : hugeNumber(value, scale))
+        {
+            Row r(_v.mode);
+            r.add(std::string(static_cast<std::size_t>(std::max(0, left)), ' '));
+            r.add(g, zc);
+            push(r);
+        }
+    }
+    else
+    {
+        line(value + " g", zc); // too small for big digits: still the number
+    }
+
+    // The band, full width: colour that reads from across the room.
+    const std::string label = bandLabel(_v, zone);
+    {
+        Row r(_v.mode);
+        r.add(" ");
+        const int bandW = std::max(0, _cols - 4 - textkit::displayWidth(label));
+        std::string band;
+        for (int i = 0; i < bandW; ++i)
+        {
+            band += dosing ? "\xE2\x96\x91" : "\xE2\x96\x88"; // ░ or █
+        }
+        r.add(band, dosing ? DIM : zc);
+        r.add("  ");
+        r.add(label, dosing ? DIM : zc);
+        push(r);
+    }
+
+    // The brew time, smaller, with the target and the dose beside it.
+    std::vector<Line> facts(static_cast<std::size_t>(clockRows));
+    facts[0].add("brew time", DIM);
+    if (clockRows > 1)
+    {
+        facts[1].add(
+            "target " + wholeGrams(_v.target) + " g +-" + printf1("%g", _v.toleranceG) + " g", DIM);
+    }
+    if (_v.dose && clockRows > 2)
+    {
+        if (_v.doseInRange)
+        {
+            facts[2].add("coffee " + gramsText(*_v.dose) + " g ok", GREEN);
+        }
+        else
+        {
+            facts[2].add("coffee " + gramsText(*_v.dose) + " g, outside " +
+                             printf1("%g", _v.doseMinG) + "-" + printf1("%g", _v.doseMaxG) + " g",
+                         RED);
+        }
+    }
+    const std::vector<std::string> clockGlyphs =
+        clockScale > 0 ? hugeNumber(clock, 1) : std::vector<std::string>{clock};
+    const int clockW = clockScale > 0 ? hugeWidth("88:88", 1) : 6;
+    for (int i = 0; i < clockRows; ++i)
+    {
+        Row r(_v.mode);
+        r.add(" ");
+        r.add(textkit::padDisplay(clockGlyphs[static_cast<std::size_t>(i)], clockW),
+              clockRunning ? TEXT : DIM);
+        r.add("   ");
+        for (const auto &[text, colour] : facts[static_cast<std::size_t>(i)].segs)
+        {
+            r.add(text, colour);
+        }
+        push(r);
+    }
+
+    line(prompt(_v), TEXT);
+    for (const Line &l : stepLines(_v, stepRows))
+    {
+        Row r(_v.mode);
+        r.add(" ");
+        for (const auto &[text, colour] : l.segs)
+        {
+            r.add(text, colour);
+        }
+        push(r);
+    }
+    // Spare rows split above and below, so the screen sits centred.
+    const int spare = _rows - static_cast<int>(out.size());
+    if (spare > 0)
+    {
+        out.insert(out.begin(), static_cast<std::size_t>(spare / 2),
+                   textkit::emptyRow(_cols, _v.mode));
+    }
+    while (static_cast<int>(out.size()) < _rows)
+    {
+        out.push_back(textkit::emptyRow(_cols, _v.mode));
+    }
+    out.resize(static_cast<std::size_t>(std::max(0, _rows)));
     return out;
 }
 
@@ -399,18 +447,6 @@ std::string titleRow(const View &_v)
     return left.finish(_v.cols);
 }
 
-std::string ruleRow(const View &_v)
-{
-    std::string rule;
-    for (int i = 0; i < _v.cols; ++i)
-    {
-        rule += "\xE2\x94\x80"; // ─
-    }
-    Row r(_v.mode);
-    r.add(rule, DIM);
-    return r.finish(_v.cols);
-}
-
 std::string messageRow(const View &_v)
 {
     Row r(_v.mode);
@@ -470,69 +506,39 @@ std::vector<std::string> render(const View &_v)
         return out;
     }
 
-    const bool showArt = cols >= ART_MIN_COLS;
-    const auto &art = mascotArt();
-    const int artW = showArt ? static_cast<int>(art.front().size()) + 3 : 1;
-    const int rightW = std::max(0, cols - artW);
-    const int bodyRows = std::max(0, rows - 4);
-
-    std::vector<Line> right;
-    switch (_v.overlay)
-    {
-    case Overlay::None:
-    {
-        right = mainLines(_v, rightW);
-        right.emplace_back();
-        const int left = bodyRows - static_cast<int>(right.size());
-        for (Line &l : stepLines(_v, left))
-        {
-            right.push_back(std::move(l));
-        }
-        break;
-    }
-    case Overlay::Help:
-        right = helpLines();
-        break;
-    case Overlay::Settings:
-        right = settingsLines(_v);
-        break;
-    case Overlay::Profiles:
-        right = profileLines(_v);
-        break;
-    }
-
+    // Title, body, message, footer: the rule under the title went, the
+    // weight needs the row.
+    const int bodyRows = std::max(0, rows - 3);
     std::vector<std::string> body;
-    for (int i = 0; i < bodyRows; ++i)
+    if (_v.overlay == Overlay::None)
     {
-        Row r(_v.mode);
-        if (showArt)
+        body = mainBody(_v, cols, bodyRows);
+    }
+    else
+    {
+        std::vector<Line> lines = _v.overlay == Overlay::Help       ? helpLines()
+                                  : _v.overlay == Overlay::Settings ? settingsLines(_v)
+                                                                    : profileLines(_v);
+        lines.insert(lines.begin(), Line());
+        for (int i = 0; i < bodyRows; ++i)
         {
+            Row r(_v.mode);
             r.add(" ");
-            if (i < static_cast<int>(art.size()))
+            if (i < static_cast<int>(lines.size()))
             {
-                r.add(art[static_cast<std::size_t>(i)], TITLE);
+                for (const auto &[text, colour] : lines[static_cast<std::size_t>(i)].segs)
+                {
+                    r.add(text, colour);
+                }
             }
-            r.pad(artW);
+            body.push_back(r.finish(cols));
         }
-        else
-        {
-            r.add(" ");
-        }
-        if (i < static_cast<int>(right.size()))
-        {
-            for (const auto &[text, colour] : right[static_cast<std::size_t>(i)].segs)
-            {
-                r.add(text, colour);
-            }
-        }
-        body.push_back(r.finish(cols));
     }
 
     // Title and footer win when the terminal is too short for everything.
     out.push_back(titleRow(_v));
     if (rows >= 4)
     {
-        out.push_back(ruleRow(_v));
         out.insert(out.end(), body.begin(), body.end());
         out.push_back(messageRow(_v));
     }

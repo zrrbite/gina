@@ -1,0 +1,70 @@
+/*
+ * The big numbers: their size at each scale, and that they fit where asked.
+ */
+
+#include "../../core/tests/check.hpp"
+#include "huge.hpp"
+#include "textkit/row.hpp"
+
+#include <string>
+
+using gina::hugeNumber;
+using gina::hugeRows;
+using gina::hugeScaleFor;
+using gina::hugeWidth;
+
+static void testRowsAreHalfTheScaledPixelRows()
+{
+    CHECK(hugeRows(1) == 4); // 7 pixel rows, two per cell
+    CHECK(hugeRows(2) == 7);
+    CHECK(hugeRows(3) == 11);
+}
+
+static void testWidthsFollowTheGlyphs()
+{
+    // A digit is 5 pixels plus 1 of spacing; '.' and ':' are 2 plus 1.
+    CHECK(hugeWidth("8", 1) == 6);
+    CHECK(hugeWidth("250.4", 1) == 4 * 6 + 3);
+    CHECK(hugeWidth("250.4", 3) == 3 * (4 * 6 + 3));
+    CHECK(hugeWidth("1:23", 2) == 2 * (6 + 3 + 6 + 6));
+}
+
+static void testEveryRowIsExactlyTheWidth()
+{
+    for (int s = 1; s <= 4; ++s)
+    {
+        const auto rows = hugeNumber("-250.4:", s);
+        CHECK(static_cast<int>(rows.size()) == hugeRows(s));
+        for (const auto &r : rows)
+        {
+            CHECK(textkit::displayWidth(r) == hugeWidth("-250.4:", s));
+        }
+    }
+}
+
+static void testAnEightIsInkedTopToBottom()
+{
+    const auto rows = hugeNumber("8", 2);
+    for (const auto &r : rows)
+    {
+        CHECK(r.find_first_not_of(' ') != std::string::npos);
+    }
+}
+
+static void testTheScaleFitsTheSpace()
+{
+    // The office Pi: 100 columns, about 16 rows left for the weight.
+    CHECK(hugeScaleFor("888.8", 100, 16) == 3);
+    CHECK(hugeScaleFor("888.8", 80, 10) == 2);
+    CHECK(hugeScaleFor("888.8", 20, 3) == 0); // too small even at 1
+}
+
+int main()
+{
+    testRowsAreHalfTheScaledPixelRows();
+    testWidthsFollowTheGlyphs();
+    testEveryRowIsExactlyTheWidth();
+    testAnEightIsInkedTopToBottom();
+    testTheScaleFitsTheSpace();
+    return ginatest::summary("huge");
+}

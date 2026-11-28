@@ -1,0 +1,34 @@
+#pragma once
+
+/*
+ * Numbers as big as the screen allows: a 5x7 bitmap font, scaled by a whole
+ * number and drawn in half blocks, so each character cell holds two pixel rows.
+ * textkit's digits are three rows tall; on the office Pi's 800x480 panel the
+ * weight should fill the screen.
+ *
+ * Only the block glyphs (full, upper half, lower half), which the Pi's
+ * 256-glyph console font has.
+ */
+
+#include <string>
+#include <vector>
+
+namespace gina
+{
+
+// Characters it draws: 0-9, '.', '-', ':'. Anything else is a gap.
+constexpr int HUGE_PIXEL_ROWS = 7;
+
+// Display columns _s takes at _scale (each glyph plus one pixel of spacing).
+int hugeWidth(const std::string &_s, int _scale);
+
+// Terminal rows a number takes at _scale.
+int hugeRows(int _scale);
+
+// The rows, each exactly hugeWidth(_s, _scale) columns wide.
+std::vector<std::string> hugeNumber(const std::string &_s, int _scale);
+
+// The largest scale at which _widest fits _cols by _rows, or 0 if not even 1 does.
+int hugeScaleFor(const std::string &_widest, int _cols, int _rows);
+
+} // namespace gina

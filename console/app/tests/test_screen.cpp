@@ -135,12 +135,40 @@ static void testWhileDosingTheScreenAsksForCoffee()
     CHECK(contains(gina::render(v), "t tares if not coffee; Enter locks it."));
 }
 
-static void testGinaIsThereWhenThereIsRoom()
+static int inkedRows(const std::vector<std::string> &_rows, int _from, int _to)
 {
+    int n = 0;
+    for (int i = _from; i < _to && i < static_cast<int>(_rows.size()); ++i)
+    {
+        const std::string &r = _rows[static_cast<std::size_t>(i)];
+        if (r.find("\xE2\x96\x88") != std::string::npos ||
+            r.find("\xE2\x96\x80") != std::string::npos)
+        {
+            ++n;
+        }
+    }
+    return n;
+}
+
+static void testTheWeightFillsTheScreen()
+{
+    // The office Pi's console: 100x30 now, 80x24 with the planned font.
     View v = brewing();
-    CHECK(contains(gina::render(v), "G I N A"));
-    v.cols = 60;
-    CHECK(!contains(gina::render(v), "G I N A"));
+    CHECK(inkedRows(gina::render(v), 1, 16) >= 10);
+    v.cols = 80;
+    v.rows = 24;
+    CHECK(inkedRows(gina::render(v), 1, 12) >= 7);
+    CHECK(!contains(gina::render(v), "G I N A")); // numbers, not the mascot
+}
+
+static void testTheTimerIsStillThere()
+{
+    View v = brewing(); // 1:05 on the clock
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, "brew time"));
+    v.cols = 40; // too narrow for big digits: it still says the time
+    v.rows = 12;
+    CHECK(contains(gina::render(v), "1:05"));
 }
 
 static void testOverlays()
@@ -220,7 +248,8 @@ int main()
     testTheStepsShowWhereYouAre();
     testTheDoseIsChecked();
     testWhileDosingTheScreenAsksForCoffee();
-    testGinaIsThereWhenThereIsRoom();
+    testTheWeightFillsTheScreen();
+    testTheTimerIsStillThere();
     testOverlays();
     testTheCommandLineShowsWhatIsTyped();
     testAsleepTheScreenIsBlank();
