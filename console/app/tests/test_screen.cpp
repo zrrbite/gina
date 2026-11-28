@@ -326,6 +326,18 @@ static void testTheScreensaverIsABouncingClock()
     CHECK(gina::render(v) != a); // it moves
 }
 
+static void testADisconnectedSaverSaysToTap()
+{
+    View v = brewing();
+    v.phase = Phase::Done;
+    v.saver = true;
+    v.saverClock = "14:05";
+    CHECK(contains(gina::render(v), "put a cup on to brew"));
+    v.saverConnected = false; // no weight arrives: a cup can't wake it
+    CHECK(contains(gina::render(v), "tap to brew"));
+    CHECK(!contains(gina::render(v), "cup"));
+}
+
 static void testEverySettingIsDescribed()
 {
     View v = brewing();
@@ -382,6 +394,7 @@ int main()
     testAnUnfinishedButFullyPouredBrewCounts();
     testTheScreensaverIsABouncingClock();
     testEverySettingIsDescribed();
+    testADisconnectedSaverSaysToTap();
     testTheFinishWindowIsJudged();
     testTheGameShowsTheStreak();
     testThePourGoalIsOnScreen();

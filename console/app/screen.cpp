@@ -455,6 +455,7 @@ std::vector<Line> settingsLines(const View &_v)
         {"calibration", "counts per kg: device, or a number"},
         {"profile", "the profile to start with"},
         {"saver-after", "the screensaver after this many unused minutes; 0 never"},
+        {"saver-disconnect", "let go of the Gina in the screensaver; then a tap wakes it"},
         {"sleep-after", "screen off after this many unused minutes; 0 never"},
         {"backlight", "auto, none, or a /sys/class/backlight path"},
         {"pour-goal", "all the water in by this, for fireworks; off"},
@@ -534,7 +535,10 @@ std::vector<std::string> saverScreen(const View &_v, int _cols, int _rows)
         }
         info += "  \xC2\xB7  ";
     }
-    info += _v.tapHint.empty() ? "put a cup on to brew" : "tap or put a cup on to brew";
+    // Disconnected, no weight arrives, so only a tap can wake it.
+    info += !_v.saverConnected   ? "tap to brew"
+            : _v.tapHint.empty() ? "put a cup on to brew"
+                                 : "tap or put a cup on to brew";
 
     const int clockW = textkit::displayWidth(clock.front());
     const int boxW = std::max(clockW, textkit::displayWidth(info));

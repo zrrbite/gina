@@ -409,8 +409,8 @@ public:
                 link_ = "connected " + e.text;
                 break;
             case Event::Kind::Disconnected:
-                link_ = sleep_.asleep() ? "asleep: let go of the Gina to save her battery"
-                                        : "disconnected, looking again";
+                link_ = !linkActive_ ? "let go of the Gina to save her battery"
+                                     : "disconnected, looking again";
                 deglitch_.reset();
                 break;
             case Event::Kind::Calibration:
@@ -593,6 +593,7 @@ public:
         v.asleep = sleep_.asleep();
         v.saver = sleep_.saving();
         v.saverT = _now - saverAt_;
+        v.saverConnected = linkActive_;
         if (v.saver)
         {
             const std::time_t t = std::time(nullptr);
@@ -718,6 +719,10 @@ private:
             trace(_now, "screensaver on");
             sleep_.saver();
             saverAt_ = _now;
+            if (settings_.saverDisconnect)
+            {
+                setLink(false); // a cup can't wake it now: only a tap
+            }
             overlay_ = Overlay::None;
             commandActive_ = false;
             command_.clear();
@@ -733,9 +738,9 @@ private:
             trace(_now, "woken by input");
         }
         activity_.input(_now);
-        const bool wasAsleep = sleep_.asleep();
+        const bool wasDark = sleep_.asleep() || sleep_.saving();
         const bool act = sleep_.admit(_now);
-        if (wasAsleep)
+        if (wasDark)
         {
             wake();
         }
@@ -749,7 +754,7 @@ private:
     {
         sleep_.sleep();
         backlight_->set(false);
-        source_.setActive(false);
+        setLink(false);
         overlay_ = Overlay::None;
         commandActive_ = false;
         command_.clear();
@@ -848,7 +853,17 @@ private:
     void wake()
     {
         backlight_->set(true);
-        source_.setActive(true);
+        setLink(true);
+    }
+
+    // Holds the Gina's connection, or lets it go to save her battery.
+    void setLink(bool _active)
+    {
+        if (_active != linkActive_)
+        {
+            linkActive_ = _active;
+            source_.setActive(_active);
+        }
     }
 
     TapAction currentTap() const
@@ -1173,6 +1188,7 @@ private:
     PourTimer pour_;
     std::ofstream trace_;
     double saverAt_ = 0.0;      // when the screensaver started, on the source clock
+    bool linkActive_ = true;    // false while the Gina's connection is let go
     double fireworksAt_ = -1.0; // when the fireworks started, on the source clock
     double now_ = 0.0;          // the source clock at the last frame
     double messageAt_ = 0.0;    // when message_ was said

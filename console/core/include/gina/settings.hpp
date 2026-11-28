@@ -13,6 +13,8 @@
  *   calibration      device | n    counts per kg: the Gina's own, or local
  *   profile          none | name   the profile to start with
  *   saver-after      minutes       the screensaver after this long unused; 0 never
+ *   saver-disconnect on | off      let go of the Gina in the screensaver too
+ *                                  (saves her battery; then only a tap wakes it)
  *   sleep-after      minutes       screen off after this long unused; 0 never
  *   backlight        auto | none | path   what to switch off: auto is the
  *                                  single entry under /sys/class/backlight
@@ -39,6 +41,7 @@ struct Settings
     uint32_t countsPerKg = 0; // 0: use the Gina's own factor
     std::string profile;      // empty: a free brew
     double saverAfterMin = 2.0;
+    bool saverDisconnect = true;
     double sleepAfterMin = 5.0;
     std::string backlight = "auto";
     double pourGoalS = 105.0; // 1:45; 0 is off

@@ -77,6 +77,7 @@ struct View
     bool saver = false;             // the screensaver: a bouncing clock
     double saverT = 0.0;            // seconds into the screensaver
     std::string saverClock;         // the time of day for it, "14:05"
+    bool saverConnected = true;     // still connected: a cup wakes it
     bool abandoned = false;         // the last brew was ended for lack of anyone
     std::string tapHint;            // what a tap on the screen does now; empty without touch
 

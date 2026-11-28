@@ -101,6 +101,22 @@ bool setOne(Settings &_s, const std::string &_key, const std::string &_value, st
     const std::string v = trim(_value);
     const std::string lv = lower(v);
 
+    if (_key == "saver-disconnect")
+    {
+        if (lv == "on" || lv == "yes" || lv == "true")
+        {
+            _s.saverDisconnect = true;
+            return true;
+        }
+        if (lv == "off" || lv == "no" || lv == "false")
+        {
+            _s.saverDisconnect = false;
+            return true;
+        }
+        _error = "saver-disconnect is on or off";
+        return false;
+    }
+
     if (_key == "auto-start")
     {
         if (lv == "on" || lv == "yes" || lv == "true")
@@ -254,9 +270,9 @@ bool doseOrderOk(const Settings &_s, std::string &_error)
 const std::vector<std::string> &settingKeys()
 {
     static const std::vector<std::string> keys = {
-        "auto-start", "start-threshold", "dose-min",    "dose-max",    "water",
-        "tolerance",  "calibration",     "profile",     "saver-after", "sleep-after",
-        "backlight",  "pour-goal",       "pour-margin", "finish-goal",
+        "auto-start",  "start-threshold", "dose-min",  "dose-max",    "water",
+        "tolerance",   "calibration",     "profile",   "saver-after", "saver-disconnect",
+        "sleep-after", "backlight",       "pour-goal", "pour-margin", "finish-goal",
     };
     return keys;
 }
@@ -298,6 +314,10 @@ std::string settingValue(const Settings &_s, const std::string &_key)
     if (_key == "saver-after")
     {
         return number(_s.saverAfterMin);
+    }
+    if (_key == "saver-disconnect")
+    {
+        return _s.saverDisconnect ? "on" : "off";
     }
     if (_key == "sleep-after")
     {
