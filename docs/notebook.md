@@ -80,9 +80,19 @@ What it showed:
 - Pressing or leaning on the base pushes the reading *below* the empty value,
   so a client can't assume weight only goes up during a brew.
 
+### The official app's features
+
+Going through the official iOS app afterwards: **SET** weighs the coffee
+dose and works out the water from a chosen ratio; **BREW** runs a timer and
+shows the poured water against the target; a **calibrate** function takes a
+known weight. All of it except calibration is app-side arithmetic on the
+weight stream. That makes calibration the likely writer of `…1523`, and
+suggests starting a brew sends nothing.
+
 ### Next
 
 Capture the official iOS app's traffic with Apple's Bluetooth logging profile
-and PacketLogger, while connecting, taring and starting a brew in the app. That
-should show what, if anything, the app writes to `…1523` and `…1524`, and what
-`…1525` reports.
+and PacketLogger, once per flow: SET, BREW, and calibration with a known
+weight. It should confirm that SET and BREW write nothing, show what
+calibration writes to `…1523`, and show whether `…1524` and `…1525` are used
+at all.

@@ -6,17 +6,20 @@ coffee maker, so it can be driven by an app other than the official one.
 
 ## Status
 
-Early. Reading weight works and the units are worked out. Two of the Gina's
-four custom characteristics are still unexplained, as is how the official app
-starts a brew.
+Early, but probably most of the way there. Reading weight works and the
+units are worked out. The official app's features (dose, ratio, water target,
+brew timer) look like app-side logic on top of the weight stream, so a new app
+may need nothing more. Two of the four custom characteristics are still
+unexplained.
 
 | | |
 |---|---|
 | Weight stream, ~10 Hz | understood |
 | Grams from raw counts | understood (calibration factor read from the device) |
 | Battery level | understood (standard characteristic) |
-| Tare | done in the app; no device command found |
-| Start brew, `…1524`, `…1525` | unknown, next to investigate |
+| Tare, ratio, brew timer | done in the app; no device commands found |
+| Calibration against a known weight | probably a write to `…1523`; not yet captured |
+| `…1524`, `…1525` | unknown, possibly unused |
 
 - [docs/protocol.md](docs/protocol.md): the protocol as far as it is known,
   with a confidence label on every claim

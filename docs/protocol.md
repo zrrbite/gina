@@ -87,8 +87,12 @@ kilogram**. 21728 / 1000 = 21.728 counts per gram, and the 209 g test measured
 within its precision. Using it, the test object weighs
 4530 × 1000 / 21728 = 208.5 g.
 
-**Do not write to it** until the official app's behaviour is known. It is
-probably factory calibration. Our unit's original value is
+The official app has a function to calibrate the scale against a known
+weight. **guess:** that function is what writes `…1523`, presumably with
+Δcounts × 1000 / known grams for the reference weight.
+
+**Do not write to it** until a capture shows what the official app writes. A
+wrong value makes every reading wrong. Our unit's original value is
 `e0 54 00 00` (21728), recorded here so it can be restored.
 
 ## Unknown (`91341524`)
@@ -101,6 +105,21 @@ One byte, read/write, `00`. It did not change during any test (polled every
 One byte, read/notify, `00`. It sent no notification and did not change when
 weight was added or removed. The Gina has no button (it is on whenever it has
 power), so it is not a button event.
+
+## What the official app does with it
+
+From using the official iOS app (not yet confirmed by a capture):
+
+- **SET:** you put the coffee in and the app shows the dose. You pick a
+  ratio, and it gives you the amount of water.
+- **BREW:** the app runs a brew timer and shows how far the poured water is
+  towards the target.
+- **Calibrate:** you put a known weight on the scale, and the app adjusts the
+  calibration.
+
+Everything except calibration is arithmetic on the weight stream, plus a
+timer. **guess:** the weight stream is the only data that matters in
+practice, and starting a brew sends nothing to the device.
 
 ## Converting to grams
 
@@ -115,9 +134,11 @@ grams = (raw − zero) × 1000 / calibration
 
 ## Open questions
 
-- What do `91341524` and `91341525` do? Reading the official app's code, or
-  capturing its traffic, is the safe way to find out.
-- Does the device support tare, a timer or other commands? None found yet.
+- Does the official app write anything during SET or BREW, or only during
+  calibration? A capture of each flow would settle it.
+- What exactly does calibration write to `…1523`?
+- What do `91341524` and `91341525` do, if anything? The official app may
+  not use them at all.
 - Do the glitch samples mean anything?
 - Does the Gina stop advertising or drop the connection when idle?
 - What does the raw zero represent? 26944 counts is about 1240 g at the
