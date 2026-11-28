@@ -14,9 +14,13 @@ constexpr double WAKE_SWALLOW_S = 0.3;
 class SleepState
 {
 public:
+    // Off: dark and disconnected.
     bool asleep() const;
+    // The screensaver: not asleep, but not the brew screen either.
+    bool saving() const;
 
     void sleep();
+    void saver();
 
     // Woken by something other than a tap: the weight moving.
     void wake(double _now);
@@ -27,6 +31,7 @@ public:
 
 private:
     bool asleep_ = false;
+    bool saving_ = false;
     double wokeAt_ = -1e9;
 };
 

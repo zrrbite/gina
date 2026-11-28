@@ -68,8 +68,40 @@ static void testTheScreenSleepsWhenNothingIsUnfinished()
     CHECK(!gina::shouldSleep(Phase::Done, 10000.0, 0.0));      // 0: never
 }
 
+static void testFirstTheSaverThenOff()
+{
+    using gina::IdleStage;
+    using gina::idleStage;
+    CHECK(idleStage(Phase::Done, 119.0, 120.0, 300.0) == IdleStage::On);
+    CHECK(idleStage(Phase::Done, 120.0, 120.0, 300.0) == IdleStage::Saver);
+    CHECK(idleStage(Phase::WaitingForDose, 299.0, 120.0, 300.0) == IdleStage::Saver);
+    CHECK(idleStage(Phase::Done, 300.0, 120.0, 300.0) == IdleStage::Off);
+}
+
+static void testEitherStageCanBeOff()
+{
+    using gina::IdleStage;
+    using gina::idleStage;
+    CHECK(idleStage(Phase::Done, 10000.0, 120.0, 0.0) == IdleStage::Saver); // no screen-off
+    CHECK(idleStage(Phase::Done, 200.0, 0.0, 300.0) == IdleStage::On);      // no saver
+    CHECK(idleStage(Phase::Done, 300.0, 0.0, 300.0) == IdleStage::Off);
+    // A saver set later than screen-off never shows.
+    CHECK(idleStage(Phase::Done, 300.0, 600.0, 300.0) == IdleStage::Off);
+}
+
+static void testNeverWithABrewUnfinished()
+{
+    using gina::IdleStage;
+    using gina::idleStage;
+    CHECK(idleStage(Phase::Brewing, 10000.0, 120.0, 300.0) == IdleStage::On);
+    CHECK(idleStage(Phase::Ready, 10000.0, 120.0, 300.0) == IdleStage::On);
+}
+
 int main()
 {
+    testFirstTheSaverThenOff();
+    testEitherStageCanBeOff();
+    testNeverWithABrewUnfinished();
     testQuietCountsFromTheStart();
     testInputResetsTheQuiet();
     testACupOnTheGinaIsActivity();

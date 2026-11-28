@@ -412,10 +412,15 @@ public:
                     session_.update(*raw, e.t);
                     // Live, no weight arrives while asleep (the link is let go);
                     // a demo or replay keeps streaming, and a cup wakes it.
-                    if (activity_.weight(session_.net(), e.t) && sleep_.asleep())
+                    if (activity_.weight(session_.net(), e.t) &&
+                        (sleep_.asleep() || sleep_.saving()))
                     {
+                        const bool wasOff = sleep_.asleep();
                         sleep_.wake(e.t);
-                        wake();
+                        if (wasOff)
+                        {
+                            wake();
+                        }
                     }
                 }
                 break;
@@ -556,6 +561,17 @@ public:
         v.pouredAt = pour_.pouredAt();
         v.fireworksT = fireworksAt_ >= 0.0 ? _now - fireworksAt_ : -1.0;
         v.asleep = sleep_.asleep();
+        v.saver = sleep_.saving();
+        v.saverT = _now - saverAt_;
+        if (v.saver)
+        {
+            const std::time_t t = std::time(nullptr);
+            std::tm tm{};
+            localtime_r(&t, &tm);
+            char hm[8];
+            std::strftime(hm, sizeof hm, "%H:%M", &tm);
+            v.saverClock = hm;
+        }
         v.abandoned = session_.abandoned();
         v.tapHint = opts_.touch ? tapHint() : std::string();
         return v;
@@ -642,10 +658,21 @@ private:
             session_.abandon(_now);
             message_.clear();
         }
-        if (!sleep_.asleep() &&
-            shouldSleep(session_.phase(), quiet, settings_.sleepAfterMin * 60.0))
+        // Short idle: the screensaver, still connected so a cup wakes it.
+        // Long idle: off and disconnected.
+        const IdleStage stage = idleStage(session_.phase(), quiet, settings_.saverAfterMin * 60.0,
+                                          settings_.sleepAfterMin * 60.0);
+        if (stage == IdleStage::Off && !sleep_.asleep())
         {
             goToSleep();
+        }
+        else if (stage == IdleStage::Saver && !sleep_.asleep() && !sleep_.saving())
+        {
+            sleep_.saver();
+            saverAt_ = _now;
+            overlay_ = Overlay::None;
+            commandActive_ = false;
+            command_.clear();
         }
     }
 
@@ -1086,6 +1113,7 @@ private:
     std::vector<BrewRecord> history_;
     BrewStats stats_;
     PourTimer pour_;
+    double saverAt_ = 0.0;      // when the screensaver started, on the source clock
     double fireworksAt_ = -1.0; // when the fireworks started, on the source clock
     double now_ = 0.0;          // the source clock at the last frame
     double messageAt_ = 0.0;    // when message_ was said

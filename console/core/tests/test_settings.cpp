@@ -40,7 +40,7 @@ static void testEveryKeyIsInTheFile()
     {
         CHECK(text.find(k + " = ") != std::string::npos);
     }
-    CHECK(gina::settingKeys().size() == 13);
+    CHECK(gina::settingKeys().size() == 14);
 }
 
 static void testSetAcceptsGoodValues()
@@ -101,6 +101,17 @@ static void testThePourGoal()
     CHECK(gina::setSetting(s, "pour-margin", "8", err));
     CHECK(s.pourMarginS == 8.0);
     CHECK(!gina::setSetting(s, "pour-margin", "-1", err));
+}
+
+static void testTheSaverSetting()
+{
+    Settings s;
+    CHECK(s.saverAfterMin == 2.0 && s.sleepAfterMin == 5.0);
+    std::string err;
+    CHECK(gina::setSetting(s, "saver-after", "1", err));
+    CHECK(s.saverAfterMin == 1.0 && gina::settingValue(s, "saver-after") == "1");
+    CHECK(gina::setSetting(s, "saver-after", "0", err));
+    CHECK(!gina::setSetting(s, "saver-after", "-2", err));
 }
 
 static void testTheFinishWindow()
@@ -173,6 +184,7 @@ int main()
     testTheScreenTimeoutSettings();
     testThePourGoal();
     testTheFinishWindow();
+    testTheSaverSetting();
     testSetRejectsBadValuesAndChangesNothing();
     testABrokenLineDoesNotLoseTheRest();
     testValuesReadBackAsTheFileSpellsThem();

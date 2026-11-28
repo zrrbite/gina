@@ -130,6 +130,7 @@ bool setOne(Settings &_s, const std::string &_key, const std::string &_value, st
         {"dose-max", &Settings::doseMaxG, 0.1, 100.0},
         {"water", &Settings::waterG, 1.0, 2000.0},
         {"tolerance", &Settings::toleranceG, 0.0, 50.0},
+        {"saver-after", &Settings::saverAfterMin, 0.0, 240.0},
         {"sleep-after", &Settings::sleepAfterMin, 0.0, 240.0},
         {"pour-margin", &Settings::pourMarginS, 0.0, 60.0},
     };
@@ -140,9 +141,9 @@ bool setOne(Settings &_s, const std::string &_key, const std::string &_value, st
             double x = 0;
             if (!parseNumber(v, x) || x < g.lo || x > g.hi)
             {
-                const char *unit = _key == "sleep-after"   ? " is minutes, "
-                                   : _key == "pour-margin" ? " is seconds, "
-                                                           : " is grams, ";
+                const char *unit = _key == "sleep-after" || _key == "saver-after" ? " is minutes, "
+                                   : _key == "pour-margin"                        ? " is seconds, "
+                                                                                  : " is grams, ";
                 _error = _key + unit + number(g.lo) + " to " + number(g.hi);
                 return false;
             }
@@ -254,8 +255,8 @@ const std::vector<std::string> &settingKeys()
 {
     static const std::vector<std::string> keys = {
         "auto-start", "start-threshold", "dose-min",    "dose-max",    "water",
-        "tolerance",  "calibration",     "profile",     "sleep-after", "backlight",
-        "pour-goal",  "pour-margin",     "finish-goal",
+        "tolerance",  "calibration",     "profile",     "saver-after", "sleep-after",
+        "backlight",  "pour-goal",       "pour-margin", "finish-goal",
     };
     return keys;
 }
@@ -293,6 +294,10 @@ std::string settingValue(const Settings &_s, const std::string &_key)
     if (_key == "profile")
     {
         return _s.profile.empty() ? "none" : _s.profile;
+    }
+    if (_key == "saver-after")
+    {
+        return number(_s.saverAfterMin);
     }
     if (_key == "sleep-after")
     {

@@ -8,23 +8,37 @@ bool SleepState::asleep() const
     return asleep_;
 }
 
+bool SleepState::saving() const
+{
+    return saving_;
+}
+
+void SleepState::saver()
+{
+    if (!asleep_)
+    {
+        saving_ = true;
+    }
+}
+
 void SleepState::sleep()
 {
     asleep_ = true;
+    saving_ = false;
 }
 
 void SleepState::wake(double _now)
 {
-    if (asleep_)
+    if (asleep_ || saving_)
     {
-        asleep_ = false;
+        asleep_ = saving_ = false;
         wokeAt_ = _now;
     }
 }
 
 bool SleepState::admit(double _now)
 {
-    if (asleep_)
+    if (asleep_ || saving_)
     {
         wake(_now);
         return false;

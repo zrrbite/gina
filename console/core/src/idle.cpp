@@ -39,6 +39,23 @@ bool shouldAbandon(Phase _phase, double _quietS)
     return (_phase == Phase::Ready || _phase == Phase::Brewing) && _quietS >= ABANDON_AFTER_S;
 }
 
+IdleStage idleStage(Phase _phase, double _quietS, double _saverAfterS, double _sleepAfterS)
+{
+    if (_phase == Phase::Ready || _phase == Phase::Brewing)
+    {
+        return IdleStage::On;
+    }
+    if (_sleepAfterS > 0.0 && _quietS >= _sleepAfterS)
+    {
+        return IdleStage::Off;
+    }
+    if (_saverAfterS > 0.0 && _quietS >= _saverAfterS)
+    {
+        return IdleStage::Saver;
+    }
+    return IdleStage::On;
+}
+
 bool shouldSleep(Phase _phase, double _quietS, double _sleepAfterS)
 {
     if (_sleepAfterS <= 0.0 || _phase == Phase::Ready || _phase == Phase::Brewing)

@@ -74,6 +74,9 @@ struct View
     std::optional<double> pouredAt; // when the water was all in, this brew
     double fireworksT = -1.0;       // seconds into the fireworks; < 0: none
     bool asleep = false;            // the screen is off: draw nothing
+    bool saver = false;             // the screensaver: a bouncing clock
+    double saverT = 0.0;            // seconds into the screensaver
+    std::string saverClock;         // the time of day for it, "14:05"
     bool abandoned = false;         // the last brew was ended for lack of anyone
     std::string tapHint;            // what a tap on the screen does now; empty without touch
 

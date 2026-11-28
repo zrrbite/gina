@@ -299,6 +299,51 @@ static void testTheFinishWindowIsJudged()
     CHECK(contains(gina::render(v), "done in 2:30, 0:30 under your 3:00"));
 }
 
+static void testTheScreensaverIsABouncingClock()
+{
+    View v = brewing();
+    v.phase = Phase::Done;
+    v.saver = true;
+    v.saverClock = "14:05";
+    v.brews = 12;
+    v.streak = 3;
+    for (double t : {0.0, 7.0, 33.0})
+    {
+        v.saverT = t;
+        const auto rows = gina::render(v);
+        CHECK(static_cast<int>(rows.size()) == v.rows);
+        for (const auto &r : rows)
+        {
+            CHECK(textkit::displayWidth(r) == v.cols);
+        }
+        CHECK(inkedRows(rows, 0, v.rows) >= 4); // the clock, in big digits
+        CHECK(contains(rows, "12 brews"));
+        CHECK(!contains(rows, "WATER")); // not the brew screen
+    }
+    v.saverT = 0.0;
+    const auto a = gina::render(v);
+    v.saverT = 20.0;
+    CHECK(gina::render(v) != a); // it moves
+}
+
+static void testEverySettingIsDescribed()
+{
+    View v = brewing();
+    v.overlay = Overlay::Settings;
+    const auto rows = gina::render(v);
+    for (const auto &r : rows)
+    {
+        if (r.find("saver-after") != std::string::npos)
+        {
+            CHECK(r.find("screensaver") != std::string::npos);
+        }
+        if (r.find("sleep-after") != std::string::npos)
+        {
+            CHECK(r.find("screen off") != std::string::npos); // not shifted by one
+        }
+    }
+}
+
 static void testTheCommandLineShowsWhatIsTyped()
 {
     View v = brewing();
@@ -322,6 +367,8 @@ int main()
     testTheTimerIsStillThere();
     testOverlays();
     testTheCommandLineShowsWhatIsTyped();
+    testTheScreensaverIsABouncingClock();
+    testEverySettingIsDescribed();
     testTheFinishWindowIsJudged();
     testTheGameShowsTheStreak();
     testThePourGoalIsOnScreen();

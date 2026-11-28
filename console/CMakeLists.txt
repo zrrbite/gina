@@ -68,6 +68,7 @@ add_library(gina_screen STATIC
     app/screen.cpp
     app/huge.cpp
     app/fireworks.cpp
+    app/saver.cpp
     app/mouse.cpp
     app/backlight.cpp
     app/touchscreen.cpp
@@ -85,7 +86,7 @@ target_compile_options(gina-test-att PRIVATE -Wall -Wextra)
 target_link_libraries(gina-test-att PRIVATE gina_att)
 add_test(NAME app_att COMMAND gina-test-att)
 
-foreach(suite screen mouse backlight huge fireworks)
+foreach(suite screen mouse backlight huge fireworks saver)
     add_executable(gina-test-${suite} app/tests/test_${suite}.cpp)
     target_compile_options(gina-test-${suite} PRIVATE -Wall -Wextra)
     target_link_libraries(gina-test-${suite} PRIVATE gina_screen)

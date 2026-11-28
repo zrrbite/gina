@@ -2,6 +2,7 @@
 
 #include "fireworks.hpp"
 #include "huge.hpp"
+#include "saver.hpp"
 #include "textkit/panel.hpp"
 
 #include <algorithm>
@@ -437,20 +438,34 @@ std::vector<Line> helpLines()
 
 std::vector<Line> settingsLines(const View &_v)
 {
-    static const char *const ABOUT[] = {
-        "start the clock on the first water",
-        "grams of water that count as the first",
-        "smallest accepted coffee dose",
-        "largest accepted coffee dose",
-        "a free brew's target",
-        "green within this either side of a target",
-        "counts per kg: device, or a number",
-        "the profile to start with",
-        "screen off after this many unused minutes; 0 never",
-        "auto, none, or a /sys/class/backlight path",
-        "all the water in by this, for fireworks; off",
-        "seconds either side of the goal that count",
-        "the window to finish the brew in; off",
+    // By key, not by position: a key added in the middle mustn't shift the
+    // descriptions of the ones after it.
+    static const std::pair<const char *, const char *> ABOUT[] = {
+        {"auto-start", "start the clock on the first water"},
+        {"start-threshold", "grams of water that count as the first"},
+        {"dose-min", "smallest accepted coffee dose"},
+        {"dose-max", "largest accepted coffee dose"},
+        {"water", "a free brew's target"},
+        {"tolerance", "green within this either side of a target"},
+        {"calibration", "counts per kg: device, or a number"},
+        {"profile", "the profile to start with"},
+        {"saver-after", "the screensaver after this many unused minutes; 0 never"},
+        {"sleep-after", "screen off after this many unused minutes; 0 never"},
+        {"backlight", "auto, none, or a /sys/class/backlight path"},
+        {"pour-goal", "all the water in by this, for fireworks; off"},
+        {"pour-margin", "seconds either side of the goal that count"},
+        {"finish-goal", "the window to finish the brew in; off"},
+    };
+    auto about = [](const std::string &_key) -> const char *
+    {
+        for (const auto &[k, text] : ABOUT)
+        {
+            if (_key == k)
+            {
+                return text;
+            }
+        }
+        return "";
     };
     std::vector<Line> out;
     out.push_back(Line().add("SETTINGS", TITLE));
@@ -461,7 +476,7 @@ std::vector<Line> settingsLines(const View &_v)
         out.push_back(Line()
                           .add(textkit::padDisplay(keys[i], 17), KEY)
                           .add(textkit::padDisplay(settingValue(_v.settings, keys[i]), 26), TEXT)
-                          .add(i < std::size(ABOUT) ? ABOUT[i] : "", DIM));
+                          .add(about(keys[i]), DIM));
     }
     out.emplace_back();
     out.push_back(Line().add("/set <key> <value> changes one. Saved to " + _v.settingsPath, DIM));
@@ -492,6 +507,54 @@ std::vector<Line> profileLines(const View &_v)
     }
     out.emplace_back();
     out.push_back(Line().add("A number picks one. Esc closes.", DIM));
+    return out;
+}
+
+// The screensaver: the time of day in big digits, drifting around the screen
+// and changing colour at each edge, with the count under it. The Gina stays
+// connected, so a cup on the scale brings the brew screen back.
+std::vector<std::string> saverScreen(const View &_v, int _cols, int _rows)
+{
+    static const int COLOURS[] = {180, 220, 46, 51, 201, 208};
+    const int scale = std::clamp(hugeScaleFor("88:88", _cols * 2 / 3, _rows / 2), 1, 3);
+    const auto clock = hugeNumber(_v.saverClock.empty() ? "--:--" : _v.saverClock, scale);
+
+    std::string info;
+    if (_v.brews > 0)
+    {
+        info = std::to_string(_v.brews) + (_v.brews == 1 ? " brew" : " brews");
+        if (_v.streak > 0)
+        {
+            info += "  \xC2\xB7  " + std::to_string(_v.streak) + " in a row";
+        }
+        info += "  \xC2\xB7  ";
+    }
+    info += _v.tapHint.empty() ? "put a cup on to brew" : "tap or put a cup on to brew";
+
+    const int clockW = textkit::displayWidth(clock.front());
+    const int boxW = std::max(clockW, textkit::displayWidth(info));
+    const int boxH = static_cast<int>(clock.size()) + 2;
+    const Bounce b = bounce(_v.saverT, _cols, _rows, boxW, boxH);
+    const int colour = COLOURS[b.bounces % 6];
+
+    std::vector<std::string> out(static_cast<std::size_t>(_rows),
+                                 textkit::emptyRow(_cols, _v.mode));
+    auto place = [&](int _row, const std::string &_text, int _width, int _colour)
+    {
+        if (_row < 0 || _row >= _rows)
+        {
+            return;
+        }
+        Row r(_v.mode);
+        r.add(std::string(static_cast<std::size_t>(b.col + (boxW - _width) / 2), ' '));
+        r.add(_text, _colour);
+        out[static_cast<std::size_t>(_row)] = r.finish(_cols);
+    };
+    for (std::size_t i = 0; i < clock.size(); ++i)
+    {
+        place(b.row + static_cast<int>(i), clock[i], clockW, colour);
+    }
+    place(b.row + static_cast<int>(clock.size()) + 1, info, textkit::displayWidth(info), DIM);
     return out;
 }
 
@@ -586,6 +649,10 @@ std::vector<std::string> render(const View &_v)
         // Dark: whatever the backlight can or can't do, nothing is drawn.
         return std::vector<std::string>(static_cast<std::size_t>(rows),
                                         std::string(static_cast<std::size_t>(cols), ' '));
+    }
+    if (_v.saver)
+    {
+        return saverScreen(_v, cols, rows);
     }
     std::vector<std::string> out;
     if (rows == 0)
