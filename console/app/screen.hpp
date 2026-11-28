@@ -63,6 +63,7 @@ struct View
     Settings settings; // for the settings overlay
     std::string settingsPath;
 
+    int brews = 0;          // finished brews, ever, on this console
     bool asleep = false;    // the screen is off: draw nothing
     bool abandoned = false; // the last brew was ended for lack of anyone
     std::string tapHint;    // what a tap on the screen does now; empty without touch

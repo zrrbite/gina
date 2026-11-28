@@ -147,6 +147,11 @@ std::string prompt(const View &_v)
         {
             return "Nobody finished that brew, so it ended after 10 quiet minutes.";
         }
+        if (_v.brews > 0)
+        {
+            return "Brew #" + std::to_string(_v.brews) + ", done in " + clockLabel(_v.elapsed) +
+                   ". t tares for the next.";
+        }
         return "Done in " + clockLabel(_v.elapsed) + ". t tares for the next brew.";
     }
     return std::string();
@@ -440,7 +445,12 @@ std::string titleRow(const View &_v)
                      _v.calibrationFrom + ")",
                  DIM);
     }
-    const std::string right = (_v.profile != nullptr ? _v.profile->name : "free brew") + " ";
+    std::string right = _v.profile != nullptr ? _v.profile->name : "free brew";
+    if (_v.brews > 0)
+    {
+        right += "  \xC2\xB7  " + std::to_string(_v.brews) + (_v.brews == 1 ? " brew" : " brews");
+    }
+    right += " ";
     const int rightW = textkit::displayWidth(right);
     left.pad(_v.cols - rightW);
     left.add(right, TITLE);

@@ -229,6 +229,17 @@ static void testTheNewSettingsAreDescribed()
     CHECK(contains(rows, "backlight"));
 }
 
+static void testTheBrewCountIsKept()
+{
+    View v = brewing();
+    v.brews = 12;
+    CHECK(gina::render(v)[0].find("12 brews") != std::string::npos);
+    v.phase = Phase::Done;
+    CHECK(contains(gina::render(v), "Brew #12, done in 1:05"));
+    v.brews = 1;
+    CHECK(gina::render(v)[0].find("1 brew ") != std::string::npos); // not "1 brews"
+}
+
 static void testTheCommandLineShowsWhatIsTyped()
 {
     View v = brewing();
@@ -252,6 +263,7 @@ int main()
     testTheTimerIsStillThere();
     testOverlays();
     testTheCommandLineShowsWhatIsTyped();
+    testTheBrewCountIsKept();
     testAsleepTheScreenIsBlank();
     testTheFooterSaysWhatATapDoes();
     testAnAbandonedBrewSaysSo();

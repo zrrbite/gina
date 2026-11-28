@@ -14,6 +14,7 @@
 #include "gina/command.hpp"
 #include "gina/decode.hpp"
 #include "gina/deglitch.hpp"
+#include "gina/history.hpp"
 #include "gina/idle.hpp"
 #include "gina/profile.hpp"
 #include "gina/session.hpp"
@@ -338,6 +339,12 @@ public:
         }
         runner_ = ProfileRunner(findProfile(settings_.profile));
         applySettings();
+        historyPath_ =
+            (std::filesystem::path(opts_.settingsPath).parent_path() / "brews.csv").string();
+        if (readFile(historyPath_, text))
+        {
+            brews_ = countBrews(text);
+        }
         backlight_ = std::make_unique<Backlight>(settings_.backlight);
         if (!backlight_->problem().empty())
         {
@@ -479,8 +486,7 @@ public:
             session_.start(_now);
             break;
         case TapAction::Stop:
-            session_.stop(_now);
-            say("Stopped at " + clockLabel(session_.elapsed(_now)));
+            finish(_now);
             break;
         case TapAction::None:
             break;
@@ -523,6 +529,7 @@ public:
         v.messageIsError = messageIsError_;
         v.commandActive = commandActive_;
         v.command = command_;
+        v.brews = brews_;
         v.asleep = sleep_.asleep();
         v.abandoned = session_.abandoned();
         v.tapHint = opts_.touch ? tapHint() : std::string();
@@ -572,8 +579,7 @@ private:
         runner_.update(session_.water(), session_.elapsed(_now), running, settings_.toleranceG);
         if (running && runner_.done())
         {
-            session_.stop(_now);
-            say("Done in " + clockLabel(session_.elapsed(_now)) + ". Enjoy it.");
+            finish(_now);
         }
         const double quiet = activity_.quietFor(_now);
         if (shouldAbandon(session_.phase(), quiet))
@@ -616,6 +622,41 @@ private:
         message_.clear();
         runner_ = ProfileRunner(findProfile(settings_.profile));
         applySettings();
+    }
+
+    // A brew that ended properly: stop the clock, count it, keep a row of it.
+    // An abandoned brew never comes through here.
+    void finish(double _now)
+    {
+        session_.stop(_now);
+        BrewRecord r;
+        const std::time_t t = std::time(nullptr);
+        std::tm tm{};
+        localtime_r(&t, &tm);
+        char when[32];
+        std::strftime(when, sizeof when, "%Y-%m-%d %H:%M", &tm);
+        r.when = when;
+        r.profile = runner_.profile() != nullptr ? runner_.profile()->name : "";
+        r.doseG = session_.dose().value_or(0.0);
+        r.waterG = session_.water();
+        r.seconds = session_.elapsed(_now);
+
+        std::error_code ec;
+        std::filesystem::create_directories(std::filesystem::path(historyPath_).parent_path(), ec);
+        const bool fresh = !std::filesystem::exists(historyPath_);
+        std::ofstream out(historyPath_, std::ios::app);
+        if (fresh)
+        {
+            out << historyHeader();
+        }
+        out << formatRecord(r);
+        ++brews_;
+        if (!out)
+        {
+            say("couldn't save the brew to " + historyPath_, true);
+            return;
+        }
+        message_.clear(); // the prompt says "Brew #N, done in m:ss"
     }
 
     void wake()
@@ -819,8 +860,7 @@ private:
         case Cmd::Stop:
             if (session_.phase() == Phase::Brewing)
             {
-                session_.stop(_now);
-                say("Stopped at " + clockLabel(session_.elapsed(_now)));
+                finish(_now);
             }
             else
             {
@@ -914,6 +954,8 @@ private:
     std::string message_;
     bool messageIsError_ = false;
     bool quit_ = false;
+    std::string historyPath_;
+    int brews_ = 0;
     Activity activity_{0.0};
     SleepState sleep_;
     std::unique_ptr<Backlight> backlight_;
