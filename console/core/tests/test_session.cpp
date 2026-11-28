@@ -257,6 +257,70 @@ static void testWithoutADoseWaterIsTheNetWeight()
     NEAR(s.water(), 42.0, 0.05);
 }
 
+// Space: the coffee's in, brew.
+
+static void testSpaceWithTheCoffeeAlreadyInZeroesAndWaitsForTheWater()
+{
+    // The first reading came with the coffee on: zeroed with it, the dose
+    // can't be seen, so it would never lock.
+    Session s;
+    hold(s, 15.4, 0.0, 0.5);
+    hold(s, 15.9, 0.6, 1.0); // a little drift since the zero: still not coffee
+    CHECK(s.phase() == Phase::WaitingForDose);
+    CHECK(s.brew() == gina::BrewStart::DoseUnknown);
+    CHECK(s.phase() == Phase::Ready);
+    CHECK(!s.dose().has_value());
+    NEAR(s.net(), 0.0, 0.05); // zeroed now, drift and all
+    hold(s, 15.9 + 3.0, 1.1, 1.2);
+    CHECK(s.phase() == Phase::Brewing); // the first water starts the clock
+    NEAR(s.water(), 3.0, 0.05);
+}
+
+static void testSpaceLocksTheCoffeeOnTheScaleAsItStands()
+{
+    // 17 g is outside 15-16 g, so it never locks by itself.
+    Session s;
+    hold(s, 0.0, 0.0, 0.5);
+    hold(s, 17.0, 1.0, 4.0);
+    CHECK(s.phase() == Phase::WaitingForDose);
+    CHECK(s.brew() == gina::BrewStart::DoseLocked);
+    CHECK(s.phase() == Phase::Ready);
+    CHECK(s.dose() && std::fabs(*s.dose() - 17.0) < 0.05);
+}
+
+static void testSpaceAfterABrewStartsTheNextFromWhatIsOnTheScale()
+{
+    Session s = dosed();
+    hold(s, 15.4 + 250.0, 4.0, 5.0);
+    s.stop(60.0);
+    CHECK(s.phase() == Phase::Done);
+    hold(s, 300.0, 61.0, 62.0); // the next colleague's coffee, on top of whatever is there
+    CHECK(s.brew() == gina::BrewStart::DoseUnknown);
+    CHECK(s.phase() == Phase::Ready);
+    CHECK(!s.dose().has_value());
+    NEAR(s.net(), 0.0, 0.05);
+    NEAR(s.elapsed(70.0), 0.0, 1e-9); // the last brew's clock is gone
+}
+
+static void testSpaceLeavesALockedDoseAndARunningClockAlone()
+{
+    Session s = dosed();
+    CHECK(s.brew() == gina::BrewStart::NotNow);
+    CHECK(s.phase() == Phase::Ready && s.dose() && std::fabs(*s.dose() - 15.4) < 0.05);
+    hold(s, 15.4 + 50.0, 4.0, 5.0);
+    CHECK(s.phase() == Phase::Brewing);
+    CHECK(s.brew() == gina::BrewStart::NotNow);
+    CHECK(s.phase() == Phase::Brewing);
+    NEAR(s.water(), 50.0, 0.05);
+}
+
+static void testSpaceBeforeAnyReadingDoesNothing()
+{
+    Session s;
+    CHECK(s.brew() == gina::BrewStart::NotNow);
+    CHECK(s.phase() == Phase::WaitingForZero);
+}
+
 int main()
 {
     testTheFirstReadingIsTheZero();
@@ -280,5 +344,10 @@ int main()
     testALateCalibrationKeepsTheZero();
     testWithoutADoseWaterIsTheNetWeight();
     testNetCountsAreTheRawDifferenceSinceTare();
+    testSpaceWithTheCoffeeAlreadyInZeroesAndWaitsForTheWater();
+    testSpaceLocksTheCoffeeOnTheScaleAsItStands();
+    testSpaceAfterABrewStartsTheNextFromWhatIsOnTheScale();
+    testSpaceLeavesALockedDoseAndARunningClockAlone();
+    testSpaceBeforeAnyReadingDoesNothing();
     return ginatest::summary("session");
 }

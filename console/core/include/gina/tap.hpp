@@ -7,6 +7,8 @@
 
 #include "gina/session.hpp"
 
+#include <string>
+
 namespace gina
 {
 
@@ -23,5 +25,10 @@ enum class TapAction
 // _coffeeOnScale: while dosing, the scale holds at least a minimal dose.
 TapAction tapAction(Phase _phase, bool _waitingForTap, bool _freeBrew, bool _autoStart,
                     bool _coffeeOnScale);
+
+// The footer's line: which key does what comes next, or nothing when no key
+// is needed. _enter is what Enter does now (what a tap does); _step is the
+// pending profile step, for ConfirmStep.
+std::string keyHint(Phase _phase, TapAction _enter, const std::string &_step);
 
 } // namespace gina

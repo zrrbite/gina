@@ -79,7 +79,8 @@ struct View
     std::string saverClock;         // the time of day for it, "14:05"
     bool saverConnected = true;     // still connected: a cup wakes it
     bool abandoned = false;         // the last brew was ended for lack of anyone
-    std::string tapHint;            // what a tap on the screen does now; empty without touch
+    std::string hint;               // the key for what comes next; empty when none is needed
+    bool touch = false;             // a touchscreen is on: a tap does what Enter does
 
     std::string message; // the last command's answer
     bool messageIsError = false;

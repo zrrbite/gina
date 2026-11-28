@@ -135,6 +135,32 @@ bool Session::lockDose()
     return false;
 }
 
+BrewStart Session::brew()
+{
+    if (!hasReading_)
+    {
+        return BrewStart::NotNow;
+    }
+    switch (phase_)
+    {
+    case Phase::WaitingForDose:
+        if (lockDose())
+        {
+            return BrewStart::DoseLocked;
+        }
+        break; // nothing weighed: the coffee went on before the zero
+    case Phase::Done:
+        break; // the next brew, from whatever is on the scale now
+    case Phase::WaitingForZero:
+    case Phase::Ready:
+    case Phase::Brewing:
+        return BrewStart::NotNow;
+    }
+    tare();
+    phase_ = Phase::Ready; // no dose: the water counts from this zero
+    return BrewStart::DoseUnknown;
+}
+
 void Session::start(double _now)
 {
     if (phase_ == Phase::WaitingForDose || phase_ == Phase::Ready)

@@ -300,6 +300,25 @@ Logged in as `pi` over SSH (key installed with `ssh-copy-id`).
 - ~~Whether the Gina accepts a second connection.~~ She doesn't: one at a
   time (seen on the Pi, 2026-11-28).
 
+## Update: a keyboard stands in for touch (2026-11-28)
+
+The office Pi's touch panel is faulty. Its FT5x06 controller answers on the
+display's I2C bus and takes settings, but never updates its touch registers,
+so neither the firmware's driver nor the kernel's `edt-ft5406` gets a touch.
+Until the panel is replaced, a USB keyboard on the Pi does the job. It types
+into the console through VT7 and tmux, so it needed no new input code:
+
+- **Space: brew.** It locks the coffee on the scale as the dose. If the scale
+  was zeroed with the coffee already on it, Space zeroes it again and the brew
+  goes on with no dose (blank in `brews.csv`). Mid-brew it does nothing.
+- **Enter does what a tap does**, and `t` tares, `c` opens the config, Esc
+  goes back.
+- **No `q`:** on a shared keyboard, a stray one would end a brew. `/quit`
+  still works.
+
+A key wakes the screen the way a tap does, so the Pi runs the default sleep
+and disconnect settings again.
+
 ## Order of work
 
 1. **Mac:** mouse input, the button bar, tappable profile picker, the 80×24

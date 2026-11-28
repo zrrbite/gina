@@ -59,8 +59,15 @@ std::string formatRecord(const BrewRecord &_r)
 {
     std::string profile = _r.profile.empty() ? "free brew" : _r.profile;
     std::replace(profile.begin(), profile.end(), ',', ';');
-    char numbers[64];
-    std::snprintf(numbers, sizeof numbers, "%.1f,%.1f,", _r.doseG, _r.waterG);
+    std::string dose;
+    if (_r.doseG)
+    {
+        char buf[32];
+        std::snprintf(buf, sizeof buf, "%.1f", *_r.doseG);
+        dose = buf;
+    }
+    char water[32];
+    std::snprintf(water, sizeof water, "%.1f,", _r.waterG);
     std::string seconds;
     if (_r.seconds >= 0.0)
     {
@@ -76,7 +83,8 @@ std::string formatRecord(const BrewRecord &_r)
         pour = buf;
     }
     const std::string onTime = !_r.onTime ? "" : *_r.onTime ? "yes" : "no";
-    return _r.when + "," + profile + "," + numbers + seconds + "," + pour + "," + onTime + "\n";
+    return _r.when + "," + profile + "," + dose + "," + water + seconds + "," + pour + "," +
+           onTime + "\n";
 }
 
 std::vector<BrewRecord> parseHistory(const std::string &_csv)
@@ -92,9 +100,18 @@ std::vector<BrewRecord> parseHistory(const std::string &_csv)
         }
         const auto f = fields(line);
         BrewRecord r;
-        if (f.size() < 5 || !number(f[2], r.doseG) || !number(f[3], r.waterG))
+        double dose = 0.0;
+        if (f.size() < 5 || !number(f[3], r.waterG))
         {
             continue;
+        }
+        if (number(f[2], dose))
+        {
+            r.doseG = dose;
+        }
+        else if (!f[2].empty())
+        {
+            continue; // not a number: not a row we wrote
         }
         if (!number(f[4], r.seconds))
         {

@@ -52,6 +52,50 @@ static void testTheClockStartsOnATapOnlyWithoutAutoStart()
     CHECK(tapAction(Phase::Ready, false, true, true, false) == TapAction::None);
 }
 
+// The footer: which key does what comes next.
+
+static void testWithNothingWeighedYetSpaceIsForCoffeeAlreadyIn()
+{
+    CHECK(gina::keyHint(Phase::WaitingForDose, TapAction::Tare, "") ==
+          "Coffee already in? Space brews");
+}
+
+static void testWithCoffeeOnTheScaleSpaceLocksIt()
+{
+    CHECK(gina::keyHint(Phase::WaitingForDose, TapAction::LockDose, "") ==
+          "Space when the coffee is in");
+}
+
+static void testAfterABrewBothWaysToTheNextAreNamed()
+{
+    CHECK(gina::keyHint(Phase::Done, TapAction::Tare, "") ==
+          "Next brew: Space if the coffee is in, Enter zeroes the scale first");
+}
+
+static void testAStepWaitingForEnterIsNamed()
+{
+    for (const Phase p : {Phase::WaitingForDose, Phase::Ready, Phase::Brewing})
+    {
+        CHECK(gina::keyHint(p, TapAction::ConfirmStep, "close the valve") ==
+              "Enter when done: close the valve");
+    }
+}
+
+static void testTheClockKeys()
+{
+    CHECK(gina::keyHint(Phase::Ready, TapAction::Start, "") == "Enter starts the clock");
+    CHECK(gina::keyHint(Phase::Brewing, TapAction::Stop, "") ==
+          "Enter when it has drained, to stop the clock");
+}
+
+static void testNoHintWhenNoKeyIsNeeded()
+{
+    // Waiting for the scale, for the water (auto-start), or a profile pouring.
+    CHECK(gina::keyHint(Phase::WaitingForZero, TapAction::Tare, "").empty());
+    CHECK(gina::keyHint(Phase::Ready, TapAction::None, "").empty());
+    CHECK(gina::keyHint(Phase::Brewing, TapAction::None, "").empty());
+}
+
 int main()
 {
     testATapStartsANewBrew();
@@ -60,5 +104,11 @@ int main()
     testAFreeBrewStopsOnATap();
     testAProfileMidPourIgnoresTaps();
     testTheClockStartsOnATapOnlyWithoutAutoStart();
+    testWithNothingWeighedYetSpaceIsForCoffeeAlreadyIn();
+    testWithCoffeeOnTheScaleSpaceLocksIt();
+    testAfterABrewBothWaysToTheNextAreNamed();
+    testAStepWaitingForEnterIsNamed();
+    testTheClockKeys();
+    testNoHintWhenNoKeyIsNeeded();
     return ginatest::summary("tap");
 }

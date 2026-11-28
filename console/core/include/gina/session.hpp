@@ -36,6 +36,14 @@ enum class Phase
     Done
 };
 
+// What Space did: "the coffee's in, brew".
+enum class BrewStart
+{
+    NotNow,     // nothing to start: no reading yet, a dose locked, or the clock running
+    DoseLocked, // the coffee on the scale is the dose, as it stands
+    DoseUnknown // zeroed now with the coffee already on: no dose to weigh
+};
+
 struct SessionConfig
 {
     double doseMinG = 15.0;
@@ -67,6 +75,11 @@ public:
     // not -- but not an empty scale (less than minDoseG). Returns whether it
     // locked.
     bool lockDose();
+    // Space: the coffee's in, brew. Coffee on the scale locks as the dose as
+    // it stands, as lockDose does. A scale zeroed with the coffee already on
+    // it, or a finished brew, is zeroed now, and the brew goes on with no dose.
+    // Either way the clock then waits for the water.
+    BrewStart brew();
     // Start the clock by hand (auto-start off, or no dose locked yet).
     void start(double _now);
     // Stop the clock.

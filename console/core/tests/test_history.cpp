@@ -123,6 +123,18 @@ static void testNoPoursNoClosest()
     CHECK(!gina::brewStats({pourOver()}, 105).closestS);
 }
 
+static void testADoseNobodyWeighedIsLeftBlank()
+{
+    // Space with the coffee already in: the brew counts, its dose is unknown.
+    BrewRecord r = pourOver();
+    r.doseG.reset();
+    const std::string row = gina::formatRecord(r);
+    CHECK(row == "2026-11-28 16:50,Pour-over,,251.0,127,,\n");
+    const auto rs = gina::parseHistory(gina::historyHeader() + row);
+    CHECK(rs.size() == 1 && !rs[0].doseG && rs[0].waterG == 251.0);
+    CHECK(gina::brewStats(rs, 105).brews == 1);
+}
+
 int main()
 {
     testRowsReadBackAsTheyWereWritten();
@@ -134,5 +146,6 @@ int main()
     testARowSaysWhatWasBrewed();
     testACommaInAProfileNameCantSplitTheRow();
     testTheCountIsTheRows();
+    testADoseNobodyWeighedIsLeftBlank();
     return ginatest::summary("history");
 }

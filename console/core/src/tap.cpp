@@ -25,4 +25,32 @@ TapAction tapAction(Phase _phase, bool _waitingForTap, bool _freeBrew, bool _aut
     return TapAction::None;
 }
 
+std::string keyHint(Phase _phase, TapAction _enter, const std::string &_step)
+{
+    switch (_enter)
+    {
+    case TapAction::ConfirmStep:
+        return "Enter when done: " + _step;
+    case TapAction::LockDose:
+        return "Space when the coffee is in";
+    case TapAction::Tare:
+        if (_phase == Phase::WaitingForDose)
+        {
+            return "Coffee already in? Space brews";
+        }
+        if (_phase == Phase::Done)
+        {
+            return "Next brew: Space if the coffee is in, Enter zeroes the scale first";
+        }
+        break; // nothing read yet
+    case TapAction::Start:
+        return "Enter starts the clock";
+    case TapAction::Stop:
+        return "Enter when it has drained, to stop the clock";
+    case TapAction::None:
+        break;
+    }
+    return std::string();
+}
+
 } // namespace gina

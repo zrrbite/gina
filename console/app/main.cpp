@@ -118,8 +118,8 @@ void usage()
                 "                   tools/log_session.py format, so --replay plays it back\n"
                 "  --exit-after S   quit after S seconds; off a terminal, print the last frame\n"
                 "  --size CxR       the frame size off a terminal (default 100x30)\n"
-                "  --press S=KEYS   type KEYS at S seconds on the source's clock: enter, esc,\n"
-                "                   a /command, or literal keys\n");
+                "  --press S=KEYS   type KEYS at S seconds on the source's clock: enter,\n"
+                "                   space, esc, a /command, or literal keys\n");
 }
 
 bool parseArgs(int _argc, char **_argv, Options &_o)
@@ -218,6 +218,10 @@ bool parseArgs(int _argc, char **_argv, Options &_o)
             if (keys == "enter")
             {
                 keys = "\r";
+            }
+            else if (keys == "space")
+            {
+                keys = " ";
             }
             else if (keys == "esc")
             {
@@ -518,7 +522,14 @@ public:
         {
             return;
         }
-        switch (currentTap())
+        act(currentTap(), _now);
+        follow(_now);
+    }
+
+    // A tap, or Enter: the next thing.
+    void act(TapAction _action, double _now)
+    {
+        switch (_action)
         {
         case TapAction::Tare:
             tare();
@@ -542,7 +553,33 @@ public:
         case TapAction::None:
             break;
         }
-        follow(_now);
+    }
+
+    // Space: the coffee's in, brew. A dose on the scale locks as it stands;
+    // coffee that went on before the zero is zeroed with, and the brew goes
+    // on without a dose. Mid-brew it does nothing: a bump can't stop it.
+    void brewKey()
+    {
+        const bool wasDone = session_.phase() == Phase::Done;
+        const char *pour = settings_.autoStart ? " Pour: the clock starts with the water."
+                                               : " Enter starts the clock.";
+        switch (session_.brew())
+        {
+        case BrewStart::DoseLocked:
+            say("Coffee locked at " + printGrams(*session_.dose()) + " g." + pour);
+            break;
+        case BrewStart::DoseUnknown:
+            if (wasDone)
+            {
+                runner_.reset(); // a new brew: its profile from the first step
+                pour_.reset();
+                fireworksAt_ = -1.0;
+            }
+            say(std::string("Zeroed with the coffee in.") + pour);
+            break;
+        case BrewStart::NotNow:
+            break;
+        }
     }
 
     View view(int _cols, int _rows, textkit::Mode _mode, double _now) const
@@ -604,7 +641,8 @@ public:
             v.saverClock = hm;
         }
         v.abandoned = session_.abandoned();
-        v.tapHint = opts_.touch ? tapHint() : std::string();
+        v.hint = hint();
+        v.touch = touch_ != nullptr;
         return v;
     }
 
@@ -832,7 +870,7 @@ private:
         BrewRecord r;
         r.when = nowStamp();
         r.profile = runner_.profile() != nullptr ? runner_.profile()->name : "";
-        r.doseG = session_.dose().value_or(0.0);
+        r.doseG = session_.dose();
         r.waterG = session_.water();
         r.seconds = _seconds;
         r.pourS = pour_.pouredAt();
@@ -872,25 +910,14 @@ private:
                          settings_.autoStart, session_.net() >= session_.config().minDoseG);
     }
 
-    std::string tapHint() const
+    // The footer's line: the key for what comes next.
+    std::string hint() const
     {
-        switch (currentTap())
-        {
-        case TapAction::Tare:
-            return session_.phase() == Phase::WaitingForDose ? "tap the screen to zero the scale"
-                                                             : "tap the screen to start a brew";
-        case TapAction::LockDose:
-            return "tap when the coffee is in, to zero for the water";
-        case TapAction::ConfirmStep:
-            return "tap when done: " + describe(runner_.profile()->steps[runner_.index()]);
-        case TapAction::Start:
-            return "tap the screen to start the clock";
-        case TapAction::Stop:
-            return "tap the screen when it has drained, to stop the clock";
-        case TapAction::None:
-            break;
-        }
-        return std::string();
+        const TapAction enter = currentTap();
+        const std::string step = enter == TapAction::ConfirmStep
+                                     ? describe(runner_.profile()->steps[runner_.index()])
+                                     : std::string();
+        return keyHint(session_.phase(), enter, step);
     }
 
     void tare()
@@ -905,36 +932,6 @@ private:
         pour_.reset();
         fireworksAt_ = -1.0;
         say(session_.hasReading() ? "Tared. Add the coffee." : "Tared.");
-    }
-
-    // Enter: whatever comes next. With no coffee on the scale yet, a pending
-    // step ("Open the valve") comes before locking a dose of nothing.
-    void next(double _now)
-    {
-        const bool noCoffeeYet = session_.net() < session_.config().minDoseG;
-        if (session_.phase() == Phase::WaitingForDose && !(noCoffeeYet && runner_.waitingForTap()))
-        {
-            if (session_.lockDose())
-            {
-                say("Dose locked.");
-            }
-            else
-            {
-                say("Nothing on the scale to lock yet: add the coffee");
-            }
-        }
-        else if (runner_.waitingForTap())
-        {
-            runner_.confirm();
-        }
-        else if (session_.phase() == Phase::Ready)
-        {
-            session_.start(_now);
-        }
-        else if (session_.phase() == Phase::Done)
-        {
-            say("t tares for the next brew");
-        }
     }
 
     void pickProfile(const Profile *_p)
@@ -977,8 +974,12 @@ private:
             }
             else
             {
-                next(_now);
+                act(currentTap(), _now); // Enter does what a tap does
             }
+            break;
+        case ' ':
+            overlay_ = Overlay::None;
+            brewKey();
             break;
         case '\x1b':
             overlay_ = Overlay::None;
@@ -993,16 +994,16 @@ private:
         case 'p':
             overlay_ = overlay_ == Overlay::Profiles ? Overlay::None : Overlay::Profiles;
             break;
-        case 's':
+        case 'c': // config
+        case 's': // what it was called first
             overlay_ = overlay_ == Overlay::Settings ? Overlay::None : Overlay::Settings;
             break;
         case '?':
         case 'h':
             overlay_ = overlay_ == Overlay::Help ? Overlay::None : Overlay::Help;
             break;
-        case 'q':
-            quit_ = true;
-            break;
+        // No q to quit: on the Pi's keyboard a stray one would end a
+        // colleague's brew. /quit still does.
         default:
             break;
         }

@@ -201,14 +201,31 @@ static void testAsleepTheScreenIsBlank()
     }
 }
 
-static void testTheFooterSaysWhatATapDoes()
+static void testTheFooterSaysWhatAKeyDoes()
 {
     View v = brewing();
-    v.tapHint = "tap the screen to start a brew";
+    v.hint = "Coffee already in? Space brews";
     const auto rows = gina::render(v);
-    CHECK(rows.back().find("tap the screen to start a brew") != std::string::npos);
-    v.tapHint.clear();
-    CHECK(gina::render(v).back().find("Enter") != std::string::npos);
+    CHECK(rows.back().find("Coffee already in? Space brews") != std::string::npos);
+    // No key needed now: the keys themselves, Space first, and no q to quit
+    // by accident on the Pi's keyboard.
+    v.hint.clear();
+    const std::string footer = gina::render(v).back();
+    CHECK(footer.find("Space") != std::string::npos);
+    CHECK(footer.find("Enter") != std::string::npos);
+    CHECK(footer.find("c config") != std::string::npos);
+    CHECK(footer.find("quit") == std::string::npos);
+}
+
+static void testHelpHasSpaceAndNoQToQuit()
+{
+    View v = brewing();
+    v.overlay = Overlay::Help;
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, "Space"));
+    CHECK(contains(rows, std::string("c") + std::string(11, ' ') + "config"));
+    CHECK(contains(rows, "/quit"));
+    CHECK(!contains(rows, std::string("q") + std::string(11, ' ') + "quit"));
 }
 
 static void testAnAbandonedBrewSaysSo()
@@ -326,16 +343,18 @@ static void testTheScreensaverIsABouncingClock()
     CHECK(gina::render(v) != a); // it moves
 }
 
-static void testADisconnectedSaverSaysToTap()
+static void testTheSaverSaysWhatWakesIt()
 {
     View v = brewing();
     v.phase = Phase::Done;
     v.saver = true;
     v.saverClock = "14:05";
-    CHECK(contains(gina::render(v), "put a cup on to brew"));
+    CHECK(contains(gina::render(v), "put a cup on or press a key"));
     v.saverConnected = false; // no weight arrives: a cup can't wake it
-    CHECK(contains(gina::render(v), "tap to brew"));
+    CHECK(contains(gina::render(v), "press a key to brew"));
     CHECK(!contains(gina::render(v), "cup"));
+    v.touch = true; // a working touchscreen wakes it too
+    CHECK(contains(gina::render(v), "tap or press a key to brew"));
 }
 
 static void testEverySettingIsDescribed()
@@ -394,14 +413,15 @@ int main()
     testAnUnfinishedButFullyPouredBrewCounts();
     testTheScreensaverIsABouncingClock();
     testEverySettingIsDescribed();
-    testADisconnectedSaverSaysToTap();
+    testTheSaverSaysWhatWakesIt();
     testTheFinishWindowIsJudged();
     testTheGameShowsTheStreak();
     testThePourGoalIsOnScreen();
     testFireworksAreDrawnOverTheScreen();
     testTheBrewCountIsKept();
     testAsleepTheScreenIsBlank();
-    testTheFooterSaysWhatATapDoes();
+    testTheFooterSaysWhatAKeyDoes();
+    testHelpHasSpaceAndNoQToQuit();
     testAnAbandonedBrewSaysSo();
     testTheNewSettingsAreDescribed();
     return ginatest::summary("screen");

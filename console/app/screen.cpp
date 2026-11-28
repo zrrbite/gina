@@ -420,13 +420,13 @@ std::vector<Line> helpLines()
     out.emplace_back();
     auto key = [&](const char *_k, const char *_what)
     { out.push_back(Line().add(textkit::padDisplay(_k, 12), KEY).add(_what, TEXT)); };
-    key("Enter", "the next thing: lock the dose, confirm a step, start the clock");
+    key("Space", "brew: the coffee is in (locks it, or zeroes with it on)");
+    key("Enter", "the next thing: zero, lock the dose, confirm a step, stop the clock");
     key("t", "tare (not while the clock runs)");
     key("p", "profiles");
-    key("s", "settings");
+    key("c", "config: the settings");
     key("?", "this help");
-    key("q", "quit");
-    key("Esc", "close this, or cancel a command");
+    key("Esc", "back: close this, or cancel a command");
     out.emplace_back();
     out.push_back(Line().add("Commands: type / and then", DIM));
     key("/tare", "zero the scale and start over");
@@ -535,10 +535,15 @@ std::vector<std::string> saverScreen(const View &_v, int _cols, int _rows)
         }
         info += "  \xC2\xB7  ";
     }
-    // Disconnected, no weight arrives, so only a tap can wake it.
-    info += !_v.saverConnected   ? "tap to brew"
-            : _v.tapHint.empty() ? "put a cup on to brew"
-                                 : "tap or put a cup on to brew";
+    // Disconnected, no weight arrives, so only a key (or a tap) can wake it.
+    if (_v.saverConnected)
+    {
+        info += _v.touch ? "put a cup on, tap or press a key" : "put a cup on or press a key";
+    }
+    else
+    {
+        info += _v.touch ? "tap or press a key to brew" : "press a key to brew";
+    }
 
     const int clockW = textkit::displayWidth(clock.front());
     const int boxW = std::max(clockW, textkit::displayWidth(info));
@@ -619,12 +624,12 @@ std::string messageRow(const View &_v)
 std::string footerRow(const View &_v)
 {
     Row r(_v.mode);
-    if (!_v.commandActive && !_v.tapHint.empty())
+    if (!_v.commandActive && !_v.hint.empty())
     {
-        // With touch on, the footer says what a tap does. Plain ASCII: the
-        // Pi's console font has room for little else.
+        // The key for what comes next (a tap does what Enter does). Plain
+        // ASCII: the Pi's console font has room for little else.
         r.add(" > ", KEY);
-        r.add(_v.tapHint, TEXT);
+        r.add(_v.hint, TEXT);
         return r.finish(_v.cols);
     }
     if (_v.commandActive)
@@ -635,8 +640,8 @@ std::string footerRow(const View &_v)
         return r.finish(_v.cols);
     }
     const std::pair<const char *, const char *> HINTS[] = {
-        {"Enter", "next"}, {"t", "tare"}, {"p", "profiles"}, {"s", "settings"},
-        {"/", "command"},  {"?", "help"}, {"q", "quit"},
+        {"Space", "brew"}, {"Enter", "next"}, {"t", "tare"}, {"p", "profiles"},
+        {"c", "config"},   {"/", "command"},  {"?", "help"},
     };
     r.add(" ");
     for (const auto &[k, what] : HINTS)

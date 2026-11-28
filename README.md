@@ -69,16 +69,22 @@ where bullet-ble is.
 
 | Key | |
 |---|---|
-| Enter | the next thing: lock the dose, confirm a step, start the clock |
+| Space | brew: the coffee is in. It locks as the dose, or, if the scale was zeroed with it already on, the scale zeroes again and the brew goes on without one. Mid-brew it does nothing. |
+| Enter | the next thing: zero the scale, lock the dose, confirm a step, stop a free brew |
 | `t` | tare (not while the clock runs) |
-| `p` / `s` / `?` | profiles / settings / help |
+| `p` / `c` / `?` | profiles / config (the settings) / help |
+| Esc | back: close what's open, or cancel a command |
 | `/` | a command: `/tare`, `/start`, `/stop`, `/profile [n\|name]`, `/settings`, `/set <key> <value>`, `/check <g>`, `/calibrate <g>`, `/quit` |
-| `q` | quit |
-| a tap (`--touch`) | the next thing: start a brew, lock the coffee, confirm a step, stop a free brew |
+| a tap (`--touch`) | what Enter does |
+
+There's no `q` to quit: on the Pi's keyboard a stray one would end a
+colleague's brew. `/quit` does it.
 
 A brew goes like this. Tare, add the coffee, and it locks once the scale has
 been steady for 2 s, with a tick if it is 15–16 g. The clock then starts by
-itself when water arrives (`/set auto-start off` makes that a keypress).
+itself when water arrives (`/set auto-start off` makes that a keypress). If
+the coffee went in before the tare, Space brews anyway: the water counts from
+the coffee, and the dose goes into the history as unknown.
 Settings live in `~/.config/gina/settings`.
 
 **The game.** All the water in by `pour-goal` (1:45), within `pour-margin`
@@ -88,7 +94,8 @@ on-time streak. A finished brew also shows the best run and the pour
 closest to the goal.
 
 **The screen timeout.** After `sleep-after` minutes unused the backlight goes
-off and the console lets go of the Gina, to save her battery. A tap wakes it.
+off and the console lets go of the Gina, to save her battery. A key or a tap
+wakes it, and does nothing else.
 A brew left 10 quiet minutes ends as abandoned.
 
 **Checking the scale.** Tare with the Gina empty, put a known weight on, and

@@ -7,6 +7,7 @@
  *   when,profile,dose_g,water_g,seconds,pour_s,on_time
  *   2026-11-28 16:50,Pour-over,15.4,251.0,127,103,yes
  *
+ * dose_g is empty when nobody weighed it (Space, with the coffee already in).
  * pour_s is when all the water was in (empty if it never got there), and
  * on_time whether that met the pour goal (empty without a goal). Rows from
  * before those two columns existed still count as brews.
@@ -24,9 +25,9 @@ namespace gina
 
 struct BrewRecord
 {
-    std::string when;    // local time, "YYYY-MM-DD HH:MM"
-    std::string profile; // empty for a free brew
-    double doseG = 0.0;
+    std::string when;            // local time, "YYYY-MM-DD HH:MM"
+    std::string profile;         // empty for a free brew
+    std::optional<double> doseG; // none when nobody weighed it (Space, coffee already in)
     double waterG = 0.0;
     double seconds = 0.0;        // the whole brew; < 0 when unknown (nobody finished
                                  // it, but all the water went in, so it counts)
