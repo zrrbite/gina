@@ -321,6 +321,77 @@ static void testSpaceBeforeAnyReadingDoesNothing()
     CHECK(s.phase() == Phase::WaitingForZero);
 }
 
+// Space forgotten: a pour starts the brew by itself.
+
+// Water at 6 g/s from _from, on top of _onTop grams, every 0.1 s to _to.
+static void pour(Session &_s, double _onTop, double _from, double _to)
+{
+    for (double t = _from + 0.1; t <= _to + 1e-9; t += 0.1)
+    {
+        _s.update(raw(_onTop + 6.0 * (t - _from)), t);
+    }
+}
+
+static void testAForgottenSpaceWithTheCoffeeZeroedInStartsAtThePour()
+{
+    Session s;
+    hold(s, 15.4, 0.0, 3.0); // zeroed with the coffee on
+    pour(s, 15.4, 3.0, 6.3);
+    CHECK(s.phase() == Phase::WaitingForDose); // 19.8 g: not sure yet
+    s.update(raw(15.4 + 6.0 * 3.4), 6.4);      // 20.4 g: a pour
+    CHECK(s.phase() == Phase::Brewing);
+    CHECK(s.startedByPour());
+    CHECK(!s.dose().has_value());
+    NEAR(s.elapsed(6.4), 3.0, 1e-6); // from the first water over 2 g, at 3.4 s
+    NEAR(s.water(), 20.4, 0.05);
+}
+
+static void testAForgottenSpaceKeepsACoffeeThatSatStill()
+{
+    // 17 g, outside 15-16 g: it never locked by itself.
+    Session s;
+    hold(s, 0.0, 0.0, 0.5);
+    hold(s, 17.0, 0.6, 4.0);
+    pour(s, 17.0, 4.0, 10.0);
+    CHECK(s.phase() == Phase::Brewing);
+    CHECK(s.startedByPour());
+    CHECK(s.dose() && std::fabs(*s.dose() - 17.0) < 0.05);
+    NEAR(s.water(), 36.0, 0.05);
+}
+
+static void testAfterABrewAPourStartsTheNext()
+{
+    Session s = dosed();
+    hold(s, 15.4 + 250.0, 3.3, 5.0);
+    s.stop(5.0);
+    hold(s, 265.4 + 15.4, 5.1, 8.0); // the next coffee, on top
+    pour(s, 280.8, 8.0, 14.0);
+    CHECK(s.phase() == Phase::Brewing);
+    CHECK(s.startedByPour());
+    CHECK(!s.dose().has_value());
+    NEAR(s.water(), 36.0, 0.05);      // from the coffee, not from the last brew
+    NEAR(s.elapsed(14.0), 5.6, 1e-6); // from 8.4 s
+    CHECK(!s.abandoned());
+}
+
+static void testWithAutoStartOffAPourStartsNothing()
+{
+    SessionConfig c;
+    c.autoStart = false;
+    Session s(c);
+    hold(s, 15.4, 0.0, 3.0);
+    pour(s, 15.4, 3.0, 10.0);
+    CHECK(s.phase() == Phase::WaitingForDose);
+}
+
+static void testTheUsualAutoStartIsNotAPourStart()
+{
+    Session s = dosed();
+    hold(s, 15.4 + 3.0, 3.3, 3.4);
+    CHECK(s.phase() == Phase::Brewing);
+    CHECK(!s.startedByPour());
+}
+
 int main()
 {
     testTheFirstReadingIsTheZero();
@@ -349,5 +420,10 @@ int main()
     testSpaceAfterABrewStartsTheNextFromWhatIsOnTheScale();
     testSpaceLeavesALockedDoseAndARunningClockAlone();
     testSpaceBeforeAnyReadingDoesNothing();
+    testAForgottenSpaceWithTheCoffeeZeroedInStartsAtThePour();
+    testAForgottenSpaceKeepsACoffeeThatSatStill();
+    testAfterABrewAPourStartsTheNext();
+    testWithAutoStartOffAPourStartsNothing();
+    testTheUsualAutoStartIsNotAPourStart();
     return ginatest::summary("session");
 }

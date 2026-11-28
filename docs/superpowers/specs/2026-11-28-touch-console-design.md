@@ -315,6 +315,11 @@ into the console through VT7 and tmux, so it needed no new input code:
   goes back.
 - **No `q`:** on a shared keyboard, a stray one would end a brew. `/quit`
   still works.
+- **Space forgotten:** a pour starts the brew by itself (with auto-start on).
+  It counts as a pour when the weight climbs more than 20 g past the level it
+  last sat still at, taking at least 1 s from 2 g to 20 g; a cup set down
+  lands all at once. The clock is backdated to the first 2 g, and a level of
+  coffee before the pour becomes the dose.
 
 A key wakes the screen the way a tap does, so the Pi runs the default sleep
 and disconnect settings again.

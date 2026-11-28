@@ -84,7 +84,11 @@ A brew goes like this. Tare, add the coffee, and it locks once the scale has
 been steady for 2 s, with a tick if it is 15–16 g. The clock then starts by
 itself when water arrives (`/set auto-start off` makes that a keypress). If
 the coffee went in before the tare, Space brews anyway: the water counts from
-the coffee, and the dose goes into the history as unknown.
+the coffee, and the dose goes into the history as unknown. And if nobody
+presses anything, the pour itself starts the brew. Weight that climbs more
+than 20 g past where it last sat still, gradually rather than all at once
+(a cup set down doesn't count), is water going in. The clock is backdated
+to its first 2 g, and coffee that sat still before it becomes the dose.
 Settings live in `~/.config/gina/settings`.
 
 **The game.** All the water in by `pour-goal` (1:45), within `pour-margin`

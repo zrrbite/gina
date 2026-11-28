@@ -12,14 +12,31 @@ namespace
 constexpr double EPS = 1e-9;
 } // namespace
 
+namespace
+{
+PourConfig pourConfig(const SessionConfig &_c)
+{
+    PourConfig p;
+    p.startG = _c.startThresholdG;
+    p.steadyBandG = _c.steadyBandG;
+    p.steadySeconds = _c.steadySeconds;
+    return p;
+}
+} // namespace
+
 Session::Session(const SessionConfig &_config)
-    : config_(_config), countsPerKg_(DEFAULT_COUNTS_PER_KG)
+    : config_(_config), countsPerKg_(DEFAULT_COUNTS_PER_KG), pourWatch_(pourConfig(_config))
 {
 }
 
 void Session::setConfig(const SessionConfig &_config)
 {
     config_ = _config;
+    pourWatch_ = PourDetector(pourConfig(_config));
+    if (hasReading_)
+    {
+        pourWatch_.reset(lastTime_, net(), lastRaw_); // from here, with the new settings
+    }
 }
 
 const SessionConfig &Session::config() const
@@ -57,6 +74,7 @@ void Session::update(uint32_t _raw, double _now)
         zeroRaw_ = _raw;
         recent_.clear();
         phase_ = Phase::WaitingForDose;
+        pourWatch_.reset(_now, 0.0, _raw);
         break;
 
     case Phase::WaitingForDose:
@@ -88,6 +106,10 @@ void Session::update(uint32_t _raw, double _now)
                 phase_ = Phase::Ready;
             }
         }
+        if (phase_ == Phase::WaitingForDose)
+        {
+            watchForPour(_now, _raw);
+        }
         break;
     }
 
@@ -100,14 +122,46 @@ void Session::update(uint32_t _raw, double _now)
         break;
 
     case Phase::Brewing:
+        break;
+
     case Phase::Done:
+        watchForPour(_now, _raw);
         break;
     }
+}
+
+// Space forgotten: water going in starts the brew by itself, from its first
+// gram. Coffee that sat still before the pour is the dose; if the scale was
+// zeroed with the coffee on, or this is the next brew after one, it zeroes at
+// the level the pour rose from, with no dose.
+void Session::watchForPour(double _now, uint32_t _raw)
+{
+    const auto p = pourWatch_.update(_now, net(), _raw);
+    if (!p || !config_.autoStart)
+    {
+        return;
+    }
+    if (phase_ == Phase::WaitingForDose && p->levelG >= config_.minDoseG)
+    {
+        dose_ = p->levelG;
+    }
+    else
+    {
+        zeroRaw_ = p->levelRaw;
+        dose_.reset();
+    }
+    recent_.clear();
+    abandoned_ = false;
+    startTime_ = p->t;
+    stopTime_ = 0.0;
+    startedByPour_ = true;
+    phase_ = Phase::Brewing;
 }
 
 void Session::tare()
 {
     abandoned_ = false;
+    startedByPour_ = false;
     dose_.reset();
     recent_.clear();
     startTime_ = 0.0;
@@ -118,6 +172,7 @@ void Session::tare()
         return;
     }
     zeroRaw_ = lastRaw_;
+    pourWatch_.reset(lastTime_, 0.0, lastRaw_);
     phase_ = Phase::WaitingForDose;
 }
 
@@ -166,6 +221,7 @@ void Session::start(double _now)
     if (phase_ == Phase::WaitingForDose || phase_ == Phase::Ready)
     {
         startTime_ = _now;
+        startedByPour_ = false;
         phase_ = Phase::Brewing;
     }
 }
@@ -176,6 +232,7 @@ void Session::stop(double _now)
     {
         stopTime_ = _now;
         phase_ = Phase::Done;
+        pourWatch_.reset(_now, net(), lastRaw_); // the next brew may start with a pour
     }
 }
 
@@ -191,12 +248,18 @@ void Session::abandon(double _now)
         startTime_ = stopTime_ = 0.0; // no clock ever ran
         phase_ = Phase::Done;
         abandoned_ = true;
+        pourWatch_.reset(_now, net(), lastRaw_);
     }
 }
 
 bool Session::abandoned() const
 {
     return abandoned_;
+}
+
+bool Session::startedByPour() const
+{
+    return startedByPour_;
 }
 
 Phase Session::phase() const

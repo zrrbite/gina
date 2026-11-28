@@ -427,7 +427,13 @@ public:
             case Event::Kind::Weight:
                 if (auto raw = deglitch_.push(e.value))
                 {
+                    const Phase before = session_.phase();
                     session_.update(*raw, e.t);
+                    if (before != Phase::Brewing && session_.phase() == Phase::Brewing &&
+                        session_.startedByPour())
+                    {
+                        startedByPour(before, e.t);
+                    }
                     // Live, no weight arrives while asleep (the link is let go);
                     // a demo or replay keeps streaming, and a cup wakes it.
                     const bool moved = activity_.weight(session_.net(), e.t);
@@ -553,6 +559,22 @@ public:
         case TapAction::None:
             break;
         }
+    }
+
+    // Space was forgotten and the water is going in: the session started the
+    // brew, backdated to the first water. After a finished brew it's a new one.
+    void startedByPour(Phase _before, double _now)
+    {
+        if (_before == Phase::Done)
+        {
+            runner_.reset(); // a new brew: its profile from the first step
+            pour_.reset();
+            fireworksAt_ = -1.0;
+        }
+        trace(_now, "started by the pour");
+        say(session_.dose()
+                ? "Started by the pour, with " + printGrams(*session_.dose()) + " g of coffee."
+                : std::string("Started by the pour (the coffee wasn't weighed)."));
     }
 
     // Space: the coffee's in, brew. A dose on the scale locks as it stands;

@@ -19,6 +19,8 @@
  * a demo and a test as it does live.
  */
 
+#include "gina/pourstart.hpp"
+
 #include <cstdint>
 #include <deque>
 #include <optional>
@@ -89,6 +91,10 @@ public:
     // and abandoned() says why.
     void abandon(double _now);
     bool abandoned() const;
+    // This brew's clock was started by a pour nobody announced: Space was
+    // forgotten, and the water was seen going in. Its start is backdated to
+    // the first water.
+    bool startedByPour() const;
 
     Phase phase() const;
     bool hasReading() const;
@@ -101,6 +107,7 @@ public:
 
 private:
     double grams(uint32_t _raw) const;
+    void watchForPour(double _now, uint32_t _raw);
 
     SessionConfig config_;
     uint32_t countsPerKg_;
@@ -114,6 +121,8 @@ private:
     double startTime_ = 0.0;
     double stopTime_ = 0.0;
     bool abandoned_ = false;
+    PourDetector pourWatch_; // while no dose is locked, and after a brew
+    bool startedByPour_ = false;
 };
 
 } // namespace gina
