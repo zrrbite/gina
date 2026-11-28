@@ -70,8 +70,13 @@ void Session::update(uint32_t _raw, double _now)
         {
             recent_.pop_front();
         }
+        // Only a dose in range locks by itself. Anything else steady -- the
+        // filter put on after the tare, a first scoop, a test weight -- would
+        // become the dose, and whatever followed it would count as water and
+        // start the clock. Outside the range, the dose locks only by hand.
         const bool spansWindow = recent_.front().first <= windowStart + EPS;
-        if (spansWindow && n >= config_.minDoseG)
+        const bool inRange = n >= config_.doseMinG - EPS && n <= config_.doseMaxG + EPS;
+        if (spansWindow && inRange && n >= config_.minDoseG)
         {
             const auto [lo, hi] = std::minmax_element(recent_.begin(), recent_.end(),
                                                       [](const auto &_a, const auto &_b)
@@ -115,14 +120,18 @@ void Session::tare()
     phase_ = Phase::WaitingForDose;
 }
 
-void Session::lockDose()
+bool Session::lockDose()
 {
-    if (hasReading_ && phase_ == Phase::WaitingForDose)
+    // An empty scale is not a dose: lock 0 g and any weight at all starts the
+    // clock.
+    if (hasReading_ && phase_ == Phase::WaitingForDose && net() >= config_.minDoseG)
     {
         dose_ = net();
         recent_.clear();
         phase_ = Phase::Ready;
+        return true;
     }
+    return false;
 }
 
 void Session::start(double _now)

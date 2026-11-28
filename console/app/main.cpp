@@ -464,8 +464,14 @@ private:
         const bool noCoffeeYet = session_.net() < session_.config().minDoseG;
         if (session_.phase() == Phase::WaitingForDose && !(noCoffeeYet && runner_.waitingForTap()))
         {
-            session_.lockDose();
-            say("Dose locked.");
+            if (session_.lockDose())
+            {
+                say("Dose locked.");
+            }
+            else
+            {
+                say("Nothing on the scale to lock yet: add the coffee");
+            }
         }
         else if (runner_.waitingForTap())
         {

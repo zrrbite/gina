@@ -6,6 +6,7 @@
  *
  *   WaitingForZero  nothing read yet; the first reading becomes the zero
  *   WaitingForDose  tared; coffee goes in, and locks once the reading is steady
+ *                   and within the dose range (outside it, only by hand)
  *   Ready           the dose is locked; waiting for the first water
  *   Brewing         the clock runs; water counts from the dose
  *   Done            the clock is stopped
@@ -62,8 +63,10 @@ public:
 
     // Zero at the latest reading and start over: dose cleared, clock cleared.
     void tare();
-    // Lock whatever is on the scale as the dose, steady or not.
-    void lockDose();
+    // Lock whatever is on the scale as the dose, steady or not, in range or
+    // not -- but not an empty scale (less than minDoseG). Returns whether it
+    // locked.
+    bool lockDose();
     // Start the clock by hand (auto-start off, or no dose locked yet).
     void start(double _now);
     // Stop the clock.

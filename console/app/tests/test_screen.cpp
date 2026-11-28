@@ -129,6 +129,10 @@ static void testWhileDosingTheScreenAsksForCoffee()
     const auto rows = gina::render(v);
     CHECK(contains(rows, "COFFEE"));
     CHECK(contains(rows, "Add the coffee"));
+    v.net = 8.0; // a first scoop: nothing locks by itself below the range
+    CHECK(contains(gina::render(v), "8.0 g: add more, to 15-16 g"));
+    v.net = 42.0; // e.g. the filter, put on after the tare
+    CHECK(contains(gina::render(v), "t tares if not coffee; Enter locks it."));
 }
 
 static void testGinaIsThereWhenThereIsRoom()

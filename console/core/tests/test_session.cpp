@@ -85,8 +85,49 @@ static void testTheDoseRangeIsChecked()
     Session s;
     hold(s, 0.0, 0.0, 0.5);
     hold(s, 17.2, 1.0, 3.2);
+    s.lockDose(); // outside the range it only locks by hand
     CHECK(s.phase() == Phase::Ready);
     CHECK(!s.doseInRange());
+}
+
+static void testSomethingOutsideTheRangeDoesNotLockByItself()
+{
+    // The console tares at the first reading; whatever goes on next -- the
+    // filter, the top, a test weight -- must not become the dose, or the next
+    // thing added counts as water and starts the clock.
+    Session s;
+    hold(s, 0.0, 0.0, 0.5);
+    hold(s, 42.0, 1.0, 5.0);
+    CHECK(s.phase() == Phase::WaitingForDose);
+    s.update(raw(60.0), 5.1);
+    CHECK(s.phase() == Phase::WaitingForDose);
+    NEAR(s.elapsed(10.0), 0.0, 1e-9);
+}
+
+static void testAFirstScoopDoesNotLockTheDose()
+{
+    // Coffee added in two scoops, with a pause: only the full dose locks, and
+    // the second scoop doesn't start the clock.
+    Session s;
+    hold(s, 0.0, 0.0, 0.5);
+    hold(s, 8.0, 1.0, 4.0);
+    CHECK(s.phase() == Phase::WaitingForDose);
+    hold(s, 15.4, 4.1, 6.2);
+    CHECK(s.phase() == Phase::Ready);
+    NEAR(*s.dose(), 15.4, 0.05);
+    NEAR(s.elapsed(7.0), 0.0, 1e-9);
+}
+
+static void testLockingNothingIsRefused()
+{
+    // Enter with an empty scale must not lock a 0 g dose: after that, any
+    // weight at all would start the clock.
+    Session s;
+    s.update(raw(0), 0.0);
+    CHECK(!s.lockDose());
+    CHECK(s.phase() == Phase::WaitingForDose);
+    s.update(raw(5.0), 0.1);
+    CHECK(s.phase() == Phase::WaitingForDose);
 }
 
 static void testWaterCountsFromTheDose()
@@ -134,7 +175,7 @@ static void testLockDoseLocksAtOnce()
     Session s;
     s.update(raw(0), 0.0);
     s.update(raw(9.0), 0.1);
-    s.lockDose();
+    CHECK(s.lockDose());
     CHECK(s.phase() == Phase::Ready);
     NEAR(*s.dose(), 9.0, 0.05);
 }
@@ -178,6 +219,9 @@ int main()
     testAStillChangingDoseDoesNotLock();
     testTooLittleToBeCoffeeDoesNotLock();
     testTheDoseRangeIsChecked();
+    testSomethingOutsideTheRangeDoesNotLockByItself();
+    testAFirstScoopDoesNotLockTheDose();
+    testLockingNothingIsRefused();
     testWaterCountsFromTheDose();
     testFirstWaterStartsTheClock();
     testWithAutoStartOffWaterWaitsForStart();

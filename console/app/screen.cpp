@@ -137,10 +137,19 @@ std::string prompt(const View &_v)
     case Phase::WaitingForDose:
         if (_v.net < _v.minDoseG)
         {
-            return "Add the coffee (" + range +
-                   "). It locks once the scale is steady; Enter locks it now.";
+            return "Add the coffee (" + range + "). It locks by itself once steady.";
         }
-        return "Holding steady... Enter locks the dose now.";
+        if (_v.net < _v.doseMinG)
+        {
+            return gramsText(_v.net) + " g: add more, to " + range + ". Enter locks it as it is.";
+        }
+        if (_v.net > _v.doseMaxG)
+        {
+            // Short enough for the column beside Gina; the tare advice first.
+            return gramsText(_v.net) + " g, over " + range +
+                   ": t tares if not coffee; Enter locks it.";
+        }
+        return "Holding steady...";
     case Phase::Ready:
         if (_v.waitingForTap && step != nullptr)
         {
