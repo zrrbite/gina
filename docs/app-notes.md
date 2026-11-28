@@ -53,14 +53,21 @@ Done entirely in the app. **Nothing is written to the Gina.**
 
 - **The default factor is the Gina's own,** read from `…1523` on connect
   (21728 counts/kg on ours), so the app works with no setup.
-- **Check scale.** You put a known weight on, and the app shows measured
-  against known, in grams and %. The known weight is entered once and
-  remembered. Every check is logged: date, known, measured, the factor in
-  use, and the empty reading. The log shows whether the scale drifts.
+- **Reference objects.** You enter each object once, with a name and its
+  known weight ("mug, 209 g"). Several are allowed, and different weights are
+  better.
+- **Check scale.** You put a reference object on, and the app shows measured
+  against known, in grams and %. Every check is logged: date, object, known,
+  measured, the factor in use, and the empty reading. The log shows whether
+  the scale drifts.
 - **Recalibrate.** If a check is off by more than a threshold (my call:
-  0.5 %, about 1 g at 250 g), the app offers a new factor from the same
-  weighing, Δcounts × 1000 / known grams. It is stored on the phone, per
-  device. Its own button can reset to the Gina's factor.
+  0.5 %, about 1 g at 250 g), the app offers a new factor from the logged
+  checks. With one object that is Δcounts × 1000 / known grams. With several
+  it is a straight-line fit through all of them, which also shows whether
+  the scale reads true across its range or only near one weight. Its own
+  button resets to the Gina's factor.
+- **All calibration data stays on the phone,** per device: the reference
+  objects, the check log and any adjusted factor.
 - **The empty reading is logged at every tare** as well, so zero drift shows
   up for free. Tare cancels zero drift on every brew, so this is only a
   health signal. A sudden jump would suggest something has changed
