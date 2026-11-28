@@ -32,6 +32,14 @@ are separate builds, so they are separate projects.
 the firmware, so it is useful without the phone. Then the phone app, and
 syncing profiles and calibration from the phone to the display.
 
+**Before the board: a terminal app.** While the display's board waits, a
+full-screen terminal app does the display's job: weight, timer, colour,
+tare and profiles. It runs on the Mac first, then on a Raspberry Pi 4 (which
+has Bluetooth built in) with changes for Linux. It is **C++17 with CMake**,
+in the style of the owner's bullet roasting console. The brewing logic is
+plain C++ with no OS dependencies, so it can move into the STM32 firmware
+later.
+
 ## Platform
 
 - **Phone:** a native iPhone app in Swift, using Core Bluetooth. Web Bluetooth
