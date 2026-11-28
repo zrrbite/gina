@@ -107,6 +107,7 @@ void Session::update(uint32_t _raw, double _now)
 
 void Session::tare()
 {
+    abandoned_ = false;
     dose_.reset();
     recent_.clear();
     startTime_ = 0.0;
@@ -150,6 +151,26 @@ void Session::stop(double _now)
         stopTime_ = _now;
         phase_ = Phase::Done;
     }
+}
+
+void Session::abandon(double _now)
+{
+    if (phase_ == Phase::Brewing)
+    {
+        stop(_now);
+        abandoned_ = true;
+    }
+    else if (phase_ == Phase::Ready)
+    {
+        startTime_ = stopTime_ = 0.0; // no clock ever ran
+        phase_ = Phase::Done;
+        abandoned_ = true;
+    }
+}
+
+bool Session::abandoned() const
+{
+    return abandoned_;
 }
 
 Phase Session::phase() const

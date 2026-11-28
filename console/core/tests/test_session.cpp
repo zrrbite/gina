@@ -170,6 +170,43 @@ static void testStopFreezesTheClock()
     NEAR(s.elapsed(100.0), 60.0, 1e-9);
 }
 
+static void testARunningBrewIsAbandonedWithItsTime()
+{
+    Session s = dosed();
+    s.update(raw(15.4 + 100.0), 30.0);
+    s.abandon(630.0);
+    CHECK(s.phase() == Phase::Done);
+    CHECK(s.abandoned());
+    NEAR(s.elapsed(700.0), 600.0, 1e-9);
+}
+
+static void testALockedDoseWithNoWaterIsAbandonedToo()
+{
+    // Otherwise the next person's cup would count as water and start a clock.
+    Session s = dosed();
+    s.abandon(700.0);
+    CHECK(s.phase() == Phase::Done && s.abandoned());
+    s.update(raw(15.4 + 250.0), 701.0);
+    CHECK(s.phase() == Phase::Done);
+    NEAR(s.elapsed(800.0), 0.0, 1e-9);
+}
+
+static void testNothingToAbandonWhileDosing()
+{
+    Session s;
+    hold(s, 0.0, 0.0, 0.5);
+    s.abandon(700.0);
+    CHECK(s.phase() == Phase::WaitingForDose && !s.abandoned());
+}
+
+static void testTareClearsAbandoned()
+{
+    Session s = dosed();
+    s.abandon(700.0);
+    s.tare();
+    CHECK(!s.abandoned() && s.phase() == Phase::WaitingForDose);
+}
+
 static void testLockDoseLocksAtOnce()
 {
     Session s;
@@ -226,6 +263,10 @@ int main()
     testFirstWaterStartsTheClock();
     testWithAutoStartOffWaterWaitsForStart();
     testStopFreezesTheClock();
+    testARunningBrewIsAbandonedWithItsTime();
+    testALockedDoseWithNoWaterIsAbandonedToo();
+    testNothingToAbandonWhileDosing();
+    testTareClearsAbandoned();
     testLockDoseLocksAtOnce();
     testTareStartsOverAtTheLatestReading();
     testALateCalibrationKeepsTheZero();

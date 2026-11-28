@@ -10,18 +10,25 @@
  * console/core; this file only wires it to a terminal.
  */
 
+#include "backlight.hpp"
 #include "gina/command.hpp"
 #include "gina/decode.hpp"
 #include "gina/deglitch.hpp"
+#include "gina/idle.hpp"
 #include "gina/profile.hpp"
 #include "gina/session.hpp"
 #include "gina/settings.hpp"
+#include "gina/sleep.hpp"
+#include "gina/tap.hpp"
+#include "mouse.hpp"
 #include "screen.hpp"
 #include "source.hpp"
 #include "termio/term.hpp"
 #include "textkit/keys.hpp"
+#include "touchscreen.hpp"
 
 #include <chrono>
+#include <csignal>
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
@@ -31,6 +38,7 @@
 #include <sstream>
 #include <string>
 #include <thread>
+#include <unistd.h>
 #include <utility>
 #include <vector>
 
@@ -73,8 +81,10 @@ struct Options
     std::string replayPath;
     double speed = 1.0;
     std::string settingsPath = defaultSettingsPath();
-    std::string logPath;    // raw events, before any filtering
-    std::string address;    // the Gina's Bluetooth address (Linux: required)
+    std::string logPath; // raw events, before any filtering
+    std::string address; // the Gina's Bluetooth address (Linux: required)
+    bool touch = false;  // taps: mouse clicks, and on Linux the touchscreen
+    std::string touchDevice = "auto";
     double exitAfter = -1;  // seconds; < 0 runs until quit
     int cols = 0, rows = 0; // forced size, for frames printed off a terminal
     std::vector<std::pair<double, std::string>> presses; // scripted keys, for testing
@@ -85,6 +95,7 @@ void usage()
     std::printf("usage: gina-console [--demo | --replay <capture.csv>] [--speed N]\n"
                 "                    [--settings <path>] [--exit-after S] [--size COLSxROWS]\n"
                 "                    [--log <capture.csv>] [--press S=KEYS]...\n"
+                "                    [--touch [--touch-device <path>]]\n"
                 "\n"
                 "  (no source)      connect to the first Gina in range over Bluetooth\n"
                 "  --demo           a built-in pour-over brew, no Gina needed\n"
@@ -93,6 +104,9 @@ void usage()
                 "  --settings <p>   the settings file (default ~/.config/gina/settings)\n"
                 "  --address <a>    the Gina's Bluetooth address, XX:XX:XX:XX:XX:XX\n"
                 "                   (Linux only, where scanning needs root)\n"
+                "  --touch          a tap anywhere does the next thing: mouse clicks, and on\n"
+                "                   Linux the touchscreen, read from /dev/input\n"
+                "  --touch-device p the touchscreen's evdev device (default: the first found)\n"
                 "  --log <csv>      record every raw event, before filtering, in the\n"
                 "                   tools/log_session.py format, so --replay plays it back\n"
                 "  --exit-after S   quit after S seconds; off a terminal, print the last frame\n"
@@ -143,6 +157,18 @@ bool parseArgs(int _argc, char **_argv, Options &_o)
             {
                 return false;
             }
+        }
+        else if (a == "--touch")
+        {
+            _o.touch = true;
+        }
+        else if (a == "--touch-device")
+        {
+            if (!next(_o.touchDevice))
+            {
+                return false;
+            }
+            _o.touch = true;
         }
         else if (a == "--log")
         {
@@ -291,7 +317,7 @@ private:
 class Console
 {
 public:
-    explicit Console(const Options &_o) : opts_(_o)
+    Console(const Options &_o, Source &_source) : opts_(_o), source_(_source)
     {
         std::string text;
         if (readFile(opts_.settingsPath, text))
@@ -305,6 +331,20 @@ public:
         }
         runner_ = ProfileRunner(findProfile(settings_.profile));
         applySettings();
+        backlight_ = std::make_unique<Backlight>(settings_.backlight);
+        if (!backlight_->problem().empty())
+        {
+            say(backlight_->problem(), true);
+        }
+        if (opts_.touch)
+        {
+            std::string problem;
+            touch_ = openTouchscreen(opts_.touchDevice, problem);
+            if (!problem.empty())
+            {
+                say(problem, true);
+            }
+        }
     }
 
     bool quit() const
@@ -325,7 +365,8 @@ public:
                 link_ = "connected " + e.text;
                 break;
             case Event::Kind::Disconnected:
-                link_ = "disconnected, looking again";
+                link_ = sleep_.asleep() ? "asleep: let go of the Gina to save her battery"
+                                        : "disconnected, looking again";
                 deglitch_.reset();
                 break;
             case Event::Kind::Calibration:
@@ -339,6 +380,13 @@ public:
                 if (auto raw = deglitch_.push(e.value))
                 {
                     session_.update(*raw, e.t);
+                    // Live, no weight arrives while asleep (the link is let go);
+                    // a demo or replay keeps streaming, and a cup wakes it.
+                    if (activity_.weight(session_.net(), e.t) && sleep_.asleep())
+                    {
+                        sleep_.wake(e.t);
+                        wake();
+                    }
                 }
                 break;
             }
@@ -352,9 +400,27 @@ public:
         {
             std::size_t used = 1;
             const char c = _k[i];
-            if (c == '\x1b' && textkit::parseArrowKey(_k, i, used) != textkit::ArrowKey::NONE)
+            if (c == '\x1b')
             {
-                i += used; // arrows mean nothing here yet
+                const MouseReport m = parseMouse(_k, i, used);
+                if (m.kind != MouseReport::Kind::None)
+                {
+                    if (m.kind == MouseReport::Kind::Press)
+                    {
+                        tap(_now);
+                    }
+                    i += used;
+                    continue;
+                }
+                if (textkit::parseArrowKey(_k, i, used) != textkit::ArrowKey::NONE)
+                {
+                    i += used; // arrows mean nothing here yet
+                    continue;
+                }
+            }
+            if (!admit(_now))
+            {
+                i += 1; // it woke the screen, and does nothing else
                 continue;
             }
             if (commandActive_)
@@ -366,6 +432,44 @@ public:
                 plainKey(c, _now);
             }
             i += 1;
+        }
+        follow(_now);
+    }
+
+    // Once a frame: taps from the touchscreen.
+    void poll(double _now)
+    {
+        if (touch_ && touch_->taps() > 0)
+        {
+            tap(_now); // several in one frame are one tap
+        }
+        follow(_now);
+    }
+
+    // What a tap does now: the next thing, whatever the screen shows.
+    void tap(double _now)
+    {
+        if (!admit(_now))
+        {
+            return;
+        }
+        switch (currentTap())
+        {
+        case TapAction::Tare:
+            tare();
+            break;
+        case TapAction::ConfirmStep:
+            runner_.confirm();
+            break;
+        case TapAction::Start:
+            session_.start(_now);
+            break;
+        case TapAction::Stop:
+            session_.stop(_now);
+            say("Stopped at " + clockLabel(session_.elapsed(_now)));
+            break;
+        case TapAction::None:
+            break;
         }
         follow(_now);
     }
@@ -405,6 +509,9 @@ public:
         v.messageIsError = messageIsError_;
         v.commandActive = commandActive_;
         v.command = command_;
+        v.asleep = sleep_.asleep();
+        v.abandoned = session_.abandoned();
+        v.tapHint = opts_.touch ? tapHint() : std::string();
         return v;
     }
 
@@ -443,7 +550,8 @@ private:
         }
     }
 
-    // Let the profile catch up with the readings, and end the brew with it.
+    // Let the profile catch up with the readings, and end the brew with it;
+    // then give up on a brew nobody came back to, and sleep when nobody's here.
     void follow(double _now)
     {
         const bool running = session_.phase() == Phase::Brewing;
@@ -453,6 +561,78 @@ private:
             session_.stop(_now);
             say("Done in " + clockLabel(session_.elapsed(_now)) + ". Enjoy it.");
         }
+        const double quiet = activity_.quietFor(_now);
+        if (shouldAbandon(session_.phase(), quiet))
+        {
+            session_.abandon(_now);
+            message_.clear();
+        }
+        if (!sleep_.asleep() &&
+            shouldSleep(session_.phase(), quiet, settings_.sleepAfterMin * 60.0))
+        {
+            goToSleep();
+        }
+    }
+
+    // A tap, key or command: activity, and through the sleep gate. False when
+    // it only woke the screen.
+    bool admit(double _now)
+    {
+        activity_.input(_now);
+        const bool wasAsleep = sleep_.asleep();
+        const bool act = sleep_.admit(_now);
+        if (wasAsleep)
+        {
+            wake();
+        }
+        return act;
+    }
+
+    // Dark, and let go of the Gina: a connected Gina streams weight ten times
+    // a second, which costs her battery. The next person starts from the
+    // owner's default profile.
+    void goToSleep()
+    {
+        sleep_.sleep();
+        backlight_->set(false);
+        source_.setActive(false);
+        overlay_ = Overlay::None;
+        commandActive_ = false;
+        command_.clear();
+        message_.clear();
+        runner_ = ProfileRunner(findProfile(settings_.profile));
+        applySettings();
+    }
+
+    void wake()
+    {
+        backlight_->set(true);
+        source_.setActive(true);
+    }
+
+    TapAction currentTap() const
+    {
+        return tapAction(session_.phase(), runner_.waitingForTap(), runner_.profile() == nullptr,
+                         settings_.autoStart);
+    }
+
+    std::string tapHint() const
+    {
+        switch (currentTap())
+        {
+        case TapAction::Tare:
+            return session_.phase() == Phase::WaitingForDose ? "tap the screen to zero the scale"
+                                                             : "tap the screen to start a brew";
+        case TapAction::ConfirmStep:
+            return "tap when done: " + describe(runner_.profile()->steps[runner_.index()]);
+        case TapAction::Start:
+            return "tap the screen to start the clock";
+        case TapAction::Stop:
+            return "tap the screen when it has drained, to stop the clock";
+        case TapAction::None:
+            break;
+        }
+        return std::string();
     }
 
     void tare()
@@ -504,12 +684,13 @@ private:
             say("A brew is running: /stop first, then pick a profile", true);
             return;
         }
+        // For this brew only: a colleague's pick must not become everyone's
+        // default. /set profile changes that, and sleep goes back to it.
         runner_ = ProfileRunner(_p);
-        settings_.profile = _p != nullptr ? _p->name : "";
         applySettings();
-        save();
         overlay_ = Overlay::None;
-        say(_p != nullptr ? "Profile: " + _p->name : "Free brew");
+        say((_p != nullptr ? "Profile: " + _p->name : std::string("Free brew")) +
+            " for this brew (/set profile makes a default)");
     }
 
     void plainKey(char _c, double _now)
@@ -687,6 +868,10 @@ private:
             {
                 runner_ = ProfileRunner(findProfile(settings_.profile));
             }
+            if (_cmd.args[0] == "backlight")
+            {
+                backlight_ = std::make_unique<Backlight>(settings_.backlight);
+            }
             applySettings();
             save();
             say(_cmd.args[0] + " is " + settingValue(settings_, _cmd.args[0]));
@@ -699,6 +884,7 @@ private:
     }
 
     Options opts_;
+    Source &source_;
     Settings settings_;
     Session session_;
     Deglitch deglitch_;
@@ -712,7 +898,51 @@ private:
     std::string message_;
     bool messageIsError_ = false;
     bool quit_ = false;
+    Activity activity_{0.0};
+    SleepState sleep_;
+    std::unique_ptr<Backlight> backlight_;
+    std::unique_ptr<Touchscreen> touch_;
 };
+
+// Mouse reporting has to be switched off again on every way out, or clicks in
+// the shell afterwards arrive as escape garbage. termio restores the rest of
+// the terminal from its own signal handlers and atexit; these run first.
+volatile std::sig_atomic_t g_mouseOn = 0;
+struct sigaction g_prevInt, g_prevTerm;
+
+void mouseOff()
+{
+    if (g_mouseOn)
+    {
+        g_mouseOn = 0;
+        (void)::write(STDOUT_FILENO, MOUSE_OFF, sizeof(MOUSE_OFF) - 1);
+    }
+}
+
+void mouseOffThenChain(int _sig)
+{
+    mouseOff();
+    const struct sigaction &prev = _sig == SIGINT ? g_prevInt : g_prevTerm;
+    if (prev.sa_handler != SIG_DFL && prev.sa_handler != SIG_IGN && prev.sa_handler != nullptr)
+    {
+        prev.sa_handler(_sig); // termio's: restores the terminal, re-raises
+        return;
+    }
+    std::signal(_sig, SIG_DFL);
+    std::raise(_sig);
+}
+
+void mouseOn()
+{
+    struct sigaction sa{};
+    sa.sa_handler = mouseOffThenChain;
+    sigemptyset(&sa.sa_mask);
+    ::sigaction(SIGINT, &sa, &g_prevInt);
+    ::sigaction(SIGTERM, &sa, &g_prevTerm);
+    std::atexit(mouseOff); // registered after termio's, so it runs before it
+    g_mouseOn = 1;
+    (void)::write(STDOUT_FILENO, MOUSE_ON, sizeof(MOUSE_ON) - 1);
+}
 
 } // namespace
 
@@ -747,7 +977,7 @@ int main(int _argc, char **_argv)
     }
     }
 
-    Console console(opts);
+    Console console(opts, *source);
     EventLog log(opts.logPath);
     if (!opts.logPath.empty() && log.failed())
     {
@@ -757,6 +987,10 @@ int main(int _argc, char **_argv)
     termio::Term term;
     const bool tty = term.isTty();
     const textkit::Mode mode = tty ? textkit::Mode::ANSI256 : textkit::Mode::NONE;
+    if (opts.touch && tty)
+    {
+        mouseOn();
+    }
 
     using clock = std::chrono::steady_clock;
     const auto t0 = clock::now();
@@ -784,6 +1018,7 @@ int main(int _argc, char **_argv)
         const auto events = source->poll(now);
         log.write(events);
         console.handle(events, now);
+        console.poll(now);
         while (pressed < opts.presses.size() && opts.presses[pressed].first <= now)
         {
             console.keys(opts.presses[pressed++].second, now);
@@ -805,6 +1040,7 @@ int main(int _argc, char **_argv)
         // Off a terminal, one frame at the end: greppable, and testable.
         term.draw(frame(source->clock(seconds())));
     }
+    mouseOff();
     term.restore();
     return 0;
 }

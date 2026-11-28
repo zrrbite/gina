@@ -47,6 +47,15 @@ public:
         return _real;
     }
 
+    // While inactive, a live link lets go of the Gina and doesn't reconnect
+    // until active again: the console's screen is asleep, and a connected
+    // Gina streams weight ten times a second, which costs her battery. A demo
+    // or a replay has no Gina to spare, so it ignores this.
+    virtual void setActive(bool _active)
+    {
+        (void)_active;
+    }
+
     // Everything that happened up to _now on the source's clock, each event
     // stamped with its own time: a sped-up source delivers several samples per
     // frame, and the dose's steadiness is judged on their times, not the frame's.

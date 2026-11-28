@@ -164,6 +164,10 @@ std::string prompt(const View &_v)
         }
         return _v.profile == nullptr ? "Pour to " + wholeGrams(_v.target) + " g" : "Profile done";
     case Phase::Done:
+        if (_v.abandoned)
+        {
+            return "Nobody finished that brew, so it ended after 10 quiet minutes.";
+        }
         return "Done in " + clockLabel(_v.elapsed) + ". t tares for the next brew.";
     }
     return std::string();
@@ -326,6 +330,8 @@ std::vector<Line> settingsLines(const View &_v)
         "green within this either side of a target",
         "counts per kg: device, or a number",
         "the profile to start with",
+        "screen off after this many unused minutes; 0 never",
+        "auto, none, or a /sys/class/backlight path",
     };
     std::vector<Line> out;
     out.push_back(Line().add("SETTINGS", TITLE));
@@ -418,6 +424,14 @@ std::string messageRow(const View &_v)
 std::string footerRow(const View &_v)
 {
     Row r(_v.mode);
+    if (!_v.commandActive && !_v.tapHint.empty())
+    {
+        // With touch on, the footer says what a tap does. Plain ASCII: the
+        // Pi's console font has room for little else.
+        r.add(" > ", KEY);
+        r.add(_v.tapHint, TEXT);
+        return r.finish(_v.cols);
+    }
     if (_v.commandActive)
     {
         r.add(" \xE2\x80\xBA ", KEY); // ›
@@ -444,6 +458,12 @@ std::vector<std::string> render(const View &_v)
 {
     const int cols = std::max(0, _v.cols);
     const int rows = std::max(0, _v.rows);
+    if (_v.asleep)
+    {
+        // Dark: whatever the backlight can or can't do, nothing is drawn.
+        return std::vector<std::string>(static_cast<std::size_t>(rows),
+                                        std::string(static_cast<std::size_t>(cols), ' '));
+    }
     std::vector<std::string> out;
     if (rows == 0)
     {

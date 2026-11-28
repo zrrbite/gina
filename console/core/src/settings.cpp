@@ -92,6 +92,7 @@ bool setOne(Settings &_s, const std::string &_key, const std::string &_value, st
         {"dose-max", &Settings::doseMaxG, 0.1, 100.0},
         {"water", &Settings::waterG, 1.0, 2000.0},
         {"tolerance", &Settings::toleranceG, 0.0, 50.0},
+        {"sleep-after", &Settings::sleepAfterMin, 0.0, 240.0},
     };
     for (const Grams &g : GRAMS)
     {
@@ -100,7 +101,8 @@ bool setOne(Settings &_s, const std::string &_key, const std::string &_value, st
             double x = 0;
             if (!parseNumber(v, x) || x < g.lo || x > g.hi)
             {
-                _error = _key + " is grams, " + number(g.lo) + " to " + number(g.hi);
+                _error = _key + (_key == "sleep-after" ? " is minutes, " : " is grams, ") +
+                         number(g.lo) + " to " + number(g.hi);
                 return false;
             }
             _s.*g.field = x;
@@ -123,6 +125,17 @@ bool setOne(Settings &_s, const std::string &_key, const std::string &_value, st
         }
         _s.countsPerKg = static_cast<uint32_t>(x);
         return true;
+    }
+
+    if (_key == "backlight")
+    {
+        if (lv == "auto" || lv == "none" || (!v.empty() && v[0] == '/'))
+        {
+            _s.backlight = (lv == "auto" || lv == "none") ? lv : v;
+            return true;
+        }
+        _error = "backlight is auto, none, or a path under /sys/class/backlight";
+        return false;
     }
 
     if (_key == "profile")
@@ -161,8 +174,8 @@ bool doseOrderOk(const Settings &_s, std::string &_error)
 const std::vector<std::string> &settingKeys()
 {
     static const std::vector<std::string> keys = {
-        "auto-start", "start-threshold", "dose-min",    "dose-max",
-        "water",      "tolerance",       "calibration", "profile",
+        "auto-start", "start-threshold", "dose-min", "dose-max",    "water",
+        "tolerance",  "calibration",     "profile",  "sleep-after", "backlight",
     };
     return keys;
 }
@@ -200,6 +213,14 @@ std::string settingValue(const Settings &_s, const std::string &_key)
     if (_key == "profile")
     {
         return _s.profile.empty() ? "none" : _s.profile;
+    }
+    if (_key == "sleep-after")
+    {
+        return number(_s.sleepAfterMin);
+    }
+    if (_key == "backlight")
+    {
+        return _s.backlight;
     }
     return std::string();
 }

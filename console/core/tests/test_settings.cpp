@@ -40,7 +40,7 @@ static void testEveryKeyIsInTheFile()
     {
         CHECK(text.find(k + " = ") != std::string::npos);
     }
-    CHECK(gina::settingKeys().size() == 8);
+    CHECK(gina::settingKeys().size() == 10);
 }
 
 static void testSetAcceptsGoodValues()
@@ -61,6 +61,27 @@ static void testSetAcceptsGoodValues()
     CHECK(s.profile == "Full immersion");
     CHECK(gina::setSetting(s, "profile", "none", err));
     CHECK(s.profile.empty());
+}
+
+static void testTheScreenTimeoutSettings()
+{
+    Settings s;
+    CHECK(s.sleepAfterMin == 5.0 && s.backlight == "auto");
+    std::string err;
+    CHECK(gina::setSetting(s, "sleep-after", "0", err)); // never
+    CHECK(s.sleepAfterMin == 0.0);
+    CHECK(gina::setSetting(s, "sleep-after", "1.5", err));
+    CHECK(s.sleepAfterMin == 1.5);
+    CHECK(!gina::setSetting(s, "sleep-after", "-1", err));
+    CHECK(!gina::setSetting(s, "sleep-after", "soon", err));
+    CHECK(gina::setSetting(s, "backlight", "none", err));
+    CHECK(s.backlight == "none");
+    CHECK(gina::setSetting(s, "backlight", "/sys/class/backlight/rpi_backlight", err));
+    CHECK(s.backlight == "/sys/class/backlight/rpi_backlight");
+    CHECK(gina::setSetting(s, "backlight", "auto", err));
+    CHECK(!gina::setSetting(s, "backlight", "bright", err)); // not a path
+    CHECK(gina::settingValue(s, "sleep-after") == "1.5");
+    CHECK(gina::settingValue(s, "backlight") == "auto");
 }
 
 static void testSetRejectsBadValuesAndChangesNothing()
@@ -116,6 +137,7 @@ int main()
     testTheFileRoundTrips();
     testEveryKeyIsInTheFile();
     testSetAcceptsGoodValues();
+    testTheScreenTimeoutSettings();
     testSetRejectsBadValuesAndChangesNothing();
     testABrokenLineDoesNotLoseTheRest();
     testValuesReadBackAsTheFileSpellsThem();

@@ -14,11 +14,14 @@ add_library(gina_core STATIC
     core/src/settings.cpp
     core/src/command.cpp
     core/src/capture.cpp
+    core/src/idle.cpp
+    core/src/sleep.cpp
+    core/src/tap.cpp
 )
 target_include_directories(gina_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/core/include)
 target_compile_options(gina_core PRIVATE -Wall -Wextra)
 
-foreach(suite decode deglitch session zone profile settings command capture)
+foreach(suite decode deglitch session zone profile settings command capture idle sleep tap)
     add_executable(gina-test-${suite} core/tests/test_${suite}.cpp)
     target_compile_options(gina-test-${suite} PRIVATE -Wall -Wextra)
     target_link_libraries(gina-test-${suite} PRIVATE gina_core)
@@ -61,6 +64,9 @@ target_include_directories(gina_textkit PUBLIC ${GINA_BULLET_DIR}/text/include)
 add_library(gina_screen STATIC
     app/screen.cpp
     app/art.cpp
+    app/mouse.cpp
+    app/backlight.cpp
+    app/touchscreen.cpp
 )
 target_include_directories(gina_screen PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/app)
 target_compile_options(gina_screen PRIVATE -Wall -Wextra)
@@ -75,10 +81,15 @@ target_compile_options(gina-test-att PRIVATE -Wall -Wextra)
 target_link_libraries(gina-test-att PRIVATE gina_att)
 add_test(NAME app_att COMMAND gina-test-att)
 
-add_executable(gina-test-screen app/tests/test_screen.cpp)
-target_compile_options(gina-test-screen PRIVATE -Wall -Wextra)
-target_link_libraries(gina-test-screen PRIVATE gina_screen)
-add_test(NAME app_screen COMMAND gina-test-screen)
+foreach(suite screen mouse backlight)
+    add_executable(gina-test-${suite} app/tests/test_${suite}.cpp)
+    target_compile_options(gina-test-${suite} PRIVATE -Wall -Wextra)
+    target_link_libraries(gina-test-${suite} PRIVATE gina_screen)
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 9)
+        target_link_libraries(gina-test-${suite} PRIVATE stdc++fs)
+    endif()
+    add_test(NAME app_${suite} COMMAND gina-test-${suite})
+endforeach()
 
 # -- gina-console ----------------------------------------------------------------
 find_package(Threads REQUIRED)

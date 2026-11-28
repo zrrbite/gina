@@ -32,6 +32,8 @@ constexpr double RETRY_SECONDS = 1.0;
 
 @interface GinaCentral : NSObject <CBCentralManagerDelegate, CBPeripheralDelegate>
 - (instancetype)initWithQueue:(gina::EventQueue *)_queue;
+// Let go of the Gina (NO) or find her again (YES).
+- (void)setActive:(BOOL)_active;
 @end
 
 @implementation GinaCentral
@@ -41,6 +43,7 @@ constexpr double RETRY_SECONDS = 1.0;
     CBCentralManager *central_;
     CBPeripheral *peripheral_; // strong: Core Bluetooth drops a peripheral nobody holds
     NSString *name_;
+    BOOL active_; // NO while the console's screen sleeps
 }
 
 - (instancetype)initWithQueue:(gina::EventQueue *)_queue
@@ -48,6 +51,7 @@ constexpr double RETRY_SECONDS = 1.0;
     if ((self = [super init]))
     {
         queue_ = _queue;
+        active_ = YES;
         dispatch_ = dispatch_queue_create("gina.ble", DISPATCH_QUEUE_SERIAL);
         central_ = [[CBCentralManager alloc] initWithDelegate:self queue:dispatch_];
     }
@@ -59,9 +63,26 @@ constexpr double RETRY_SECONDS = 1.0;
     queue_->push({gina::Event::Kind::Status, 0, std::string(_text.UTF8String)});
 }
 
+- (void)setActive:(BOOL)_active
+{
+    dispatch_async(dispatch_, ^{
+      self->active_ = _active;
+      if (_active)
+      {
+          [self scan];
+          return;
+      }
+      [self->central_ stopScan];
+      if (self->peripheral_ != nil)
+      {
+          [self->central_ cancelPeripheralConnection:self->peripheral_];
+      }
+    });
+}
+
 - (void)scan
 {
-    if (central_.state != CBManagerStatePoweredOn)
+    if (!active_ || peripheral_ != nil || central_.state != CBManagerStatePoweredOn)
     {
         return;
     }
@@ -255,6 +276,11 @@ public:
 
     // Core Bluetooth's callbacks don't know the console's clock, so events
     // are stamped as they are drained: at most one frame (50 ms) late.
+    void setActive(bool _active) override
+    {
+        [central_ setActive:_active ? YES : NO];
+    }
+
     std::vector<Event> poll(double _now) override
     {
         auto events = queue_.drain();

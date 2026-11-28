@@ -72,6 +72,11 @@ public:
         }
     }
 
+    void setActive(bool _active) override
+    {
+        active_ = _active;
+    }
+
     // The worker can't see the console's clock, so events are stamped as they
     // are drained: at most a frame (50 ms) late, as on the Mac.
     std::vector<Event> poll(double _now) override
@@ -109,6 +114,11 @@ private:
         }
         while (running_)
         {
+            if (!active_)
+            {
+                pause(200);
+                continue;
+            }
             const bool hadLink = session(*addr);
             if (hadLink)
             {
@@ -147,7 +157,7 @@ private:
         }
         fd_ = fd;
         pollfd p{fd, POLLOUT, 0};
-        for (int waited = 0; waited < CONNECT_TIMEOUT_MS && running_; waited += 200)
+        for (int waited = 0; waited < CONNECT_TIMEOUT_MS && running_ && active_; waited += 200)
         {
             const int r = ::poll(&p, 1, 200);
             if (r > 0)
@@ -247,7 +257,8 @@ private:
             linkDown_ = true;
             return std::nullopt;
         }
-        for (int waited = 0; waited < REQUEST_TIMEOUT_MS && running_ && !linkDown_; waited += 200)
+        for (int waited = 0; waited < REQUEST_TIMEOUT_MS && running_ && active_ && !linkDown_;
+             waited += 200)
         {
             att::Pdu pdu;
             if (!receive(_fd, pdu, 200))
@@ -267,7 +278,7 @@ private:
     {
         std::vector<att::Characteristic> all;
         uint16_t start = 0x0001;
-        while (running_ && !linkDown_)
+        while (running_ && active_ && !linkDown_)
         {
             const auto rsp =
                 request(_fd, att::readByTypeRequest(start, 0xFFFF, att::UUID_CHARACTERISTIC),
@@ -432,7 +443,7 @@ private:
             {
                 status("connected, but couldn't subscribe to the weight");
             }
-            while (running_ && !linkDown_)
+            while (running_ && active_ && !linkDown_)
             {
                 att::Pdu pdu;
                 if (receive(fd, pdu, 200))
@@ -456,6 +467,7 @@ private:
     std::string address_;
     uint8_t preferredType_ = BDADDR_LE_RANDOM;
     std::atomic<bool> running_{true};
+    std::atomic<bool> active_{true}; // false while the screen sleeps
     std::atomic<int> fd_{-1};
     bool linkDown_ = false; // worker thread only
     uint16_t weightHandle_ = 0;

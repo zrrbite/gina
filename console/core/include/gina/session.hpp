@@ -71,6 +71,11 @@ public:
     void start(double _now);
     // Stop the clock.
     void stop(double _now);
+    // End an unfinished brew nobody came back to: a running clock stops, a
+    // locked dose waiting for water is dropped. Either way the brew is Done
+    // and abandoned() says why.
+    void abandon(double _now);
+    bool abandoned() const;
 
     Phase phase() const;
     bool hasReading() const;
@@ -94,6 +99,7 @@ private:
     std::deque<std::pair<double, double>> recent_; // (time, net grams) while dosing
     double startTime_ = 0.0;
     double stopTime_ = 0.0;
+    bool abandoned_ = false;
 };
 
 } // namespace gina

@@ -160,6 +160,47 @@ static void testOverlays()
     CHECK(contains(rows, "/tare"));
 }
 
+static void testAsleepTheScreenIsBlank()
+{
+    View v = brewing();
+    v.mode = textkit::Mode::ANSI256;
+    v.asleep = true;
+    const auto rows = gina::render(v);
+    CHECK(static_cast<int>(rows.size()) == v.rows);
+    for (const std::string &r : rows)
+    {
+        CHECK(r == std::string(static_cast<std::size_t>(v.cols), ' '));
+    }
+}
+
+static void testTheFooterSaysWhatATapDoes()
+{
+    View v = brewing();
+    v.tapHint = "tap the screen to start a brew";
+    const auto rows = gina::render(v);
+    CHECK(rows.back().find("tap the screen to start a brew") != std::string::npos);
+    v.tapHint.clear();
+    CHECK(gina::render(v).back().find("Enter") != std::string::npos);
+}
+
+static void testAnAbandonedBrewSaysSo()
+{
+    View v = brewing();
+    v.phase = Phase::Done;
+    v.abandoned = true;
+    CHECK(contains(gina::render(v), "Nobody finished that brew"));
+}
+
+static void testTheNewSettingsAreDescribed()
+{
+    View v = brewing();
+    v.overlay = Overlay::Settings;
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, "sleep-after"));
+    CHECK(contains(rows, "screen off after"));
+    CHECK(contains(rows, "backlight"));
+}
+
 static void testTheCommandLineShowsWhatIsTyped()
 {
     View v = brewing();
@@ -182,5 +223,9 @@ int main()
     testGinaIsThereWhenThereIsRoom();
     testOverlays();
     testTheCommandLineShowsWhatIsTyped();
+    testAsleepTheScreenIsBlank();
+    testTheFooterSaysWhatATapDoes();
+    testAnAbandonedBrewSaysSo();
+    testTheNewSettingsAreDescribed();
     return ginatest::summary("screen");
 }

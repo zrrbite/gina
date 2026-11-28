@@ -12,6 +12,9 @@
  *   tolerance        grams         green within this either side of a target
  *   calibration      device | n    counts per kg: the Gina's own, or local
  *   profile          none | name   the profile to start with
+ *   sleep-after      minutes       screen off after this long unused; 0 never
+ *   backlight        auto | none | path   what to switch off: auto is the
+ *                                  single entry under /sys/class/backlight
  */
 
 #include <cstdint>
@@ -31,6 +34,8 @@ struct Settings
     double toleranceG = 2.0;
     uint32_t countsPerKg = 0; // 0: use the Gina's own factor
     std::string profile;      // empty: a free brew
+    double sleepAfterMin = 5.0;
+    std::string backlight = "auto";
 };
 
 const std::vector<std::string> &settingKeys();
