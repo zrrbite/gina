@@ -1,0 +1,52 @@
+#pragma once
+
+/*
+ * The console's settings, and their file: one "key = value" per line.
+ *
+ * Keys as the file and /set spell them:
+ *   auto-start       on | off      start the clock on the first water
+ *   start-threshold  grams         how much water counts as the first
+ *   dose-min         grams         \  the accepted coffee dose
+ *   dose-max         grams         /  (a free brew; a profile has its own)
+ *   water            grams         a free brew's target
+ *   tolerance        grams         green within this either side of a target
+ *   calibration      device | n    counts per kg: the Gina's own, or local
+ *   profile          none | name   the profile to start with
+ */
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace gina
+{
+
+struct Settings
+{
+    bool autoStart = true;
+    double startThresholdG = 2.0;
+    double doseMinG = 15.0;
+    double doseMaxG = 16.0;
+    double waterG = 250.0;
+    double toleranceG = 2.0;
+    uint32_t countsPerKg = 0; // 0: use the Gina's own factor
+    std::string profile;      // empty: a free brew
+};
+
+const std::vector<std::string> &settingKeys();
+
+// The value of one key as the file spells it.
+std::string settingValue(const Settings &_s, const std::string &_key);
+
+// Set one key from text. On failure returns false, leaves _s unchanged and
+// says why in _error.
+bool setSetting(Settings &_s, const std::string &_key, const std::string &_value,
+                std::string &_error);
+
+std::string formatSettings(const Settings &_s);
+
+// Unknown keys and bad values are skipped, each reported in _errors if given;
+// everything else still applies. A broken line must not lose the rest.
+Settings parseSettings(const std::string &_text, std::vector<std::string> *_errors = nullptr);
+
+} // namespace gina

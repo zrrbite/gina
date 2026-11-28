@@ -1,0 +1,189 @@
+#include "gina/session.hpp"
+
+#include "gina/decode.hpp"
+
+#include <algorithm>
+
+namespace gina
+{
+
+namespace
+{
+constexpr double EPS = 1e-9;
+} // namespace
+
+Session::Session(const SessionConfig &_config)
+    : config_(_config), countsPerKg_(DEFAULT_COUNTS_PER_KG)
+{
+}
+
+void Session::setConfig(const SessionConfig &_config)
+{
+    config_ = _config;
+}
+
+const SessionConfig &Session::config() const
+{
+    return config_;
+}
+
+void Session::setCountsPerKg(uint32_t _countsPerKg)
+{
+    if (_countsPerKg > 0)
+    {
+        countsPerKg_ = _countsPerKg;
+    }
+}
+
+uint32_t Session::countsPerKg() const
+{
+    return countsPerKg_;
+}
+
+double Session::grams(uint32_t _raw) const
+{
+    return countsToGrams(static_cast<double>(_raw) - static_cast<double>(zeroRaw_), countsPerKg_);
+}
+
+void Session::update(uint32_t _raw, double _now)
+{
+    lastRaw_ = _raw;
+    lastTime_ = _now;
+    hasReading_ = true;
+
+    switch (phase_)
+    {
+    case Phase::WaitingForZero:
+        zeroRaw_ = _raw;
+        recent_.clear();
+        phase_ = Phase::WaitingForDose;
+        break;
+
+    case Phase::WaitingForDose:
+    {
+        const double n = net();
+        recent_.emplace_back(_now, n);
+        // Keep exactly one sample at or before the window's start, so the
+        // window is known to span the whole steady period.
+        const double windowStart = _now - config_.steadySeconds;
+        while (recent_.size() > 1 && recent_[1].first <= windowStart + EPS)
+        {
+            recent_.pop_front();
+        }
+        const bool spansWindow = recent_.front().first <= windowStart + EPS;
+        if (spansWindow && n >= config_.minDoseG)
+        {
+            const auto [lo, hi] = std::minmax_element(recent_.begin(), recent_.end(),
+                                                      [](const auto &_a, const auto &_b)
+                                                      { return _a.second < _b.second; });
+            if (hi->second - lo->second <= config_.steadyBandG + EPS)
+            {
+                dose_ = n;
+                recent_.clear();
+                phase_ = Phase::Ready;
+            }
+        }
+        break;
+    }
+
+    case Phase::Ready:
+        if (config_.autoStart && water() > config_.startThresholdG)
+        {
+            startTime_ = _now;
+            phase_ = Phase::Brewing;
+        }
+        break;
+
+    case Phase::Brewing:
+    case Phase::Done:
+        break;
+    }
+}
+
+void Session::tare()
+{
+    dose_.reset();
+    recent_.clear();
+    startTime_ = 0.0;
+    stopTime_ = 0.0;
+    if (!hasReading_)
+    {
+        phase_ = Phase::WaitingForZero;
+        return;
+    }
+    zeroRaw_ = lastRaw_;
+    phase_ = Phase::WaitingForDose;
+}
+
+void Session::lockDose()
+{
+    if (hasReading_ && phase_ == Phase::WaitingForDose)
+    {
+        dose_ = net();
+        recent_.clear();
+        phase_ = Phase::Ready;
+    }
+}
+
+void Session::start(double _now)
+{
+    if (phase_ == Phase::WaitingForDose || phase_ == Phase::Ready)
+    {
+        startTime_ = _now;
+        phase_ = Phase::Brewing;
+    }
+}
+
+void Session::stop(double _now)
+{
+    if (phase_ == Phase::Brewing)
+    {
+        stopTime_ = _now;
+        phase_ = Phase::Done;
+    }
+}
+
+Phase Session::phase() const
+{
+    return phase_;
+}
+
+bool Session::hasReading() const
+{
+    return hasReading_;
+}
+
+double Session::net() const
+{
+    return hasReading_ ? grams(lastRaw_) : 0.0;
+}
+
+std::optional<double> Session::dose() const
+{
+    return dose_;
+}
+
+bool Session::doseInRange() const
+{
+    return dose_ && *dose_ >= config_.doseMinG - EPS && *dose_ <= config_.doseMaxG + EPS;
+}
+
+double Session::water() const
+{
+    return net() - dose_.value_or(0.0);
+}
+
+double Session::elapsed(double _now) const
+{
+    switch (phase_)
+    {
+    case Phase::Brewing:
+        return std::max(0.0, _now - startTime_);
+    case Phase::Done:
+        return std::max(0.0, stopTime_ - startTime_);
+    default:
+        return 0.0;
+    }
+}
+
+} // namespace gina

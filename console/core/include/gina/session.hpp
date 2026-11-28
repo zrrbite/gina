@@ -1,0 +1,96 @@
+#pragma once
+
+/*
+ * One brew, from tare to done: what the scale reads, what was coffee, what is
+ * water, and the brew clock.
+ *
+ *   WaitingForZero  nothing read yet; the first reading becomes the zero
+ *   WaitingForDose  tared; coffee goes in, and locks once the reading is steady
+ *   Ready           the dose is locked; waiting for the first water
+ *   Brewing         the clock runs; water counts from the dose
+ *   Done            the clock is stopped
+ *
+ * The session keeps its zero in raw counts, not grams, so a calibration factor
+ * that arrives after the tare (it is read from the Gina just after connecting)
+ * changes the grams without moving the zero.
+ *
+ * Time is passed in, never read, so the session runs the same under a replay,
+ * a demo and a test as it does live.
+ */
+
+#include <cstdint>
+#include <deque>
+#include <optional>
+#include <utility>
+
+namespace gina
+{
+
+enum class Phase
+{
+    WaitingForZero,
+    WaitingForDose,
+    Ready,
+    Brewing,
+    Done
+};
+
+struct SessionConfig
+{
+    double doseMinG = 15.0;
+    double doseMaxG = 16.0;
+    bool autoStart = true;        // start the clock when water first arrives
+    double startThresholdG = 2.0; // water above the dose that counts as arriving
+    double minDoseG = 3.0;        // less than this is not coffee yet
+    double steadyBandG = 0.3;     // a dose is steady while it stays within this...
+    double steadySeconds = 2.0;   // ...for this long
+};
+
+class Session
+{
+public:
+    explicit Session(const SessionConfig &_config = SessionConfig());
+
+    void setConfig(const SessionConfig &_config);
+    const SessionConfig &config() const;
+
+    void setCountsPerKg(uint32_t _countsPerKg);
+    uint32_t countsPerKg() const;
+
+    // A filtered raw reading at time _now (seconds).
+    void update(uint32_t _raw, double _now);
+
+    // Zero at the latest reading and start over: dose cleared, clock cleared.
+    void tare();
+    // Lock whatever is on the scale as the dose, steady or not.
+    void lockDose();
+    // Start the clock by hand (auto-start off, or no dose locked yet).
+    void start(double _now);
+    // Stop the clock.
+    void stop(double _now);
+
+    Phase phase() const;
+    bool hasReading() const;
+    double net() const; // grams since tare
+    std::optional<double> dose() const;
+    bool doseInRange() const;
+    double water() const;              // grams since the dose (since tare without one)
+    double elapsed(double _now) const; // the brew clock, seconds
+
+private:
+    double grams(uint32_t _raw) const;
+
+    SessionConfig config_;
+    uint32_t countsPerKg_;
+    Phase phase_ = Phase::WaitingForZero;
+    bool hasReading_ = false;
+    uint32_t lastRaw_ = 0;
+    double lastTime_ = 0.0;
+    uint32_t zeroRaw_ = 0;
+    std::optional<double> dose_;
+    std::deque<std::pair<double, double>> recent_; // (time, net grams) while dosing
+    double startTime_ = 0.0;
+    double stopTime_ = 0.0;
+};
+
+} // namespace gina

@@ -1,0 +1,36 @@
+#pragma once
+
+/*
+ * The console's slash commands, parsed. What they do is the console's business.
+ */
+
+#include <string>
+#include <vector>
+
+namespace gina
+{
+
+enum class Cmd
+{
+    None,     // an empty line
+    Tare,     // /tare
+    Settings, // /settings
+    Set,      // /set <key> <value>
+    Profile,  // /profile [number | name]
+    Start,    // /start
+    Stop,     // /stop
+    Help,     // /help
+    Quit,     // /quit, /q
+    Unknown
+};
+
+struct Command
+{
+    Cmd cmd = Cmd::None;
+    std::vector<std::string> args;
+    std::string word; // the command word as typed, for "unknown command /x"
+};
+
+Command parseCommand(const std::string &_line);
+
+} // namespace gina

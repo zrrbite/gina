@@ -1,0 +1,281 @@
+#include "gina/settings.hpp"
+
+#include "gina/profile.hpp"
+
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <cstdlib>
+#include <sstream>
+
+namespace gina
+{
+
+namespace
+{
+
+std::string trim(const std::string &_s)
+{
+    const auto b = _s.find_first_not_of(" \t\r");
+    if (b == std::string::npos)
+    {
+        return std::string();
+    }
+    const auto e = _s.find_last_not_of(" \t\r");
+    return _s.substr(b, e - b + 1);
+}
+
+std::string lower(std::string _s)
+{
+    std::transform(_s.begin(), _s.end(), _s.begin(),
+                   [](unsigned char _c) { return static_cast<char>(std::tolower(_c)); });
+    return _s;
+}
+
+bool parseNumber(const std::string &_text, double &_out)
+{
+    const std::string t = trim(_text);
+    if (t.empty())
+    {
+        return false;
+    }
+    char *end = nullptr;
+    const double v = std::strtod(t.c_str(), &end);
+    if (end == nullptr || *end != '\0' || !std::isfinite(v))
+    {
+        return false;
+    }
+    _out = v;
+    return true;
+}
+
+std::string number(double _v)
+{
+    std::ostringstream os;
+    os << _v;
+    return os.str();
+}
+
+// One key, no cross-checks between keys. setSetting adds the dose-min/max
+// check; parseSettings defers it to the end, so a file can raise both.
+bool setOne(Settings &_s, const std::string &_key, const std::string &_value, std::string &_error)
+{
+    const std::string v = trim(_value);
+    const std::string lv = lower(v);
+
+    if (_key == "auto-start")
+    {
+        if (lv == "on" || lv == "yes" || lv == "true")
+        {
+            _s.autoStart = true;
+            return true;
+        }
+        if (lv == "off" || lv == "no" || lv == "false")
+        {
+            _s.autoStart = false;
+            return true;
+        }
+        _error = "auto-start is on or off";
+        return false;
+    }
+
+    struct Grams
+    {
+        const char *key;
+        double Settings::*field;
+        double lo;
+        double hi;
+    };
+    static const Grams GRAMS[] = {
+        {"start-threshold", &Settings::startThresholdG, 0.1, 50.0},
+        {"dose-min", &Settings::doseMinG, 0.1, 100.0},
+        {"dose-max", &Settings::doseMaxG, 0.1, 100.0},
+        {"water", &Settings::waterG, 1.0, 2000.0},
+        {"tolerance", &Settings::toleranceG, 0.0, 50.0},
+    };
+    for (const Grams &g : GRAMS)
+    {
+        if (_key == g.key)
+        {
+            double x = 0;
+            if (!parseNumber(v, x) || x < g.lo || x > g.hi)
+            {
+                _error = _key + " is grams, " + number(g.lo) + " to " + number(g.hi);
+                return false;
+            }
+            _s.*g.field = x;
+            return true;
+        }
+    }
+
+    if (_key == "calibration")
+    {
+        if (lv == "device" || lv.empty())
+        {
+            _s.countsPerKg = 0;
+            return true;
+        }
+        double x = 0;
+        if (!parseNumber(v, x) || x < 1000 || x > 1000000 || x != std::floor(x))
+        {
+            _error = "calibration is device, or counts per kg (the Gina's own is about 21728)";
+            return false;
+        }
+        _s.countsPerKg = static_cast<uint32_t>(x);
+        return true;
+    }
+
+    if (_key == "profile")
+    {
+        if (lv == "none" || lv.empty())
+        {
+            _s.profile.clear();
+            return true;
+        }
+        const Profile *p = findProfile(v);
+        if (p == nullptr)
+        {
+            _error = "no profile called " + v;
+            return false;
+        }
+        _s.profile = p->name;
+        return true;
+    }
+
+    _error = "no setting called " + _key;
+    return false;
+}
+
+bool doseOrderOk(const Settings &_s, std::string &_error)
+{
+    if (_s.doseMinG >= _s.doseMaxG)
+    {
+        _error = "dose-min must be below dose-max";
+        return false;
+    }
+    return true;
+}
+
+} // namespace
+
+const std::vector<std::string> &settingKeys()
+{
+    static const std::vector<std::string> keys = {
+        "auto-start", "start-threshold", "dose-min",    "dose-max",
+        "water",      "tolerance",       "calibration", "profile",
+    };
+    return keys;
+}
+
+std::string settingValue(const Settings &_s, const std::string &_key)
+{
+    if (_key == "auto-start")
+    {
+        return _s.autoStart ? "on" : "off";
+    }
+    if (_key == "start-threshold")
+    {
+        return number(_s.startThresholdG);
+    }
+    if (_key == "dose-min")
+    {
+        return number(_s.doseMinG);
+    }
+    if (_key == "dose-max")
+    {
+        return number(_s.doseMaxG);
+    }
+    if (_key == "water")
+    {
+        return number(_s.waterG);
+    }
+    if (_key == "tolerance")
+    {
+        return number(_s.toleranceG);
+    }
+    if (_key == "calibration")
+    {
+        return _s.countsPerKg == 0 ? "device" : std::to_string(_s.countsPerKg);
+    }
+    if (_key == "profile")
+    {
+        return _s.profile.empty() ? "none" : _s.profile;
+    }
+    return std::string();
+}
+
+bool setSetting(Settings &_s, const std::string &_key, const std::string &_value,
+                std::string &_error)
+{
+    Settings next = _s;
+    if (!setOne(next, trim(lower(_key)), _value, _error) || !doseOrderOk(next, _error))
+    {
+        return false;
+    }
+    _s = next;
+    return true;
+}
+
+std::string formatSettings(const Settings &_s)
+{
+    std::string out = "# gina-console settings. Change them here or with /set <key> <value>.\n";
+    for (const std::string &k : settingKeys())
+    {
+        out += k + " = " + settingValue(_s, k) + "\n";
+    }
+    return out;
+}
+
+Settings parseSettings(const std::string &_text, std::vector<std::string> *_errors)
+{
+    Settings s;
+    std::istringstream in(_text);
+    std::string line;
+    int n = 0;
+    while (std::getline(in, line))
+    {
+        ++n;
+        const auto hash = line.find('#');
+        if (hash != std::string::npos)
+        {
+            line.erase(hash);
+        }
+        if (trim(line).empty())
+        {
+            continue;
+        }
+        const auto eq = line.find('=');
+        std::string error;
+        if (eq == std::string::npos)
+        {
+            error = "expected key = value";
+        }
+        else
+        {
+            Settings next = s;
+            if (setOne(next, lower(trim(line.substr(0, eq))), line.substr(eq + 1), error))
+            {
+                s = next;
+                continue;
+            }
+        }
+        if (_errors != nullptr)
+        {
+            _errors->push_back("line " + std::to_string(n) + ": " + error);
+        }
+    }
+    std::string error;
+    if (!doseOrderOk(s, error))
+    {
+        const Settings d;
+        s.doseMinG = d.doseMinG;
+        s.doseMaxG = d.doseMaxG;
+        if (_errors != nullptr)
+        {
+            _errors->push_back(error + "; using " + number(d.doseMinG) + "-" + number(d.doseMaxG));
+        }
+    }
+    return s;
+}
+
+} // namespace gina

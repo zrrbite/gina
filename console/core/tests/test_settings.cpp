@@ -1,0 +1,123 @@
+/*
+ * The settings file and /set.
+ */
+
+#include "check.hpp"
+#include "gina/settings.hpp"
+
+#include <string>
+#include <vector>
+
+using gina::Settings;
+
+static void testDefaultsAreTheOneRecipe()
+{
+    const Settings s;
+    CHECK(s.autoStart);
+    CHECK(s.doseMinG == 15.0 && s.doseMaxG == 16.0 && s.waterG == 250.0);
+    CHECK(s.countsPerKg == 0);
+    CHECK(s.profile.empty());
+}
+
+static void testTheFileRoundTrips()
+{
+    Settings s;
+    s.autoStart = false;
+    s.toleranceG = 3.5;
+    s.countsPerKg = 21900;
+    s.profile = "Pour-over";
+    const Settings back = gina::parseSettings(gina::formatSettings(s));
+    CHECK(!back.autoStart);
+    CHECK(back.toleranceG == 3.5);
+    CHECK(back.countsPerKg == 21900);
+    CHECK(back.profile == "Pour-over");
+}
+
+static void testEveryKeyIsInTheFile()
+{
+    const std::string text = gina::formatSettings(Settings());
+    for (const std::string &k : gina::settingKeys())
+    {
+        CHECK(text.find(k + " = ") != std::string::npos);
+    }
+    CHECK(gina::settingKeys().size() == 8);
+}
+
+static void testSetAcceptsGoodValues()
+{
+    Settings s;
+    std::string err;
+    CHECK(gina::setSetting(s, "auto-start", "off", err));
+    CHECK(!s.autoStart);
+    CHECK(gina::setSetting(s, "auto-start", "on", err));
+    CHECK(s.autoStart);
+    CHECK(gina::setSetting(s, "water", "260", err));
+    CHECK(s.waterG == 260.0);
+    CHECK(gina::setSetting(s, "calibration", "21900", err));
+    CHECK(s.countsPerKg == 21900);
+    CHECK(gina::setSetting(s, "calibration", "device", err));
+    CHECK(s.countsPerKg == 0);
+    CHECK(gina::setSetting(s, "profile", "Full immersion", err));
+    CHECK(s.profile == "Full immersion");
+    CHECK(gina::setSetting(s, "profile", "none", err));
+    CHECK(s.profile.empty());
+}
+
+static void testSetRejectsBadValuesAndChangesNothing()
+{
+    Settings s;
+    std::string err;
+    CHECK(!gina::setSetting(s, "auto-start", "maybe", err));
+    CHECK(s.autoStart && !err.empty());
+    err.clear();
+    CHECK(!gina::setSetting(s, "water", "lots", err));
+    CHECK(s.waterG == 250.0 && !err.empty());
+    err.clear();
+    CHECK(!gina::setSetting(s, "tolerance", "-1", err));
+    CHECK(s.toleranceG == 2.0 && !err.empty());
+    err.clear();
+    CHECK(!gina::setSetting(s, "dose-min", "17", err)); // above dose-max
+    CHECK(s.doseMinG == 15.0 && !err.empty());
+    err.clear();
+    CHECK(!gina::setSetting(s, "colour", "blue", err));
+    CHECK(!err.empty());
+}
+
+static void testABrokenLineDoesNotLoseTheRest()
+{
+    std::vector<std::string> errors;
+    const Settings s = gina::parseSettings("# a comment\n"
+                                           "\n"
+                                           "auto-start = off\n"
+                                           "sparkle = yes\n"
+                                           "water = lots\n"
+                                           "tolerance = 1.5\n",
+                                           &errors);
+    CHECK(!s.autoStart);
+    CHECK(s.toleranceG == 1.5);
+    CHECK(s.waterG == 250.0);
+    CHECK(errors.size() == 2);
+}
+
+static void testValuesReadBackAsTheFileSpellsThem()
+{
+    Settings s;
+    CHECK(gina::settingValue(s, "auto-start") == "on");
+    CHECK(gina::settingValue(s, "calibration") == "device");
+    CHECK(gina::settingValue(s, "profile") == "none");
+    CHECK(gina::settingValue(s, "water") == "250");
+    s.toleranceG = 2.5;
+    CHECK(gina::settingValue(s, "tolerance") == "2.5");
+}
+
+int main()
+{
+    testDefaultsAreTheOneRecipe();
+    testTheFileRoundTrips();
+    testEveryKeyIsInTheFile();
+    testSetAcceptsGoodValues();
+    testSetRejectsBadValuesAndChangesNothing();
+    testABrokenLineDoesNotLoseTheRest();
+    testValuesReadBackAsTheFileSpellsThem();
+    return ginatest::summary("settings");
+}
