@@ -24,8 +24,10 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <iomanip>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -71,6 +73,7 @@ struct Options
     std::string replayPath;
     double speed = 1.0;
     std::string settingsPath = defaultSettingsPath();
+    std::string logPath;    // raw events, before any filtering
     double exitAfter = -1;  // seconds; < 0 runs until quit
     int cols = 0, rows = 0; // forced size, for frames printed off a terminal
     std::vector<std::pair<double, std::string>> presses; // scripted keys, for testing
@@ -80,13 +83,15 @@ void usage()
 {
     std::printf("usage: gina-console [--demo | --replay <capture.csv>] [--speed N]\n"
                 "                    [--settings <path>] [--exit-after S] [--size COLSxROWS]\n"
-                "                    [--press S=KEYS]...\n"
+                "                    [--log <capture.csv>] [--press S=KEYS]...\n"
                 "\n"
                 "  (no source)      connect to the first Gina in range over Bluetooth\n"
                 "  --demo           a built-in pour-over brew, no Gina needed\n"
                 "  --replay <csv>   play back a capture from tools/log_session.py\n"
                 "  --speed N        demo or replay at N times real time\n"
                 "  --settings <p>   the settings file (default ~/.config/gina/settings)\n"
+                "  --log <csv>      record every raw event, before filtering, in the\n"
+                "                   tools/log_session.py format, so --replay plays it back\n"
                 "  --exit-after S   quit after S seconds; off a terminal, print the last frame\n"
                 "  --size CxR       the frame size off a terminal (default 100x30)\n"
                 "  --press S=KEYS   type KEYS at S seconds on the source's clock: enter, esc,\n"
@@ -128,6 +133,13 @@ bool parseArgs(int _argc, char **_argv, Options &_o)
                 return false;
             }
             (a == "--speed" ? _o.speed : _o.exitAfter) = std::atof(v.c_str());
+        }
+        else if (a == "--log")
+        {
+            if (!next(_o.logPath))
+            {
+                return false;
+            }
         }
         else if (a == "--settings")
         {
@@ -181,6 +193,90 @@ bool parseArgs(int _argc, char **_argv, Options &_o)
     }
     return true;
 }
+
+// Raw events as tools/log_session.py writes them, so a session can be
+// replayed (--replay) and its glitches turned into tests.
+class EventLog
+{
+public:
+    explicit EventLog(const std::string &_path)
+    {
+        if (_path.empty())
+        {
+            return;
+        }
+        out_.open(_path);
+        if (out_)
+        {
+            out_ << std::fixed << std::setprecision(3);
+            out_ << "wall_time,t_s,source,char,hex,uint_le\n";
+        }
+    }
+
+    bool failed() const
+    {
+        return !out_.is_open() || !out_;
+    }
+
+    void write(const std::vector<Event> &_events)
+    {
+        if (!out_.is_open())
+        {
+            return;
+        }
+        for (const Event &e : _events)
+        {
+            const char *source = "notify";
+            const char *ch = nullptr;
+            int bytes = 4;
+            switch (e.kind)
+            {
+            case Event::Kind::Weight:
+                ch = "1522";
+                break;
+            case Event::Kind::Calibration:
+                source = "read";
+                ch = "1523";
+                break;
+            case Event::Kind::Battery:
+                ch = "battery";
+                bytes = 1;
+                break;
+            case Event::Kind::Disconnected:
+                out_ << wallTime() << ',' << e.t << ",event,disconnect,,\n";
+                continue;
+            default:
+                continue;
+            }
+            char hex[9];
+            for (int i = 0; i < bytes; ++i)
+            {
+                std::snprintf(hex + 2 * i, 3, "%02x", (e.value >> (8 * i)) & 0xffu);
+            }
+            out_ << wallTime() << ',' << e.t << ',' << source << ',' << ch << ',' << hex << ','
+                 << e.value << '\n';
+        }
+        out_.flush();
+    }
+
+private:
+    static std::string wallTime()
+    {
+        using namespace std::chrono;
+        const auto now = system_clock::now();
+        const std::time_t tt = system_clock::to_time_t(now);
+        std::tm tm{};
+        localtime_r(&tt, &tm);
+        const long ms =
+            static_cast<long>(duration_cast<milliseconds>(now.time_since_epoch()).count() % 1000);
+        char buf[32];
+        std::snprintf(buf, sizeof buf, "%02d:%02d:%02d.%03ld", tm.tm_hour, tm.tm_min, tm.tm_sec,
+                      ms);
+        return buf;
+    }
+
+    std::ofstream out_;
+};
 
 class Console
 {
@@ -636,6 +732,12 @@ int main(int _argc, char **_argv)
     }
 
     Console console(opts);
+    EventLog log(opts.logPath);
+    if (!opts.logPath.empty() && log.failed())
+    {
+        std::fprintf(stderr, "gina-console: can't write %s\n", opts.logPath.c_str());
+        return 1;
+    }
     termio::Term term;
     const bool tty = term.isTty();
     const textkit::Mode mode = tty ? textkit::Mode::ANSI256 : textkit::Mode::NONE;
@@ -663,7 +765,9 @@ int main(int _argc, char **_argv)
     while (!console.quit())
     {
         const double now = source->clock(seconds());
-        console.handle(source->poll(now), now);
+        const auto events = source->poll(now);
+        log.write(events);
+        console.handle(events, now);
         while (pressed < opts.presses.size() && opts.presses[pressed].first <= now)
         {
             console.keys(opts.presses[pressed++].second, now);

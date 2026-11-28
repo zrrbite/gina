@@ -45,6 +45,7 @@ cmake --preset debug && cmake --build --preset debug && ctest --preset debug
 build/console/gina-console              # the first Gina in range
 build/console/gina-console --demo       # a pour-over brew, no Gina needed
 build/console/gina-console --replay captures/2026-11-28-handson.csv --speed 4
+build/console/gina-console --log captures/<name>.csv   # record the raw stream too
 ```
 
 **Building it needs a bullet-ble checkout** next to this repo
