@@ -11,6 +11,7 @@
  */
 
 #include "backlight.hpp"
+#include "gina/calibration.hpp"
 #include "gina/command.hpp"
 #include "gina/decode.hpp"
 #include "gina/deglitch.hpp"
@@ -30,6 +31,7 @@
 #include "touchscreen.hpp"
 
 #include <chrono>
+#include <cmath>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
@@ -316,6 +318,17 @@ private:
     std::ofstream out_;
 };
 
+// Local time as the logs write it.
+std::string nowStamp()
+{
+    const std::time_t t = std::time(nullptr);
+    std::tm tm{};
+    localtime_r(&t, &tm);
+    char when[32];
+    std::strftime(when, sizeof when, "%Y-%m-%d %H:%M", &tm);
+    return when;
+}
+
 std::string printGrams(double _g)
 {
     char buf[32];
@@ -340,8 +353,9 @@ public:
         }
         runner_ = ProfileRunner(findProfile(settings_.profile));
         applySettings();
-        historyPath_ =
-            (std::filesystem::path(opts_.settingsPath).parent_path() / "brews.csv").string();
+        const auto dir = std::filesystem::path(opts_.settingsPath).parent_path();
+        historyPath_ = (dir / "brews.csv").string();
+        checksPath_ = (dir / "checks.csv").string();
         if (readFile(historyPath_, text))
         {
             history_ = parseHistory(text);
@@ -663,18 +677,66 @@ private:
         applySettings();
     }
 
+    // Weigh a known weight: log how far off the scale is, and with _calibrate
+    // set a local factor that makes it right. The Gina itself is never written.
+    void checkScale(double _knownG, bool _calibrate)
+    {
+        CheckRecord r;
+        r.when = nowStamp();
+        r.knownG = _knownG;
+        r.measuredG = session_.net();
+        r.countsPerKg = session_.countsPerKg();
+        r.action = _calibrate ? "calibrate" : "check";
+        appendLine(checksPath_, checksHeader(), formatCheck(r));
+
+        const double err = errorPercent(r.measuredG, _knownG);
+        char line[160];
+        if (!_calibrate)
+        {
+            const bool off = std::fabs(err) > RECALIBRATE_ABOVE_PCT;
+            std::snprintf(line, sizeof line, "Check: %.1f g for %.1f g, %+.2f %%%s", r.measuredG,
+                          _knownG, err, off ? ": /calibrate would set it right" : ", within 0.5 %");
+            say(line, off);
+            return;
+        }
+        const uint32_t factor = factorFor(session_.netCounts(), _knownG);
+        if (factor < 5000 || factor > 100000)
+        {
+            say("That gives an odd factor; is the known weight what's on the scale?", true);
+            return;
+        }
+        settings_.countsPerKg = factor;
+        applySettings();
+        save();
+        std::snprintf(
+            line, sizeof line,
+            "Calibrated: %u -> %u counts/kg, kept here (/set calibration device undoes it)",
+            r.countsPerKg, factor);
+        say(line);
+    }
+
+    // Appends a row to a CSV log, writing its header when the file is new.
+    bool appendLine(const std::string &_path, const std::string &_header, const std::string &_row)
+    {
+        std::error_code ec;
+        std::filesystem::create_directories(std::filesystem::path(_path).parent_path(), ec);
+        const bool fresh = !std::filesystem::exists(_path);
+        std::ofstream out(_path, std::ios::app);
+        if (fresh)
+        {
+            out << _header;
+        }
+        out << _row;
+        return static_cast<bool>(out);
+    }
+
     // A brew that ended properly: stop the clock, count it, keep a row of it.
     // An abandoned brew never comes through here.
     void finish(double _now)
     {
         session_.stop(_now);
         BrewRecord r;
-        const std::time_t t = std::time(nullptr);
-        std::tm tm{};
-        localtime_r(&t, &tm);
-        char when[32];
-        std::strftime(when, sizeof when, "%Y-%m-%d %H:%M", &tm);
-        r.when = when;
+        r.when = nowStamp();
         r.profile = runner_.profile() != nullptr ? runner_.profile()->name : "";
         r.doseG = session_.dose().value_or(0.0);
         r.waterG = session_.water();
@@ -685,18 +747,10 @@ private:
             r.onTime = onTime(*r.pourS, settings_.pourGoalS, settings_.pourMarginS);
         }
 
-        std::error_code ec;
-        std::filesystem::create_directories(std::filesystem::path(historyPath_).parent_path(), ec);
-        const bool fresh = !std::filesystem::exists(historyPath_);
-        std::ofstream out(historyPath_, std::ios::app);
-        if (fresh)
-        {
-            out << historyHeader();
-        }
-        out << formatRecord(r);
+        const bool saved = appendLine(historyPath_, historyHeader(), formatRecord(r));
         history_.push_back(r);
         stats_ = brewStats(history_, settings_.pourGoalS);
-        if (!out)
+        if (!saved)
         {
             say("couldn't save the brew to " + historyPath_, true);
             return;
@@ -980,6 +1034,30 @@ private:
             say(_cmd.args[0] + " is " + settingValue(settings_, _cmd.args[0]));
             break;
         }
+        case Cmd::Check:
+        case Cmd::Calibrate:
+        {
+            const double known = _cmd.args.empty() ? 0.0 : std::atof(_cmd.args[0].c_str());
+            if (known < 10.0 || known > 2000.0)
+            {
+                say(_cmd.word + " <grams>: the known weight, e.g. " + _cmd.word + " 209", true);
+            }
+            else if (session_.phase() == Phase::Brewing)
+            {
+                say("Not during a brew: /stop first", true);
+            }
+            else if (!session_.hasReading() || session_.net() < 5.0)
+            {
+                say("Tare with the Gina empty, put the known weight on, then " + _cmd.word + " " +
+                        printGrams(known),
+                    true);
+            }
+            else
+            {
+                checkScale(known, _cmd.cmd == Cmd::Calibrate);
+            }
+            break;
+        }
         case Cmd::Unknown:
             say("Unknown command " + _cmd.word + " (? shows them)", true);
             break;
@@ -1002,6 +1080,7 @@ private:
     bool messageIsError_ = false;
     bool quit_ = false;
     std::string historyPath_;
+    std::string checksPath_;
     std::vector<BrewRecord> history_;
     BrewStats stats_;
     PourTimer pour_;

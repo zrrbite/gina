@@ -241,6 +241,14 @@ static void testALateCalibrationKeepsTheZero()
     NEAR(s.net(), 20.0, 0.1);
 }
 
+static void testNetCountsAreTheRawDifferenceSinceTare()
+{
+    Session s;
+    s.update(26944, 0.0);
+    s.update(31474, 0.1);
+    NEAR(s.netCounts(), 4530.0, 1e-9);
+}
+
 static void testWithoutADoseWaterIsTheNetWeight()
 {
     Session s;
@@ -271,5 +279,6 @@ int main()
     testTareStartsOverAtTheLatestReading();
     testALateCalibrationKeepsTheZero();
     testWithoutADoseWaterIsTheNetWeight();
+    testNetCountsAreTheRawDifferenceSinceTare();
     return ginatest::summary("session");
 }

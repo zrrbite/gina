@@ -19,6 +19,13 @@ static void testTheCommandWords()
     CHECK(parseCommand("/q").cmd == Cmd::Quit);
 }
 
+static void testTheCalibrationCommands()
+{
+    const auto c = parseCommand("/check 209");
+    CHECK(c.cmd == Cmd::Check && c.args.size() == 1 && c.args[0] == "209");
+    CHECK(parseCommand("/calibrate 209").cmd == Cmd::Calibrate);
+}
+
 static void testArgumentsAreSplitOnSpaces()
 {
     const auto c = parseCommand("/set  auto-start   off ");
@@ -55,6 +62,7 @@ int main()
 {
     testTheCommandWords();
     testArgumentsAreSplitOnSpaces();
+    testTheCalibrationCommands();
     testAProfileNameKeepsItsSpaces();
     testTheSlashAndCaseDoNotMatter();
     testEmptyAndUnknown();

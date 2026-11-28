@@ -72,13 +72,30 @@ where bullet-ble is.
 | Enter | the next thing: lock the dose, confirm a step, start the clock |
 | `t` | tare (not while the clock runs) |
 | `p` / `s` / `?` | profiles / settings / help |
-| `/` | a command: `/tare`, `/start`, `/stop`, `/profile [n\|name]`, `/settings`, `/set <key> <value>`, `/quit` |
+| `/` | a command: `/tare`, `/start`, `/stop`, `/profile [n\|name]`, `/settings`, `/set <key> <value>`, `/check <g>`, `/calibrate <g>`, `/quit` |
 | `q` | quit |
+| a tap (`--touch`) | the next thing: start a brew, lock the coffee, confirm a step, stop a free brew |
 
 A brew goes like this. Tare, add the coffee, and it locks once the scale has
 been steady for 2 s, with a tick if it is 15–16 g. The clock then starts by
 itself when water arrives (`/set auto-start off` makes that a keypress).
 Settings live in `~/.config/gina/settings`.
+
+**The game.** All the water in by `pour-goal` (1:45), within `pour-margin`
+(5 s), sets off fireworks. Every finished brew goes into
+`~/.config/gina/brews.csv`, and the title bar keeps the count and the
+on-time streak. A finished brew also shows the best run and the pour
+closest to the goal.
+
+**The screen timeout.** After `sleep-after` minutes unused the backlight goes
+off and the console lets go of the Gina, to save her battery. A tap wakes it.
+A brew left 10 quiet minutes ends as abandoned.
+
+**Checking the scale.** Tare with the Gina empty, put a known weight on, and
+`/check 209` says how far off it reads (logged to `checks.csv`).
+`/calibrate 209` sets a local factor from it. The Gina is never written to.
+
+The office Pi runs it from boot; see [console/pi/README.md](console/pi/README.md).
 
 ## Tools
 

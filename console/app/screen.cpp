@@ -405,6 +405,8 @@ std::vector<Line> helpLines()
     key("/profile", "[number | name] pick a profile, or list them");
     key("/settings", "show the settings");
     key("/set", "<key> <value> change one, e.g. /set auto-start off");
+    key("/check", "<grams> weigh a known weight: how far off is the scale?");
+    key("/calibrate", "<grams> set the scale from it (kept here, not on the Gina)");
     key("/quit", "leave");
     return out;
 }

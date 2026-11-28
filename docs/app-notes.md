@@ -73,6 +73,11 @@ My calls, to revisit:
 
 ## Calibration
 
+**Built in gina-console as `/check <grams>` and `/calibrate <grams>`**
+(2026-11-28). Those are simpler than the plan below: the known weight is
+typed in each time rather than kept as named reference objects, and the log
+is `checks.csv`. The phone app can still do the fuller version.
+
 Done entirely in the app. **Nothing is written to the Gina.**
 
 - **The default factor is the Gina's own,** read from `…1523` on connect

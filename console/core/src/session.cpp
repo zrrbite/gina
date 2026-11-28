@@ -183,6 +183,11 @@ bool Session::hasReading() const
     return hasReading_;
 }
 
+double Session::netCounts() const
+{
+    return hasReading_ ? static_cast<double>(lastRaw_) - static_cast<double>(zeroRaw_) : 0.0;
+}
+
 double Session::net() const
 {
     return hasReading_ ? grams(lastRaw_) : 0.0;

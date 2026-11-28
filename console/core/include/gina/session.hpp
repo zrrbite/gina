@@ -79,7 +79,8 @@ public:
 
     Phase phase() const;
     bool hasReading() const;
-    double net() const; // grams since tare
+    double net() const;
+    double netCounts() const; // raw counts since tare, for calibrating // grams since tare
     std::optional<double> dose() const;
     bool doseInRange() const;
     double water() const;              // grams since the dose (since tare without one)

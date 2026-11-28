@@ -12,15 +12,17 @@ namespace gina
 
 enum class Cmd
 {
-    None,     // an empty line
-    Tare,     // /tare
-    Settings, // /settings
-    Set,      // /set <key> <value>
-    Profile,  // /profile [number | name]
-    Start,    // /start
-    Stop,     // /stop
-    Help,     // /help
-    Quit,     // /quit, /q
+    None,      // an empty line
+    Tare,      // /tare
+    Settings,  // /settings
+    Set,       // /set <key> <value>
+    Profile,   // /profile [number | name]
+    Start,     // /start
+    Stop,      // /stop
+    Check,     // /check <grams>: weigh a known weight, log the error
+    Calibrate, // /calibrate <grams>: set a local factor from it
+    Help,      // /help
+    Quit,      // /quit, /q
     Unknown
 };
 
