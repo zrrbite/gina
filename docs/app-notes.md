@@ -17,14 +17,27 @@ What gets in the way so far:
   water on every brew. The owner's recipe never changes (15–16 g of coffee to
   250 g of water), so there should be nothing to choose.
 
+## Two devices
+
+Decided:
+
+- **An office display: an STM32 with Bluetooth and a screen** that shows the
+  brew (weight, timer, colour) next to the Gina.
+- **The iPhone app, alongside it,** does setup and profiles.
+
+They share the protocol, the profile format and the calibration math. They
+are separate builds, so they are separate projects, to be done in an agreed
+order.
+
 ## Platform
 
-A **native iPhone app in Swift**, using Core Bluetooth. That's decided. Web
-Bluetooth was never an option, since Safari doesn't support it. The owner's
-`bullet-ios` app (Swift, BLE) is the nearest prior work.
+- **Phone:** a native iPhone app in Swift, using Core Bluetooth. Web Bluetooth
+  was never an option, since Safari doesn't support it. The owner's
+  `bullet-ios` app (Swift, BLE) is the nearest prior work.
+- **Display:** an STM32 with BLE (WB or WBA family) and a TouchGFX screen.
+  The board is the owner's call.
 
-Open: whether the app lives in this repo or its own, as `bullet-ios`
-does.
+Open: whether each lives in this repo or its own, as `bullet-ios` does.
 
 ## Brew profiles
 
