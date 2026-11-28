@@ -54,8 +54,13 @@ L2CAP socket, with no D-Bus and no root. Scanning does need root, so give it
 the Gina's address, found once with `sudo hcitool lescan`:
 
 ```sh
-build/console/gina-console --address XX:XX:XX:XX:XX:XX
+build/console/gina-console --address XX:XX:XX:XX:XX:XX --touch
 ```
+
+For the screen timeout to switch the backlight off rather than just blank
+the screen, the console's user needs write access to it:
+[`console/pi/90-gina-backlight.rules`](console/pi/90-gina-backlight.rules)
+gives it to the `video` group (install steps in the file).
 
 **Building it needs a bullet-ble checkout** next to this repo
 (`../bullet-ble.git`, or `-DGINA_BULLET_DIR=<path>`). That repo is private for

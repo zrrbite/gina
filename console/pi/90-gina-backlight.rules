@@ -1,0 +1,10 @@
+# gina-console switches the display's backlight off while its screen sleeps
+# (sleep-after). The backlight's controls are root-only by default; this lets
+# the video group, which the console's user is in, write them.
+#
+# Install on the Pi:
+#   sudo cp 90-gina-backlight.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload-rules
+#   sudo udevadm trigger --subsystem-match=backlight
+# Undo: delete the file and reboot (or chmod the files back to 644).
+SUBSYSTEM=="backlight", RUN+="/bin/chgrp video /sys%p/bl_power /sys%p/brightness", RUN+="/bin/chmod g+w /sys%p/bl_power /sys%p/brightness"
