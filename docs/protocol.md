@@ -1,0 +1,133 @@
+# Gina BLE protocol
+
+What the Goat Story Gina Smart says over Bluetooth Low Energy, as far as we
+have worked it out. Goat Story publishes no documentation; everything here
+comes from probing one device (`GINA1379`) from a Mac, plus the one earlier
+hobby project listed under [Prior art](#prior-art).
+
+Each claim is labelled:
+
+- **confirmed**: observed directly, or defined by the Bluetooth standard
+- **inferred**: fits every measurement so far, but rests on one test
+- **guess**: a hypothesis, not yet tested
+
+The experiments behind these claims are in [notebook.md](notebook.md); the raw
+data is in [`captures/`](../captures).
+
+## Advertising
+
+| What | Value | |
+|---|---|---|
+| Local name | `GINA` + 4 digits (ours: `GINA1379`) | confirmed |
+| Advertised service | `91341521-bac2-42d9-bbb3-942f7a10976c` | confirmed |
+| Manufacturer / service data | none | confirmed |
+| Advertising rate when idle | slow: a 10 s scan missed it, a 30 s scan found it | confirmed |
+
+No pairing or bonding is needed: reads and notifications work on a plain
+connection. macOS negotiated an ATT MTU of 23 (the minimum), which is enough
+for every value seen so far.
+
+## GATT table
+
+| Handle | UUID | Properties | Value at rest | Meaning | |
+|---|---|---|---|---|---|
+| 12 | `180F` Battery Service | | | | confirmed |
+| 13 | `2A19` Battery Level | read, notify | `64` (100) | battery, % | confirmed |
+| 16 | `91341521-…` | | | Gina service | confirmed |
+| 17 | `91341522-…` | notify | `40 69 00 00` (26944) | raw weight, counts | confirmed |
+| 20 | `91341523-…` | read, write | `e0 54 00 00` (21728) | calibration, counts per kg | inferred |
+| 22 | `91341524-…` | read, write | `00` | unknown | |
+| 24 | `91341525-…` | read, notify | `00` | unknown | |
+
+`…` stands for the shared suffix `-bac2-42d9-bbb3-942f7a10976c`. Every
+notifying characteristic has a Client Characteristic Configuration descriptor
+(`2902`) one handle after its value. There is no Device Information Service
+(`180A`), so the firmware version is not readable this way.
+
+All multi-byte values are little-endian.
+
+## Battery Level (`2A19`)
+
+Standard Bluetooth battery characteristic: one byte, percent. It notifies on
+change (it dropped from 100 to 97 during the first hands-on test). **confirmed**
+
+## Weight (`91341522`)
+
+- **Notify only**, about 10 times a second (every 90–110 ms), whether or not
+  the weight changes. **confirmed**
+- **uint32, little-endian, raw load-cell counts.** It is not zeroed: with
+  nothing added the Gina read about 26944. Taring happens in the app.
+  **confirmed**
+- **About 21.7 counts per gram.** Putting a 209 g object on raised the reading
+  by about 4530 counts. **confirmed** (one reference weight)
+- **Noise at rest:** ±3 counts, about ±0.15 g. **confirmed**
+- **Settling:** a 209 g object placed by hand settled in about 0.8 s.
+  **confirmed**
+- **Glitches and gaps:** now and then a single sample is far off and the next
+  one is back to normal: 37767, 37760, 35658, 29574, 3997 and 2994 have all
+  been seen at rest. Separately, notifications sometimes pause for 0.5 s.
+  **confirmed**
+- **They recur on a roughly 27 s cycle.** In a 5-minute capture, gaps or
+  spikes landed at 33.5, 60.9, 114.8, 141.5, 195.5, 249.2 and 276.1 s. Each
+  falls about one or two 27 s periods after the one before. Some periods
+  produce nothing. More one-off spikes show up in the first few seconds after
+  connecting. **confirmed**
+- **guess:** some periodic firmware task, such as a battery measurement,
+  briefly disturbs the load-cell reading.
+- A client must drop a sample that jumps and then reverts on the next one,
+  and tolerate a 0.5 s gap. A short median filter (3 samples) does both.
+
+## Calibration (`91341523`)
+
+uint32, little-endian, read/write. Ours holds **21728**.
+
+**inferred:** this is the scale's calibration factor in **counts per
+kilogram**. 21728 / 1000 = 21.728 counts per gram, and the 209 g test measured
+4530 / 209 = 21.67. The reference scale only reads to 1 g, so the two agree to
+within its precision. Using it, the test object weighs
+4530 × 1000 / 21728 = 208.5 g.
+
+**Do not write to it** until the official app's behaviour is known. It is
+probably factory calibration. Our unit's original value is
+`e0 54 00 00` (21728), recorded here so it can be restored.
+
+## Unknown (`91341524`)
+
+One byte, read/write, `00`. It did not change during any test (polled every
+2 s). Not written to yet.
+
+## Unknown (`91341525`)
+
+One byte, read/notify, `00`. It sent no notification and did not change when
+weight was added or removed. The Gina has no button (it is on whenever it has
+power), so it is not a button event.
+
+## Converting to grams
+
+```
+grams = (raw − zero) × 1000 / calibration
+```
+
+- `raw`: the latest weight notification (`91341522`), after glitch filtering
+- `zero`: a raw reading taken when you tare (the device has no tare that we
+  have found)
+- `calibration`: the value read from `91341523` once after connecting
+
+## Open questions
+
+- What do `91341524` and `91341525` do? Reading the official app's code, or
+  capturing its traffic, is the safe way to find out.
+- Does the device support tare, a timer or other commands? None found yet.
+- Do the glitch samples mean anything?
+- Does the Gina stop advertising or drop the connection when idle?
+- What does the raw zero represent? 26944 counts is about 1240 g at the
+  inferred calibration, which could be the weight of the parts resting on the
+  load cell, or just an ADC offset.
+
+## Prior art
+
+- [djgrant/coffee-app](https://github.com/djgrant/coffee-app) (2022): a small
+  Web Bluetooth page that subscribes to `91341522` and tares in software. It
+  found the service and weight UUIDs. It divides counts by 10, treating them
+  as 0.1 g, which does not match our unit (about 21.7 counts per gram). Their
+  calibration may differ, or that was an assumption.
