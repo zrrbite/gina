@@ -48,6 +48,15 @@ build/console/gina-console --replay captures/2026-11-28-handson.csv --speed 4
 build/console/gina-console --log captures/<name>.csv   # record the raw stream too
 ```
 
+**On Linux** (the office Pi runs it) the build needs the kernel's Bluetooth
+headers (`libbluetooth-dev`) and nothing else: the console speaks GATT over an
+L2CAP socket, with no D-Bus and no root. Scanning does need root, so give it
+the Gina's address, found once with `sudo hcitool lescan`:
+
+```sh
+build/console/gina-console --address XX:XX:XX:XX:XX:XX
+```
+
 **Building it needs a bullet-ble checkout** next to this repo
 (`../bullet-ble.git`, or `-DGINA_BULLET_DIR=<path>`). That repo is private for
 now, so the core and its tests build anywhere, but the console builds only

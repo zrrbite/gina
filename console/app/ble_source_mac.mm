@@ -272,7 +272,7 @@ private:
 
 } // namespace
 
-std::unique_ptr<Source> makeBleSource()
+std::unique_ptr<Source> makeBleSource(const std::string &)
 {
     return std::make_unique<BleSource>();
 }

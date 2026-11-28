@@ -74,6 +74,7 @@ struct Options
     double speed = 1.0;
     std::string settingsPath = defaultSettingsPath();
     std::string logPath;    // raw events, before any filtering
+    std::string address;    // the Gina's Bluetooth address (Linux: required)
     double exitAfter = -1;  // seconds; < 0 runs until quit
     int cols = 0, rows = 0; // forced size, for frames printed off a terminal
     std::vector<std::pair<double, std::string>> presses; // scripted keys, for testing
@@ -90,6 +91,8 @@ void usage()
                 "  --replay <csv>   play back a capture from tools/log_session.py\n"
                 "  --speed N        demo or replay at N times real time\n"
                 "  --settings <p>   the settings file (default ~/.config/gina/settings)\n"
+                "  --address <a>    the Gina's Bluetooth address, XX:XX:XX:XX:XX:XX\n"
+                "                   (Linux only, where scanning needs root)\n"
                 "  --log <csv>      record every raw event, before filtering, in the\n"
                 "                   tools/log_session.py format, so --replay plays it back\n"
                 "  --exit-after S   quit after S seconds; off a terminal, print the last frame\n"
@@ -133,6 +136,13 @@ bool parseArgs(int _argc, char **_argv, Options &_o)
                 return false;
             }
             (a == "--speed" ? _o.speed : _o.exitAfter) = std::atof(v.c_str());
+        }
+        else if (a == "--address")
+        {
+            if (!next(_o.address))
+            {
+                return false;
+            }
         }
         else if (a == "--log")
         {
@@ -718,7 +728,7 @@ int main(int _argc, char **_argv)
     switch (opts.mode)
     {
     case Options::Mode::Live:
-        source = makeBleSource();
+        source = makeBleSource(opts.address);
         break;
     case Options::Mode::Demo:
         source = makeDemoSource(opts.speed);

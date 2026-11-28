@@ -66,12 +66,22 @@ target_include_directories(gina_screen PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/app)
 target_compile_options(gina_screen PRIVATE -Wall -Wextra)
 target_link_libraries(gina_screen PUBLIC gina_core gina_textkit)
 
+# The Attribute Protocol, for the Linux Bluetooth link: pure, so tested anywhere.
+add_library(gina_att STATIC app/att.cpp)
+target_include_directories(gina_att PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/app)
+target_compile_options(gina_att PRIVATE -Wall -Wextra)
+add_executable(gina-test-att app/tests/test_att.cpp)
+target_compile_options(gina-test-att PRIVATE -Wall -Wextra)
+target_link_libraries(gina-test-att PRIVATE gina_att)
+add_test(NAME app_att COMMAND gina-test-att)
+
 add_executable(gina-test-screen app/tests/test_screen.cpp)
 target_compile_options(gina-test-screen PRIVATE -Wall -Wextra)
 target_link_libraries(gina-test-screen PRIVATE gina_screen)
 add_test(NAME app_screen COMMAND gina-test-screen)
 
 # -- gina-console ----------------------------------------------------------------
+find_package(Threads REQUIRED)
 add_executable(gina-console
     app/main.cpp
     app/demo_source.cpp
@@ -85,8 +95,10 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_L
 endif()
 
 if(NOT APPLE)
-    # No Bluetooth off macOS until the BlueZ source exists.
-    target_sources(gina-console PRIVATE app/ble_source_stub.cpp)
+    # Linux: GATT over an L2CAP socket, needing only the kernel's Bluetooth
+    # headers (libbluetooth-dev's), not BlueZ's D-Bus API.
+    target_sources(gina-console PRIVATE app/ble_source_linux.cpp)
+    target_link_libraries(gina-console PRIVATE gina_att Threads::Threads)
     return()
 endif()
 

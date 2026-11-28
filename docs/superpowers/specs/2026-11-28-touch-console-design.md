@@ -274,7 +274,16 @@ Logged in as `pi` over SSH (key installed with `ssh-copy-id`).
   set to 0 with sudo on 2026-11-28, and the screen came on.
 - **Touch:** `raspberrypi-ts` (the firmware touch driver) at
   `/dev/input/event4`. User `pi` is in `input` and `video`.
-- **Bluetooth:** BlueZ 5.50, service active.
+- **Bluetooth:** BlueZ 5.50, service active, adapter `hci0` up (BCM4345C0).
+  `pi` isn't in the `bluetooth` group, so bluetoothd's D-Bus API refuses it,
+  and the D-Bus development headers aren't installed. The kernel's Bluetooth
+  headers are (`/usr/include/bluetooth`). **So the Linux link speaks GATT
+  over an L2CAP socket**, with no D-Bus and no root (`ble_source_linux.cpp`,
+  2026-11-28). Scanning needs root, so the Gina's address comes from
+  `--address`. It was found once with `sudo hcitool lescan`, where GINA1379
+  shows up. The address type isn't known without root either, so the link
+  tries random, then public. **It worked first time:** it connected, read the
+  device name, battery and calibration factor, and the weight streams.
 
 ## Open: to check on the Pi
 
@@ -289,8 +298,6 @@ Logged in as `pi` over SSH (key installed with `ssh-copy-id`).
   unchanged, and does the touch reader (which bypasses the terminal) still
   work with the console inside tmux? It should, since evdev is read directly.
 - **Whether the Gina accepts a second connection.**
-- **BlueZ 5.50's D-Bus API** for GATT notifications (old but should be
-  enough), and whether the Pi sees the Gina at all.
 
 ## Order of work
 

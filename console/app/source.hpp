@@ -84,7 +84,9 @@ std::unique_ptr<Source> makeDemoSource(double _speed);
 std::unique_ptr<Source> makeReplaySource(std::vector<CaptureEvent> _events, std::string _name,
                                          double _speed);
 
-// The first Gina in range, over Core Bluetooth. Reconnects on its own.
-std::unique_ptr<Source> makeBleSource();
+// The live Gina. On macOS, the first Gina in range over Core Bluetooth
+// (_address is ignored). On Linux, the Gina at _address over an L2CAP socket,
+// since scanning needs root there. Both reconnect on their own.
+std::unique_ptr<Source> makeBleSource(const std::string &_address);
 
 } // namespace gina
