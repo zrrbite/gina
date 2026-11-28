@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.20)
+cmake_minimum_required(VERSION 3.16) # the Pi's Raspbian Buster has 3.16
 
 # CMake 4 no longer picks a macOS SDK by default. The compiler shim finds one
 # on its own, but tools reading compile_commands.json (clang-tidy in the

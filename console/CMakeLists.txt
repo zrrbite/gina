@@ -25,11 +25,6 @@ foreach(suite decode deglitch session zone profile settings command capture)
     add_test(NAME core_${suite} COMMAND gina-test-${suite})
 endforeach()
 
-if(NOT APPLE)
-    message(STATUS "gina-console: macOS only for now; building the core and its tests")
-    return()
-endif()
-
 # -- termio and textkit, from a local bullet-ble checkout ------------------------
 # They live in the private bullet-ble repo. Building them from its working tree
 # keeps their source out of this public one; whether they get their own public
@@ -48,6 +43,11 @@ add_library(gina_termio STATIC
     ${GINA_BULLET_DIR}/term/src/term.cpp
 )
 target_include_directories(gina_termio PUBLIC ${GINA_BULLET_DIR}/term/include)
+if(NOT APPLE)
+    # glibc's struct termio collides with termio's namespace; see the shim.
+    set_source_files_properties(${GINA_BULLET_DIR}/term/src/term.cpp PROPERTIES
+        COMPILE_OPTIONS "-include;${CMAKE_CURRENT_SOURCE_DIR}/app/linux/termio_glibc_shim.h")
+endif()
 
 add_library(gina_textkit STATIC
     ${GINA_BULLET_DIR}/text/src/row.cpp
@@ -76,12 +76,23 @@ add_executable(gina-console
     app/main.cpp
     app/demo_source.cpp
     app/replay_source.cpp
-    app/ble_source_mac.mm
 )
-set_source_files_properties(app/ble_source_mac.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
 target_compile_options(gina-console PRIVATE -Wall -Wextra)
-target_link_libraries(gina-console PRIVATE gina_screen gina_termio
-    "-framework Foundation" "-framework CoreBluetooth")
+target_link_libraries(gina-console PRIVATE gina_screen gina_termio)
+# std::filesystem lives in a separate library before GCC 9 (the Pi has 8.3).
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 9)
+    target_link_libraries(gina-console PRIVATE stdc++fs)
+endif()
+
+if(NOT APPLE)
+    # No Bluetooth off macOS until the BlueZ source exists.
+    target_sources(gina-console PRIVATE app/ble_source_stub.cpp)
+    return()
+endif()
+
+target_sources(gina-console PRIVATE app/ble_source_mac.mm)
+set_source_files_properties(app/ble_source_mac.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+target_link_libraries(gina-console PRIVATE "-framework Foundation" "-framework CoreBluetooth")
 
 # macOS kills (SIGABRT) any process that touches CoreBluetooth without saying
 # why. A command-line tool has no bundle, so the reason is embedded in the
