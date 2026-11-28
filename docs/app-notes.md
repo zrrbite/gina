@@ -26,8 +26,11 @@ Decided:
 - **The iPhone app, alongside it,** does setup and profiles.
 
 They share the protocol, the profile format and the calibration math. They
-are separate builds, so they are separate projects, to be done in an agreed
-order.
+are separate builds, so they are separate projects.
+
+**Order: the display first,** with the recipe and a profile or two built into
+the firmware, so it is useful without the phone. Then the phone app, and
+syncing profiles and calibration from the phone to the display.
 
 ## Platform
 
