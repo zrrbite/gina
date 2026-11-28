@@ -17,6 +17,7 @@
  *                                  single entry under /sys/class/backlight
  *   pour-goal        m:ss | off    all the water in by this, for fireworks
  *   pour-margin      seconds       how close to the goal counts
+ *   finish-goal      m:ss-m:ss | off   the window to finish the brew in
  */
 
 #include <cstdint>
@@ -40,6 +41,8 @@ struct Settings
     std::string backlight = "auto";
     double pourGoalS = 105.0; // 1:45; 0 is off
     double pourMarginS = 5.0;
+    double finishFromS = 180.0; // 3:00-3:15; 0 and 0 are off
+    double finishToS = 195.0;
 };
 
 const std::vector<std::string> &settingKeys();

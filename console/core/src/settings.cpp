@@ -57,6 +57,43 @@ std::string number(double _v)
     return os.str();
 }
 
+// A brew-clock time, "m:ss" or plain seconds, more than 0 and at most an hour.
+bool parseClock(const std::string &_text, double &_out)
+{
+    const std::string v = trim(_text);
+    double secs = 0;
+    double m = 0;
+    double sec = 0;
+    const auto colon = v.find(':');
+    const bool parsed =
+        colon == std::string::npos
+            ? parseNumber(v, secs)
+            : (parseNumber(v.substr(0, colon), m) && parseNumber(v.substr(colon + 1), sec) &&
+               m >= 0 && m == std::floor(m) && sec >= 0 && sec < 60);
+    if (!parsed)
+    {
+        return false;
+    }
+    if (colon != std::string::npos)
+    {
+        secs = m * 60 + sec;
+    }
+    if (secs <= 0 || secs > 3600)
+    {
+        return false;
+    }
+    _out = secs;
+    return true;
+}
+
+std::string clockText(double _s)
+{
+    const long t = static_cast<long>(std::lround(_s));
+    char buf[16];
+    std::snprintf(buf, sizeof buf, "%ld:%02ld", t / 60, t % 60);
+    return buf;
+}
+
 // One key, no cross-checks between keys. setSetting adds the dose-min/max
 // check; parseSettings defers it to the end, so a file can raise both.
 bool setOne(Settings &_s, const std::string &_key, const std::string &_value, std::string &_error)
@@ -138,26 +175,34 @@ bool setOne(Settings &_s, const std::string &_key, const std::string &_value, st
             _s.pourGoalS = 0.0;
             return true;
         }
-        // "m:ss", or plain seconds.
         double secs = 0;
-        double m = 0;
-        double sec = 0;
-        const auto colon = v.find(':');
-        const bool parsed =
-            colon == std::string::npos
-                ? parseNumber(v, secs)
-                : (parseNumber(v.substr(0, colon), m) && parseNumber(v.substr(colon + 1), sec) &&
-                   m >= 0 && m == std::floor(m) && sec >= 0 && sec < 60);
-        if (parsed && colon != std::string::npos)
-        {
-            secs = m * 60 + sec;
-        }
-        if (parsed && secs > 0 && secs <= 3600)
+        if (parseClock(v, secs))
         {
             _s.pourGoalS = secs;
             return true;
         }
         _error = "pour-goal is a brew-clock time like 1:45, or off";
+        return false;
+    }
+
+    if (_key == "finish-goal")
+    {
+        if (lv == "off")
+        {
+            _s.finishFromS = _s.finishToS = 0.0;
+            return true;
+        }
+        const auto dash = v.find('-');
+        double from = 0;
+        double to = 0;
+        if (dash != std::string::npos && parseClock(v.substr(0, dash), from) &&
+            parseClock(v.substr(dash + 1), to) && from < to)
+        {
+            _s.finishFromS = from;
+            _s.finishToS = to;
+            return true;
+        }
+        _error = "finish-goal is a window like 3:00-3:15, or off";
         return false;
     }
 
@@ -208,8 +253,9 @@ bool doseOrderOk(const Settings &_s, std::string &_error)
 const std::vector<std::string> &settingKeys()
 {
     static const std::vector<std::string> keys = {
-        "auto-start",  "start-threshold", "dose-min",    "dose-max",  "water",     "tolerance",
-        "calibration", "profile",         "sleep-after", "backlight", "pour-goal", "pour-margin",
+        "auto-start", "start-threshold", "dose-min",    "dose-max",    "water",
+        "tolerance",  "calibration",     "profile",     "sleep-after", "backlight",
+        "pour-goal",  "pour-margin",     "finish-goal",
     };
     return keys;
 }
@@ -258,10 +304,15 @@ std::string settingValue(const Settings &_s, const std::string &_key)
         {
             return "off";
         }
-        const long t = static_cast<long>(std::lround(_s.pourGoalS));
-        char buf[16];
-        std::snprintf(buf, sizeof buf, "%ld:%02ld", t / 60, t % 60);
-        return buf;
+        return clockText(_s.pourGoalS);
+    }
+    if (_key == "finish-goal")
+    {
+        if (_s.finishFromS <= 0.0 && _s.finishToS <= 0.0)
+        {
+            return "off";
+        }
+        return clockText(_s.finishFromS) + "-" + clockText(_s.finishToS);
     }
     if (_key == "pour-margin")
     {

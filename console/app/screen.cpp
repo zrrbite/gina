@@ -102,6 +102,27 @@ std::string stepPrompt(const View &_v, const Step &_s)
     return p;
 }
 
+// How the finish sat against the owner's window (3:00-3:15): in it, or how
+// far under or over. Empty without a window.
+std::string finishJudgement(const View &_v)
+{
+    if (_v.finishToS <= 0.0)
+    {
+        return std::string();
+    }
+    const std::string from = clockLabel(_v.finishFromS);
+    const std::string to = clockLabel(_v.finishToS);
+    if (_v.elapsed < _v.finishFromS)
+    {
+        return ", " + clockLabel(_v.finishFromS - _v.elapsed) + " under your " + from;
+    }
+    if (_v.elapsed > _v.finishToS)
+    {
+        return ", " + clockLabel(_v.elapsed - _v.finishToS) + " over your " + to;
+    }
+    return ", in your " + from + "-" + to + " window";
+}
+
 // The game, in a line: the run of on-time pours and the best pour yet.
 std::string gameLine(const View &_v)
 {
@@ -171,7 +192,7 @@ std::string prompt(const View &_v)
         if (_v.brews > 0)
         {
             return "Brew #" + std::to_string(_v.brews) + ", done in " + clockLabel(_v.elapsed) +
-                   ". " + gameLine(_v);
+                   finishJudgement(_v) + ". " + gameLine(_v);
         }
         return "Done in " + clockLabel(_v.elapsed) + ". t tares for the next brew.";
     }
@@ -305,7 +326,10 @@ std::vector<std::string> mainBody(const View &_v, int _cols, int _rows)
 
     // The brew time, smaller, with the target and the dose beside it.
     std::vector<Line> facts(static_cast<std::size_t>(clockRows));
-    facts[0].add("brew time", DIM);
+    facts[0].add(_v.finishToS > 0.0 ? "brew time, aim " + clockLabel(_v.finishFromS) + "-" +
+                                          clockLabel(_v.finishToS)
+                                    : std::string("brew time"),
+                 DIM);
     if (clockRows > 1)
     {
         facts[1].add(
@@ -426,6 +450,7 @@ std::vector<Line> settingsLines(const View &_v)
         "auto, none, or a /sys/class/backlight path",
         "all the water in by this, for fireworks; off",
         "seconds either side of the goal that count",
+        "the window to finish the brew in; off",
     };
     std::vector<Line> out;
     out.push_back(Line().add("SETTINGS", TITLE));

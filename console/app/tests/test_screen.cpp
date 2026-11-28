@@ -283,6 +283,22 @@ static void testTheGameShowsTheStreak()
     CHECK(contains(gina::render(v), "Best run 5; closest 1:45"));
 }
 
+static void testTheFinishWindowIsJudged()
+{
+    View v = brewing();
+    v.finishFromS = 180;
+    v.finishToS = 195;
+    CHECK(contains(gina::render(v), "brew time, aim 3:00-3:15"));
+    v.phase = Phase::Done;
+    v.brews = 4;
+    v.elapsed = 188;
+    CHECK(contains(gina::render(v), "Brew #4, done in 3:08, in your 3:00-3:15 window"));
+    v.elapsed = 207;
+    CHECK(contains(gina::render(v), "done in 3:27, 0:12 over your 3:15"));
+    v.elapsed = 150;
+    CHECK(contains(gina::render(v), "done in 2:30, 0:30 under your 3:00"));
+}
+
 static void testTheCommandLineShowsWhatIsTyped()
 {
     View v = brewing();
@@ -306,6 +322,7 @@ int main()
     testTheTimerIsStillThere();
     testOverlays();
     testTheCommandLineShowsWhatIsTyped();
+    testTheFinishWindowIsJudged();
     testTheGameShowsTheStreak();
     testThePourGoalIsOnScreen();
     testFireworksAreDrawnOverTheScreen();

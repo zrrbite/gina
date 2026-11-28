@@ -69,6 +69,8 @@ struct View
     std::optional<double> closestS; // the pour time nearest the goal, ever
     double pourGoalS = 0.0;         // all the water in by this; 0: no goal
     double pourMarginS = 0.0;
+    double finishFromS = 0.0; // the window to finish the brew in; 0 and 0: none
+    double finishToS = 0.0;
     std::optional<double> pouredAt; // when the water was all in, this brew
     double fireworksT = -1.0;       // seconds into the fireworks; < 0: none
     bool asleep = false;            // the screen is off: draw nothing

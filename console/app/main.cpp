@@ -551,6 +551,8 @@ public:
         v.closestS = stats_.closestS;
         v.pourGoalS = settings_.pourGoalS;
         v.pourMarginS = settings_.pourMarginS;
+        v.finishFromS = settings_.finishFromS;
+        v.finishToS = settings_.finishToS;
         v.pouredAt = pour_.pouredAt();
         v.fireworksT = fireworksAt_ >= 0.0 ? _now - fireworksAt_ : -1.0;
         v.asleep = sleep_.asleep();
