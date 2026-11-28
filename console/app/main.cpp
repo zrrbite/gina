@@ -85,9 +85,10 @@ struct Options
     std::string replayPath;
     double speed = 1.0;
     std::string settingsPath = defaultSettingsPath();
-    std::string logPath; // raw events, before any filtering
-    std::string address; // the Gina's Bluetooth address (Linux: required)
-    bool touch = false;  // taps: mouse clicks, and on Linux the touchscreen
+    std::string logPath;   // raw events, before any filtering
+    std::string address;   // the Gina's Bluetooth address (Linux: required)
+    std::string tracePath; // why the screen woke, slept, or stayed on
+    bool touch = false;    // taps: mouse clicks, and on Linux the touchscreen
     std::string touchDevice = "auto";
     double exitAfter = -1;  // seconds; < 0 runs until quit
     int cols = 0, rows = 0; // forced size, for frames printed off a terminal
@@ -111,6 +112,8 @@ void usage()
                 "  --touch          a tap anywhere does the next thing: mouse clicks, and on\n"
                 "                   Linux the touchscreen, read from /dev/input\n"
                 "  --touch-device p the touchscreen's evdev device (default: the first found)\n"
+                "  --trace <file>   log every input, activity and screen change, for\n"
+                "                   finding out why the screen did or didn't sleep\n"
                 "  --log <csv>      record every raw event, before filtering, in the\n"
                 "                   tools/log_session.py format, so --replay plays it back\n"
                 "  --exit-after S   quit after S seconds; off a terminal, print the last frame\n"
@@ -173,6 +176,13 @@ bool parseArgs(int _argc, char **_argv, Options &_o)
                 return false;
             }
             _o.touch = true;
+        }
+        else if (a == "--trace")
+        {
+            if (!next(_o.tracePath))
+            {
+                return false;
+            }
         }
         else if (a == "--log")
         {
@@ -361,6 +371,10 @@ public:
             history_ = parseHistory(text);
         }
         stats_ = brewStats(history_, settings_.pourGoalS);
+        if (!opts_.tracePath.empty())
+        {
+            trace_.open(opts_.tracePath);
+        }
         backlight_ = std::make_unique<Backlight>(settings_.backlight);
         if (!backlight_->problem().empty())
         {
@@ -412,8 +426,12 @@ public:
                     session_.update(*raw, e.t);
                     // Live, no weight arrives while asleep (the link is let go);
                     // a demo or replay keeps streaming, and a cup wakes it.
-                    if (activity_.weight(session_.net(), e.t) &&
-                        (sleep_.asleep() || sleep_.saving()))
+                    const bool moved = activity_.weight(session_.net(), e.t);
+                    if (moved)
+                    {
+                        trace(e.t, "weight activity, net " + printGrams(session_.net()) + " g");
+                    }
+                    if (moved && (sleep_.asleep() || sleep_.saving()))
                     {
                         const bool wasOff = sleep_.asleep();
                         sleep_.wake(e.t);
@@ -431,6 +449,17 @@ public:
 
     void keys(const std::string &_k, double _now)
     {
+        if (!_k.empty())
+        {
+            std::string hex;
+            for (const unsigned char c : _k)
+            {
+                char b[4];
+                std::snprintf(b, sizeof b, "%02x ", c);
+                hex += b;
+            }
+            trace(_now, "input " + hex);
+        }
         for (std::size_t i = 0; i < _k.size();)
         {
             std::size_t used = 1;
@@ -476,6 +505,7 @@ public:
     {
         if (touch_ && touch_->taps() > 0)
         {
+            trace(_now, "touchscreen tap");
             tap(_now); // several in one frame are one tap
         }
         follow(_now);
@@ -578,6 +608,18 @@ public:
     }
 
 private:
+    void trace(double _now, const std::string &_what)
+    {
+        if (trace_.is_open())
+        {
+            char t[32];
+            std::snprintf(t, sizeof t, "%9.2f ", _now);
+            trace_ << t << _what << " (quiet " << printGrams(activity_.quietFor(_now))
+                   << " s, phase " << static_cast<int>(session_.phase()) << ")\n";
+            trace_.flush();
+        }
+    }
+
     // The message line fades after MESSAGE_SECONDS: on a screen colleagues
     // walk up to, yesterday's notice is just noise.
     static constexpr double MESSAGE_SECONDS = 15.0;
@@ -668,10 +710,12 @@ private:
                                           settings_.sleepAfterMin * 60.0);
         if (stage == IdleStage::Off && !sleep_.asleep())
         {
+            trace(_now, "screen off");
             goToSleep();
         }
         else if (stage == IdleStage::Saver && !sleep_.asleep() && !sleep_.saving())
         {
+            trace(_now, "screensaver on");
             sleep_.saver();
             saverAt_ = _now;
             overlay_ = Overlay::None;
@@ -684,6 +728,10 @@ private:
     // it only woke the screen.
     bool admit(double _now)
     {
+        if (sleep_.asleep() || sleep_.saving())
+        {
+            trace(_now, "woken by input");
+        }
         activity_.input(_now);
         const bool wasAsleep = sleep_.asleep();
         const bool act = sleep_.admit(_now);
@@ -1123,6 +1171,7 @@ private:
     std::vector<BrewRecord> history_;
     BrewStats stats_;
     PourTimer pour_;
+    std::ofstream trace_;
     double saverAt_ = 0.0;      // when the screensaver started, on the source clock
     double fireworksAt_ = -1.0; // when the fireworks started, on the source clock
     double now_ = 0.0;          // the source clock at the last frame
