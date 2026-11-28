@@ -537,10 +537,15 @@ public:
     }
 
 private:
+    // The message line fades after MESSAGE_SECONDS: on a screen colleagues
+    // walk up to, yesterday's notice is just noise.
+    static constexpr double MESSAGE_SECONDS = 15.0;
+
     void say(const std::string &_m, bool _error = false)
     {
         message_ = _m;
         messageIsError_ = _error;
+        messageAt_ = now_;
     }
 
     // Settings and the profile decide the session's rules and calibration.
@@ -580,6 +585,11 @@ private:
         if (running && runner_.done())
         {
             finish(_now);
+        }
+        now_ = _now;
+        if (!message_.empty() && _now - messageAt_ > MESSAGE_SECONDS)
+        {
+            message_.clear();
         }
         const double quiet = activity_.quietFor(_now);
         if (shouldAbandon(session_.phase(), quiet))
@@ -956,6 +966,8 @@ private:
     bool quit_ = false;
     std::string historyPath_;
     int brews_ = 0;
+    double now_ = 0.0;       // the source clock at the last frame
+    double messageAt_ = 0.0; // when message_ was said
     Activity activity_{0.0};
     SleepState sleep_;
     std::unique_ptr<Backlight> backlight_;
