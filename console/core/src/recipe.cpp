@@ -11,15 +11,7 @@ double waterFor(double _waterG, double _doseMinG, double _doseMaxG, std::optiona
     {
         return _waterG;
     }
-    if (*_doseG > _doseMaxG)
-    {
-        return std::round(_waterG * *_doseG / _doseMaxG);
-    }
-    if (*_doseG < _doseMinG)
-    {
-        return std::round(_waterG * *_doseG / _doseMinG);
-    }
-    return _waterG;
+    return std::round(_waterG * *_doseG / _doseMinG);
 }
 
 } // namespace gina
