@@ -28,9 +28,11 @@ static bool contains(const std::vector<std::string> &_rows, const std::string &_
     return false;
 }
 
+// The full screen, v: every word. Most of the tests below are of it.
 static View brewing()
 {
     View v;
+    v.verbose = true;
     v.cols = 100;
     v.rows = 30;
     v.link = "connected GINA1379";
@@ -47,6 +49,16 @@ static View brewing()
     v.target = 150.0;
     v.profile = gina::findProfile("Pour-over");
     v.stepIndex = 3;
+    return v;
+}
+
+// The quiet screen, the default: a free brew, mid-pour, just numbers.
+static View quiet()
+{
+    View v = brewing();
+    v.verbose = false;
+    v.profile = nullptr;
+    v.stepIndex = 0;
     return v;
 }
 
@@ -67,17 +79,23 @@ static void checkSize(const View &_v)
 
 static void testEveryScreenIsExactlyTheTerminalsSize()
 {
-    View v = brewing();
-    checkSize(v);
-    for (auto [c, r] : {std::pair{80, 24}, std::pair{40, 12}, std::pair{200, 50}, std::pair{20, 5}})
+    for (const View &base : {brewing(), quiet()})
     {
-        v.cols = c;
-        v.rows = r;
+        View v = base;
+        checkSize(v);
+        for (auto [c, r] :
+             {std::pair{80, 24}, std::pair{40, 12}, std::pair{200, 50}, std::pair{20, 5}})
+        {
+            v.cols = c;
+            v.rows = r;
+            checkSize(v);
+        }
+        v = base;
+        v.mode = textkit::Mode::ANSI256; // escapes must not count as width
+        checkSize(v);
+        v.phase = Phase::WaitingForDose;
         checkSize(v);
     }
-    v = brewing();
-    v.mode = textkit::Mode::ANSI256; // escapes must not count as width
-    checkSize(v);
 }
 
 static void testTheHeaderNamesTheLink()
@@ -398,6 +416,141 @@ static void testTheCommandLineShowsWhatIsTyped()
     CHECK(contains(gina::render(v), "auto-start is off"));
 }
 
+static void testTheQuietScreenIsTheDefault()
+{
+    CHECK(!View().verbose);
+}
+
+static void testTheQuietScreenIsJustNumbers()
+{
+    const auto rows = gina::render(quiet());
+    CHECK(inkedRows(rows, 1, 16) >= 10); // the weight, big
+    for (const char *words :
+         {"WATER", "Pour to", "brew time", "target", "coffee 15.4 g ok", "Free brew", "c config"})
+    {
+        CHECK(!contains(rows, words));
+    }
+}
+
+static void testTheQuietBandIsTheNumberToGo()
+{
+    View v = quiet(); // 120 of 150 g
+    CHECK(contains(gina::render(v), "30 g to go"));
+    CHECK(!contains(gina::render(v), "UNDER"));
+    v.water = 150.5;
+    CHECK(contains(gina::render(v), "on target"));
+    v.water = 160.0;
+    CHECK(contains(gina::render(v), "10 g over"));
+    v.phase = Phase::WaitingForDose; // the coffee's range, while it's weighed
+    v.dose.reset();
+    v.net = 8.0;
+    CHECK(contains(gina::render(v), "15-16 g"));
+    CHECK(!contains(gina::render(v), "add more"));
+}
+
+static void testTheQuietScreenShowsTheDoseUnderTheClock()
+{
+    View v = quiet();
+    CHECK(contains(gina::render(v), "15.4 g"));
+    v.dose.reset(); // zeroed with the coffee in: nothing to show
+    CHECK(!contains(gina::render(v), "15.4"));
+}
+
+static void testTheQuietScreenKeepsTheProfileStep()
+{
+    View v = quiet();
+    v.profile = gina::findProfile("Pour-over");
+    v.stepIndex = 3;
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, "Pour to 150 g by 1:15")); // what to do now
+    CHECK(!contains(rows, "Wait until 0:40"));      // not the steps around it
+}
+
+static void testTheQuietFooterIsTheNextKey()
+{
+    View v = quiet();
+    v.cue = {"Enter", "stop"};
+    std::string footer = gina::render(v).back();
+    CHECK(footer.find("Enter stop") != std::string::npos);
+    CHECK(footer.find("h help") != std::string::npos);
+    CHECK(footer.find("c config") == std::string::npos);
+    v.cue = {};
+    footer = gina::render(v).back();
+    CHECK(footer.find("h help") != std::string::npos);
+    CHECK(footer.find("Enter") == std::string::npos);
+    v.commandActive = true; // typing a command: the line being typed
+    v.command = "/set water 300";
+    CHECK(gina::render(v).back().find("/set water 300") != std::string::npos);
+}
+
+static void testTheQuietScreenOnlyAnswersCommands()
+{
+    View v = quiet();
+    v.message = "Coffee locked at 15.4 g.";
+    CHECK(!contains(gina::render(v), "Coffee locked"));
+    v.message = "auto-start is off";
+    v.messageAnswersCommand = true; // typed: the answer shows
+    CHECK(contains(gina::render(v), "auto-start is off"));
+    v = brewing(); // the full screen shows every message
+    v.message = "Coffee locked at 15.4 g.";
+    CHECK(contains(gina::render(v), "Coffee locked"));
+}
+
+static void testTheQuietScreenSaysNothingAtTheEnd()
+{
+    View v = quiet();
+    v.phase = Phase::Done;
+    v.brews = 4;
+    CHECK(!contains(gina::render(v), "Brew #4"));
+    v.abandoned = true;
+    CHECK(!contains(gina::render(v), "Nobody finished"));
+}
+
+static std::string colour(int _slot)
+{
+    return "\x1b[38;5;" + std::to_string(_slot) + "m";
+}
+
+// Through tmux to the Pi's 8-colour console, 220 came out red, the same as
+// over; 226 stays yellow. 101 comes out as the console's brown.
+static void testTheColoursSurviveThePisConsole()
+{
+    View v = quiet();
+    v.mode = textkit::Mode::ANSI256;
+    const auto rows = gina::render(v); // under
+    CHECK(contains(rows, colour(226)));
+    CHECK(!contains(rows, colour(220)));
+    CHECK(contains(rows, colour(101))); // the dose
+    v.phase = Phase::WaitingForDose;
+    v.dose.reset();
+    v.net = 15.4;
+    CHECK(contains(gina::render(v), colour(101))); // the coffee, as it's weighed
+    v.verbose = true;
+    CHECK(contains(gina::render(v), colour(101))); // the same on the full screen
+}
+
+static void testTheClockIsGreenInTheFinishWindow()
+{
+    View v = quiet();
+    v.mode = textkit::Mode::ANSI256;
+    v.phase = Phase::Done;
+    v.finishFromS = 180;
+    v.finishToS = 195;
+    v.elapsed = 188; // 120 of 150 g: the band is yellow, so green is the clock
+    CHECK(contains(gina::render(v), colour(46)));
+    v.elapsed = 207;
+    CHECK(!contains(gina::render(v), colour(46)));
+}
+
+static void testHelpNamesTheFullScreen()
+{
+    View v = quiet();
+    v.overlay = Overlay::Help;
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, std::string("v") + std::string(11, ' ') + "verbose"));
+    CHECK(contains(rows, "/set")); // and the commands, as before
+}
+
 int main()
 {
     testEveryScreenIsExactlyTheTerminalsSize();
@@ -424,5 +577,16 @@ int main()
     testHelpHasSpaceAndNoQToQuit();
     testAnAbandonedBrewSaysSo();
     testTheNewSettingsAreDescribed();
+    testTheQuietScreenIsTheDefault();
+    testTheQuietScreenIsJustNumbers();
+    testTheQuietBandIsTheNumberToGo();
+    testTheQuietScreenShowsTheDoseUnderTheClock();
+    testTheQuietScreenKeepsTheProfileStep();
+    testTheQuietFooterIsTheNextKey();
+    testTheQuietScreenOnlyAnswersCommands();
+    testTheQuietScreenSaysNothingAtTheEnd();
+    testTheColoursSurviveThePisConsole();
+    testTheClockIsGreenInTheFinishWindow();
+    testHelpNamesTheFullScreen();
     return ginatest::summary("screen");
 }

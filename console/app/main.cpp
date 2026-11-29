@@ -637,6 +637,8 @@ public:
         v.settingsPath = opts_.settingsPath;
         v.message = message_;
         v.messageIsError = messageIsError_;
+        v.messageAnswersCommand = messageAnswersCommand_;
+        v.verbose = verbose_;
         v.commandActive = commandActive_;
         v.command = command_;
         v.brews = stats_.brews;
@@ -664,6 +666,7 @@ public:
         }
         v.abandoned = session_.abandoned();
         v.hint = hint();
+        v.cue = keyCue(session_.phase(), currentTap());
         v.touch = touch_ != nullptr;
         return v;
     }
@@ -689,6 +692,7 @@ private:
     {
         message_ = _m;
         messageIsError_ = _error;
+        messageAnswersCommand_ = answering_;
         messageAt_ = now_;
     }
 
@@ -786,6 +790,7 @@ private:
             overlay_ = Overlay::None;
             commandActive_ = false;
             command_.clear();
+            verbose_ = false; // a stray v doesn't keep the words on for good
         }
     }
 
@@ -819,6 +824,7 @@ private:
         commandActive_ = false;
         command_.clear();
         message_.clear();
+        verbose_ = false;
         runner_ = ProfileRunner(findProfile(settings_.profile));
         applySettings();
     }
@@ -1024,6 +1030,10 @@ private:
         case 'h':
             overlay_ = overlay_ == Overlay::Help ? Overlay::None : Overlay::Help;
             break;
+        case 'v': // verbose: every word, or just the numbers
+            overlay_ = Overlay::None;
+            verbose_ = !verbose_;
+            break;
         // No q to quit: on the Pi's keyboard a stray one would end a
         // colleague's brew. /quit still does.
         default:
@@ -1036,7 +1046,9 @@ private:
         if (_c == '\r' || _c == '\n')
         {
             commandActive_ = false;
+            answering_ = true; // what run() says answers it, quiet screen or not
             run(parseCommand(command_), _now);
+            answering_ = false;
             command_.clear();
         }
         else if (_c == '\x1b' || _c == 3) // Esc, or Ctrl-C
@@ -1200,6 +1212,9 @@ private:
     uint32_t deviceCountsPerKg_ = 0;
     Overlay overlay_ = Overlay::None;
     bool commandActive_ = false;
+    bool answering_ = false;             // running a typed command
+    bool messageAnswersCommand_ = false; // message_ was said answering one
+    bool verbose_ = false;               // v: the full screen
     std::string command_;
     std::string message_;
     bool messageIsError_ = false;

@@ -96,6 +96,34 @@ static void testNoHintWhenNoKeyIsNeeded()
     CHECK(gina::keyHint(Phase::Brewing, TapAction::None, "").empty());
 }
 
+// The quiet screen's cue: one key and one word, for the one thing to do now.
+static bool cueIs(const gina::KeyCue &_c, const char *_key, const char *_what)
+{
+    return _c.key == _key && _c.what == _what;
+}
+
+static void testTheCueBeforeABrewIsSpace()
+{
+    CHECK(cueIs(gina::keyCue(Phase::WaitingForDose, TapAction::Tare), "Space", "brew"));
+    CHECK(cueIs(gina::keyCue(Phase::WaitingForDose, TapAction::LockDose), "Space", "brew"));
+    CHECK(cueIs(gina::keyCue(Phase::Done, TapAction::Tare), "Space", "brew"));
+}
+
+static void testTheCueDuringABrewIsEnter()
+{
+    CHECK(cueIs(gina::keyCue(Phase::Brewing, TapAction::Stop), "Enter", "stop"));
+    CHECK(cueIs(gina::keyCue(Phase::Ready, TapAction::Start), "Enter", "start"));
+    CHECK(cueIs(gina::keyCue(Phase::Brewing, TapAction::ConfirmStep), "Enter", "done"));
+    CHECK(cueIs(gina::keyCue(Phase::Ready, TapAction::ConfirmStep), "Enter", "done"));
+}
+
+static void testNoCueWhenNoKeyIsNeeded()
+{
+    CHECK(gina::keyCue(Phase::WaitingForZero, TapAction::Tare).key.empty());
+    CHECK(gina::keyCue(Phase::Ready, TapAction::None).key.empty()); // the pour starts it
+    CHECK(gina::keyCue(Phase::Brewing, TapAction::None).key.empty());
+}
+
 int main()
 {
     testATapStartsANewBrew();
@@ -110,5 +138,8 @@ int main()
     testAStepWaitingForEnterIsNamed();
     testTheClockKeys();
     testNoHintWhenNoKeyIsNeeded();
+    testTheCueBeforeABrewIsSpace();
+    testTheCueDuringABrewIsEnter();
+    testNoCueWhenNoKeyIsNeeded();
     return ginatest::summary("tap");
 }

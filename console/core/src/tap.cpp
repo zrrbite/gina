@@ -53,4 +53,30 @@ std::string keyHint(Phase _phase, TapAction _enter, const std::string &_step)
     return std::string();
 }
 
+KeyCue keyCue(Phase _phase, TapAction _enter)
+{
+    switch (_enter)
+    {
+    case TapAction::ConfirmStep:
+        return {"Enter", "done"};
+    case TapAction::LockDose:
+        return {"Space", "brew"};
+    case TapAction::Tare:
+        // Space brews whether the coffee is in yet or not: it locks it, or it
+        // zeroes with it on. Nothing to do before the scale has spoken.
+        if (_phase == Phase::WaitingForDose || _phase == Phase::Done)
+        {
+            return {"Space", "brew"};
+        }
+        break;
+    case TapAction::Start:
+        return {"Enter", "start"};
+    case TapAction::Stop:
+        return {"Enter", "stop"};
+    case TapAction::None:
+        break;
+    }
+    return {};
+}
+
 } // namespace gina

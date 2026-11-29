@@ -72,13 +72,25 @@ where bullet-ble is.
 | Space | brew: the coffee is in. It locks as the dose, or, if the scale was zeroed with it already on, the scale zeroes again and the brew goes on without one. Mid-brew it does nothing. |
 | Enter | the next thing: zero the scale, lock the dose, confirm a step, stop a free brew |
 | `t` | tare (not while the clock runs) |
-| `p` / `c` / `?` | profiles / config (the settings) / help |
+| `p` / `c` | profiles / config (the settings) |
+| `h` (or `?`) | help: every key and command |
+| `v` | verbose: every word on the brew screen, or back to just the numbers |
 | Esc | back: close what's open, or cancel a command |
 | `/` | a command: `/tare`, `/start`, `/stop`, `/profile [n\|name]`, `/settings`, `/set <key> <value>`, `/check <g>`, `/calibrate <g>`, `/quit` |
 | a tap (`--touch`) | what Enter does |
 
 There's no `q` to quit: on the Pi's keyboard a stray one would end a
 colleague's brew. `/quit` does it.
+
+**The screen is quiet by default.** It shows the numbers only: the weight
+(coffee brown while it's weighed, then the water in yellow, green or red
+against the target), a band with what's left to pour, the clock with the
+dose under it, and one key for what comes next (`Space brew`, `Enter stop`).
+The clock turns green when a brew finishes inside `finish-goal`. `v` shows
+every word: what to do, the target and the goals beside the clock, and the
+console's messages. A typed `/command` is answered on either screen. The
+screensaver switches back to the quiet screen, so a stray `v` doesn't stay
+on.
 
 A brew goes like this. Tare, add the coffee, and it locks once the scale has
 been steady for 2 s, with a tick if it is 15–16 g. The clock then starts by

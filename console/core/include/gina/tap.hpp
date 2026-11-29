@@ -31,4 +31,13 @@ TapAction tapAction(Phase _phase, bool _waitingForTap, bool _freeBrew, bool _aut
 // pending profile step, for ConfirmStep.
 std::string keyHint(Phase _phase, TapAction _enter, const std::string &_step);
 
+// The quiet screen's footer: the one key for what comes next, in a word
+// ("Enter", "stop"), or no key when none is needed.
+struct KeyCue
+{
+    std::string key;
+    std::string what;
+};
+KeyCue keyCue(Phase _phase, TapAction _enter);
+
 } // namespace gina

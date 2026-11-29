@@ -9,6 +9,7 @@
 #include "gina/profile.hpp"
 #include "gina/session.hpp"
 #include "gina/settings.hpp"
+#include "gina/tap.hpp"
 #include "gina/zone.hpp"
 #include "textkit/row.hpp"
 
@@ -82,8 +83,14 @@ struct View
     std::string hint;               // the key for what comes next; empty when none is needed
     bool touch = false;             // a touchscreen is on: a tap does what Enter does
 
+    // The quiet screen (the default) is the numbers; verbose (v) has every
+    // word: what to do, the facts beside the clock, every message.
+    bool verbose = false;
+    KeyCue cue; // the quiet footer's key for what comes next
+
     std::string message; // the last command's answer
     bool messageIsError = false;
+    bool messageAnswersCommand = false; // typed, so the quiet screen shows it too
     bool commandActive = false;
     std::string command; // the line being typed, with its "/"
 };

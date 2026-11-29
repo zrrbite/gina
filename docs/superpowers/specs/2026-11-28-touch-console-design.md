@@ -334,3 +334,28 @@ and disconnect settings again.
    branch, the BlueZ source, the sysfs backlight.
 4. **Pi:** autologin on tty1 into tmux running the console, the Terminus
    10×20 font, the evdev touch reader, backlight permissions.
+
+## Update: a quiet screen by default (2026-11-29)
+
+Martin found the brew screen too wordy for colleagues: they want the
+numbers, not instructions or "right on time!". The brew screen now has two
+modes.
+
+- **Quiet, the default:** the title bar as before; the weight in big digits;
+  the band with only its number ("220 g to go", "on target", "3 g over"; the
+  coffee's 15-16 g while dosing); the clock in big digits with the dose under
+  it; a profile's current step, when there is a profile; and a footer with
+  the one key for what comes next (`Space brew`, `Enter stop`, `Enter done`,
+  `Enter start`) and `h help`. Fireworks as before. No messages, except the
+  answer to a typed `/command`.
+- **Verbose, `v`:** the screen as it was, with the prompt, the facts beside
+  the clock, the steps around the current one and every message. The
+  screensaver and the screen going off switch back to quiet.
+- **Colours:** coffee is 101, which the Pi's tmux turns into the Linux
+  console's brown; water keeps yellow, green and red against the target.
+  Yellow moved from 220 to 226: through tmux 2.8 to the 8-colour console, 220
+  came out bright red, the same as over. The clock turns green when a brew
+  ends inside `finish-goal`.
+- `h` (and `?`) opens the help, which lists every key and command, `v`
+  included.
+
