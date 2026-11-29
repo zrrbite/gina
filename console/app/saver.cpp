@@ -73,4 +73,43 @@ std::vector<Flake> snow(double _t, int _cols, int _rows)
     return out;
 }
 
+std::vector<Deer> herd(double _t, int _cols)
+{
+    std::vector<Deer> out;
+    if (_cols <= 0)
+    {
+        return out;
+    }
+    // Each reindeer's own habits: how long it walks and grazes, how fast it
+    // goes, where on the track it starts and how far into its cycle.
+    struct Habit
+    {
+        double walkS;
+        double grazeS;
+        double colsPerS;
+        double startShare;
+        double phaseS;
+    };
+    static const Habit HABITS[] = {
+        {9.0, 6.0, 4.0, 0.05, 0.0},
+        {7.0, 8.0, 5.0, 0.40, 5.0},
+        {11.0, 5.0, 3.0, 0.72, 11.0},
+    };
+    const double track = _cols + DEER_W; // on from the left edge, off past the right
+    for (const Habit &h : HABITS)
+    {
+        const double t = std::max(0.0, _t) + h.phaseS;
+        const double period = h.walkS + h.grazeS;
+        const double into = std::fmod(t, period);
+        const double walked = std::floor(t / period) * h.walkS + std::min(into, h.walkS);
+        Deer d;
+        d.grazing = into >= h.walkS;
+        d.step = static_cast<int>(t * 3.0) % 2 == 0;
+        d.col =
+            static_cast<int>(std::fmod(h.startShare * track + walked * h.colsPerS, track)) - DEER_W;
+        out.push_back(d);
+    }
+    return out;
+}
+
 } // namespace gina

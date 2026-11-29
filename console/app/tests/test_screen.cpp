@@ -888,10 +888,11 @@ static void testTheChristmasScreensaver()
     CHECK(!contains(plain, "/^\\"));
     v.season = gina::Season::Christmas;
     const auto xmas = gina::render(v);
-    CHECK(contains(xmas, "/^^^\\"));        // a tree
-    CHECK(contains(xmas, "(o o)"));         // the reindeer
-    CHECK(contains(xmas, "*"));             // snow
-    CHECK(inkedRows(xmas, 0, v.rows) >= 4); // the clock, still there
+    CHECK(contains(xmas, "/^^^\\"));         // a tree
+    CHECK(contains(xmas, "(o o)"));          // a reindeer
+    CHECK(contains(xmas, "*"));              // snow
+    CHECK(inkedRows(xmas, 0, v.rows) == 0);  // and no clock: the scene is the show
+    CHECK(inkedRows(plain, 0, v.rows) >= 4); // the clock screensaver is still the other one
     CHECK(contains(xmas, "press a key") || contains(xmas, "put a cup on"));
     v.saverT = 9.0;
     CHECK(gina::render(v) != xmas); // it all moves

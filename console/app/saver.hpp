@@ -33,6 +33,18 @@ struct Flake
 };
 std::vector<Flake> snow(double _t, int _cols, int _rows);
 
+// The reindeer: each walks left to right across a _cols-wide screen, stops
+// now and then to graze, walks on, and comes round again at the left. col is
+// the left edge of its DEER_W-wide picture and may be off either side.
+constexpr int DEER_W = 20;
+struct Deer
+{
+    int col = 0;
+    bool grazing = false;
+    bool step = false; // which legs are forward, while walking
+};
+std::vector<Deer> herd(double _t, int _cols);
+
 struct Bounce
 {
     int col = 0;

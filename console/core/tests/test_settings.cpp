@@ -41,7 +41,7 @@ static void testEveryKeyIsInTheFile()
     {
         CHECK(text.find(k + " = ") != std::string::npos);
     }
-    CHECK(gina::settingKeys().size() == 16);
+    CHECK(gina::settingKeys().size() == 17);
 }
 
 static void testSetAcceptsGoodValues()
@@ -200,8 +200,22 @@ static void testTheGuideIsOffUntilAskedFor()
     CHECK(std::find(keys.begin(), keys.end(), "guide") != keys.end());
 }
 
+// The screensaver follows the season unless it is told to stay the clock.
+static void testTheScreensaverCanStayTheClock()
+{
+    Settings s;
+    CHECK(s.saverSeasonal && gina::settingValue(s, "saver") == "seasonal");
+    std::string err;
+    CHECK(gina::setSetting(s, "saver", "clock", err));
+    CHECK(!s.saverSeasonal && gina::settingValue(s, "saver") == "clock");
+    CHECK(gina::setSetting(s, "saver", "seasonal", err));
+    CHECK(s.saverSeasonal);
+    CHECK(!gina::setSetting(s, "saver", "fish", err));
+}
+
 int main()
 {
+    testTheScreensaverCanStayTheClock();
     testTheGuideIsOffUntilAskedFor();
     testDefaultsAreTheOneRecipe();
     testTheFileRoundTrips();

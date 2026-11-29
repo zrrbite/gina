@@ -101,6 +101,17 @@ bool setOne(Settings &_s, const std::string &_key, const std::string &_value, st
     const std::string v = trim(_value);
     const std::string lv = lower(v);
 
+    if (_key == "saver")
+    {
+        if (lv == "seasonal" || lv == "clock")
+        {
+            _s.saverSeasonal = lv == "seasonal";
+            return true;
+        }
+        _error = "saver is seasonal or clock";
+        return false;
+    }
+
     if (_key == "guide")
     {
         if (lv == "on" || lv == "yes" || lv == "true")
@@ -286,10 +297,10 @@ bool doseOrderOk(const Settings &_s, std::string &_error)
 const std::vector<std::string> &settingKeys()
 {
     static const std::vector<std::string> keys = {
-        "auto-start",  "start-threshold",  "dose-min",    "dose-max",
-        "water",       "tolerance",        "calibration", "profile",
-        "saver-after", "saver-disconnect", "sleep-after", "backlight",
-        "pour-goal",   "pour-margin",      "finish-goal", "guide",
+        "auto-start",  "start-threshold", "dose-min",  "dose-max",    "water",
+        "tolerance",   "calibration",     "profile",   "saver-after", "saver-disconnect",
+        "sleep-after", "backlight",       "pour-goal", "pour-margin", "finish-goal",
+        "guide",       "saver",
     };
     return keys;
 }
@@ -339,6 +350,10 @@ std::string settingValue(const Settings &_s, const std::string &_key)
     if (_key == "guide")
     {
         return _s.guide ? "on" : "off";
+    }
+    if (_key == "saver")
+    {
+        return _s.saverSeasonal ? "seasonal" : "clock";
     }
     if (_key == "sleep-after")
     {

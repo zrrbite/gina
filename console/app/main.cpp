@@ -904,7 +904,8 @@ public:
             char hm[8];
             std::strftime(hm, sizeof hm, "%H:%M", &tm);
             v.saverClock = hm;
-            v.season = seasonFor(tm.tm_mon + 1, tm.tm_mday);
+            v.season =
+                settings_.saverSeasonal ? seasonFor(tm.tm_mon + 1, tm.tm_mday) : Season::None;
         }
         v.abandoned = session_.abandoned();
         v.hint = hint();

@@ -16,6 +16,9 @@
  *   saver-disconnect on | off      let go of the Gina in the screensaver too
  *                                  (saves her battery; then only a tap wakes it)
  *   sleep-after      minutes       screen off after this long unused; 0 never
+ *   saver            seasonal | clock  the screensaver: a scene for the season
+ *                                  (Christmas: reindeer and snow) and the
+ *                                  bouncing clock otherwise, or always the clock
  *   guide            on | off      ask "Barista or Wife" before each brew, and
  *                                  guide the Wife through it (off: straight to
  *                                  the sizes)
@@ -45,7 +48,8 @@ struct Settings
     std::string profile;      // empty: a free brew
     double saverAfterMin = 2.0;
     bool saverDisconnect = true;
-    bool guide = false; // the Barista-or-Wife first screen and its guide
+    bool guide = false;        // the Barista-or-Wife first screen and its guide
+    bool saverSeasonal = true; // the screensaver dresses for the season; false: always the clock
     double sleepAfterMin = 5.0;
     std::string backlight = "auto";
     double pourGoalS = 105.0; // 1:45; 0 is off

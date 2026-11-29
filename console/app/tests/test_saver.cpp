@@ -5,6 +5,8 @@
 #include "../../core/tests/check.hpp"
 #include "saver.hpp"
 
+#include <vector>
+
 using gina::bounce;
 
 static void testItStartsTopLeft()
@@ -82,8 +84,47 @@ static void testSnowFallsAndStaysOnTheScreen()
     CHECK(gina::snow(5.0, 0, 0).empty());
 }
 
+static void testTheReindeerWalkAndGraze()
+{
+    const auto first = gina::herd(0.0, 100);
+    CHECK(first.size() == 3);
+    std::vector<bool> walked(first.size(), false);
+    std::vector<bool> grazed(first.size(), false);
+    auto before = first;
+    for (double t = 0.25; t < 120.0; t += 0.25)
+    {
+        const auto now = gina::herd(t, 100);
+        CHECK(now.size() == first.size());
+        for (std::size_t i = 0; i < now.size() && i < before.size(); ++i)
+        {
+            CHECK(now[i].col > -gina::DEER_W - 1 && now[i].col <= 100); // on, or just off
+            if (now[i].grazing)
+            {
+                grazed[i] = true;
+                if (before[i].grazing)
+                {
+                    CHECK(now[i].col == before[i].col); // it stands still to eat
+                }
+            }
+            else
+            {
+                walked[i] = true;
+                // Onwards to the right, or round again from the left.
+                CHECK(now[i].col >= before[i].col || now[i].col < 0);
+            }
+        }
+        before = now;
+    }
+    for (std::size_t i = 0; i < first.size(); ++i)
+    {
+        CHECK(walked[i] && grazed[i]);
+    }
+    CHECK(gina::herd(5.0, 0).empty());
+}
+
 int main()
 {
+    testTheReindeerWalkAndGraze();
     testChristmasRunsFromAdventToBoxingDay();
     testSnowFallsAndStaysOnTheScreen();
     testItStartsTopLeft();

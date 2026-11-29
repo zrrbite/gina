@@ -1069,6 +1069,7 @@ std::vector<Line> settingsLines(const View &_v)
         {"pour-margin", "seconds either side of the goal that count"},
         {"finish-goal", "the window to finish the brew in; off"},
         {"guide", "ask Barista or Wife first, and guide the Wife; off: the sizes"},
+        {"saver", "seasonal: reindeer and snow at Christmas; clock: always the clock"},
     };
     auto about = [](const std::string &_key) -> const char *
     {
@@ -1124,9 +1125,10 @@ std::vector<Line> profileLines(const View &_v)
     return out;
 }
 
-// Christmas on the screensaver: snow over everything but the clock's box,
-// and, when there is room for a ground (_ground rows), trees standing on the
-// bottom row and a reindeer walking past in front of them. Plain ASCII, in
+// Christmas on the screensaver: snow over everything but one box (the line
+// that says what wakes it), and, when there is room for a ground (_ground
+// rows), trees standing on the bottom row and reindeer walking past in front
+// of them, stopping to graze. Plain ASCII, in
 // the colours the Pi's console has: dark green, brown, white, a red nose.
 void addChristmas(std::vector<std::string> &_out, const View &_v, int _cols, int _rows, int _ground,
                   int _boxCol, int _boxRow, int _boxW, int _boxH)
@@ -1200,14 +1202,27 @@ void addChristmas(std::vector<std::string> &_out, const View &_v, int _cols, int
         }
         put(_rows - 1, x + 2, "|_|", COFFEE);
     }
-    // The reindeer walks left to right and comes round again, legs moving.
-    const int x = static_cast<int>(std::fmod(_v.saverT * 5.0, _cols + 18.0)) - 16;
-    const bool step = static_cast<int>(_v.saverT * 4.0) % 2 == 0;
-    put(_rows - 4, x, " \\|/\\|/", COFFEE, true);
-    put(_rows - 3, x, "  (o o)_____", COFFEE, true);
-    put(_rows - 2, x, "   \\ /      \\~", COFFEE, true);
-    put(_rows - 2, x + 4, "@", RED); // the nose
-    put(_rows - 1, x, step ? "    ||----||" : "    /\\----/\\", COFFEE, true);
+    // The reindeer, head first to the right: walking, or head down grazing.
+    for (const Deer &d : herd(_v.saverT, _cols))
+    {
+        const int x = d.col;
+        if (d.grazing)
+        {
+            put(_rows - 4, x, "    _______", COFFEE, true);
+            put(_rows - 3, x, " ~/        \\  \\|/\\|/", COFFEE, true);
+            put(_rows - 2, x, "   ||----||\\\\_(o o)", COFFEE, true);
+            put(_rows - 1, x, "   ||    ||   \\ /", COFFEE, true);
+            put(_rows - 1, x + 15, "@", RED); // the nose, in the grass
+        }
+        else
+        {
+            put(_rows - 4, x, "        \\|/\\|/", COFFEE, true);
+            put(_rows - 3, x, "   _____(o o)", COFFEE, true);
+            put(_rows - 2, x, " ~/      \\ /", COFFEE, true);
+            put(_rows - 2, x + 10, "@", RED); // the nose
+            put(_rows - 1, x, d.step ? "   ||----||" : "   /\\----/\\", COFFEE, true);
+        }
+    }
 }
 
 // The screensaver: the time of day in big digits, drifting around the screen
@@ -1244,9 +1259,19 @@ std::vector<std::string> saverScreen(const View &_v, int _cols, int _rows)
     const int boxH = static_cast<int>(clock.size()) + 2;
     // At Christmas the bottom of the screen is the ground, for the trees and
     // the reindeer; the clock bounces above it.
-    const bool christmas = _v.season == Season::Christmas;
-    const int ground = christmas && _rows >= 16 ? 5 : 0;
-    const Bounce b = bounce(_v.saverT, _cols, _rows - ground, boxW, boxH);
+    if (_v.season == Season::Christmas)
+    {
+        // The scene is the show: no clock, only what wakes it, up top.
+        std::vector<std::string> scene(static_cast<std::size_t>(_rows),
+                                       textkit::emptyRow(_cols, _v.mode));
+        if (_rows > 2)
+        {
+            scene[1] = centredRow(_v, _cols, info, DIM);
+        }
+        addChristmas(scene, _v, _cols, _rows, _rows >= 8 ? 5 : 0, 0, 1, _cols, 1);
+        return scene;
+    }
+    const Bounce b = bounce(_v.saverT, _cols, _rows, boxW, boxH);
     const int colour = COLOURS[b.bounces % 6];
 
     std::vector<std::string> out(static_cast<std::size_t>(_rows),
@@ -1267,10 +1292,6 @@ std::vector<std::string> saverScreen(const View &_v, int _cols, int _rows)
         place(b.row + static_cast<int>(i), clock[i], clockW, colour);
     }
     place(b.row + static_cast<int>(clock.size()) + 1, info, textkit::displayWidth(info), DIM);
-    if (christmas)
-    {
-        addChristmas(out, _v, _cols, _rows, ground, b.col, b.row, boxW, boxH);
-    }
     return out;
 }
 
