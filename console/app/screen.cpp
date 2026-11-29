@@ -1103,25 +1103,38 @@ std::vector<Line> profileLines(const View &_v)
     std::vector<Line> out;
     out.push_back(Line().add("PROFILES", TITLE));
     out.emplace_back();
-    const auto mark = [&](const Profile *_p) { return _p == _v.profile ? "> " : "  "; };
+    // The marker: where the arrows have put it, or the profile in use.
+    const auto &all = builtinProfiles();
+    int cursor = _v.profileCursor;
+    if (cursor < 0)
+    {
+        cursor = 0;
+        for (std::size_t i = 0; i < all.size(); ++i)
+        {
+            if (&all[i] == _v.profile)
+            {
+                cursor = static_cast<int>(i) + 1;
+            }
+        }
+    }
+    const auto mark = [&](int _entry) { return _entry == cursor ? "> " : "  "; };
     out.push_back(
         Line()
-            .add(mark(nullptr), YELLOW)
+            .add(mark(0), YELLOW)
             .add("0  ", KEY)
             .add("Free brew: pour to " + wholeGrams(_v.settings.waterG) + " g, no steps", TEXT));
-    const auto &all = builtinProfiles();
     for (std::size_t i = 0; i < all.size(); ++i)
     {
         const Profile &p = all[i];
         out.push_back(
             Line()
-                .add(mark(&p), YELLOW)
+                .add(mark(static_cast<int>(i) + 1), YELLOW)
                 .add(std::to_string(i + 1) + "  ", KEY)
                 .add(textkit::padDisplay(p.name, 26), TEXT)
                 .add(p.method + ", " + p.grind + ", " + std::to_string(p.tempC) + " C", DIM));
     }
     out.emplace_back();
-    out.push_back(Line().add("A number picks one. Esc closes.", DIM));
+    out.push_back(Line().add("Up Down and Enter pick one, or its number. Esc closes.", DIM));
     return out;
 }
 

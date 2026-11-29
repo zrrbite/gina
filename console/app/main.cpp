@@ -509,7 +509,15 @@ public:
                 if (arrow != textkit::ArrowKey::NONE)
                 {
                     // The arrows choose the brew's size, and nothing else.
-                    if (admit(_now) && overlay_ == Overlay::None && !commandActive_)
+                    const bool live = admit(_now) && !commandActive_;
+                    if (live && overlay_ == Overlay::Profiles)
+                    {
+                        const bool up =
+                            arrow == textkit::ArrowKey::LEFT || arrow == textkit::ArrowKey::UP;
+                        const int last = static_cast<int>(builtinProfiles().size());
+                        profileCursor_ = std::clamp(profileCursor_ + (up ? -1 : 1), 0, last);
+                    }
+                    else if (live && overlay_ == Overlay::None)
                     {
                         const bool back =
                             arrow == textkit::ArrowKey::LEFT || arrow == textkit::ArrowKey::UP;
@@ -870,6 +878,7 @@ public:
         v.stepIndex = runner_.index();
         v.waitingForTap = runner_.waitingForTap();
         v.overlay = overlay_;
+        v.profileCursor = profileCursor_;
         v.settings = settings_;
         v.settingsPath = opts_.settingsPath;
         v.message = message_;
@@ -1213,6 +1222,21 @@ private:
         say(session_.hasReading() ? "Tared. Add the coffee." : "Tared.");
     }
 
+    // Where the profile in use sits in the profiles menu: 0 the free brew,
+    // then the profiles in order.
+    int profileIndex() const
+    {
+        const auto &all = builtinProfiles();
+        for (std::size_t i = 0; i < all.size(); ++i)
+        {
+            if (&all[i] == runner_.profile())
+            {
+                return static_cast<int>(i) + 1;
+            }
+        }
+        return 0;
+    }
+
     void pickProfile(const Profile *_p)
     {
         if (session_.phase() == Phase::Brewing)
@@ -1241,6 +1265,15 @@ private:
             {
                 pickProfile(p);
             }
+            return;
+        }
+        if (overlay_ == Overlay::Profiles && (_c == '\r' || _c == '\n' || _c == ' '))
+        {
+            // Enter or Space picks what the arrows are on.
+            const auto &all = builtinProfiles();
+            pickProfile(profileCursor_ <= 0 || profileCursor_ > static_cast<int>(all.size())
+                            ? nullptr
+                            : &all[static_cast<std::size_t>(profileCursor_ - 1)]);
             return;
         }
         switch (_c)
@@ -1289,6 +1322,7 @@ private:
             break;
         case 'p':
             overlay_ = overlay_ == Overlay::Profiles ? Overlay::None : Overlay::Profiles;
+            profileCursor_ = profileIndex(); // the marker starts on the one in use
             break;
         case 'c': // config
         case 's': // what it was called first
@@ -1487,6 +1521,7 @@ private:
     bool answering_ = false;             // running a typed command
     bool messageAnswersCommand_ = false; // message_ was said answering one
     bool verbose_ = false;               // v: the full screen
+    int profileCursor_ = 0;              // the profiles menu's marker
     bool choosingMode_ = true;           // the first screen: Barista or Wife
     int modeIndex_ = 0;                  // 0 Barista, 1 Wife
     double modeScroll_ = 0.0;

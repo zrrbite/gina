@@ -914,8 +914,28 @@ static void testTheChristmasScreensaver()
     }
 }
 
+// The profiles menu takes the arrows: a marker moves through the list, and
+// Enter picks what it is on.
+static void testTheProfilesMenuHasACursor()
+{
+    View v = brewing(); // Pour-over is the profile in use
+    v.overlay = Overlay::Profiles;
+    auto rows = gina::render(v);
+    CHECK(contains(rows, "> 1  Pour-over")); // it starts on the one in use
+    CHECK(contains(rows, "Enter"));          // and says how to pick
+    v.profileCursor = 0;
+    rows = gina::render(v);
+    CHECK(contains(rows, "> 0  Free brew"));
+    CHECK(!contains(rows, "> 1  Pour-over"));
+    v.profileCursor = 2;
+    rows = gina::render(v);
+    CHECK(contains(rows, "> 2  "));
+    CHECK(!contains(rows, "> 0  "));
+}
+
 int main()
 {
+    testTheProfilesMenuHasACursor();
     testTheChristmasScreensaver();
     testEveryScreenIsExactlyTheTerminalsSize();
     testTheHeaderNamesTheLink();
