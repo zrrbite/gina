@@ -570,6 +570,11 @@ public:
             {
                 sizeScroll_ = sizeIndex_;
             }
+            profileScroll_ += (profileCursor_ - profileScroll_) * std::min(1.0, dt * 14.0);
+            if (std::fabs(profileCursor_ - profileScroll_) < 0.02)
+            {
+                profileScroll_ = profileCursor_;
+            }
             modeScroll_ += (modeIndex_ - modeScroll_) * std::min(1.0, dt * 14.0);
             if (std::fabs(modeIndex_ - modeScroll_) < 0.02)
             {
@@ -879,6 +884,7 @@ public:
         v.waitingForTap = runner_.waitingForTap();
         v.overlay = overlay_;
         v.profileCursor = profileCursor_;
+        v.profileScroll = profileScroll_;
         v.settings = settings_;
         v.settingsPath = opts_.settingsPath;
         v.message = message_;
@@ -1323,6 +1329,7 @@ private:
         case 'p':
             overlay_ = overlay_ == Overlay::Profiles ? Overlay::None : Overlay::Profiles;
             profileCursor_ = profileIndex(); // the marker starts on the one in use
+            profileScroll_ = profileCursor_;
             break;
         case 'c': // config
         case 's': // what it was called first
@@ -1522,6 +1529,7 @@ private:
     bool messageAnswersCommand_ = false; // message_ was said answering one
     bool verbose_ = false;               // v: the full screen
     int profileCursor_ = 0;              // the profiles menu's marker
+    double profileScroll_ = 0.0;         // where its list has rolled to
     bool choosingMode_ = true;           // the first screen: Barista or Wife
     int modeIndex_ = 0;                  // 0 Barista, 1 Wife
     double modeScroll_ = 0.0;

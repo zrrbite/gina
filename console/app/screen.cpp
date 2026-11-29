@@ -6,6 +6,7 @@
 #include "textkit/panel.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <iterator>
@@ -781,7 +782,8 @@ struct RollItem
 
 std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
                                      const std::vector<RollItem> &_items, int _index,
-                                     double _scroll, const std::string &_headline)
+                                     double _scroll, const std::string &_headline,
+                                     bool _tight = false)
 {
     const int count = static_cast<int>(_items.size());
     std::vector<std::string> out;
@@ -804,7 +806,8 @@ std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
     const int small = std::max(0, big - 1);
     const int bigRows = big > 0 ? hugeRows(big) : 1;
     const int smallRows = small > 0 ? hugeRows(small) : 1;
-    const int pitch = (bigRows + smallRows + 1) / 2 + 3;
+    // _tight: entries as close as they go, for a longer list.
+    const int pitch = _tight ? (bigRows + smallRows) / 2 + 2 : (bigRows + smallRows + 1) / 2 + 3;
     const double scroll = _scroll < 0.0 ? _index : _scroll;
     const int middle = _rows / 2;
 
@@ -1098,17 +1101,16 @@ std::vector<Line> settingsLines(const View &_v)
     return out;
 }
 
-std::vector<Line> profileLines(const View &_v)
+// The profiles menu, a rolling list like the sizes: the one the marker is on
+// in big letters (a short name: the long ones don't fit), with its number,
+// full name and what it is under it; the others above and below.
+std::vector<std::string> profileBody(const View &_v, int _cols, int _rows)
 {
-    std::vector<Line> out;
-    out.push_back(Line().add("PROFILES", TITLE));
-    out.emplace_back();
-    // The marker: where the arrows have put it, or the profile in use.
     const auto &all = builtinProfiles();
     int cursor = _v.profileCursor;
     if (cursor < 0)
     {
-        cursor = 0;
+        cursor = 0; // the free brew, unless a profile is in use
         for (std::size_t i = 0; i < all.size(); ++i)
         {
             if (&all[i] == _v.profile)
@@ -1117,25 +1119,31 @@ std::vector<Line> profileLines(const View &_v)
             }
         }
     }
-    const auto mark = [&](int _entry) { return _entry == cursor ? "> " : "  "; };
-    out.push_back(
-        Line()
-            .add(mark(0), YELLOW)
-            .add("0  ", KEY)
-            .add("Free brew: pour to " + wholeGrams(_v.settings.waterG) + " g, no steps", TEXT));
+    auto shout = [](std::string _name)
+    {
+        const auto colon = _name.find(": ");
+        if (colon != std::string::npos)
+        {
+            _name = _name.substr(colon + 2); // "Hybrid: immersion first" is too long
+        }
+        for (char &c : _name)
+        {
+            c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        }
+        return _name;
+    };
+    const std::string dot = "  \xC2\xB7  "; // ·
+    std::vector<RollItem> items;
+    items.push_back({"FREE BREW", "0  Free brew" + dot + "pour to " +
+                                      wholeGrams(_v.settings.waterG) + " g, no steps"});
     for (std::size_t i = 0; i < all.size(); ++i)
     {
         const Profile &p = all[i];
-        out.push_back(
-            Line()
-                .add(mark(static_cast<int>(i) + 1), YELLOW)
-                .add(std::to_string(i + 1) + "  ", KEY)
-                .add(textkit::padDisplay(p.name, 26), TEXT)
-                .add(p.method + ", " + p.grind + ", " + std::to_string(p.tempC) + " C", DIM));
+        items.push_back({shout(p.name), std::to_string(i + 1) + "  " + p.name + dot + p.method +
+                                            ", " + p.grind + ", " + std::to_string(p.tempC) +
+                                            " C"});
     }
-    out.emplace_back();
-    out.push_back(Line().add("Up Down and Enter pick one, or its number. Esc closes.", DIM));
-    return out;
+    return rollingList(_v, _cols, _rows, items, cursor, _v.profileScroll, "WHICH BREW?", true);
 }
 
 // Christmas on the screensaver: snow over everything but one box (the line
@@ -1389,6 +1397,21 @@ std::string quietFooterRow(const View &_v)
 
 std::string footerRow(const View &_v)
 {
+    if (_v.overlay == Overlay::Profiles && !_v.commandActive)
+    {
+        Row r(_v.mode);
+        r.add(" ");
+        r.add("Up Down", KEY);
+        r.add(" choose   ", TEXT);
+        r.add("Space", KEY);
+        r.add(" pick   ", TEXT);
+        r.add("Esc", KEY);
+        r.add(" back", TEXT);
+        r.pad(_v.cols - 7);
+        r.add("h", KEY);
+        r.add(" help ", DIM);
+        return r.finish(_v.cols);
+    }
     const bool picking = _v.choosingMode || _v.choosingSize;
     if ((picking || !_v.card.empty()) && _v.overlay == Overlay::None && !_v.commandActive)
     {
@@ -1473,11 +1496,13 @@ std::vector<std::string> render(const View &_v)
                : _v.verbose       ? mainBody(_v, cols, bodyRows)
                                   : quietBody(_v, cols, bodyRows);
     }
+    else if (_v.overlay == Overlay::Profiles)
+    {
+        body = profileBody(_v, cols, bodyRows);
+    }
     else
     {
-        std::vector<Line> lines = _v.overlay == Overlay::Help       ? helpLines()
-                                  : _v.overlay == Overlay::Settings ? settingsLines(_v)
-                                                                    : profileLines(_v);
+        std::vector<Line> lines = _v.overlay == Overlay::Help ? helpLines() : settingsLines(_v);
         lines.insert(lines.begin(), Line());
         for (int i = 0; i < bodyRows; ++i)
         {

@@ -914,28 +914,38 @@ static void testTheChristmasScreensaver()
     }
 }
 
-// The profiles menu takes the arrows: a marker moves through the list, and
-// Enter picks what it is on.
-static void testTheProfilesMenuHasACursor()
+// The profiles menu is a rolling list like the sizes: the one the marker is
+// on in big letters in the middle, with what it is under it, the others
+// above and below. The arrows move the marker, Enter picks.
+static void testTheProfilesMenuIsARollingList()
 {
     View v = brewing(); // Pour-over is the profile in use
     v.overlay = Overlay::Profiles;
+    const int middle = v.rows / 2;
     auto rows = gina::render(v);
-    CHECK(contains(rows, "> 1  Pour-over")); // it starts on the one in use
-    CHECK(contains(rows, "Enter"));          // and says how to pick
+    CHECK(inkedRows(rows, 1, v.rows - 1) >= 3);                 // a name in big letters
+    CHECK(std::abs(rowOf(rows, "1  Pour-over") - middle) <= 4); // it starts on the one in use
+    CHECK(contains(rows, "pour-over, medium-fine, 94 C"));      // and says what it is
+    CHECK(rowOf(rows, "0  Free brew") < rowOf(rows, "1  Pour-over"));
+    CHECK(rows.back().find("choose") != std::string::npos);
+    CHECK(rows.back().find("Esc") != std::string::npos);
     v.profileCursor = 0;
     rows = gina::render(v);
-    CHECK(contains(rows, "> 0  Free brew"));
-    CHECK(!contains(rows, "> 1  Pour-over"));
-    v.profileCursor = 2;
+    CHECK(std::abs(rowOf(rows, "0  Free brew") - middle) <= 4);
+    v.profileCursor = 4; // the last one: the list has rolled up
     rows = gina::render(v);
-    CHECK(contains(rows, "> 2  "));
-    CHECK(!contains(rows, "> 0  "));
+    CHECK(std::abs(rowOf(rows, "Hybrid: pour-over first") - middle) <= 4);
+    const auto settled = rows;
+    v.profileScroll = 3.5; // on its way there
+    CHECK(gina::render(v) != settled);
+    v.animate = true;
+    v.mode = textkit::Mode::ANSI256;
+    checkSize(v);
 }
 
 int main()
 {
-    testTheProfilesMenuHasACursor();
+    testTheProfilesMenuIsARollingList();
     testTheChristmasScreensaver();
     testEveryScreenIsExactlyTheTerminalsSize();
     testTheHeaderNamesTheLink();

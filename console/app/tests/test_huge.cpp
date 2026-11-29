@@ -62,7 +62,7 @@ static void testTheScaleFitsTheSpace()
 // The names on the first screen, and the g after a size: a few letters too.
 static void testTheLettersTheScreensNeedAreDrawn()
 {
-    for (const char *word : {"BARISTA", "WIFE", "g"})
+    for (const char *word : {"BARISTA", "WIFE", "g", "ABCDEFGHIJKLMNOPQRSTUVWXYZ"})
     {
         for (const char *c = word; *c != '\0'; ++c)
         {

@@ -72,7 +72,7 @@ where bullet-ble is.
 | Space | brew: the coffee is in. It locks as the dose, or, if the scale was zeroed with it already on, the scale zeroes again and the brew goes on without one. With `auto-start` off it also starts the clock, once the coffee is locked. Mid-brew it does nothing. |
 | Enter | the next thing: zero the scale, lock the dose, confirm a step, stop a free brew |
 | `t` | tare (not while the clock runs) |
-| `p` / `c` | profiles (↑ ↓ and Enter pick one, or its number) / config (the settings) |
+| `p` / `c` | profiles, a rolling list (↑ ↓ and Enter pick one, or its number) / config (the settings) |
 | `h` (or `?`) | help: every key and command |
 | `v` | verbose: every word on the brew screen, or back to just the numbers |
 | ↑ ↓ | choose, on the first two screens: who is brewing, then the size |

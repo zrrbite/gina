@@ -16,8 +16,8 @@
 namespace gina
 {
 
-// Characters it draws: 0-9, '.', '-', ':', and the letters of BARISTA, WIFE
-// and g. Anything else is a gap.
+// Characters it draws: 0-9, '.', '-', ':', the capitals A-Z, and g. Anything
+// else (a space) is a gap.
 constexpr int HUGE_PIXEL_ROWS = 7;
 
 // Display columns _s takes at _scale (each glyph plus one pixel of spacing).

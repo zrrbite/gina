@@ -62,9 +62,10 @@ struct View
     bool waitingForTap = false;
 
     Overlay overlay = Overlay::None;
-    int profileCursor = -1; // the profiles menu's marker: 0 the free brew, then
-                            // the profiles in order; -1: on the one in use
-    Settings settings;      // for the settings overlay
+    int profileCursor = -1;      // the profiles menu's marker: 0 the free brew, then
+                                 // the profiles in order; -1: on the one in use
+    double profileScroll = -1.0; // where that list has rolled to; < 0: at the marker
+    Settings settings;           // for the settings overlay
     std::string settingsPath;
 
     int brews = 0;  // finished brews, ever, on this console
