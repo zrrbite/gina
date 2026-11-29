@@ -37,3 +37,27 @@ sudo udevadm control --reload-rules && sudo udevadm trigger --subsystem-match=ba
 - **After an update**: rebuild, then `sudo systemctl restart gina-console`.
 - **Settings and history** are in `~/.config/gina/`: `settings`,
   `brews.csv`.
+
+## Without bluetoothd
+
+The Pi runs with the Bluetooth service masked (`sudo systemctl mask --now
+bluetooth`; disabling isn't enough, `bthelper@hci0` starts it at boot), and
+the unit does the two things bluetoothd did for it: it switches the radio
+on, and its Low Energy mode (`btmgmt le on`), without which every connect
+is refused. It also declares a conflict with `bluetooth.service`. With the
+service masked `bthelper` doesn't run; it only matters on boards whose
+radio has no address of its own, which this Pi 4's has.
+
+Why: the console talks to the kernel directly and never uses bluetoothd, but
+bluetoothd listens for incoming links. When the console gives up on a connect
+attempt (after 8 s) at the moment the Gina answers, the link still completes,
+bluetoothd adopts it as if it were incoming, and keeps it forever. The Gina
+takes one connection, so every later attempt fails with "Device or resource
+busy" until that ghost link is dropped (`sudo hcitool ledc <handle>`, the
+handle from `hcitool con`). Measured on the Pi: with bluetoothd running, 3 of
+6 abandoned attempts left a ghost; with it stopped, 0 of 18, and normal
+connects still worked.
+
+The cost: nothing else on the Pi can use Bluetooth through the system
+service (pairing a keyboard or a speaker, say) while it is off.
+

@@ -370,6 +370,7 @@ private:
     {
         status("connecting to the Gina at " + address_);
         int fd = -1;
+        bool busy = false; // either address type: the other one's error mustn't hide it
         for (const uint8_t type : {preferredType_, otherType(preferredType_)})
         {
             fd = connectAs(_addr, type);
@@ -378,10 +379,16 @@ private:
                 preferredType_ = type;
                 break;
             }
+            busy = busy || errno == EBUSY;
         }
         if (fd < 0)
         {
-            status("can't reach the Gina at " + address_ + ": " + std::strerror(errno));
+            // Busy: a link to her already exists that isn't ours, and she
+            // takes one. Usually bluetoothd adopted one we gave up on.
+            status(
+                busy ? "the Gina is held by a stale Bluetooth link: sudo hcitool ledc <handle from "
+                       "hcitool con>, and see console/pi/README.md"
+                     : "can't reach the Gina at " + address_ + ": " + std::strerror(errno));
             return false;
         }
         linkDown_ = false;
