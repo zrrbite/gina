@@ -15,7 +15,9 @@ yet; each gets its own design before it's built.
   stays as it is. A profile walks you through one step at a time, with an
   animation showing what to do now: pour, wait, stir, close the valve.
   The test: Martin's wife makes a good cup from the screen alone.
-- **"Wife" mode, next steps.** A first version is built: a first screen
+- **"Wife" mode, next steps.** Switched off for now (`guide = off`, the
+  default): Martin's wife doesn't want to make coffee. It is all still
+  there behind `/set guide on`. A first version is built: a first screen
   (Barista or Wife), cards for the steps before the brew, and a sentence on
   the brew screen for each moment. Still to do: Martin's real routine in
   the wording (grinder setting, water temperature, bloom amount and time,

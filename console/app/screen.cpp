@@ -1068,6 +1068,7 @@ std::vector<Line> settingsLines(const View &_v)
         {"pour-goal", "all the water in by this, for fireworks; off"},
         {"pour-margin", "seconds either side of the goal that count"},
         {"finish-goal", "the window to finish the brew in; off"},
+        {"guide", "ask Barista or Wife first, and guide the Wife; off: the sizes"},
     };
     auto about = [](const std::string &_key) -> const char *
     {
@@ -1272,7 +1273,7 @@ std::string footerRow(const View &_v)
         }
         r.add("Space", KEY);
         r.add(_v.choosingSize && !_v.wife ? " brew" : " next", TEXT);
-        if (!_v.choosingMode)
+        if (!_v.choosingMode && !_v.firstScreen)
         {
             r.add("   ");
             r.add("Esc", KEY);

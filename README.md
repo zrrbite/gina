@@ -96,8 +96,9 @@ on. While the clock runs the quiet screen moves: a stripe of light sweeps
 across the big digits, and a dim swirl turns behind them, faster as the
 water goes in faster.
 
-**Who is brewing comes first.** Every brew starts with two names in big
-letters: **Barista**, which is the numbers and nothing else, and **Wife**,
+**Who is brewing can come first** (`/set guide on`; off by default, and
+then every brew starts at the sizes). With it on, every brew starts with
+two names in big letters: **Barista**, which is the numbers and nothing else, and **Wife**,
 the guide for someone who doesn't make coffee. The list starts on Barista.
 The guide asks "HOW MUCH COFFEE?" on the size screen and says what each
 size amounts to ("one big mug"), then shows a card per step before the

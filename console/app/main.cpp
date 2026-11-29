@@ -396,6 +396,7 @@ public:
         {
             trace_.open(opts_.tracePath);
         }
+        chooseSize(); // the first screen, by the settings just read
         backlight_ = std::make_unique<Backlight>(settings_.backlight);
         if (!backlight_->problem().empty())
         {
@@ -648,16 +649,18 @@ public:
         return false;
     }
 
-    // From the top: who is brewing, on Barista.
+    // From the top: who is brewing, on Barista. With the guide off (the
+    // default) nobody is asked, and the top is the sizes.
     void chooseSize()
     {
-        choosingMode_ = true;
+        choosingMode_ = settings_.guide;
         modeIndex_ = 0;
         modeScroll_ = 0.0;
-        choosing_ = false;
+        choosing_ = !settings_.guide;
         card_ = -1;
         wife_ = false;
         sizeIndex_ = 0;
+        sizeScroll_ = 0.0;
     }
 
     // Esc: one screen back, before the clock runs. False at the first one.
@@ -669,6 +672,10 @@ public:
         }
         if (choosing_)
         {
+            if (!settings_.guide)
+            {
+                return false; // the sizes are the first screen
+            }
             choosing_ = false;
             choosingMode_ = true;
         }
@@ -828,6 +835,7 @@ public:
                 {settings_.waterG * f, settings_.doseMinG * f, settings_.doseMaxG * f, BLURBS[i]});
         }
         v.choosingMode = choosingMode_;
+        v.firstScreen = choosingMode_ || (choosing_ && !settings_.guide);
         v.modeIndex = modeIndex_;
         v.modeScroll = modeScroll_;
         v.wife = wife_;
@@ -1400,6 +1408,10 @@ private:
             if (_cmd.args[0] == "profile")
             {
                 runner_ = ProfileRunner(findProfile(settings_.profile));
+            }
+            if (_cmd.args[0] == "guide" && session_.phase() != Phase::Brewing)
+            {
+                chooseSize(); // show it, or stop showing it, from now
             }
             if (_cmd.args[0] == "backlight")
             {

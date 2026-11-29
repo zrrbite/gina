@@ -16,6 +16,9 @@
  *   saver-disconnect on | off      let go of the Gina in the screensaver too
  *                                  (saves her battery; then only a tap wakes it)
  *   sleep-after      minutes       screen off after this long unused; 0 never
+ *   guide            on | off      ask "Barista or Wife" before each brew, and
+ *                                  guide the Wife through it (off: straight to
+ *                                  the sizes)
  *   backlight        auto | none | path   what to switch off: auto is the
  *                                  single entry under /sys/class/backlight
  *   pour-goal        m:ss | off    all the water in by this, for fireworks
@@ -42,6 +45,7 @@ struct Settings
     std::string profile;      // empty: a free brew
     double saverAfterMin = 2.0;
     bool saverDisconnect = true;
+    bool guide = false; // the Barista-or-Wife first screen and its guide
     double sleepAfterMin = 5.0;
     std::string backlight = "auto";
     double pourGoalS = 105.0; // 1:45; 0 is off

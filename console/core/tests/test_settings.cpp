@@ -5,6 +5,7 @@
 #include "check.hpp"
 #include "gina/settings.hpp"
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -40,7 +41,7 @@ static void testEveryKeyIsInTheFile()
     {
         CHECK(text.find(k + " = ") != std::string::npos);
     }
-    CHECK(gina::settingKeys().size() == 15);
+    CHECK(gina::settingKeys().size() == 16);
 }
 
 static void testSetAcceptsGoodValues()
@@ -185,8 +186,23 @@ static void testValuesReadBackAsTheFileSpellsThem()
     CHECK(gina::settingValue(s, "tolerance") == "2.5");
 }
 
+// The Barista-or-Wife first screen, and the guide behind it, are there but
+// switched off until someone wants them.
+static void testTheGuideIsOffUntilAskedFor()
+{
+    Settings s;
+    CHECK(!s.guide && gina::settingValue(s, "guide") == "off");
+    std::string err;
+    CHECK(gina::setSetting(s, "guide", "on", err));
+    CHECK(s.guide && gina::settingValue(s, "guide") == "on");
+    CHECK(!gina::setSetting(s, "guide", "maybe", err));
+    const auto &keys = gina::settingKeys();
+    CHECK(std::find(keys.begin(), keys.end(), "guide") != keys.end());
+}
+
 int main()
 {
+    testTheGuideIsOffUntilAskedFor();
     testDefaultsAreTheOneRecipe();
     testTheFileRoundTrips();
     testEveryKeyIsInTheFile();

@@ -98,6 +98,7 @@ struct View
         std::string blurb; // in the guide: what it amounts to, "one big mug"
     };
     bool choosingSize = false;
+    bool firstScreen = false; // nothing comes before this screen: Esc has nowhere to go
     std::vector<Size> sizes;
     int sizeIndex = 0;
     double sizeScroll = -1.0; // where the list has rolled to; < 0: at sizeIndex
