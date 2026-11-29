@@ -296,17 +296,30 @@ void addWeight(std::vector<std::string> &_out, const View &_v, int _cols, const 
 }
 
 // The band, full width: colour that reads from across the room, and its label.
-std::string bandRow(const View &_v, int _cols, const std::string &_label, bool _dosing, int _colour)
+// _fill: how much of it is solid (what's left to go); the rest is a dark track.
+std::string bandRow(const View &_v, int _cols, const std::string &_label, bool _dosing, int _colour,
+                    double _fill = 1.0)
 {
+    constexpr int TRACK = 240; // the Pi's dark grey
     Row r(_v.mode);
     r.add(" ");
     const int bandW = std::max(0, _cols - 4 - textkit::displayWidth(_label));
+    const int solid = static_cast<int>(std::lround(std::clamp(_fill, 0.0, 1.0) * bandW));
     std::string band;
+    std::string track;
     for (int i = 0; i < bandW; ++i)
     {
-        band += _dosing ? "\xE2\x96\x91" : "\xE2\x96\x88"; // ░ or █
+        if (i < solid)
+        {
+            band += _dosing ? "\xE2\x96\x91" : "\xE2\x96\x88"; // ░ or █
+        }
+        else
+        {
+            track += "\xE2\x96\x91"; // ░
+        }
     }
     r.add(band, _dosing ? DIM : _colour);
+    r.add(track, TRACK);
     r.add("  ");
     r.add(_label, _dosing ? DIM : _colour);
     return r.finish(_cols);
@@ -438,24 +451,234 @@ std::vector<std::string> mainBody(const View &_v, int _cols, int _rows)
     return out;
 }
 
-// The quiet screen's band label: only the number. While dosing, the coffee's
-// range; then what's left to pour, on target, or how far over.
-std::string quietBandLabel(const View &_v, Zone _zone)
+// The quiet screen's band: what's left to go as a shrinking bar and a number,
+// for the coffee and then the water; full green on target, full red over.
+struct QuietBand
+{
+    std::string label;
+    double fill;
+    int colour;
+};
+
+QuietBand quietBand(const View &_v, Zone _zone)
 {
     if (!brewStarted(_v))
     {
-        return printf1("%g", _v.doseMinG) + "-" + printf1("%g", _v.doseMaxG) + " g";
+        if (_v.net < _v.doseMinG)
+        {
+            const double left = _v.doseMinG - std::max(0.0, _v.net);
+            return {printf1("%.1f", left) + " g to go", left / _v.doseMinG, COFFEE};
+        }
+        if (_v.net > _v.doseMaxG)
+        {
+            return {printf1("%.1f", _v.net - _v.doseMaxG) + " g over", 1.0, RED};
+        }
+        return {"on target", 1.0, GREEN};
     }
     switch (_zone)
     {
     case Zone::Under:
-        return wholeGrams(_v.target - _v.water) + " g to go";
+        return {wholeGrams(_v.target - _v.water) + " g to go",
+                (_v.target - _v.water) / std::max(1.0, _v.target), YELLOW};
     case Zone::On:
-        return "on target";
+        return {"on target", 1.0, GREEN};
     case Zone::Over:
-        return wholeGrams(_v.water - _v.target) + " g over";
+        return {wholeGrams(_v.water - _v.target) + " g over", 1.0, RED};
     }
-    return std::string();
+    return {std::string(), 1.0, DIM};
+}
+
+// --- A sheen and a swirl while the clock runs ------------------------------
+//
+// Balatro-ish: a white stripe sweeps across the big digits every few
+// seconds, and a slow spiral of dim dots turns behind the numbers, faster
+// as the water goes in faster. Only on the quiet screen, only while the
+// clock runs; the digits' insides and the band are left clear.
+
+constexpr int SHEEN = 231;  // bright white on the Pi too
+constexpr int SWIRL_A = 60; // the Pi's dark blue
+constexpr int SWIRL_B = 90; // the Pi's dark magenta
+
+// _s split into its display cells (every glyph here is one column wide).
+std::vector<std::string> cellsOf(const std::string &_s)
+{
+    std::vector<std::string> out;
+    for (std::size_t i = 0; i < _s.size();)
+    {
+        const auto c = static_cast<unsigned char>(_s[i]);
+        const std::size_t n = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
+        out.push_back(_s.substr(i, n));
+        i += n;
+    }
+    return out;
+}
+
+// Where the sheen crosses glyph row _y of _h at _t: a column, or far off
+// between sweeps. A stripe leaning like '/', 1.2 s to cross, every 3 s.
+double sheenAt(double _t, int _y, int _h, int _width)
+{
+    constexpr double PERIOD = 3.0;
+    constexpr double SWEEP = 1.2;
+    const double p = std::fmod(_t, PERIOD);
+    if (p > SWEEP)
+    {
+        return -1e9;
+    }
+    return -10.0 + (_width + 20.0) * (p / SWEEP) + (_h - 1 - _y) * 0.9;
+}
+
+void addSheened(Row &_r, const std::string &_glyphs, int _base, double _centre)
+{
+    std::string run;
+    int runColour = _base;
+    int x = 0;
+    for (const std::string &cell : cellsOf(_glyphs))
+    {
+        const double d = std::fabs(x - _centre);
+        int c = d < 1.5 ? SHEEN : d < 3.0 ? TEXT : _base;
+        if (cell == " ")
+        {
+            c = runColour; // a gap joins whatever run it's in
+        }
+        if (c != runColour && !run.empty())
+        {
+            _r.add(run, runColour);
+            run.clear();
+        }
+        runColour = c;
+        run += cell;
+        ++x;
+    }
+    if (!run.empty())
+    {
+        _r.add(run, runColour);
+    }
+}
+
+// The swirl from the row's current width (or _from) to the screen's right
+// edge less one: a spiral around the screen's middle, turning with _phase.
+// Cells are twice as tall as wide, so rows count double.
+void addSwirl(Row &_r, const View &_v, int _y, int _from, int _cols, int _rows)
+{
+    _r.pad(std::max(_r.w, _from));
+    const int to = _cols - 1;
+    const double cx = _cols / 2.0;
+    const double cy = _rows / 2.0;
+    std::string run;
+    int runColour = -1;
+    for (int x = _r.w; x < to; ++x)
+    {
+        const double dx = x - cx;
+        const double dy = (_y - cy) * 2.0;
+        const double a = std::atan2(dy, dx);
+        const double rr = std::sqrt(dx * dx + dy * dy);
+        const double v = std::sin(3.0 * a + rr * 0.2 - _v.swirl) +
+                         0.5 * std::sin(dx * 0.06 + dy * 0.09 + _v.swirl * 0.7);
+        const char *glyph = v > 1.4 ? "\xE2\x96\x91" : v > 1.2 ? ":" : v > 1.0 ? "." : " ";
+        const int c = std::sin(a + rr * 0.04 - _v.swirl * 0.5) > 0 ? SWIRL_A : SWIRL_B;
+        if (c != runColour && !run.empty())
+        {
+            _r.add(run, runColour);
+            run.clear();
+        }
+        runColour = c;
+        run += glyph;
+    }
+    if (!run.empty())
+    {
+        _r.add(run, runColour);
+    }
+}
+
+// The quiet body while the clock runs, with the sheen and the swirl. The same
+// layout as quietBody's, centred by hand so each row knows where it is.
+std::vector<std::string> animatedBody(const View &_v, int _cols, int _rows,
+                                      const std::string &_value, const std::string &_widest,
+                                      int _scale, int _zc, Zone _zone, int _clockScale,
+                                      int _clockColour, const Step *_step)
+{
+    const int weightRows = _scale > 0 ? hugeRows(_scale) : 1;
+    const int clockRows = _clockScale > 0 ? hugeRows(1) : 1;
+    const int n = weightRows + 1 + 1 + clockRows + 1 + (_step != nullptr ? 1 : 0);
+    const int top = std::max(0, (_rows - n) / 2);
+    std::vector<std::string> out;
+    int y = 0;
+    auto swirlRow = [&]()
+    {
+        Row r(_v.mode);
+        addSwirl(r, _v, y++, 1, _cols, _rows);
+        out.push_back(r.finish(_cols));
+    };
+    for (int i = 0; i < top; ++i)
+    {
+        swirlRow();
+    }
+    if (_scale > 0)
+    {
+        const int blockW = hugeWidth(_widest, _scale);
+        const int w = hugeWidth(_value, _scale);
+        const int left = std::max(0, (_cols - blockW) / 2) + (blockW - w);
+        const auto glyphs = hugeNumber(_value, _scale);
+        for (int i = 0; i < static_cast<int>(glyphs.size()); ++i)
+        {
+            Row r(_v.mode);
+            Row lead(_v.mode);
+            addSwirl(lead, _v, y, 1, std::max(1, left - 2), _rows);
+            r.add(lead.finish(std::max(0, left - 2)));
+            r.pad(left);
+            addSheened(r, glyphs[static_cast<std::size_t>(i)], _zc,
+                       sheenAt(_v.animT, i, weightRows, w));
+            addSwirl(r, _v, y++, left + w + 2, _cols, _rows);
+            out.push_back(r.finish(_cols));
+        }
+    }
+    else
+    {
+        Row r(_v.mode);
+        r.add(" ");
+        r.add(_value + " g", _zc);
+        out.push_back(r.finish(_cols));
+        ++y;
+    }
+    const QuietBand qb = quietBand(_v, _zone);
+    out.push_back(bandRow(_v, _cols, qb.label, false, qb.colour, qb.fill));
+    ++y;
+    swirlRow();
+    const std::string clock = clockLabel(_v.elapsed);
+    const int clockW = _clockScale > 0 ? hugeWidth("88:88", 1) : 6;
+    for (const std::string &g :
+         _clockScale > 0 ? hugeNumber(clock, 1) : std::vector<std::string>{clock})
+    {
+        Row r(_v.mode);
+        r.add(" ");
+        r.add(g, _clockColour);
+        addSwirl(r, _v, y++, 1 + clockW + 3, _cols, _rows);
+        out.push_back(r.finish(_cols));
+    }
+    {
+        Row r(_v.mode);
+        r.add(" ");
+        if (_v.dose)
+        {
+            r.add(gramsText(*_v.dose) + " g", _v.doseInRange ? COFFEE : RED);
+        }
+        addSwirl(r, _v, y++, 1 + clockW + 3, _cols, _rows);
+        out.push_back(r.finish(_cols));
+    }
+    if (_step != nullptr)
+    {
+        Row r(_v.mode);
+        r.add(" ");
+        r.add(stepPrompt(_v, *_step, false), TEXT);
+        out.push_back(r.finish(_cols));
+        ++y;
+    }
+    while (static_cast<int>(out.size()) < _rows)
+    {
+        swirlRow();
+    }
+    out.resize(static_cast<std::size_t>(std::max(0, _rows)));
+    return out;
 }
 
 // The quiet screen's body, the default: the weight, the band, the clock with
@@ -489,6 +712,12 @@ std::vector<std::string> quietBody(const View &_v, int _cols, int _rows)
         clockColour = inWindow ? GREEN : TEXT;
     }
 
+    if (_v.phase == Phase::Brewing && _v.animate)
+    {
+        return animatedBody(_v, _cols, _rows, value, widest, scale, zc, zone, clockScale,
+                            clockColour, step);
+    }
+
     std::vector<std::string> out;
     auto line = [&](const std::string &_text, int _colour)
     {
@@ -498,7 +727,8 @@ std::vector<std::string> quietBody(const View &_v, int _cols, int _rows)
         out.push_back(r.finish(_cols));
     };
     addWeight(out, _v, _cols, value, widest, scale, zc);
-    out.push_back(bandRow(_v, _cols, quietBandLabel(_v, zone), dosing, zc));
+    const QuietBand qb = quietBand(_v, zone);
+    out.push_back(bandRow(_v, _cols, qb.label, false, qb.colour, qb.fill));
     out.push_back(textkit::emptyRow(_cols, _v.mode));
     const std::string clock = clockLabel(_v.elapsed);
     for (const std::string &g :

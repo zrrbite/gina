@@ -513,6 +513,19 @@ public:
     // Once a frame: taps from the touchscreen.
     void poll(double _now)
     {
+        // The swirl turns faster as the water goes in faster.
+        if (lastPollT_ >= 0.0)
+        {
+            const double dt = std::clamp(_now - lastPollT_, 0.0, 0.5);
+            const bool brewing = session_.phase() == Phase::Brewing;
+            const double rate =
+                brewing && dt > 0.0 ? std::max(0.0, (session_.water() - lastWater_) / dt) : 0.0;
+            flow_ += (rate - flow_) * (dt / (dt + 0.8));
+            swirl_ += dt * (0.3 + 0.25 * flow_);
+        }
+        lastPollT_ = _now;
+        lastWater_ = session_.water();
+
         if (touch_ && touch_->taps() > 0)
         {
             trace(_now, "touchscreen tap");
@@ -639,6 +652,9 @@ public:
         v.messageIsError = messageIsError_;
         v.messageAnswersCommand = messageAnswersCommand_;
         v.verbose = verbose_;
+        v.animate = true;
+        v.animT = _now;
+        v.swirl = swirl_;
         v.commandActive = commandActive_;
         v.command = command_;
         v.brews = stats_.brews;
@@ -1215,6 +1231,10 @@ private:
     bool answering_ = false;             // running a typed command
     bool messageAnswersCommand_ = false; // message_ was said answering one
     bool verbose_ = false;               // v: the full screen
+    double lastPollT_ = -1.0;            // for the swirl's speed
+    double lastWater_ = 0.0;
+    double flow_ = 0.0; // grams a second, smoothed
+    double swirl_ = 0.0;
     std::string command_;
     std::string message_;
     bool messageIsError_ = false;

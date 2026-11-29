@@ -88,6 +88,11 @@ struct View
     bool verbose = false;
     KeyCue cue; // the quiet footer's key for what comes next
 
+    // The sheen and the swirl on the quiet screen while the clock runs.
+    bool animate = false;
+    double animT = 0.0; // seconds, for the sheen
+    double swirl = 0.0; // the swirl's phase, faster as the water goes in faster
+
     std::string message; // the last command's answer
     bool messageIsError = false;
     bool messageAnswersCommand = false; // typed, so the quiet screen shows it too

@@ -444,7 +444,7 @@ static void testTheQuietBandIsTheNumberToGo()
     v.phase = Phase::WaitingForDose; // the coffee's range, while it's weighed
     v.dose.reset();
     v.net = 8.0;
-    CHECK(contains(gina::render(v), "15-16 g"));
+    CHECK(contains(gina::render(v), "7.0 g to go")); // to the 15 g the dose starts at
     CHECK(!contains(gina::render(v), "add more"));
 }
 
@@ -551,6 +551,121 @@ static void testHelpNamesTheFullScreen()
     CHECK(contains(rows, "/set")); // and the commands, as before
 }
 
+static int count(const std::string &_row, const std::string &_glyph)
+{
+    int n = 0;
+    for (std::size_t at = _row.find(_glyph); at != std::string::npos;
+         at = _row.find(_glyph, at + _glyph.size()))
+    {
+        ++n;
+    }
+    return n;
+}
+
+static std::string bandOf(const View &_v, const std::string &_label)
+{
+    for (const std::string &r : gina::render(_v))
+    {
+        if (r.find(_label) != std::string::npos)
+        {
+            return r;
+        }
+    }
+    return std::string();
+}
+
+// The band is a gauge: solid for what's left to go, a dotted track for the
+// rest, so it shrinks as the target comes closer.
+static void testTheQuietBandShrinksWithWhatIsLeft()
+{
+    const std::string solid = "\xE2\x96\x88";
+    const std::string track = "\xE2\x96\x91";
+    View v = quiet(); // 120 of 150 g: a fifth left
+    const std::string far = bandOf(v, "30 g to go");
+    CHECK(count(far, solid) > 0 && count(far, track) > 0);
+    CHECK(count(far, track) > 3 * count(far, solid));
+    v.water = 30.0; // most of it left
+    const std::string near = bandOf(v, "120 g to go");
+    CHECK(count(near, solid) > count(far, solid));
+    v.water = 150.5; // on target: the whole band, for across the room
+    CHECK(count(bandOf(v, "on target"), track) == 0);
+    v.water = 160.0;
+    CHECK(count(bandOf(v, "10 g over"), track) == 0);
+}
+
+static void testTheCoffeeHasItsGaugeToo()
+{
+    View v = quiet();
+    v.phase = Phase::WaitingForDose;
+    v.dose.reset();
+    v.net = 12.0;
+    const std::string band = bandOf(v, "3.0 g to go");
+    CHECK(count(band, "\xE2\x96\x88") > 0 && count(band, "\xE2\x96\x91") > 0);
+    v.net = 15.4;
+    CHECK(contains(gina::render(v), "on target"));
+    v.net = 17.0;
+    CHECK(contains(gina::render(v), "1.0 g over"));
+}
+
+// While the clock runs the quiet screen moves: a sheen across the digits and
+// a swirl behind them.
+static void testTheSheenSweepsWhileTheClockRuns()
+{
+    View v = quiet();
+    v.mode = textkit::Mode::ANSI256;
+    v.animate = true;
+    v.animT = 0.6; // mid-sweep
+    CHECK(contains(gina::render(v), colour(231)));
+    v.animT = 2.0; // between sweeps
+    CHECK(!contains(gina::render(v), colour(231)));
+    v.animT = 0.6;
+    v.phase = Phase::Done; // the clock has stopped: still
+    CHECK(!contains(gina::render(v), colour(231)));
+}
+
+static void testTheSwirlTurnsBehindTheNumbers()
+{
+    View v = quiet();
+    v.animate = true;
+    const auto a = gina::render(v);
+    v.swirl = 1.0;
+    const auto b = gina::render(v);
+    CHECK(a != b);                               // it turns
+    CHECK(a[0] == b[0] && a.back() == b.back()); // not the title or the footer
+    v.swirl = 0.0;
+    const std::string band = bandOf(v, "30 g to go");
+    v.swirl = 1.0;
+    CHECK(!band.empty() && bandOf(v, "30 g to go") == band); // the band is left whole
+    for (const auto &r : b)
+    {
+        CHECK(textkit::displayWidth(r) == v.cols);
+    }
+    v.animate = false; // off: the still screen
+    const auto still = gina::render(v);
+    v.swirl = 2.0;
+    CHECK(gina::render(v) == still);
+    v.animate = true;
+    v.verbose = true; // the full screen has words there instead
+    const auto wordy = gina::render(v);
+    v.swirl = 3.0;
+    CHECK(gina::render(v) == wordy);
+}
+
+static void testTheAnimatedScreenIsExactlyTheTerminalsSize()
+{
+    View v = quiet();
+    v.animate = true;
+    v.animT = 0.6;
+    v.swirl = 4.2;
+    checkSize(v);
+    for (auto [c, r] : {std::pair{80, 24}, std::pair{40, 12}, std::pair{200, 50}, std::pair{20, 5}})
+    {
+        v.cols = c;
+        v.rows = r;
+        checkSize(v);
+    }
+}
+
 int main()
 {
     testEveryScreenIsExactlyTheTerminalsSize();
@@ -588,5 +703,10 @@ int main()
     testTheColoursSurviveThePisConsole();
     testTheClockIsGreenInTheFinishWindow();
     testHelpNamesTheFullScreen();
+    testTheQuietBandShrinksWithWhatIsLeft();
+    testTheCoffeeHasItsGaugeToo();
+    testTheSheenSweepsWhileTheClockRuns();
+    testTheSwirlTurnsBehindTheNumbers();
+    testTheAnimatedScreenIsExactlyTheTerminalsSize();
     return ginatest::summary("screen");
 }

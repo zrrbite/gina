@@ -84,13 +84,16 @@ colleague's brew. `/quit` does it.
 
 **The screen is quiet by default.** It shows the numbers only: the weight
 (coffee brown while it's weighed, then the water in yellow, green or red
-against the target), a band with what's left to pour, the clock with the
-dose under it, and one key for what comes next (`Space brew`, `Enter stop`).
+against the target), a band that shrinks with what's left to go (coffee,
+then water; all green on target, all red over), the clock with the dose
+under it, and one key for what comes next (`Space brew`, `Enter stop`).
 The clock turns green when a brew finishes inside `finish-goal`. `v` shows
 every word: what to do, the target and the goals beside the clock, and the
 console's messages. A typed `/command` is answered on either screen. The
 screensaver switches back to the quiet screen, so a stray `v` doesn't stay
-on.
+on. While the clock runs the quiet screen moves: a stripe of light sweeps
+across the big digits, and a dim swirl turns behind them, faster as the
+water goes in faster.
 
 A brew goes like this. Tare, add the coffee, and it locks once the scale has
 been steady for 2 s, with a tick if it is 15–16 g. The clock then starts by

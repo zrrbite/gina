@@ -8,14 +8,12 @@ yet; each gets its own design before it's built.
 - **Choose the brew size first.** A first screen with two large options,
   250 g and 500 g, picked with the arrow keys. Then the brew screen: coffee
   first, and a profile can still be picked there, which decides the steps.
-  Open: what 500 g means for the coffee range and for the profiles' targets.
-- **The band as a gauge.** The bar under the weight shrinks with what's left
-  to go, for the coffee and then the water. A rough version is on the Pi.
-- **A sheen and a swirl while the clock runs.** Balatro-style: a stripe of
-  light across the big digits, and something turning behind them. A rough
-  version is on the Pi.
-- **Animations that follow the profile.** The background or the digits show
-  what the profile wants now: pour, wait, stir, close the valve.
+  500 g doubles the coffee too, to 30-32 g. Open: what it means for the
+  profiles' targets.
+- **Profiles as guides for someone who doesn't make coffee.** The free brew
+  stays as it is. A profile walks you through one step at a time, with an
+  animation showing what to do now: pour, wait, stir, close the valve.
+  The test: Martin's wife makes a good cup from the screen alone.
 - **Setup: choose which Gina to connect to.** Today the address is a
   command-line option. A setup screen would list the Ginas in range.
 - **A filter rinse isn't a brew.** A pour starts a brew by itself, so

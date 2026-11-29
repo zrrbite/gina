@@ -358,4 +358,11 @@ modes.
   ends inside `finish-goal`.
 - `h` (and `?`) opens the help, which lists every key and command, `v`
   included.
-
+- **The band is a gauge** (same day): solid for what's left to go over a
+  dark dotted track, for the coffee (to the range's lower end) and then the
+  water; the whole band green on target and red over.
+- **A sheen and a swirl while the clock runs** (same day, Martin's
+  Balatro idea): a white stripe crosses the big digits every 3 s, and a
+  spiral of dim dots in the Pi's dark blue and magenta turns behind the
+  numbers, faster with the pour rate. The digits' insides, the band, the
+  title and the footer are left clear. Quiet screen only.
