@@ -83,7 +83,8 @@ static void testAStepWaitingForEnterIsNamed()
 
 static void testTheClockKeys()
 {
-    CHECK(gina::keyHint(Phase::Ready, TapAction::Start, "") == "Enter starts the clock");
+    CHECK(gina::keyHint(Phase::Ready, TapAction::Start, "") ==
+          "Space when you pour: it starts the clock");
     CHECK(gina::keyHint(Phase::Brewing, TapAction::Stop, "") ==
           "Enter when it has drained, to stop the clock");
 }
@@ -112,7 +113,8 @@ static void testTheCueBeforeABrewIsSpace()
 static void testTheCueDuringABrewIsEnter()
 {
     CHECK(cueIs(gina::keyCue(Phase::Brewing, TapAction::Stop), "Enter", "stop"));
-    CHECK(cueIs(gina::keyCue(Phase::Ready, TapAction::Start), "Enter", "start"));
+    CHECK(cueIs(gina::keyCue(Phase::Ready, TapAction::Start), "Space",
+                "start")); // Space all the way in
     CHECK(cueIs(gina::keyCue(Phase::Brewing, TapAction::ConfirmStep), "Enter", "done"));
     CHECK(cueIs(gina::keyCue(Phase::Ready, TapAction::ConfirmStep), "Enter", "done"));
 }

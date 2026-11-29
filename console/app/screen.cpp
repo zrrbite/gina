@@ -186,7 +186,7 @@ std::string prompt(const View &_v)
             return stepPrompt(_v, *step);
         }
         return _v.autoStart ? "Pour: the clock starts with the first water"
-                            : "Enter starts the clock";
+                            : "Space starts the clock";
     case Phase::Brewing:
         if (step != nullptr)
         {

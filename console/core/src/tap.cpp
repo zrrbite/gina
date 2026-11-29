@@ -44,7 +44,7 @@ std::string keyHint(Phase _phase, TapAction _enter, const std::string &_step)
         }
         break; // nothing read yet
     case TapAction::Start:
-        return "Enter starts the clock";
+        return "Space when you pour: it starts the clock";
     case TapAction::Stop:
         return "Enter when it has drained, to stop the clock";
     case TapAction::None:
@@ -70,7 +70,7 @@ KeyCue keyCue(Phase _phase, TapAction _enter)
         }
         break;
     case TapAction::Start:
-        return {"Enter", "start"};
+        return {"Space", "start"}; // Enter does it too
     case TapAction::Stop:
         return {"Enter", "stop"};
     case TapAction::None:

@@ -668,11 +668,18 @@ public:
     // Space: the coffee's in, brew. A dose on the scale locks as it stands;
     // coffee that went on before the zero is zeroed with, and the brew goes
     // on without a dose. Mid-brew it does nothing: a bump can't stop it.
-    void brewKey()
+    void brewKey(double _now)
     {
+        // With auto-start off, Space goes all the way in: the coffee is in,
+        // then the water is starting.
+        if (session_.phase() == Phase::Ready && !settings_.autoStart)
+        {
+            session_.start(_now);
+            return;
+        }
         const bool wasDone = session_.phase() == Phase::Done;
         const char *pour = settings_.autoStart ? " Pour: the clock starts with the water."
-                                               : " Enter starts the clock.";
+                                               : " Space starts the clock.";
         switch (session_.brew())
         {
         case BrewStart::DoseLocked:
@@ -1114,7 +1121,7 @@ private:
             overlay_ = Overlay::None;
             if (!sizeGate())
             {
-                brewKey();
+                brewKey(_now);
             }
             break;
         case '\x1b':
