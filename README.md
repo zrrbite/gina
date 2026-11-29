@@ -115,7 +115,11 @@ and twice it (500 g), each with the coffee it takes (15-16 g, 22.5-24 g,
 rolls to it. The arrows choose, Space or Enter confirms, and the brew screen follows with those targets. After a finished
 brew, Space or Enter brings the choice back for the next one, and so do the
 screensaver and the screen timeout. If the water just goes in, the brew
-starts anyway, at the size last chosen. The size scales a free brew; a
+starts anyway, at the size last chosen. The size is the recipe, and the
+water then follows the coffee that actually went in: in the range it is
+the size's water, and outside it the water stretches in proportion (18 g
+on the 250 g size asks for 281 g, 14 g for 233 g). The time goals follow
+the water. The size scales a free brew; a
 profile brings its own amounts.
 
 A brew goes like this. Tare, add the coffee, and it locks once the scale has

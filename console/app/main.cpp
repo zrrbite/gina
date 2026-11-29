@@ -20,6 +20,7 @@
 #include "gina/idle.hpp"
 #include "gina/pourgoal.hpp"
 #include "gina/profile.hpp"
+#include "gina/recipe.hpp"
 #include "gina/session.hpp"
 #include "gina/settings.hpp"
 #include "gina/sleep.hpp"
@@ -708,11 +709,22 @@ public:
         return sizeFactorOf(sizeIndex_);
     }
 
-    // The time goals are set for the smallest size; a bigger free brew gets
-    // as much more time as it has more water. A profile keeps them as set.
+    // A free brew's water: the size's, adjusted to the coffee that actually
+    // went in once it is locked (18 g where 15-16 was asked gets more water).
+    double freeWater() const
+    {
+        const double f = sizeFactor();
+        return waterFor(settings_.waterG * f, settings_.doseMinG * f, settings_.doseMaxG * f,
+                        session_.dose());
+    }
+
+    // The time goals are set for the smallest size; a free brew with more
+    // water gets as much more time. A profile keeps them as set.
     double sized(double _goalS) const
     {
-        return runner_.profile() != nullptr ? _goalS : goalForSize(_goalS, sizeFactor());
+        return runner_.profile() != nullptr || settings_.waterG <= 0.0
+                   ? _goalS
+                   : goalForSize(_goalS, freeWater() / settings_.waterG);
     }
 
     double pourGoal() const
@@ -822,7 +834,7 @@ public:
         v.minDoseG = session_.config().minDoseG;
         v.autoStart = settings_.autoStart;
         v.elapsed = session_.elapsed(_now);
-        v.target = runner_.target(settings_.waterG * sizeFactor());
+        v.target = runner_.target(freeWater());
         v.choosingSize = choosing_;
         v.sizeIndex = sizeIndex_;
         v.sizeScroll = sizeScroll_;
@@ -964,8 +976,8 @@ private:
         if (running)
         {
             // The pour goal: all the water in by 1:45 earns fireworks.
-            const double full = runner_.profile() != nullptr ? runner_.profile()->waterG
-                                                             : settings_.waterG * sizeFactor();
+            const double full =
+                runner_.profile() != nullptr ? runner_.profile()->waterG : freeWater();
             if (pour_.update(session_.water(), full, settings_.toleranceG, session_.elapsed(_now)))
             {
                 const double at = *pour_.pouredAt();
