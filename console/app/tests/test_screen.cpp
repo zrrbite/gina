@@ -201,8 +201,7 @@ static void testOverlays()
     CHECK(contains(rows, "/set"));
     v.overlay = Overlay::Profiles;
     rows = gina::render(v);
-    CHECK(contains(rows, "Hybrid: pour-over first"));
-    CHECK(contains(rows, "Free brew"));
+    CHECK(contains(rows, "WHICH BREW?"));
     v.overlay = Overlay::Help;
     rows = gina::render(v);
     CHECK(contains(rows, "/tare"));
@@ -914,33 +913,40 @@ static void testTheChristmasScreensaver()
     }
 }
 
-// The profiles menu is a rolling list like the sizes: the one the marker is
-// on in big letters in the middle, with what it is under it, the others
-// above and below. The arrows move the marker, Enter picks.
+// The profiles menu is a rolling list like the sizes: every name in big
+// letters, the one the marker is on bright in the middle with a bar under
+// it, the others dim above and below. Nothing in small print.
 static void testTheProfilesMenuIsARollingList()
 {
     View v = brewing(); // Pour-over is the profile in use
     v.overlay = Overlay::Profiles;
-    const int middle = v.rows / 2;
     auto rows = gina::render(v);
-    CHECK(inkedRows(rows, 1, v.rows - 1) >= 3);                 // a name in big letters
-    CHECK(std::abs(rowOf(rows, "1  Pour-over") - middle) <= 4); // it starts on the one in use
-    CHECK(contains(rows, "pour-over, medium-fine, 94 C"));      // and says what it is
-    CHECK(rowOf(rows, "0  Free brew") < rowOf(rows, "1  Pour-over"));
+    CHECK(contains(rows, "WHICH BREW?"));
+    CHECK(inkedRows(rows, 1, v.rows - 1) >= 12); // several names, all in big letters
+    for (const char *small : {"94 C", "medium", "Free brew", "Hybrid:", "no steps"})
+    {
+        CHECK(!contains(rows, small));
+    }
     CHECK(rows.back().find("choose") != std::string::npos);
     CHECK(rows.back().find("Esc") != std::string::npos);
-    v.profileCursor = 0;
+    const auto onPourOver = rows;
+    v.profileCursor = 2;
     rows = gina::render(v);
-    CHECK(std::abs(rowOf(rows, "0  Free brew") - middle) <= 4);
-    v.profileCursor = 4; // the last one: the list has rolled up
-    rows = gina::render(v);
-    CHECK(std::abs(rowOf(rows, "Hybrid: pour-over first") - middle) <= 4);
-    const auto settled = rows;
-    v.profileScroll = 3.5; // on its way there
-    CHECK(gina::render(v) != settled);
-    v.animate = true;
+    CHECK(rows != onPourOver); // the marker moved, and the list with it
+    v.profileScroll = 1.5;     // on its way there
+    CHECK(gina::render(v) != rows);
+    v.profileScroll = -1.0;
     v.mode = textkit::Mode::ANSI256;
+    rows = gina::render(v);
+    CHECK(contains(rows, colour(252))); // the chosen one, bright
+    CHECK(contains(rows, colour(244))); // the others, dim
+    v.animate = true;
     checkSize(v);
+    for (int cursor : {0, 4})
+    {
+        v.profileCursor = cursor;
+        checkSize(v);
+    }
 }
 
 int main()

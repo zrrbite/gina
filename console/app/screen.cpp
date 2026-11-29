@@ -783,7 +783,7 @@ struct RollItem
 std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
                                      const std::vector<RollItem> &_items, int _index,
                                      double _scroll, const std::string &_headline,
-                                     bool _tight = false)
+                                     bool _even = false)
 {
     const int count = static_cast<int>(_items.size());
     std::vector<std::string> out;
@@ -803,11 +803,13 @@ std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
     // The middle one as big as a third of the screen allows; its neighbours
     // one size down, or plain text when there's no smaller size.
     const int big = std::min(3, hugeScaleFor(widest, _cols - 8, _rows / 3));
-    const int small = std::max(0, big - 1);
+    // _even: names too long to have a size to spare. Every entry is the same
+    // size, close together, and the chosen one is the bright one with a bar
+    // under it, where a label would have been.
+    const int small = _even ? big : std::max(0, big - 1);
     const int bigRows = big > 0 ? hugeRows(big) : 1;
     const int smallRows = small > 0 ? hugeRows(small) : 1;
-    // _tight: entries as close as they go, for a longer list.
-    const int pitch = _tight ? (bigRows + smallRows) / 2 + 2 : (bigRows + smallRows + 1) / 2 + 3;
+    const int pitch = _even ? bigRows + 1 : (bigRows + smallRows + 1) / 2 + 3;
     const double scroll = _scroll < 0.0 ? _index : _scroll;
     const int middle = _rows / 2;
 
@@ -859,6 +861,22 @@ std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
                 p.colour = chosen ? TEXT : DIM;
                 p.glyphRow = i;
                 p.glyphRows = h;
+            }
+            else if (_even)
+            {
+                if (!chosen)
+                {
+                    p.used = false; // only the chosen one has its bar
+                    continue;
+                }
+                p.glyphs = false;
+                p.text.clear();
+                for (int c = 0; c < w; ++c)
+                {
+                    p.text += "\xE2\x96\x80"; // ▀
+                }
+                p.width = w;
+                p.colour = KEY;
             }
             else
             {
@@ -1101,9 +1119,10 @@ std::vector<Line> settingsLines(const View &_v)
     return out;
 }
 
-// The profiles menu, a rolling list like the sizes: the one the marker is on
-// in big letters (a short name: the long ones don't fit), with its number,
-// full name and what it is under it; the others above and below.
+// The profiles menu, a rolling list like the sizes: every name in big letters
+// (short ones: the hybrids' full names don't fit), the one the marker is on
+// bright with a bar under it, the others dim above and below. No small print:
+// what a profile is shows once it is picked.
 std::vector<std::string> profileBody(const View &_v, int _cols, int _rows)
 {
     const auto &all = builtinProfiles();
@@ -1132,16 +1151,11 @@ std::vector<std::string> profileBody(const View &_v, int _cols, int _rows)
         }
         return _name;
     };
-    const std::string dot = "  \xC2\xB7  "; // ·
     std::vector<RollItem> items;
-    items.push_back({"FREE BREW", "0  Free brew" + dot + "pour to " +
-                                      wholeGrams(_v.settings.waterG) + " g, no steps"});
-    for (std::size_t i = 0; i < all.size(); ++i)
+    items.push_back({"FREE BREW", ""});
+    for (const Profile &p : all)
     {
-        const Profile &p = all[i];
-        items.push_back({shout(p.name), std::to_string(i + 1) + "  " + p.name + dot + p.method +
-                                            ", " + p.grind + ", " + std::to_string(p.tempC) +
-                                            " C"});
+        items.push_back({shout(p.name), ""});
     }
     return rollingList(_v, _cols, _rows, items, cursor, _v.profileScroll, "WHICH BREW?", true);
 }
