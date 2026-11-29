@@ -9,6 +9,7 @@
 #include "../../core/tests/check.hpp"
 #include "screen.hpp"
 
+#include <algorithm>
 #include <cstdlib>
 #include <string>
 #include <vector>
@@ -157,7 +158,7 @@ static void testWhileDosingTheScreenAsksForCoffee()
 static int inkedRows(const std::vector<std::string> &_rows, int _from, int _to)
 {
     int n = 0;
-    for (int i = _from; i < _to && i < static_cast<int>(_rows.size()); ++i)
+    for (int i = std::max(0, _from); i < _to && i < static_cast<int>(_rows.size()); ++i)
     {
         const std::string &r = _rows[static_cast<std::size_t>(i)];
         if (r.find("\xE2\x96\x88") != std::string::npos ||
