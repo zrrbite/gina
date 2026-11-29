@@ -666,6 +666,74 @@ static void testTheAnimatedScreenIsExactlyTheTerminalsSize()
     }
 }
 
+// Before each brew: 250 or 500 g, two big numbers, the arrows choose.
+static View choosing()
+{
+    View v = quiet();
+    v.phase = Phase::WaitingForDose;
+    v.dose.reset();
+    v.net = 0.0;
+    v.water = 0.0;
+    v.elapsed = 0.0;
+    v.choosingSize = true;
+    v.sizes = {{250.0, 15.0, 16.0}, {500.0, 30.0, 32.0}};
+    return v;
+}
+
+static void testTheSizeScreenOffersBothSizes()
+{
+    const View v = choosing();
+    const auto rows = gina::render(v);
+    CHECK(inkedRows(rows, 1, v.rows - 1) >= 7); // the two numbers, big
+    CHECK(contains(rows, "15-16 g"));           // and the coffee each takes
+    CHECK(contains(rows, "30-32 g"));
+    CHECK(!contains(rows, "g to go")); // not the brew screen yet
+    CHECK(rows.back().find("choose") != std::string::npos);
+    CHECK(rows.back().find("Space") != std::string::npos);
+    CHECK(rows[0].find("GINA") != std::string::npos); // the top bar stays
+}
+
+static void testTheChosenSizeStandsOut()
+{
+    View v = choosing();
+    const auto first = gina::render(v);
+    v.sizeIndex = 1;
+    const auto second = gina::render(v);
+    CHECK(first != second); // without colour too: a marker under the chosen one
+    v.mode = textkit::Mode::ANSI256;
+    checkSize(v);
+    for (auto [c, r] : {std::pair{80, 24}, std::pair{40, 12}, std::pair{20, 5}})
+    {
+        v.cols = c;
+        v.rows = r;
+        checkSize(v);
+    }
+}
+
+static void testTheSizeScreenMovesToo()
+{
+    View v = choosing();
+    v.mode = textkit::Mode::ANSI256;
+    v.animate = true;
+    v.animT = 0.6; // mid-sweep: the sheen is on the chosen number
+    const auto a = gina::render(v);
+    CHECK(contains(a, colour(231)));
+    v.swirl = 1.0;
+    CHECK(gina::render(v) != a); // and the swirl turns
+    checkSize(v);
+}
+
+static void testHelpAndTheSaverComeBeforeTheSizeScreen()
+{
+    View v = choosing();
+    v.overlay = Overlay::Help;
+    CHECK(contains(gina::render(v), "/tare"));
+    v.overlay = Overlay::None;
+    v.saver = true;
+    v.saverClock = "14:05";
+    CHECK(!contains(gina::render(v), "30-32 g"));
+}
+
 int main()
 {
     testEveryScreenIsExactlyTheTerminalsSize();
@@ -708,5 +776,9 @@ int main()
     testTheSheenSweepsWhileTheClockRuns();
     testTheSwirlTurnsBehindTheNumbers();
     testTheAnimatedScreenIsExactlyTheTerminalsSize();
+    testTheSizeScreenOffersBothSizes();
+    testTheChosenSizeStandsOut();
+    testTheSizeScreenMovesToo();
+    testHelpAndTheSaverComeBeforeTheSizeScreen();
     return ginatest::summary("screen");
 }

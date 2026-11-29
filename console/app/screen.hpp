@@ -88,6 +88,17 @@ struct View
     bool verbose = false;
     KeyCue cue; // the quiet footer's key for what comes next
 
+    // Before each brew: which size, chosen with the arrows.
+    struct Size
+    {
+        double waterG;
+        double doseMinG;
+        double doseMaxG;
+    };
+    bool choosingSize = false;
+    std::vector<Size> sizes;
+    int sizeIndex = 0;
+
     // The sheen and the swirl on the quiet screen while the clock runs.
     bool animate = false;
     double animT = 0.0; // seconds, for the sheen

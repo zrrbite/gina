@@ -5,11 +5,11 @@ yet; each gets its own design before it's built.
 
 ## The console (the Pi's brew display)
 
-- **Choose the brew size first.** A first screen with two large options,
-  250 g and 500 g, picked with the arrow keys. Then the brew screen: coffee
-  first, and a profile can still be picked there, which decides the steps.
-  500 g doubles the coffee too, to 30-32 g. Open: what it means for the
-  profiles' targets.
+- **The brew size and the profiles.** The size screen is built (250 g or
+  500 g with the arrows, the coffee doubling too), but it scales a free
+  brew only. Open: what 500 g means for a profile's steps and targets, and
+  for the pour goal (1:45) and the finish window (3:00-3:15), which are
+  250 g numbers.
 - **Profiles as guides for someone who doesn't make coffee.** The free brew
   stays as it is. A profile walks you through one step at a time, with an
   animation showing what to do now: pour, wait, stir, close the valve.

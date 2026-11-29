@@ -555,13 +555,13 @@ void addSheened(Row &_r, const std::string &_glyphs, int _base, double _centre)
     }
 }
 
-// The swirl from the row's current width (or _from) to the screen's right
-// edge less one: a spiral around the screen's middle, turning with _phase.
-// Cells are twice as tall as wide, so rows count double.
-void addSwirl(Row &_r, const View &_v, int _y, int _from, int _cols, int _rows)
+// The swirl from the row's current width (or _from) up to column _to: a
+// spiral around the middle of a _cols by _rows screen, turning with the
+// view's phase. Cells are twice as tall as wide, so rows count double.
+void addSwirl(Row &_r, const View &_v, int _y, int _from, int _to, int _cols, int _rows)
 {
     _r.pad(std::max(_r.w, _from));
-    const int to = _cols - 1;
+    const int to = std::min(_to, _cols - 1);
     const double cx = _cols / 2.0;
     const double cy = _rows / 2.0;
     std::string run;
@@ -606,7 +606,7 @@ std::vector<std::string> animatedBody(const View &_v, int _cols, int _rows,
     auto swirlRow = [&]()
     {
         Row r(_v.mode);
-        addSwirl(r, _v, y++, 1, _cols, _rows);
+        addSwirl(r, _v, y++, 1, _cols, _cols, _rows);
         out.push_back(r.finish(_cols));
     };
     for (int i = 0; i < top; ++i)
@@ -622,13 +622,11 @@ std::vector<std::string> animatedBody(const View &_v, int _cols, int _rows,
         for (int i = 0; i < static_cast<int>(glyphs.size()); ++i)
         {
             Row r(_v.mode);
-            Row lead(_v.mode);
-            addSwirl(lead, _v, y, 1, std::max(1, left - 2), _rows);
-            r.add(lead.finish(std::max(0, left - 2)));
+            addSwirl(r, _v, y, 1, left - 2, _cols, _rows);
             r.pad(left);
             addSheened(r, glyphs[static_cast<std::size_t>(i)], _zc,
                        sheenAt(_v.animT, i, weightRows, w));
-            addSwirl(r, _v, y++, left + w + 2, _cols, _rows);
+            addSwirl(r, _v, y++, left + w + 2, _cols, _cols, _rows);
             out.push_back(r.finish(_cols));
         }
     }
@@ -652,7 +650,7 @@ std::vector<std::string> animatedBody(const View &_v, int _cols, int _rows,
         Row r(_v.mode);
         r.add(" ");
         r.add(g, _clockColour);
-        addSwirl(r, _v, y++, 1 + clockW + 3, _cols, _rows);
+        addSwirl(r, _v, y++, 1 + clockW + 3, _cols, _cols, _rows);
         out.push_back(r.finish(_cols));
     }
     {
@@ -662,7 +660,7 @@ std::vector<std::string> animatedBody(const View &_v, int _cols, int _rows,
         {
             r.add(gramsText(*_v.dose) + " g", _v.doseInRange ? COFFEE : RED);
         }
-        addSwirl(r, _v, y++, 1 + clockW + 3, _cols, _rows);
+        addSwirl(r, _v, y++, 1 + clockW + 3, _cols, _cols, _rows);
         out.push_back(r.finish(_cols));
     }
     if (_step != nullptr)
@@ -749,6 +747,123 @@ std::vector<std::string> quietBody(const View &_v, int _cols, int _rows)
         line(stepPrompt(_v, *step, false), TEXT);
     }
     centre(out, _v, _cols, _rows);
+    return out;
+}
+
+// Before each brew: the sizes side by side in big digits, the chosen one
+// bright with a bar under it, and under each the coffee it takes. It moves
+// like the brew screen: the sheen crosses the chosen number, the swirl turns
+// around both.
+std::vector<std::string> sizeBody(const View &_v, int _cols, int _rows)
+{
+    const int count = static_cast<int>(_v.sizes.size());
+    std::vector<std::string> out;
+    if (count == 0 || _cols <= 0)
+    {
+        centre(out, _v, _cols, _rows);
+        return out;
+    }
+    const int slot = _cols / count;
+    std::vector<std::string> names;
+    std::vector<std::string> coffee;
+    std::string widest;
+    for (const View::Size &sz : _v.sizes)
+    {
+        names.push_back(wholeGrams(sz.waterG));
+        coffee.push_back(printf1("%g", sz.doseMinG) + "-" + printf1("%g", sz.doseMaxG) + " g");
+        if (names.back().size() > widest.size())
+        {
+            widest = names.back();
+        }
+    }
+    const int scale = hugeScaleFor(widest, slot - 6, _rows - 4);
+    const int numRows = scale > 0 ? hugeRows(scale) : 1;
+    const int top = std::max(0, (_rows - (numRows + 2)) / 2);
+    const bool moving = _v.animate;
+    int y = 0;
+    auto swirlRow = [&]()
+    {
+        Row r(_v.mode);
+        if (moving)
+        {
+            addSwirl(r, _v, y, 1, _cols, _cols, _rows);
+        }
+        ++y;
+        out.push_back(r.finish(_cols));
+    };
+    for (int i = 0; i < top; ++i)
+    {
+        swirlRow();
+    }
+    // Each option's columns: centred in its slot.
+    auto widthOf = [&](int _k)
+    {
+        const std::string &n = names[static_cast<std::size_t>(_k)];
+        return scale > 0 ? hugeWidth(n, scale) : textkit::displayWidth(n + " g");
+    };
+    auto leftOf = [&](int _k) { return _k * slot + std::max(0, (slot - widthOf(_k)) / 2); };
+    for (int i = 0; i < numRows; ++i)
+    {
+        Row r(_v.mode);
+        for (int k = 0; k < count; ++k)
+        {
+            const bool chosen = k == _v.sizeIndex;
+            const std::string &n = names[static_cast<std::size_t>(k)];
+            if (moving)
+            {
+                addSwirl(r, _v, y, r.w == 0 ? 1 : r.w + 2, leftOf(k) - 2, _cols, _rows);
+            }
+            r.pad(leftOf(k));
+            if (scale <= 0)
+            {
+                r.add(n + " g", chosen ? TEXT : DIM);
+            }
+            else if (chosen && moving)
+            {
+                addSheened(r, hugeNumber(n, scale)[static_cast<std::size_t>(i)], TEXT,
+                           sheenAt(_v.animT, i, numRows, widthOf(k)));
+            }
+            else
+            {
+                r.add(hugeNumber(n, scale)[static_cast<std::size_t>(i)], chosen ? TEXT : DIM);
+            }
+        }
+        if (moving)
+        {
+            addSwirl(r, _v, y, r.w + 2, _cols, _cols, _rows);
+        }
+        ++y;
+        out.push_back(r.finish(_cols));
+    }
+    {
+        Row r(_v.mode); // the bar under the chosen one
+        const int w = widthOf(_v.sizeIndex);
+        r.pad(leftOf(_v.sizeIndex));
+        std::string bar;
+        for (int i = 0; i < w; ++i)
+        {
+            bar += "\xE2\x96\x80"; // ▀
+        }
+        r.add(bar, KEY);
+        out.push_back(r.finish(_cols));
+        ++y;
+    }
+    {
+        Row r(_v.mode); // the coffee each takes
+        for (int k = 0; k < count; ++k)
+        {
+            const std::string &c = coffee[static_cast<std::size_t>(k)];
+            r.pad(k * slot + std::max(0, (slot - textkit::displayWidth(c)) / 2));
+            r.add(c, k == _v.sizeIndex ? COFFEE : DIM);
+        }
+        out.push_back(r.finish(_cols));
+        ++y;
+    }
+    while (static_cast<int>(out.size()) < _rows)
+    {
+        swirlRow();
+    }
+    out.resize(static_cast<std::size_t>(std::max(0, _rows)));
     return out;
 }
 
@@ -993,6 +1108,19 @@ std::string quietFooterRow(const View &_v)
 
 std::string footerRow(const View &_v)
 {
+    if (_v.choosingSize && _v.overlay == Overlay::None && !_v.commandActive)
+    {
+        Row r(_v.mode);
+        r.add(" ");
+        r.add("<- ->", KEY);
+        r.add(" choose   ", TEXT);
+        r.add("Space", KEY);
+        r.add(" brew", TEXT);
+        r.pad(_v.cols - 7);
+        r.add("h", KEY);
+        r.add(" help ", DIM);
+        return r.finish(_v.cols);
+    }
     if (!_v.verbose)
     {
         return quietFooterRow(_v);
@@ -1051,7 +1179,9 @@ std::vector<std::string> render(const View &_v)
     std::vector<std::string> body;
     if (_v.overlay == Overlay::None)
     {
-        body = _v.verbose ? mainBody(_v, cols, bodyRows) : quietBody(_v, cols, bodyRows);
+        body = _v.choosingSize ? sizeBody(_v, cols, bodyRows)
+               : _v.verbose    ? mainBody(_v, cols, bodyRows)
+                               : quietBody(_v, cols, bodyRows);
     }
     else
     {

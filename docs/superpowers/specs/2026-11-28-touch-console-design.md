@@ -366,3 +366,14 @@ modes.
   spiral of dim dots in the Pi's dark blue and magenta turns behind the
   numbers, faster with the pour rate. The digits' insides, the band, the
   title and the footer are left clear. Quiet screen only.
+- **The size comes first** (same day): before every brew, a screen with two
+  big numbers, the `water` setting and twice it, each with its coffee range
+  under it. The arrows choose (left and up the first, right and down the
+  second), Space, Enter or a tap confirms; the chosen one is bright with a
+  bar under it, and the screen has the sheen and the swirl. It is up at the
+  start, after the screensaver or the screen going off, and when Space,
+  Enter or a tap follows a finished brew (confirming then also tares). A
+  brew that starts by itself (the pour) drops it and keeps the last size.
+  The size scales a free brew's water target and coffee range; a profile
+  keeps its own amounts, and the pour goal and finish window don't scale
+  yet.

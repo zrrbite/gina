@@ -227,6 +227,14 @@ bool parseArgs(int _argc, char **_argv, Options &_o)
             {
                 keys = "\x1b";
             }
+            else if (keys == "left")
+            {
+                keys = "\x1b[D";
+            }
+            else if (keys == "right")
+            {
+                keys = "\x1b[C";
+            }
             else if (!keys.empty() && keys[0] == '/')
             {
                 keys += "\r"; // a command is typed and entered
@@ -486,9 +494,17 @@ public:
                     i += used;
                     continue;
                 }
-                if (textkit::parseArrowKey(_k, i, used) != textkit::ArrowKey::NONE)
+                const textkit::ArrowKey arrow = textkit::parseArrowKey(_k, i, used);
+                if (arrow != textkit::ArrowKey::NONE)
                 {
-                    i += used; // arrows mean nothing here yet
+                    // The arrows choose the brew's size, and nothing else.
+                    if (admit(_now) && choosing_ && overlay_ == Overlay::None && !commandActive_)
+                    {
+                        const bool back =
+                            arrow == textkit::ArrowKey::LEFT || arrow == textkit::ArrowKey::UP;
+                        sizeIndex_ = back ? 0 : 1;
+                    }
+                    i += used;
                     continue;
                 }
             }
@@ -525,6 +541,10 @@ public:
         }
         lastPollT_ = _now;
         lastWater_ = session_.water();
+        if (session_.phase() == Phase::Brewing)
+        {
+            choosing_ = false; // the water is going in: no question left to ask
+        }
 
         if (touch_ && touch_->taps() > 0)
         {
@@ -541,8 +561,50 @@ public:
         {
             return;
         }
-        act(currentTap(), _now);
+        if (!sizeGate())
+        {
+            act(currentTap(), _now);
+        }
         follow(_now);
+    }
+
+    // The size comes first, before every brew: 250 g or twice that. True when
+    // the key went to that: it confirmed the size, or, after a finished brew,
+    // brought the choice up for the next one.
+    bool sizeGate()
+    {
+        if (overlay_ != Overlay::None)
+        {
+            return false;
+        }
+        if (choosing_)
+        {
+            choosing_ = false;
+            if (session_.phase() == Phase::Done)
+            {
+                tare(); // the next brew starts from here
+                choosing_ = false;
+            }
+            applySettings();
+            return true;
+        }
+        if (session_.phase() == Phase::Done)
+        {
+            chooseSize();
+            return true;
+        }
+        return false;
+    }
+
+    void chooseSize()
+    {
+        choosing_ = true;
+        sizeIndex_ = 0;
+    }
+
+    double sizeFactor() const
+    {
+        return sizeIndex_ == 1 ? 2.0 : 1.0;
     }
 
     // A tap, or Enter: the next thing.
@@ -640,7 +702,11 @@ public:
         v.minDoseG = session_.config().minDoseG;
         v.autoStart = settings_.autoStart;
         v.elapsed = session_.elapsed(_now);
-        v.target = runner_.target(settings_.waterG);
+        v.target = runner_.target(settings_.waterG * sizeFactor());
+        v.choosingSize = choosing_;
+        v.sizeIndex = sizeIndex_;
+        v.sizes = {{settings_.waterG, settings_.doseMinG, settings_.doseMaxG},
+                   {settings_.waterG * 2, settings_.doseMinG * 2, settings_.doseMaxG * 2}};
         v.toleranceG = settings_.toleranceG;
         v.profile = runner_.profile();
         v.stepIndex = runner_.index();
@@ -717,8 +783,10 @@ private:
     {
         SessionConfig c = session_.config();
         const Profile *p = runner_.profile();
-        c.doseMinG = p != nullptr ? p->doseMinG : settings_.doseMinG;
-        c.doseMaxG = p != nullptr ? p->doseMaxG : settings_.doseMaxG;
+        // The size scales a free brew's coffee with its water; a profile
+        // brings its own amounts.
+        c.doseMinG = p != nullptr ? p->doseMinG : settings_.doseMinG * sizeFactor();
+        c.doseMaxG = p != nullptr ? p->doseMaxG : settings_.doseMaxG * sizeFactor();
         c.autoStart = settings_.autoStart;
         c.startThresholdG = settings_.startThresholdG;
         session_.setConfig(c);
@@ -749,8 +817,8 @@ private:
         if (running)
         {
             // The pour goal: all the water in by 1:45 earns fireworks.
-            const double full =
-                runner_.profile() != nullptr ? runner_.profile()->waterG : settings_.waterG;
+            const double full = runner_.profile() != nullptr ? runner_.profile()->waterG
+                                                             : settings_.waterG * sizeFactor();
             if (pour_.update(session_.water(), full, settings_.toleranceG, session_.elapsed(_now)))
             {
                 const double at = *pour_.pouredAt();
@@ -807,6 +875,8 @@ private:
             commandActive_ = false;
             command_.clear();
             verbose_ = false; // a stray v doesn't keep the words on for good
+            chooseSize();     // whoever comes next picks their own size
+            applySettings();
         }
     }
 
@@ -841,6 +911,7 @@ private:
         command_.clear();
         message_.clear();
         verbose_ = false;
+        chooseSize();
         runner_ = ProfileRunner(findProfile(settings_.profile));
         applySettings();
     }
@@ -1016,14 +1087,17 @@ private:
             {
                 overlay_ = Overlay::None;
             }
-            else
+            else if (!sizeGate())
             {
                 act(currentTap(), _now); // Enter does what a tap does
             }
             break;
         case ' ':
             overlay_ = Overlay::None;
-            brewKey();
+            if (!sizeGate())
+            {
+                brewKey();
+            }
             break;
         case '\x1b':
             overlay_ = Overlay::None;
@@ -1231,6 +1305,8 @@ private:
     bool answering_ = false;             // running a typed command
     bool messageAnswersCommand_ = false; // message_ was said answering one
     bool verbose_ = false;               // v: the full screen
+    bool choosing_ = true;               // the size screen is up
+    int sizeIndex_ = 0;                  // 0: the water setting, 1: twice it
     double lastPollT_ = -1.0;            // for the swirl's speed
     double lastWater_ = 0.0;
     double flow_ = 0.0; // grams a second, smoothed
