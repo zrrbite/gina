@@ -18,7 +18,11 @@ yet; each gets its own design before it's built.
   before the scale does, with a specific instruction per step: measure the
   beans, the grind setting, put in the filter, rinse the filter with hot
   water, and on through the brew. (The rinse is a pour on the scale, so
-  this mode has to know it isn't the brew.)
+  this mode has to know it isn't the brew.) Decided: it is chosen on a
+  first screen, "Wife" or "Pro", a rolling list like the sizes that starts
+  on Pro each time; then the size; then the guided steps, or for Pro the
+  brew screen as it is. Esc goes back a screen. Open: the steps and their
+  wording.
 - **Setup: choose which Gina to connect to.** Today the address is a
   command-line option. A setup screen would list the Ginas in range.
 - **A filter rinse isn't a brew.** A pour starts a brew by itself, so
