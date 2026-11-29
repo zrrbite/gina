@@ -94,11 +94,23 @@ struct View
         double waterG;
         double doseMinG;
         double doseMaxG;
+        std::string blurb; // in the guide: what it amounts to, "one big mug"
     };
     bool choosingSize = false;
     std::vector<Size> sizes;
     int sizeIndex = 0;
     double sizeScroll = -1.0; // where the list has rolled to; < 0: at sizeIndex
+
+    // First of all: who is brewing. "Barista" is the numbers; "Wife" is the
+    // guide, which says what to do at every step.
+    bool choosingMode = false;
+    int modeIndex = 0;        // 0 Barista, 1 Wife
+    double modeScroll = -1.0; // as sizeScroll
+    bool wife = false;        // the guide is on: bigger words everywhere
+    std::string card;         // a guide card before the brew; empty: none
+    int cardNumber = 0;       // 1-based, of cardCount
+    int cardCount = 0;
+    std::string guide; // the guide's line on the brew screen
 
     // The sheen and the swirl on the quiet screen while the clock runs.
     bool animate = false;

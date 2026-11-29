@@ -59,8 +59,27 @@ static void testTheScaleFitsTheSpace()
     CHECK(hugeScaleFor("888.8", 20, 3) == 0); // too small even at 1
 }
 
+// The names on the first screen, and the g after a size: a few letters too.
+static void testTheLettersTheScreensNeedAreDrawn()
+{
+    for (const char *word : {"BARISTA", "WIFE", "g"})
+    {
+        for (const char *c = word; *c != '\0'; ++c)
+        {
+            bool inked = false;
+            for (const std::string &row : gina::hugeNumber(std::string(1, *c), 1))
+            {
+                inked = inked || row.find("\xE2\x96") != std::string::npos;
+            }
+            CHECK(inked);
+            CHECK(gina::hugeWidth(std::string(1, *c), 1) == gina::hugeWidth("8", 1));
+        }
+    }
+}
+
 int main()
 {
+    testTheLettersTheScreensNeedAreDrawn();
     testRowsAreHalfTheScaledPixelRows();
     testWidthsFollowTheGlyphs();
     testEveryRowIsExactlyTheWidth();

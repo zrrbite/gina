@@ -15,6 +15,7 @@
 #include "gina/command.hpp"
 #include "gina/decode.hpp"
 #include "gina/deglitch.hpp"
+#include "gina/guide.hpp"
 #include "gina/history.hpp"
 #include "gina/idle.hpp"
 #include "gina/pourgoal.hpp"
@@ -234,6 +235,14 @@ bool parseArgs(int _argc, char **_argv, Options &_o)
             else if (keys == "right")
             {
                 keys = "\x1b[C";
+            }
+            else if (keys == "up")
+            {
+                keys = "\x1b[A";
+            }
+            else if (keys == "down")
+            {
+                keys = "\x1b[B";
             }
             else if (!keys.empty() && keys[0] == '/')
             {
@@ -498,11 +507,18 @@ public:
                 if (arrow != textkit::ArrowKey::NONE)
                 {
                     // The arrows choose the brew's size, and nothing else.
-                    if (admit(_now) && choosing_ && overlay_ == Overlay::None && !commandActive_)
+                    if (admit(_now) && overlay_ == Overlay::None && !commandActive_)
                     {
                         const bool back =
                             arrow == textkit::ArrowKey::LEFT || arrow == textkit::ArrowKey::UP;
-                        sizeIndex_ = std::clamp(sizeIndex_ + (back ? -1 : 1), 0, SIZES - 1);
+                        if (choosingMode_)
+                        {
+                            modeIndex_ = back ? 0 : 1;
+                        }
+                        else if (choosing_)
+                        {
+                            sizeIndex_ = std::clamp(sizeIndex_ + (back ? -1 : 1), 0, SIZES - 1);
+                        }
                     }
                     i += used;
                     continue;
@@ -544,12 +560,19 @@ public:
             {
                 sizeScroll_ = sizeIndex_;
             }
+            modeScroll_ += (modeIndex_ - modeScroll_) * std::min(1.0, dt * 14.0);
+            if (std::fabs(modeIndex_ - modeScroll_) < 0.02)
+            {
+                modeScroll_ = modeIndex_;
+            }
         }
         lastPollT_ = _now;
         lastWater_ = session_.water();
         if (session_.phase() == Phase::Brewing)
         {
             choosing_ = false; // the water is going in: no question left to ask
+            choosingMode_ = false;
+            card_ = -1;
         }
 
         if (touch_ && touch_->taps() > 0)
@@ -574,14 +597,25 @@ public:
         follow(_now);
     }
 
-    // The size comes first, before every brew: 250 g or twice that. True when
-    // the key went to that: it confirmed the size, or, after a finished brew,
-    // brought the choice up for the next one.
+    // Before every brew: who is brewing (Barista, or Wife for the guide),
+    // then the size, then, in the guide, the cards for what comes before the
+    // scale matters. True when the key went to one of those: it confirmed a
+    // choice, turned a card, or, after a finished brew, started the next
+    // one from the top.
     bool sizeGate()
     {
         if (overlay_ != Overlay::None)
         {
             return false;
+        }
+        if (choosingMode_)
+        {
+            choosingMode_ = false;
+            wife_ = modeIndex_ == 1;
+            choosing_ = true;
+            sizeIndex_ = 0;
+            sizeScroll_ = 0.0;
+            return true;
         }
         if (choosing_)
         {
@@ -589,9 +623,21 @@ public:
             if (session_.phase() == Phase::Done)
             {
                 tare(); // the next brew starts from here
-                choosing_ = false;
             }
             applySettings();
+            card_ = wife_ ? 0 : -1;
+            return true;
+        }
+        if (card_ >= 0)
+        {
+            if (++card_ >= static_cast<int>(cards().size()))
+            {
+                card_ = -1;
+                if (session_.phase() != Phase::Brewing)
+                {
+                    tare(); // the filter is rinsed and the cup emptied: zero here
+                }
+            }
             return true;
         }
         if (session_.phase() == Phase::Done)
@@ -602,10 +648,45 @@ public:
         return false;
     }
 
+    // From the top: who is brewing, on Barista.
     void chooseSize()
     {
-        choosing_ = true;
+        choosingMode_ = true;
+        modeIndex_ = 0;
+        modeScroll_ = 0.0;
+        choosing_ = false;
+        card_ = -1;
+        wife_ = false;
         sizeIndex_ = 0;
+    }
+
+    // Esc: one screen back, before the clock runs. False at the first one.
+    bool stepBack()
+    {
+        if (choosingMode_ || session_.phase() == Phase::Brewing)
+        {
+            return false;
+        }
+        if (choosing_)
+        {
+            choosing_ = false;
+            choosingMode_ = true;
+        }
+        else if (card_ > 0)
+        {
+            --card_;
+        }
+        else
+        {
+            card_ = -1;
+            choosing_ = true; // back to the sizes, on the one that was chosen
+        }
+        return true;
+    }
+
+    std::vector<std::string> cards() const
+    {
+        return prepCards(settings_.doseMinG * sizeFactor(), settings_.doseMaxG * sizeFactor());
     }
 
     // The sizes: the water setting, and up from it in halves (250, 375, 500).
@@ -726,11 +807,31 @@ public:
         v.choosingSize = choosing_;
         v.sizeIndex = sizeIndex_;
         v.sizeScroll = sizeScroll_;
+        static const char *const BLURBS[SIZES] = {"one big mug", "a mug and a half",
+                                                  "two big mugs"};
         for (int i = 0; i < SIZES; ++i)
         {
             const double f = sizeFactorOf(i);
             v.sizes.push_back(
-                {settings_.waterG * f, settings_.doseMinG * f, settings_.doseMaxG * f});
+                {settings_.waterG * f, settings_.doseMinG * f, settings_.doseMaxG * f, BLURBS[i]});
+        }
+        v.choosingMode = choosingMode_;
+        v.modeIndex = modeIndex_;
+        v.modeScroll = modeScroll_;
+        v.wife = wife_;
+        if (card_ >= 0)
+        {
+            const auto all = cards();
+            v.card = all[static_cast<std::size_t>(card_)];
+            v.cardNumber = card_ + 1;
+            v.cardCount = static_cast<int>(all.size());
+        }
+        else if (wife_ && !choosingMode_ && !choosing_ && runner_.profile() == nullptr)
+        {
+            v.guide = guideLine(v.phase, v.water, v.target, v.elapsed,
+                                zoneFor(v.water, v.target, settings_.toleranceG),
+                                session_.config().doseMinG, session_.config().doseMaxG,
+                                settings_.autoStart);
         }
         v.toleranceG = settings_.toleranceG;
         v.profile = runner_.profile();
@@ -1129,9 +1230,9 @@ private:
             {
                 overlay_ = Overlay::None;
             }
-            else if (!choosing_ && session_.phase() != Phase::Brewing)
+            else
             {
-                choosing_ = true; // back to the sizes, on the one that was chosen
+                stepBack();
             }
             break;
         case '/':
@@ -1337,10 +1438,15 @@ private:
     bool answering_ = false;             // running a typed command
     bool messageAnswersCommand_ = false; // message_ was said answering one
     bool verbose_ = false;               // v: the full screen
-    bool choosing_ = true;               // the size screen is up
-    int sizeIndex_ = 0;                  // which size: see sizeFactorOf
-    double sizeScroll_ = 0.0;            // where the size list has rolled to
-    double lastPollT_ = -1.0;            // for the swirl's speed
+    bool choosingMode_ = true;           // the first screen: Barista or Wife
+    int modeIndex_ = 0;                  // 0 Barista, 1 Wife
+    double modeScroll_ = 0.0;
+    bool wife_ = false;       // the guide is on for this brew
+    int card_ = -1;           // the guide card showing; -1: none
+    bool choosing_ = false;   // the size screen is up
+    int sizeIndex_ = 0;       // which size: see sizeFactorOf
+    double sizeScroll_ = 0.0; // where the size list has rolled to
+    double lastPollT_ = -1.0; // for the swirl's speed
     double lastWater_ = 0.0;
     double flow_ = 0.0; // grams a second, smoothed
     double swirl_ = 0.0;

@@ -14,15 +14,12 @@ yet; each gets its own design before it's built.
   stays as it is. A profile walks you through one step at a time, with an
   animation showing what to do now: pour, wait, stir, close the valve.
   The test: Martin's wife makes a good cup from the screen alone.
-- **"Wife" mode: the whole routine, not just the brew.** A guide that starts
-  before the scale does, with a specific instruction per step: measure the
-  beans, the grind setting, put in the filter, rinse the filter with hot
-  water, and on through the brew. (The rinse is a pour on the scale, so
-  this mode has to know it isn't the brew.) Decided: it is chosen on a
-  first screen, "Wife" or "Pro", a rolling list like the sizes that starts
-  on Pro each time; then the size; then the guided steps, or for Pro the
-  brew screen as it is. Esc goes back a screen. Open: the steps and their
-  wording.
+- **"Wife" mode, next steps.** A first version is built: a first screen
+  (Barista or Wife), cards for the steps before the brew, and a sentence on
+  the brew screen for each moment. Still to do: Martin's real routine in
+  the wording (grinder setting, water temperature, bloom amount and time,
+  the valve), an animation per step, weighing the beans on the Gina
+  itself, and making it "slightly ridiculous" throughout.
 - **Setup: choose which Gina to connect to.** Today the address is a
   command-line option. A setup screen would list the Ginas in range.
 - **A filter rinse isn't a brew.** A pour starts a brew by itself, so

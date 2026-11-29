@@ -75,8 +75,8 @@ where bullet-ble is.
 | `p` / `c` | profiles / config (the settings) |
 | `h` (or `?`) | help: every key and command |
 | `v` | verbose: every word on the brew screen, or back to just the numbers |
-| ↑ ↓ | choose the brew's size, on the size screen |
-| Esc | back: close what's open, cancel a command, or, before the clock runs, back to the size screen |
+| ↑ ↓ | choose, on the first two screens: who is brewing, then the size |
+| Esc | back: close what's open, cancel a command, or, before the clock runs, one screen back |
 | `/` | a command: `/tare`, `/start`, `/stop`, `/profile [n\|name]`, `/settings`, `/set <key> <value>`, `/check <g>`, `/calibrate <g>`, `/quit` |
 | a tap (`--touch`) | what Enter does |
 
@@ -96,7 +96,18 @@ on. While the clock runs the quiet screen moves: a stripe of light sweeps
 across the big digits, and a dim swirl turns behind them, faster as the
 water goes in faster.
 
-**The size comes first.** Before every brew the screen offers three sizes
+**Who is brewing comes first.** Every brew starts with two names in big
+letters: **Barista**, which is the numbers and nothing else, and **Wife**,
+the guide for someone who doesn't make coffee. The list starts on Barista.
+The guide asks "HOW MUCH COFFEE?" on the size screen and says what each
+size amounts to ("one big mug"), then shows a card per step before the
+scale matters (boil the water, weigh the beans, grind, the filter, rinse
+it), Space for the next and Esc for the one before. The brew screen then
+says in a sentence what to do at each moment: add the coffee, pour gently
+to 50 g, wait until 0:45, pour on to the target, stop. The wording is in
+`console/core/src/guide.cpp`.
+
+**Then the size.** Before every brew the screen offers three sizes
 as a rolling list: the `water` setting (250 g), half as much again (375 g)
 and twice it (500 g), each with the coffee it takes (15-16 g, 22.5-24 g,
 30-32 g). The chosen one sits in the middle in big digits and the list

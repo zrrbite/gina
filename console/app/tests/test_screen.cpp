@@ -731,22 +731,22 @@ static void testTheChosenSizeRollsToTheMiddle()
 {
     View v = choosing();
     const int middle = v.rows / 2;
-    auto rows = gina::render(v); // 250, the first: the others below it
-    CHECK(std::abs(rowOf(rows, "15-16 g") - middle) <= 1);
+    auto rows = gina::render(v);                           // 250, the first: the others below it
+    CHECK(std::abs(rowOf(rows, "15-16 g") - middle) <= 5); // the label, under its number
     CHECK(rowOf(rows, "22.5-24 g") > rowOf(rows, "15-16 g"));
     v.sizeIndex = 1;
     rows = gina::render(v); // 375: one above, one below
-    CHECK(std::abs(rowOf(rows, "22.5-24 g") - middle) <= 1);
+    CHECK(std::abs(rowOf(rows, "22.5-24 g") - middle) <= 5);
     CHECK(rowOf(rows, "15-16 g") < middle && rowOf(rows, "30-32 g") > middle);
     v.sizeIndex = 2;
     rows = gina::render(v);
-    CHECK(std::abs(rowOf(rows, "30-32 g") - middle) <= 1);
+    CHECK(std::abs(rowOf(rows, "30-32 g") - middle) <= 5);
     // The one in the middle is drawn bigger than its neighbours.
     v.sizeIndex = 1;
     rows = gina::render(v);
     const int mid = rowOf(rows, "22.5-24 g");
-    CHECK(inkedRows(rows, mid - 3, mid + 4) >
-          inkedRows(rows, rowOf(rows, "15-16 g") - 3, rowOf(rows, "15-16 g") + 2));
+    const int above = rowOf(rows, "15-16 g");
+    CHECK(inkedRows(rows, mid - 8, mid) > inkedRows(rows, above - 8, above));
     // On the way from one to the next it is in between.
     const auto settled = rows;
     v.sizeScroll = 0.5;
@@ -777,6 +777,89 @@ static void testHelpAndTheSaverComeBeforeTheSizeScreen()
     v.saver = true;
     v.saverClock = "14:05";
     CHECK(!contains(gina::render(v), "30-32 g"));
+}
+
+// First of all: who is brewing. Two names in big letters, a rolling list.
+static View choosingMode()
+{
+    View v = choosing();
+    v.choosingSize = false;
+    v.choosingMode = true;
+    return v;
+}
+
+static void testTheFirstScreenAsksWhoIsBrewing()
+{
+    View v = choosingMode();
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, "WHO"));
+    CHECK(contains(rows, "just the numbers"));
+    CHECK(contains(rows, "step by step"));
+    CHECK(inkedRows(rows, 1, v.rows - 1) >= 7); // the names, in big letters
+    CHECK(!contains(rows, "15-16 g"));          // not the sizes yet
+    CHECK(rows.back().find("choose") != std::string::npos);
+    v.modeIndex = 1;
+    CHECK(gina::render(v) != rows);
+    v.animate = true;
+    v.mode = textkit::Mode::ANSI256;
+    checkSize(v);
+    for (auto [c, r] : {std::pair{80, 24}, std::pair{40, 12}, std::pair{20, 5}})
+    {
+        v.cols = c;
+        v.rows = r;
+        checkSize(v);
+    }
+}
+
+// In the guide the size screen asks its question out loud and says what
+// each size amounts to.
+static void testTheGuidesSizeScreenSpellsItOut()
+{
+    View v = choosing();
+    v.sizes = {{250.0, 15.0, 16.0, "one big mug"},
+               {375.0, 22.5, 24.0, "a mug and a half"},
+               {500.0, 30.0, 32.0, "two big mugs"}};
+    CHECK(!contains(gina::render(v), "HOW MUCH")); // the barista needs no asking
+    CHECK(!contains(gina::render(v), "one big mug"));
+    v.wife = true;
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, "HOW MUCH"));
+    CHECK(contains(rows, "one big mug"));
+    checkSize(v);
+}
+
+static void testAGuideCardSaysOneThing()
+{
+    View v = choosing();
+    v.choosingSize = false;
+    v.wife = true;
+    v.card = "Grind the beans. Medium, like coarse sand.";
+    v.cardNumber = 3;
+    v.cardCount = 5;
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, "STEP 3 OF 5"));
+    CHECK(contains(rows, "Grind the beans."));
+    CHECK(contains(rows, "Medium, like coarse sand."));
+    CHECK(rowOf(rows, "Grind the beans.") != rowOf(rows, "Medium, like")); // a line each
+    CHECK(inkedRows(rows, 1, v.rows - 1) >= 4);                            // the step's number, big
+    CHECK(rows.back().find("Space next") != std::string::npos);
+    CHECK(rows.back().find("Esc back") != std::string::npos);
+    v.animate = true;
+    checkSize(v);
+    v.cols = 40;
+    v.rows = 12;
+    checkSize(v);
+}
+
+static void testTheGuideSpeaksOnTheBrewScreen()
+{
+    View v = quiet();
+    CHECK(!contains(gina::render(v), "Pour slowly"));
+    v.guide = "Pour slowly in circles, up to 150 g.";
+    CHECK(contains(gina::render(v), "Pour slowly in circles, up to 150 g."));
+    v.animate = true; // and while the screen moves
+    CHECK(contains(gina::render(v), "Pour slowly in circles, up to 150 g."));
+    checkSize(v);
 }
 
 int main()
@@ -826,5 +909,9 @@ int main()
     testTheChosenSizeRollsToTheMiddle();
     testTheSizeScreenMovesToo();
     testHelpAndTheSaverComeBeforeTheSizeScreen();
+    testTheFirstScreenAsksWhoIsBrewing();
+    testTheGuidesSizeScreenSpellsItOut();
+    testAGuideCardSaysOneThing();
+    testTheGuideSpeaksOnTheBrewScreen();
     return ginatest::summary("screen");
 }

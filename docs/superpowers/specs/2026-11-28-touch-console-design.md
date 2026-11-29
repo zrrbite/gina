@@ -384,3 +384,30 @@ modes.
   and dim above and below, each with its coffee range beside it. Up and
   left move up the list, down and right move down it, and the list rolls
   to the chosen one over about a fifth of a second.
+
+## Update: Barista or Wife (2026-11-29)
+
+Martin wants his wife, who doesn't make coffee, to brew from the screen
+alone, and everything in that mode easy to take in and a little
+ridiculous. Every brew now starts by asking who is brewing.
+
+- **The first screen:** "WHO'S MAKING THE COFFEE?" over a rolling list of
+  two names in big letters, BARISTA ("just the numbers") and WIFE ("step by
+  step, no thinking required"). It starts on Barista each time. Barista is
+  everything as it was.
+- **Wife, the size screen:** the same rolling list with a headline ("HOW
+  MUCH COFFEE?"), a big g after each number, and under it what the size
+  amounts to and the beans it takes ("one big mug, 15-16 g of beans").
+- **Wife, the cards:** five, one per screen, with the step's number in big
+  digits, "STEP n OF 5" and one instruction, a sentence a line: boil the
+  water, weigh the beans, grind them, put the filter in, rinse it and
+  empty the cup. Space turns to the next, Esc to the one before. After the
+  last the scale is zeroed, since the rinse water has been on it.
+- **Wife, the brew screen:** the quiet screen plus one sentence under the
+  band: add the coffee; press Space and pour; pour gently to a fifth of the
+  water; wait until 0:45; pour on to the target; stop, and Enter when it
+  has stopped dripping; enjoy. The wording is `guide.cpp`, draft: Martin's
+  own routine replaces it.
+- **Esc** goes one screen back everywhere before the clock runs. The
+  screensaver, the screen going off and a finished brew start again from
+  the first screen.
