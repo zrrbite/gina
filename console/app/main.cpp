@@ -859,6 +859,7 @@ public:
         v.finishToS = settings_.finishToS;
         v.pouredAt = pour_.pouredAt();
         v.fireworksT = fireworksAt_ >= 0.0 ? _now - fireworksAt_ : -1.0;
+        v.fireworksSmall = fireworksSmall_;
         v.asleep = sleep_.asleep();
         v.saver = sleep_.saving();
         v.saverT = _now - saverAt_;
@@ -948,9 +949,12 @@ private:
             if (pour_.update(session_.water(), full, settings_.toleranceG, session_.elapsed(_now)))
             {
                 const double at = *pour_.pouredAt();
-                if (onTime(at, settings_.pourGoalS, settings_.pourMarginS))
+                // Fireworks: the full show for on time, a short one for
+                // simply landing on the target.
+                fireworksAt_ = _now;
+                fireworksSmall_ = !onTime(at, settings_.pourGoalS, settings_.pourMarginS);
+                if (!fireworksSmall_)
                 {
-                    fireworksAt_ = _now;
                     say("All water in " + clockLabel(at) + ", right on time!");
                 }
                 else if (settings_.pourGoalS > 0.0)
@@ -1460,11 +1464,12 @@ private:
     BrewStats stats_;
     PourTimer pour_;
     std::ofstream trace_;
-    double saverAt_ = 0.0;      // when the screensaver started, on the source clock
-    bool linkActive_ = true;    // false while the Gina's connection is let go
-    double fireworksAt_ = -1.0; // when the fireworks started, on the source clock
-    double now_ = 0.0;          // the source clock at the last frame
-    double messageAt_ = 0.0;    // when message_ was said
+    double saverAt_ = 0.0;        // when the screensaver started, on the source clock
+    bool linkActive_ = true;      // false while the Gina's connection is let go
+    double fireworksAt_ = -1.0;   // when the fireworks started, on the source clock
+    bool fireworksSmall_ = false; // the short show: on target, not on time
+    double now_ = 0.0;            // the source clock at the last frame
+    double messageAt_ = 0.0;      // when message_ was said
     Activity activity_{0.0};
     SleepState sleep_;
     std::unique_ptr<Backlight> backlight_;

@@ -9,6 +9,7 @@ namespace
 {
 
 constexpr int BURSTS = 6;
+constexpr int SMALL_BURSTS = 2;         // the short show
 constexpr double LAUNCH_EVERY_S = 0.55; // a new burst this often
 constexpr double TRAIL_S = 0.35;        // the rocket going up
 constexpr double BURST_S = 1.6;         // the sparks, from bang to gone
@@ -32,10 +33,10 @@ struct Lcg
 
 } // namespace
 
-std::vector<Spark> fireworks(int _cols, int _rows, double _t, unsigned _seed)
+std::vector<Spark> fireworks(int _cols, int _rows, double _t, unsigned _seed, bool _small)
 {
     std::vector<Spark> out;
-    if (_t < 0.0 || _t >= FIREWORKS_S || _cols <= 0 || _rows <= 0)
+    if (_t < 0.0 || _t >= (_small ? SMALL_FIREWORKS_S : FIREWORKS_S) || _cols <= 0 || _rows <= 0)
     {
         return out;
     }
@@ -50,7 +51,7 @@ std::vector<Spark> fireworks(int _cols, int _rows, double _t, unsigned _seed)
     };
 
     Lcg rng{_seed * 2654435761u + 1u};
-    for (int b = 0; b < BURSTS; ++b)
+    for (int b = 0; b < (_small ? SMALL_BURSTS : BURSTS); ++b)
     {
         // Every burst draws its numbers whether or not it is showing, so the
         // others stay put.

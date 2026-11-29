@@ -51,8 +51,26 @@ static void testTheSameSeedIsTheSameShow()
     }
 }
 
+// On target but not on time: a short show, two bursts and done.
+static void testTheSmallShowIsShortAndSparse()
+{
+    int small = 0;
+    int full = 0;
+    for (double t = 0.0; t < gina::FIREWORKS_S; t += 0.1)
+    {
+        small += static_cast<int>(fireworks(100, 30, t, 7, true).size());
+        full += static_cast<int>(fireworks(100, 30, t, 7).size());
+    }
+    CHECK(small > 0);
+    CHECK(small * 2 < full);
+    CHECK(!fireworks(100, 30, 1.0, 7, true).empty());
+    CHECK(fireworks(100, 30, gina::SMALL_FIREWORKS_S, 7, true).empty()); // over early
+    CHECK(!fireworks(100, 30, gina::SMALL_FIREWORKS_S, 7).empty());      // the full one isn't
+}
+
 int main()
 {
+    testTheSmallShowIsShortAndSparse();
     testNothingBeforeOrAfterTheShow();
     testThereIsAShowInTheMiddle();
     testEverySparkIsOnTheScreen();

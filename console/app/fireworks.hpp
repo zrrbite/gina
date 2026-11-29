@@ -13,6 +13,7 @@ namespace gina
 {
 
 constexpr double FIREWORKS_S = 5.0;
+constexpr double SMALL_FIREWORKS_S = 2.6; // the short show: on target, not on time
 
 struct Spark
 {
@@ -24,6 +25,7 @@ struct Spark
 
 // The sparks _t seconds into the show on a _cols x _rows screen: none before
 // it starts or after FIREWORKS_S, and never outside the screen.
-std::vector<Spark> fireworks(int _cols, int _rows, double _t, unsigned _seed);
+// _small: the short show, two bursts, over by SMALL_FIREWORKS_S.
+std::vector<Spark> fireworks(int _cols, int _rows, double _t, unsigned _seed, bool _small = false);
 
 } // namespace gina

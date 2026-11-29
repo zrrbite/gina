@@ -302,6 +302,14 @@ static void testFireworksAreDrawnOverTheScreen()
     }
     v.fireworksT = 9.0; // over
     CHECK(gina::render(v) == plain);
+    v.fireworksSmall = false;
+    v.fireworksT = 2.0;
+    const auto full = gina::render(v);
+    v.fireworksSmall = true; // the short show, for on target but not on time
+    CHECK(gina::render(v) != plain);
+    CHECK(gina::render(v) != full); // fewer bursts in the air
+    v.fireworksT = 3.5;             // it is over while the full one would still run
+    CHECK(gina::render(v) == plain);
 }
 
 static void testTheGameShowsTheStreak()

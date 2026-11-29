@@ -1384,7 +1384,7 @@ std::vector<std::string> render(const View &_v)
         out.insert(out.end() - 1, textkit::emptyRow(cols, _v.mode));
     }
     // Fireworks over everything, for all the water in on time.
-    for (const Spark &sp : fireworks(cols, rows, _v.fireworksT, 1379))
+    for (const Spark &sp : fireworks(cols, rows, _v.fireworksT, 1379, _v.fireworksSmall))
     {
         std::string &row = out[static_cast<std::size_t>(sp.row)];
         row = textkit::overlayInto(

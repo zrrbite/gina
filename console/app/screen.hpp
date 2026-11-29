@@ -74,6 +74,7 @@ struct View
     double finishToS = 0.0;
     std::optional<double> pouredAt; // when the water was all in, this brew
     double fireworksT = -1.0;       // seconds into the fireworks; < 0: none
+    bool fireworksSmall = false;    // the short show: on target, not on time
     bool asleep = false;            // the screen is off: draw nothing
     bool saver = false;             // the screensaver: a bouncing clock
     double saverT = 0.0;            // seconds into the screensaver

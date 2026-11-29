@@ -129,7 +129,8 @@ to its first 2 g, and coffee that sat still before it becomes the dose.
 Settings live in `~/.config/gina/settings`.
 
 **The game.** All the water in by `pour-goal` (1:45), within `pour-margin`
-(5 s), sets off fireworks. Every finished brew goes into
+(5 s), sets off fireworks. Landing on the target at any other time gets a
+short show, two bursts. Every finished brew goes into
 `~/.config/gina/brews.csv`, and the title bar keeps the count and the
 on-time streak. A finished brew also shows the best run and the pour
 closest to the goal.
