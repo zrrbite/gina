@@ -142,6 +142,11 @@ finish; 500 g: 3:30, and 6:00-6:30). Every finished brew goes into
 on-time streak. A finished brew also shows the best run and the pour
 closest to the goal.
 
+**The screensaver** (after `saver-after` minutes, 2) is the time of day in
+big digits, bouncing around the screen. It dresses for the season: from 25
+November to 26 December it snows, there are trees along the bottom, and a
+reindeer walks past.
+
 **The screen timeout.** After `sleep-after` minutes unused the backlight goes
 off and the console lets go of the Gina, to save her battery. A key or a tap
 wakes it, and does nothing else.

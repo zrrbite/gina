@@ -6,8 +6,32 @@
  * tested and needs no state.
  */
 
+#include <vector>
+
 namespace gina
 {
+
+// The screensaver dresses for the season. Christmas: from the last week of
+// November (Advent) to Boxing Day.
+enum class Season
+{
+    None,
+    Christmas
+};
+
+// _month 1-12, _day 1-31.
+Season seasonFor(int _month, int _day);
+
+// Snow: where the flakes are _t seconds in, on a _cols x _rows screen. A pure
+// function of time: each flake falls at its own speed, sways a little, and
+// comes round again at the top.
+struct Flake
+{
+    int col = 0;
+    int row = 0;
+    char glyph = '*';
+};
+std::vector<Flake> snow(double _t, int _cols, int _rows);
 
 struct Bounce
 {

@@ -45,8 +45,47 @@ static void testABoxAsBigAsTheScreenStaysPut()
     CHECK(bigger.col == 0 && bigger.row == 0);
 }
 
+static void testChristmasRunsFromAdventToBoxingDay()
+{
+    using gina::Season;
+    using gina::seasonFor;
+    CHECK(seasonFor(11, 24) == Season::None);
+    CHECK(seasonFor(11, 25) == Season::Christmas);
+    CHECK(seasonFor(11, 29) == Season::Christmas);
+    CHECK(seasonFor(12, 1) == Season::Christmas);
+    CHECK(seasonFor(12, 24) == Season::Christmas);
+    CHECK(seasonFor(12, 26) == Season::Christmas);
+    CHECK(seasonFor(12, 27) == Season::None);
+    CHECK(seasonFor(6, 15) == Season::None);
+}
+
+static void testSnowFallsAndStaysOnTheScreen()
+{
+    const auto a = gina::snow(0.0, 100, 30);
+    CHECK(a.size() >= 20); // enough to read as snow
+    CHECK(a.size() <= 60); // and not a blizzard
+    for (double t : {0.0, 3.3, 47.0, 900.0})
+    {
+        for (const auto &f : gina::snow(t, 100, 30))
+        {
+            CHECK(f.col >= 0 && f.col < 100 && f.row >= 0 && f.row < 30);
+        }
+    }
+    const auto b = gina::snow(1.0, 100, 30);
+    CHECK(a.size() == b.size());
+    int lower = 0;
+    for (std::size_t i = 0; i < a.size(); ++i)
+    {
+        lower += b[i].row > a[i].row ? 1 : 0;
+    }
+    CHECK(lower * 2 > static_cast<int>(a.size())); // most of them have fallen
+    CHECK(gina::snow(5.0, 0, 0).empty());
+}
+
 int main()
 {
+    testChristmasRunsFromAdventToBoxingDay();
+    testSnowFallsAndStaysOnTheScreen();
     testItStartsTopLeft();
     testTheBoxNeverLeavesTheScreen();
     testItBouncesAndCountsIt();

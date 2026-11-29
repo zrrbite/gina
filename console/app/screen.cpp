@@ -1124,6 +1124,92 @@ std::vector<Line> profileLines(const View &_v)
     return out;
 }
 
+// Christmas on the screensaver: snow over everything but the clock's box,
+// and, when there is room for a ground (_ground rows), trees standing on the
+// bottom row and a reindeer walking past in front of them. Plain ASCII, in
+// the colours the Pi's console has: dark green, brown, white, a red nose.
+void addChristmas(std::vector<std::string> &_out, const View &_v, int _cols, int _rows, int _ground,
+                  int _boxCol, int _boxRow, int _boxW, int _boxH)
+{
+    constexpr int TREE = 64; // the Pi's dark green
+    // ASCII text at (_row, _col), clipped to the screen; spaces show what's behind.
+    // _solid: the gaps inside the text cover what's behind too (a body).
+    auto put = [&](int _row, int _col, const std::string &_text, int _colour, bool _solid = false)
+    {
+        if (_row < 0 || _row >= _rows)
+        {
+            return;
+        }
+        for (std::size_t i = 0; i < _text.size();)
+        {
+            if (_text[i] == ' ')
+            {
+                ++i;
+                continue;
+            }
+            std::size_t end = i;
+            while (end < _text.size() && (_solid || _text[end] != ' '))
+            {
+                ++end;
+            }
+            int col = _col + static_cast<int>(i);
+            std::string run = _text.substr(i, end - i);
+            if (col < 0)
+            {
+                run = -col < static_cast<int>(run.size())
+                          ? run.substr(static_cast<std::size_t>(-col))
+                          : std::string();
+                col = 0;
+            }
+            if (col + static_cast<int>(run.size()) > _cols)
+            {
+                run = col < _cols ? run.substr(0, static_cast<std::size_t>(_cols - col))
+                                  : std::string();
+            }
+            if (!run.empty())
+            {
+                std::string &row = _out[static_cast<std::size_t>(_row)];
+                row = textkit::overlayInto(
+                    row, col, textkit::paint(run, static_cast<uint8_t>(_colour), _v.mode), _v.mode);
+            }
+            i = end;
+        }
+    };
+
+    for (const Flake &f : snow(_v.saverT, _cols, _rows))
+    {
+        const bool onClock = f.row >= _boxRow && f.row < _boxRow + _boxH && f.col >= _boxCol &&
+                             f.col < _boxCol + _boxW;
+        if (!onClock)
+        {
+            put(f.row, f.col, std::string(1, f.glyph), f.glyph == '*' ? TEXT : DIM);
+        }
+    }
+    if (_ground <= 0)
+    {
+        return;
+    }
+    static const char *const TREE_ART[] = {"  /^\\", " /^^^\\", "/^^^^^\\"};
+    for (const double at : {0.07, 0.29, 0.56, 0.81})
+    {
+        const int x = static_cast<int>(_cols * at);
+        put(_rows - 5, x + 3, "*", YELLOW);
+        for (int i = 0; i < 3; ++i)
+        {
+            put(_rows - 4 + i, x, TREE_ART[i], TREE);
+        }
+        put(_rows - 1, x + 2, "|_|", COFFEE);
+    }
+    // The reindeer walks left to right and comes round again, legs moving.
+    const int x = static_cast<int>(std::fmod(_v.saverT * 5.0, _cols + 18.0)) - 16;
+    const bool step = static_cast<int>(_v.saverT * 4.0) % 2 == 0;
+    put(_rows - 4, x, " \\|/\\|/", COFFEE, true);
+    put(_rows - 3, x, "  (o o)_____", COFFEE, true);
+    put(_rows - 2, x, "   \\ /      \\~", COFFEE, true);
+    put(_rows - 2, x + 4, "@", RED); // the nose
+    put(_rows - 1, x, step ? "    ||----||" : "    /\\----/\\", COFFEE, true);
+}
+
 // The screensaver: the time of day in big digits, drifting around the screen
 // and changing colour at each edge, with the count under it. The Gina stays
 // connected, so a cup on the scale brings the brew screen back.
@@ -1156,7 +1242,11 @@ std::vector<std::string> saverScreen(const View &_v, int _cols, int _rows)
     const int clockW = textkit::displayWidth(clock.front());
     const int boxW = std::max(clockW, textkit::displayWidth(info));
     const int boxH = static_cast<int>(clock.size()) + 2;
-    const Bounce b = bounce(_v.saverT, _cols, _rows, boxW, boxH);
+    // At Christmas the bottom of the screen is the ground, for the trees and
+    // the reindeer; the clock bounces above it.
+    const bool christmas = _v.season == Season::Christmas;
+    const int ground = christmas && _rows >= 16 ? 5 : 0;
+    const Bounce b = bounce(_v.saverT, _cols, _rows - ground, boxW, boxH);
     const int colour = COLOURS[b.bounces % 6];
 
     std::vector<std::string> out(static_cast<std::size_t>(_rows),
@@ -1177,6 +1267,10 @@ std::vector<std::string> saverScreen(const View &_v, int _cols, int _rows)
         place(b.row + static_cast<int>(i), clock[i], clockW, colour);
     }
     place(b.row + static_cast<int>(clock.size()) + 1, info, textkit::displayWidth(info), DIM);
+    if (christmas)
+    {
+        addChristmas(out, _v, _cols, _rows, ground, b.col, b.row, boxW, boxH);
+    }
     return out;
 }
 

@@ -875,8 +875,47 @@ static void testTheGuideSpeaksOnTheBrewScreen()
     checkSize(v);
 }
 
+// At Christmas the screensaver has snow, trees along the bottom and a
+// reindeer walking past, and the clock still bounces above them.
+static void testTheChristmasScreensaver()
+{
+    View v = brewing();
+    v.phase = Phase::Done;
+    v.saver = true;
+    v.saverClock = "14:05";
+    v.saverT = 3.0;
+    const auto plain = gina::render(v);
+    CHECK(!contains(plain, "/^\\"));
+    v.season = gina::Season::Christmas;
+    const auto xmas = gina::render(v);
+    CHECK(contains(xmas, "/^^^\\"));        // a tree
+    CHECK(contains(xmas, "(o o)"));         // the reindeer
+    CHECK(contains(xmas, "*"));             // snow
+    CHECK(inkedRows(xmas, 0, v.rows) >= 4); // the clock, still there
+    CHECK(contains(xmas, "press a key") || contains(xmas, "put a cup on"));
+    v.saverT = 9.0;
+    CHECK(gina::render(v) != xmas); // it all moves
+    for (auto [c, r] : {std::pair{100, 30}, std::pair{80, 24}, std::pair{40, 12}, std::pair{20, 5}})
+    {
+        v.cols = c;
+        v.rows = r;
+        v.mode = textkit::Mode::ANSI256;
+        for (double t : {0.0, 7.7, 31.0})
+        {
+            v.saverT = t;
+            const auto rows = gina::render(v);
+            CHECK(static_cast<int>(rows.size()) == r);
+            for (const auto &row : rows)
+            {
+                CHECK(textkit::displayWidth(row) == c);
+            }
+        }
+    }
+}
+
 int main()
 {
+    testTheChristmasScreensaver();
     testEveryScreenIsExactlyTheTerminalsSize();
     testTheHeaderNamesTheLink();
     testTheZoneIsSpelledOut();

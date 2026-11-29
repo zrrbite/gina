@@ -11,6 +11,7 @@
 #include "gina/settings.hpp"
 #include "gina/tap.hpp"
 #include "gina/zone.hpp"
+#include "saver.hpp"
 #include "textkit/row.hpp"
 
 #include <cstddef>
@@ -79,6 +80,7 @@ struct View
     bool saver = false;             // the screensaver: a bouncing clock
     double saverT = 0.0;            // seconds into the screensaver
     std::string saverClock;         // the time of day for it, "14:05"
+    Season season = Season::None;   // what the screensaver wears
     bool saverConnected = true;     // still connected: a cup wakes it
     bool abandoned = false;         // the last brew was ended for lack of anyone
     std::string hint;               // the key for what comes next; empty when none is needed
