@@ -701,6 +701,18 @@ public:
         return sizeFactorOf(sizeIndex_);
     }
 
+    // The time goals are set for the smallest size; a bigger free brew gets
+    // as much more time as it has more water. A profile keeps them as set.
+    double sized(double _goalS) const
+    {
+        return runner_.profile() != nullptr ? _goalS : goalForSize(_goalS, sizeFactor());
+    }
+
+    double pourGoal() const
+    {
+        return sized(settings_.pourGoalS);
+    }
+
     // A tap, or Enter: the next thing.
     void act(TapAction _action, double _now)
     {
@@ -853,10 +865,10 @@ public:
         v.streak = stats_.streak;
         v.bestStreak = stats_.bestStreak;
         v.closestS = stats_.closestS;
-        v.pourGoalS = settings_.pourGoalS;
+        v.pourGoalS = pourGoal();
         v.pourMarginS = settings_.pourMarginS;
-        v.finishFromS = settings_.finishFromS;
-        v.finishToS = settings_.finishToS;
+        v.finishFromS = sized(settings_.finishFromS);
+        v.finishToS = sized(settings_.finishToS);
         v.pouredAt = pour_.pouredAt();
         v.fireworksT = fireworksAt_ >= 0.0 ? _now - fireworksAt_ : -1.0;
         v.fireworksSmall = fireworksSmall_;
@@ -952,15 +964,15 @@ private:
                 // Fireworks: the full show for on time, a short one for
                 // simply landing on the target.
                 fireworksAt_ = _now;
-                fireworksSmall_ = !onTime(at, settings_.pourGoalS, settings_.pourMarginS);
+                fireworksSmall_ = !onTime(at, pourGoal(), settings_.pourMarginS);
                 if (!fireworksSmall_)
                 {
                     say("All water in " + clockLabel(at) + ", right on time!");
                 }
                 else if (settings_.pourGoalS > 0.0)
                 {
-                    say("All water in " + clockLabel(at) + " (goal " +
-                        clockLabel(settings_.pourGoalS) + ")");
+                    say("All water in " + clockLabel(at) + " (goal " + clockLabel(pourGoal()) +
+                        ")");
                 }
             }
         }
@@ -1121,7 +1133,7 @@ private:
         r.pourS = pour_.pouredAt();
         if (r.pourS && settings_.pourGoalS > 0.0)
         {
-            r.onTime = onTime(*r.pourS, settings_.pourGoalS, settings_.pourMarginS);
+            r.onTime = onTime(*r.pourS, pourGoal(), settings_.pourMarginS);
         }
 
         const bool saved = appendLine(historyPath_, historyHeader(), formatRecord(r));

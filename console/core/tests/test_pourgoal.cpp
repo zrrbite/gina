@@ -45,8 +45,19 @@ static void testOnTimeIsTheGoalGiveOrTakeTheMargin()
     CHECK(!onTime(105.0, 0.0, 5.0)); // no goal, no fireworks
 }
 
+// The goals are set for the smallest size; a bigger brew gets as much more
+// time as it has more water.
+static void testABiggerBrewGetsMoreTime()
+{
+    NEAR(gina::goalForSize(105.0, 1.0), 105.0, 1e-9); // 1:45 for 250 g
+    NEAR(gina::goalForSize(105.0, 1.5), 157.5, 1e-9); // 2:38 for 375 g
+    NEAR(gina::goalForSize(105.0, 2.0), 210.0, 1e-9); // 3:30 for 500 g
+    NEAR(gina::goalForSize(0.0, 2.0), 0.0, 1e-9);     // off stays off
+}
+
 int main()
 {
+    testABiggerBrewGetsMoreTime();
     testTheMomentTheWaterIsAllIn();
     testItFiresOnce();
     testANewBrewStartsOver();

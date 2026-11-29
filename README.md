@@ -130,7 +130,9 @@ Settings live in `~/.config/gina/settings`.
 
 **The game.** All the water in by `pour-goal` (1:45), within `pour-margin`
 (5 s), sets off fireworks. Landing on the target at any other time gets a
-short show, two bursts. Every finished brew goes into
+short show, two bursts. The goals are for 250 g; a bigger brew gets as
+much more time as it has more water (375 g: 2:38, and 4:30-4:53 to
+finish; 500 g: 3:30, and 6:00-6:30). Every finished brew goes into
 `~/.config/gina/brews.csv`, and the title bar keeps the count and the
 on-time streak. A finished brew also shows the best run and the pour
 closest to the goal.

@@ -30,4 +30,9 @@ bool onTime(double _pouredAt, double _goalS, double _marginS)
     return _goalS > 0.0 && std::fabs(_pouredAt - _goalS) <= _marginS + 1e-9;
 }
 
+double goalForSize(double _goalS, double _factor)
+{
+    return _goalS > 0.0 ? _goalS * _factor : _goalS;
+}
+
 } // namespace gina

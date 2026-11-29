@@ -33,4 +33,8 @@ private:
 // Whether _pouredAt is within _marginS of _goalS. A goal of 0 or less is off.
 bool onTime(double _pouredAt, double _goalS, double _marginS);
 
+// A goal on the brew clock, set for the smallest size, for a brew _factor
+// times that size: as much more time as it has more water. Off stays off.
+double goalForSize(double _goalS, double _factor);
+
 } // namespace gina

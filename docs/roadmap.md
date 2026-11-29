@@ -7,9 +7,10 @@ yet; each gets its own design before it's built.
 
 - **The brew size and the profiles.** The size screen is built (250, 375 or
   500 g with the arrows, the coffee growing with it), but it scales a free
-  brew only. Open: what 500 g means for a profile's steps and targets, and
-  for the pour goal (1:45) and the finish window (3:00-3:15), which are
-  250 g numbers.
+  brew only. The pour goal and the finish window now grow with the size, in
+  proportion (a guess to check against real brews: a bigger bed may not
+  drain in proportion). Open: what 500 g means for a profile's steps and
+  targets.
 - **Profiles as guides for someone who doesn't make coffee.** The free brew
   stays as it is. A profile walks you through one step at a time, with an
   animation showing what to do now: pour, wait, stir, close the valve.
