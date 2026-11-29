@@ -81,11 +81,22 @@ static void testAnUnwritableBacklightSaysWhy()
     fs::permissions(root / "panel0" / "bl_power", fs::perms::owner_all);
 }
 
+// A restart kills the console without its destructor, so the screen can be
+// left dark by the last one; the new one starts awake and must light it.
+static void testAStartLightsAScreenLeftDark()
+{
+    const fs::path root = makeRoot("gina-bl-dark", 1);
+    std::ofstream(root / "panel0" / "bl_power") << "1\n";
+    Backlight b("auto", root.string());
+    CHECK(read(root / "panel0" / "bl_power") == "0");
+}
+
 int main()
 {
     testAutoFindsTheOnlyBacklightAndSwitchesIt();
     testNoBacklightIsQuietlyUnusable();
     testSeveralBacklightsNeedChoosing();
     testAnUnwritableBacklightSaysWhy();
+    testAStartLightsAScreenLeftDark();
     return ginatest::summary("backlight");
 }

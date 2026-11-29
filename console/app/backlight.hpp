@@ -18,6 +18,7 @@ class Backlight
 public:
     // _setting: "auto" (the single entry under _root), "none", or a
     // backlight directory. _root is a parameter for the tests.
+    // Switches the backlight on, if it can.
     explicit Backlight(const std::string &_setting,
                        const std::string &_root = "/sys/class/backlight");
     ~Backlight(); // leaves the backlight on, whatever state it was in

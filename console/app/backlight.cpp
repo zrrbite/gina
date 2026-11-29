@@ -51,6 +51,9 @@ Backlight::Backlight(const std::string &_setting, const std::string &_root)
         return;
     }
     usable_ = true;
+    // A restart kills the last console without its destructor, so it may
+    // have left the screen dark; this one starts awake.
+    set(true);
 }
 
 Backlight::~Backlight()
