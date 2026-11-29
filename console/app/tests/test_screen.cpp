@@ -9,6 +9,7 @@
 #include "../../core/tests/check.hpp"
 #include "screen.hpp"
 
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -666,7 +667,7 @@ static void testTheAnimatedScreenIsExactlyTheTerminalsSize()
     }
 }
 
-// Before each brew: 250 or 500 g, two big numbers, the arrows choose.
+// Before each brew: 250, 375 or 500 g, a rolling list, the arrows choose.
 static View choosing()
 {
     View v = quiet();
@@ -676,16 +677,18 @@ static View choosing()
     v.water = 0.0;
     v.elapsed = 0.0;
     v.choosingSize = true;
-    v.sizes = {{250.0, 15.0, 16.0}, {500.0, 30.0, 32.0}};
+    v.sizes = {{250.0, 15.0, 16.0}, {375.0, 22.5, 24.0}, {500.0, 30.0, 32.0}};
     return v;
 }
 
 static void testTheSizeScreenOffersBothSizes()
 {
-    const View v = choosing();
+    View v = choosing();
+    v.sizeIndex = 1; // the middle one: its neighbours show above and below
     const auto rows = gina::render(v);
-    CHECK(inkedRows(rows, 1, v.rows - 1) >= 7); // the two numbers, big
+    CHECK(inkedRows(rows, 1, v.rows - 1) >= 7); // the numbers, big
     CHECK(contains(rows, "15-16 g"));           // and the coffee each takes
+    CHECK(contains(rows, "22.5-24 g"));
     CHECK(contains(rows, "30-32 g"));
     CHECK(!contains(rows, "g to go")); // not the brew screen yet
     CHECK(rows.back().find("choose") != std::string::npos);
@@ -708,6 +711,48 @@ static void testTheChosenSizeStandsOut()
         v.rows = r;
         checkSize(v);
     }
+}
+
+static int rowOf(const std::vector<std::string> &_rows, const std::string &_s)
+{
+    for (std::size_t i = 0; i < _rows.size(); ++i)
+    {
+        if (_rows[i].find(_s) != std::string::npos)
+        {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
+// A rolling list: the chosen size sits in the middle of the screen, bigger
+// than the ones above and below it, and the list rolls to bring it there.
+static void testTheChosenSizeRollsToTheMiddle()
+{
+    View v = choosing();
+    const int middle = v.rows / 2;
+    auto rows = gina::render(v); // 250, the first: the others below it
+    CHECK(std::abs(rowOf(rows, "15-16 g") - middle) <= 1);
+    CHECK(rowOf(rows, "22.5-24 g") > rowOf(rows, "15-16 g"));
+    v.sizeIndex = 1;
+    rows = gina::render(v); // 375: one above, one below
+    CHECK(std::abs(rowOf(rows, "22.5-24 g") - middle) <= 1);
+    CHECK(rowOf(rows, "15-16 g") < middle && rowOf(rows, "30-32 g") > middle);
+    v.sizeIndex = 2;
+    rows = gina::render(v);
+    CHECK(std::abs(rowOf(rows, "30-32 g") - middle) <= 1);
+    // The one in the middle is drawn bigger than its neighbours.
+    v.sizeIndex = 1;
+    rows = gina::render(v);
+    const int mid = rowOf(rows, "22.5-24 g");
+    CHECK(inkedRows(rows, mid - 3, mid + 4) >
+          inkedRows(rows, rowOf(rows, "15-16 g") - 3, rowOf(rows, "15-16 g") + 2));
+    // On the way from one to the next it is in between.
+    const auto settled = rows;
+    v.sizeScroll = 0.5;
+    const auto rolling = gina::render(v);
+    CHECK(rolling != settled);
+    checkSize(v);
 }
 
 static void testTheSizeScreenMovesToo()
@@ -778,6 +823,7 @@ int main()
     testTheAnimatedScreenIsExactlyTheTerminalsSize();
     testTheSizeScreenOffersBothSizes();
     testTheChosenSizeStandsOut();
+    testTheChosenSizeRollsToTheMiddle();
     testTheSizeScreenMovesToo();
     testHelpAndTheSaverComeBeforeTheSizeScreen();
     return ginatest::summary("screen");

@@ -750,120 +750,137 @@ std::vector<std::string> quietBody(const View &_v, int _cols, int _rows)
     return out;
 }
 
-// Before each brew: the sizes side by side in big digits, the chosen one
-// bright with a bar under it, and under each the coffee it takes. It moves
-// like the brew screen: the sheen crosses the chosen number, the swirl turns
-// around both.
+// Before each brew: the sizes as a rolling list. The chosen one sits in the
+// middle in big digits, the others smaller and dim above and below, each
+// with the coffee it takes beside it; the list rolls to bring the chosen one
+// to the middle. It moves like the brew screen: the sheen crosses the chosen
+// number, the swirl turns around the list.
 std::vector<std::string> sizeBody(const View &_v, int _cols, int _rows)
 {
     const int count = static_cast<int>(_v.sizes.size());
     std::vector<std::string> out;
-    if (count == 0 || _cols <= 0)
+    if (count == 0 || _cols <= 0 || _rows <= 0)
     {
         centre(out, _v, _cols, _rows);
         return out;
     }
-    const int slot = _cols / count;
     std::vector<std::string> names;
     std::vector<std::string> coffee;
     std::string widest;
     for (const View::Size &sz : _v.sizes)
     {
-        names.push_back(wholeGrams(sz.waterG));
+        names.push_back(printf1("%g", sz.waterG));
         coffee.push_back(printf1("%g", sz.doseMinG) + "-" + printf1("%g", sz.doseMaxG) + " g");
         if (names.back().size() > widest.size())
         {
             widest = names.back();
         }
     }
-    const int scale = hugeScaleFor(widest, slot - 6, _rows - 4);
-    const int numRows = scale > 0 ? hugeRows(scale) : 1;
-    const int top = std::max(0, (_rows - (numRows + 2)) / 2);
-    const bool moving = _v.animate;
-    int y = 0;
-    auto swirlRow = [&]()
+    // The middle one as big as a third of the screen allows; its neighbours
+    // one size down, or plain text when there's no smaller size.
+    const int big = std::min(3, hugeScaleFor(widest, _cols / 2, _rows / 3));
+    const int small = std::max(0, big - 1);
+    const int bigRows = big > 0 ? hugeRows(big) : 1;
+    const int smallRows = small > 0 ? hugeRows(small) : 1;
+    const int pitch = (bigRows + smallRows + 1) / 2 + 2;
+    const double scroll = _v.sizeScroll < 0.0 ? _v.sizeIndex : _v.sizeScroll;
+    const int middle = _rows / 2;
+
+    // What each row holds: at most one row of one size.
+    struct Piece
     {
-        Row r(_v.mode);
-        if (moving)
-        {
-            addSwirl(r, _v, y, 1, _cols, _cols, _rows);
-        }
-        ++y;
-        out.push_back(r.finish(_cols));
+        bool used = false;
+        int left = 0;
+        std::string glyphs;
+        int width = 0;
+        int colour = DIM;
+        bool chosen = false;
+        int glyphRow = 0;
+        int glyphRows = 1;
+        std::string label;
     };
-    for (int i = 0; i < top; ++i)
+    std::vector<Piece> pieces(static_cast<std::size_t>(_rows));
+    auto place = [&](int _k, bool _big)
     {
-        swirlRow();
-    }
-    // Each option's columns: centred in its slot.
-    auto widthOf = [&](int _k)
-    {
+        const double d = _k - scroll;
+        if ((std::fabs(d) < 0.5) != _big)
+        {
+            return;
+        }
+        const int scale = _big ? big : small;
+        const int h = _big ? bigRows : smallRows;
         const std::string &n = names[static_cast<std::size_t>(_k)];
-        return scale > 0 ? hugeWidth(n, scale) : textkit::displayWidth(n + " g");
+        const bool chosen = _k == _v.sizeIndex;
+        const std::vector<std::string> glyphs =
+            scale > 0 ? hugeNumber(n, scale)
+                      : std::vector<std::string>{(chosen ? "> " : "  ") + n + " g"};
+        const int w = textkit::displayWidth(glyphs.front());
+        const int top = middle + static_cast<int>(std::lround(d * pitch)) - h / 2;
+        for (int i = 0; i < h; ++i)
+        {
+            const int row = top + i;
+            if (row < 0 || row >= _rows)
+            {
+                continue;
+            }
+            Piece &p = pieces[static_cast<std::size_t>(row)];
+            p.used = true;
+            p.left = std::max(1, (_cols - w) / 2);
+            p.glyphs = glyphs[static_cast<std::size_t>(i)];
+            p.width = w;
+            p.colour = chosen ? TEXT : DIM;
+            p.chosen = chosen;
+            p.glyphRow = i;
+            p.glyphRows = h;
+            p.label = i == h / 2 ? coffee[static_cast<std::size_t>(_k)] : std::string();
+        }
     };
-    auto leftOf = [&](int _k) { return _k * slot + std::max(0, (slot - widthOf(_k)) / 2); };
-    for (int i = 0; i < numRows; ++i)
+    for (int k = 0; k < count; ++k)
     {
+        place(k, false);
+    }
+    for (int k = 0; k < count; ++k)
+    {
+        place(k, true); // the one in the middle goes on top
+    }
+
+    for (int y = 0; y < _rows; ++y)
+    {
+        const Piece &p = pieces[static_cast<std::size_t>(y)];
         Row r(_v.mode);
-        for (int k = 0; k < count; ++k)
+        if (!p.used)
         {
-            const bool chosen = k == _v.sizeIndex;
-            const std::string &n = names[static_cast<std::size_t>(k)];
-            if (moving)
+            if (_v.animate)
             {
-                addSwirl(r, _v, y, r.w == 0 ? 1 : r.w + 2, leftOf(k) - 2, _cols, _rows);
+                addSwirl(r, _v, y, 1, _cols, _cols, _rows);
             }
-            r.pad(leftOf(k));
-            if (scale <= 0)
-            {
-                r.add(n + " g", chosen ? TEXT : DIM);
-            }
-            else if (chosen && moving)
-            {
-                addSheened(r, hugeNumber(n, scale)[static_cast<std::size_t>(i)], TEXT,
-                           sheenAt(_v.animT, i, numRows, widthOf(k)));
-            }
-            else
-            {
-                r.add(hugeNumber(n, scale)[static_cast<std::size_t>(i)], chosen ? TEXT : DIM);
-            }
+            out.push_back(r.finish(_cols));
+            continue;
         }
-        if (moving)
+        if (_v.animate)
         {
-            addSwirl(r, _v, y, r.w + 2, _cols, _cols, _rows);
+            addSwirl(r, _v, y, 1, p.left - 2, _cols, _rows);
         }
-        ++y;
-        out.push_back(r.finish(_cols));
-    }
-    {
-        Row r(_v.mode); // the bar under the chosen one
-        const int w = widthOf(_v.sizeIndex);
-        r.pad(leftOf(_v.sizeIndex));
-        std::string bar;
-        for (int i = 0; i < w; ++i)
+        r.pad(p.left);
+        if (p.chosen && _v.animate)
         {
-            bar += "\xE2\x96\x80"; // ▀
+            addSheened(r, p.glyphs, p.colour, sheenAt(_v.animT, p.glyphRow, p.glyphRows, p.width));
         }
-        r.add(bar, KEY);
-        out.push_back(r.finish(_cols));
-        ++y;
-    }
-    {
-        Row r(_v.mode); // the coffee each takes
-        for (int k = 0; k < count; ++k)
+        else
         {
-            const std::string &c = coffee[static_cast<std::size_t>(k)];
-            r.pad(k * slot + std::max(0, (slot - textkit::displayWidth(c)) / 2));
-            r.add(c, k == _v.sizeIndex ? COFFEE : DIM);
+            r.add(p.glyphs, p.colour);
+        }
+        if (!p.label.empty())
+        {
+            r.add("   ");
+            r.add(p.label, p.chosen ? COFFEE : DIM);
+        }
+        if (_v.animate)
+        {
+            addSwirl(r, _v, y, std::max(r.w, p.left + p.width) + 3, _cols, _cols, _rows);
         }
         out.push_back(r.finish(_cols));
-        ++y;
     }
-    while (static_cast<int>(out.size()) < _rows)
-    {
-        swirlRow();
-    }
-    out.resize(static_cast<std::size_t>(std::max(0, _rows)));
     return out;
 }
 
@@ -1112,7 +1129,7 @@ std::string footerRow(const View &_v)
     {
         Row r(_v.mode);
         r.add(" ");
-        r.add("<- ->", KEY);
+        r.add("Up Down", KEY);
         r.add(" choose   ", TEXT);
         r.add("Space", KEY);
         r.add(" brew", TEXT);

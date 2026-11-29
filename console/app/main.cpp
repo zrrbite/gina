@@ -502,7 +502,7 @@ public:
                     {
                         const bool back =
                             arrow == textkit::ArrowKey::LEFT || arrow == textkit::ArrowKey::UP;
-                        sizeIndex_ = back ? 0 : 1;
+                        sizeIndex_ = std::clamp(sizeIndex_ + (back ? -1 : 1), 0, SIZES - 1);
                     }
                     i += used;
                     continue;
@@ -538,6 +538,12 @@ public:
                 brewing && dt > 0.0 ? std::max(0.0, (session_.water() - lastWater_) / dt) : 0.0;
             flow_ += (rate - flow_) * (dt / (dt + 0.8));
             swirl_ += dt * (0.3 + 0.25 * flow_);
+            // The size list rolls to the chosen one, quickly.
+            sizeScroll_ += (sizeIndex_ - sizeScroll_) * std::min(1.0, dt * 14.0);
+            if (std::fabs(sizeIndex_ - sizeScroll_) < 0.02)
+            {
+                sizeScroll_ = sizeIndex_;
+            }
         }
         lastPollT_ = _now;
         lastWater_ = session_.water();
@@ -602,9 +608,16 @@ public:
         sizeIndex_ = 0;
     }
 
+    // The sizes: the water setting, and up from it in halves (250, 375, 500).
+    static constexpr int SIZES = 3;
+    static double sizeFactorOf(int _index)
+    {
+        return 1.0 + 0.5 * _index;
+    }
+
     double sizeFactor() const
     {
-        return sizeIndex_ == 1 ? 2.0 : 1.0;
+        return sizeFactorOf(sizeIndex_);
     }
 
     // A tap, or Enter: the next thing.
@@ -705,8 +718,13 @@ public:
         v.target = runner_.target(settings_.waterG * sizeFactor());
         v.choosingSize = choosing_;
         v.sizeIndex = sizeIndex_;
-        v.sizes = {{settings_.waterG, settings_.doseMinG, settings_.doseMaxG},
-                   {settings_.waterG * 2, settings_.doseMinG * 2, settings_.doseMaxG * 2}};
+        v.sizeScroll = sizeScroll_;
+        for (int i = 0; i < SIZES; ++i)
+        {
+            const double f = sizeFactorOf(i);
+            v.sizes.push_back(
+                {settings_.waterG * f, settings_.doseMinG * f, settings_.doseMaxG * f});
+        }
         v.toleranceG = settings_.toleranceG;
         v.profile = runner_.profile();
         v.stepIndex = runner_.index();
@@ -1306,7 +1324,8 @@ private:
     bool messageAnswersCommand_ = false; // message_ was said answering one
     bool verbose_ = false;               // v: the full screen
     bool choosing_ = true;               // the size screen is up
-    int sizeIndex_ = 0;                  // 0: the water setting, 1: twice it
+    int sizeIndex_ = 0;                  // which size: see sizeFactorOf
+    double sizeScroll_ = 0.0;            // where the size list has rolled to
     double lastPollT_ = -1.0;            // for the swirl's speed
     double lastWater_ = 0.0;
     double flow_ = 0.0; // grams a second, smoothed

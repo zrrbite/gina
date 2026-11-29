@@ -75,7 +75,7 @@ where bullet-ble is.
 | `p` / `c` | profiles / config (the settings) |
 | `h` (or `?`) | help: every key and command |
 | `v` | verbose: every word on the brew screen, or back to just the numbers |
-| ← → | choose the brew's size, on the size screen |
+| ↑ ↓ | choose the brew's size, on the size screen |
 | Esc | back: close what's open, or cancel a command |
 | `/` | a command: `/tare`, `/start`, `/stop`, `/profile [n\|name]`, `/settings`, `/set <key> <value>`, `/check <g>`, `/calibrate <g>`, `/quit` |
 | a tap (`--touch`) | what Enter does |
@@ -96,10 +96,11 @@ on. While the clock runs the quiet screen moves: a stripe of light sweeps
 across the big digits, and a dim swirl turns behind them, faster as the
 water goes in faster.
 
-**The size comes first.** Before every brew the screen offers two sizes in
-big digits: the `water` setting (250 g) and twice it (500 g), each with the
-coffee it takes (15-16 g, 30-32 g). The arrows choose, Space or Enter
-confirms, and the brew screen follows with those targets. After a finished
+**The size comes first.** Before every brew the screen offers three sizes
+as a rolling list: the `water` setting (250 g), half as much again (375 g)
+and twice it (500 g), each with the coffee it takes (15-16 g, 22.5-24 g,
+30-32 g). The chosen one sits in the middle in big digits and the list
+rolls to it. The arrows choose, Space or Enter confirms, and the brew screen follows with those targets. After a finished
 brew, Space or Enter brings the choice back for the next one, and so do the
 screensaver and the screen timeout. If the water just goes in, the brew
 starts anyway, at the size last chosen. The size scales a free brew; a

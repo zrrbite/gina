@@ -377,3 +377,10 @@ modes.
   The size scales a free brew's water target and coffee range; a profile
   keeps its own amounts, and the pour goal and finish window don't scale
   yet.
+- **Three sizes in a rolling list** (same day, replacing the two side by
+  side): the water setting times 1, 1.5 and 2 (250, 375, 500 g), the coffee
+  range scaled the same (15-16, 22.5-24, 30-32 g). A vertical list: the
+  chosen size in the middle in big digits, its neighbours one size smaller
+  and dim above and below, each with its coffee range beside it. Up and
+  left move up the list, down and right move down it, and the list rolls
+  to the chosen one over about a fifth of a second.

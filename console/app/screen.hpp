@@ -98,6 +98,7 @@ struct View
     bool choosingSize = false;
     std::vector<Size> sizes;
     int sizeIndex = 0;
+    double sizeScroll = -1.0; // where the list has rolled to; < 0: at sizeIndex
 
     // The sheen and the swirl on the quiet screen while the clock runs.
     bool animate = false;
