@@ -76,7 +76,7 @@ where bullet-ble is.
 | `h` (or `?`) | help: every key and command |
 | `v` | verbose: every word on the brew screen, or back to just the numbers |
 | ↑ ↓ | choose, on the first two screens: who is brewing, then the size |
-| Esc | back: close what's open, cancel a command, or, before the clock runs, one screen back |
+| Esc | back: close what's open, cancel a command, or, before the clock runs, one screen back. On the first screen: sleep (screen off, the Gina let go) |
 | `/` | a command: `/tare`, `/start`, `/stop`, `/profile [n\|name]`, `/settings`, `/set <key> <value>`, `/check <g>`, `/calibrate <g>`, `/quit` |
 | a tap (`--touch`) | what Enter does |
 

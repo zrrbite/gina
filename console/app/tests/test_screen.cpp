@@ -704,8 +704,9 @@ static void testTheSizeScreenOffersBothSizes()
     CHECK(rows.back().find("Space") != std::string::npos);
     CHECK(rows[0].find("GINA") != std::string::npos); // the top bar stays
     CHECK(rows.back().find("Esc back") != std::string::npos);
-    v.firstScreen = true; // nothing before it: no way back to offer
-    CHECK(gina::render(v).back().find("Esc") == std::string::npos);
+    v.firstScreen = true; // nothing before it: Esc puts the screen to sleep
+    CHECK(gina::render(v).back().find("Esc sleep") != std::string::npos);
+    CHECK(gina::render(v).back().find("Esc back") == std::string::npos);
 }
 
 static void testTheChosenSizeStandsOut()

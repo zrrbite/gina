@@ -1033,7 +1033,7 @@ std::vector<Line> helpLines()
     key("c", "config: the settings");
     key("v", "verbose: every word on the brew screen, or just the numbers");
     key("h", "this help (? too)");
-    key("Esc", "back: close this, cancel a command, or back to the sizes");
+    key("Esc", "back: close this, cancel a command, a screen back; on the first, sleep");
     out.emplace_back();
     out.push_back(Line().add("Commands: type / and then", DIM));
     key("/tare", "zero the scale and start over");
@@ -1273,12 +1273,9 @@ std::string footerRow(const View &_v)
         }
         r.add("Space", KEY);
         r.add(_v.choosingSize && !_v.wife ? " brew" : " next", TEXT);
-        if (!_v.choosingMode && !_v.firstScreen)
-        {
-            r.add("   ");
-            r.add("Esc", KEY);
-            r.add(" back", TEXT);
-        }
+        r.add("   ");
+        r.add("Esc", KEY);
+        r.add(_v.firstScreen ? " sleep" : " back", TEXT);
         r.pad(_v.cols - 7);
         r.add("h", KEY);
         r.add(" help ", DIM);

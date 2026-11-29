@@ -1254,6 +1254,13 @@ private:
             {
                 overlay_ = Overlay::None;
             }
+            else if (choosingMode_ || (choosing_ && !settings_.guide))
+            {
+                // Nothing before the first screen: Esc there is "I'm done",
+                // so the screen goes off and the Gina is let go.
+                trace(_now, "screen off (Esc on the first screen)");
+                goToSleep();
+            }
             else
             {
                 stepBack();
