@@ -1125,7 +1125,14 @@ private:
             }
             break;
         case '\x1b':
-            overlay_ = Overlay::None;
+            if (overlay_ != Overlay::None)
+            {
+                overlay_ = Overlay::None;
+            }
+            else if (!choosing_ && session_.phase() != Phase::Brewing)
+            {
+                choosing_ = true; // back to the sizes, on the one that was chosen
+            }
             break;
         case '/':
             commandActive_ = true;

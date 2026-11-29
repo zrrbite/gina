@@ -898,7 +898,7 @@ std::vector<Line> helpLines()
     key("c", "config: the settings");
     key("v", "verbose: every word on the brew screen, or just the numbers");
     key("h", "this help (? too)");
-    key("Esc", "back: close this, or cancel a command");
+    key("Esc", "back: close this, cancel a command, or back to the sizes");
     out.emplace_back();
     out.push_back(Line().add("Commands: type / and then", DIM));
     key("/tare", "zero the scale and start over");
