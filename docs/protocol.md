@@ -53,12 +53,12 @@ All multi-byte values are little-endian.
 Standard Bluetooth battery characteristic: one byte, percent. It notifies on
 change (it dropped from 100 to 97 during the first hands-on test). **confirmed**
 
-- **guess:** a read straight after connecting can answer 100 whatever the
-  real level is, until the Gina has measured. On 2026-11-29 the console
-  showed 100 % after a wake-up (a reconnect) with the battery at about 80 %,
-  and the first capture read 100 a minute before the 97 arrived. The console
-  therefore keeps a notified level over a later read, and its trace logs
-  both (`battery N % (read|notified)`), so the next wake-up will tell.
+- A read straight after connecting answers 100 whatever the real level is;
+  the level itself arrives as a notification about a minute later. On
+  2026-11-30 the console's trace had `battery 100 % (read)` at 5.6 s and
+  `battery 74 % (notified)` at 64.5 s. **confirmed** (seen once). The
+  console keeps a notified level over any read, and shows a read only when
+  nothing has contradicted it for two minutes.
 
 ## Weight (`91341522`)
 

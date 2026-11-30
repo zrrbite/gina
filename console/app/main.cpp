@@ -444,7 +444,7 @@ public:
             case Event::Kind::Battery:
                 if (e.text == "read")
                 {
-                    battery_.read(static_cast<int>(e.value));
+                    battery_.read(static_cast<int>(e.value), e.t);
                 }
                 else
                 {
@@ -452,7 +452,7 @@ public:
                 }
                 trace(e.t, "battery " + std::to_string(e.value) + " % (" +
                                (e.text == "read" ? "read" : "notified") + "), showing " +
-                               std::to_string(battery_.percent()) + " %");
+                               std::to_string(battery_.percent(e.t)) + " %");
                 break;
             case Event::Kind::Weight:
                 if (auto raw = deglitch_.push(e.value))
@@ -842,7 +842,7 @@ public:
         v.rows = _rows;
         v.mode = _mode;
         v.link = link_;
-        v.battery = battery_.percent();
+        v.battery = battery_.percent(_now);
         v.countsPerKg = session_.countsPerKg();
         v.calibrationFrom = settings_.countsPerKg > 0 ? "local"
                             : deviceCountsPerKg_ > 0  ? "device"
