@@ -7,10 +7,16 @@
  * the `bluetooth` group that bluetoothd's D-Bus policy wants. A socket needs
  * neither: no root, no daemon, only the kernel headers that are there.
  *
- * The one thing a socket can't do without root is scan, so the Gina's address
- * is given (--address). Whether it is a random or a public address isn't in
- * the address itself, so connecting tries random first (the usual choice for
- * a gadget like this) and then public, and keeps whichever worked.
+ * The scale to connect to is given by its address (choose()). Whether that
+ * is a random or a public address isn't in the address itself, so connecting
+ * tries random first (the usual choice for a gadget like this) and then
+ * public, and keeps whichever worked.
+ *
+ * Finding scales (setScanning) is a raw HCI socket: two commands to the
+ * controller, and its advertising reports read back (adv.hpp). Sending those
+ * commands needs the CAP_NET_RAW capability, which the Pi's unit grants
+ * (console/pi/README.md); without it the "which scale?" screen says so, and
+ * a scale named with --address still works.
  *
  * Read-only, like the Mac link: the only write is the notification-enable
  * flag on the weight's (and battery's) Client Characteristic Configuration.
@@ -20,16 +26,21 @@
 // every source on any machine (clang-tidy in the pre-push hook, on the Mac).
 #if defined(__linux__)
 
+#include "adv.hpp"
 #include "att.hpp"
 #include "gina/decode.hpp"
+#include "gina/scales.hpp"
 #include "source.hpp"
 
 #include <atomic>
 #include <bluetooth/bluetooth.h>
+#include <bluetooth/hci.h>
 #include <bluetooth/l2cap.h>
 #include <cerrno>
 #include <chrono>
 #include <cstring>
+#include <map>
+#include <mutex>
 #include <poll.h>
 #include <sys/socket.h>
 #include <thread>
@@ -53,7 +64,7 @@ const char *const CALIBRATION_UUID = "91341523-bac2-42d9-bbb3-942f7a10976c";
 class LinuxBleSource : public Source
 {
 public:
-    explicit LinuxBleSource(std::string _address) : address_(std::move(_address))
+    explicit LinuxBleSource(std::string _address) : wanted_(std::move(_address))
     {
         worker_ = std::thread([this] { run(); });
     }
@@ -75,6 +86,27 @@ public:
     void setActive(bool _active) override
     {
         active_ = _active;
+    }
+
+    void setScanning(bool _scanning) override
+    {
+        scanning_ = _scanning;
+    }
+
+    void choose(const std::string &_id) override
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (_id != wanted_)
+        {
+            wanted_ = _id;
+            rechosen_ = true; // the worker lets go of the old one
+        }
+    }
+
+    std::string scanProblem() const override
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return scanProblem_;
     }
 
     // The worker can't see the console's clock, so events are stamped as they
@@ -104,14 +136,16 @@ private:
         }
     }
 
+    // Whether to keep the link (or the attempt at one) going: not while the
+    // console sleeps or scans, or once another scale has been chosen.
+    bool linkWanted() const
+    {
+        return running_ && active_ && !scanning_ && !rechosen_;
+    }
+
     void run()
     {
-        const auto addr = att::addressFromString(address_);
-        if (!addr)
-        {
-            status("--address " + address_ + " isn't a Bluetooth address (XX:XX:XX:XX:XX:XX)");
-            return;
-        }
+        std::string said; // the last "nothing to connect to" status, said once
         while (running_)
         {
             if (!active_)
@@ -119,13 +153,142 @@ private:
                 pause(200);
                 continue;
             }
+            if (scanning_)
+            {
+                scan();
+                said.clear();
+                continue;
+            }
+            std::string wanted;
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                wanted = wanted_;
+                rechosen_ = false;
+            }
+            if (wanted != address_)
+            {
+                address_ = wanted;
+                preferredType_ = BDADDR_LE_RANDOM; // another scale: nothing known
+            }
+            const auto addr = att::addressFromString(address_);
+            if (!addr)
+            {
+                const std::string text =
+                    address_.empty() ? "no scale chosen"
+                                     : address_ + " isn't a Bluetooth address (XX:XX:XX:XX:XX:XX)";
+                if (text != said)
+                {
+                    status(text);
+                    said = text;
+                }
+                pause(200);
+                continue;
+            }
+            said.clear();
             const bool hadLink = session(*addr);
             if (hadLink)
             {
                 queue_.push({Event::Kind::Disconnected, 0, "", 0.0});
             }
-            pause(RETRY_MS);
+            for (int waited = 0; waited < RETRY_MS && linkWanted(); waited += 100)
+            {
+                std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            }
         }
+    }
+
+    void setScanProblem(const std::string &_text)
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        scanProblem_ = _text;
+    }
+
+    // Scans until the console stops asking, reporting every compatible scale
+    // each time it advertises.
+    void scan()
+    {
+        const int fd = ::socket(AF_BLUETOOTH, SOCK_RAW | SOCK_CLOEXEC, BTPROTO_HCI);
+        if (fd < 0)
+        {
+            setScanProblem(std::string("Can't scan for scales: ") + std::strerror(errno));
+            pause(1000);
+            return;
+        }
+        sockaddr_hci local{};
+        local.hci_family = AF_BLUETOOTH;
+        local.hci_dev = 0; // hci0, the adapter the link uses too
+        local.hci_channel = HCI_CHANNEL_RAW;
+        // Only LE Meta events: that is where advertising reports come.
+        hci_filter filter{};
+        filter.type_mask = 1u << HCI_EVENT_PKT;
+        filter.event_mask[EVT_LE_META_EVENT / 32] = 1u << (EVT_LE_META_EVENT % 32);
+        const auto params = adv::setScanParameters();
+        const auto on = adv::setScanEnable(true);
+        const auto off = adv::setScanEnable(false);
+        auto put = [&](const std::vector<uint8_t> &_cmd)
+        { return ::write(fd, _cmd.data(), _cmd.size()) == static_cast<ssize_t>(_cmd.size()); };
+        // Off first: the parameters can't change while a scan is running, and
+        // one may have been left on.
+        if (::bind(fd, reinterpret_cast<sockaddr *>(&local), sizeof local) < 0 ||
+            ::setsockopt(fd, SOL_HCI, HCI_FILTER, &filter, sizeof filter) < 0 || !put(off) ||
+            !put(params) || !put(on))
+        {
+            setScanProblem(errno == EPERM
+                               ? "This console isn't allowed to scan for scales: see "
+                                 "console/pi/README.md, \"Choosing a scale\""
+                               : std::string("Can't scan for scales: ") + std::strerror(errno));
+            ::close(fd);
+            pause(1000);
+            return;
+        }
+        setScanProblem("");
+        status("looking for scales");
+
+        // A name and the services can come in different reports (the
+        // advertisement and the scan response), so they are put together per
+        // address before asking whether it is a scale.
+        struct Seen
+        {
+            std::string name;
+            std::vector<std::string> services;
+        };
+        std::map<std::string, Seen> seen;
+        uint8_t buf[512];
+        while (running_ && active_ && scanning_)
+        {
+            pollfd p{fd, POLLIN, 0};
+            if (::poll(&p, 1, 200) <= 0)
+            {
+                continue;
+            }
+            const ssize_t n = ::read(fd, buf, sizeof buf);
+            // [packet type, event code, length, parameters...]
+            if (n < 4 || buf[0] != HCI_EVENT_PKT || buf[1] != EVT_LE_META_EVENT)
+            {
+                continue;
+            }
+            for (const adv::Report &r : adv::parseReports(buf + 3, static_cast<std::size_t>(n) - 3))
+            {
+                Seen &s = seen[r.address];
+                if (!r.name.empty())
+                {
+                    s.name = r.name;
+                }
+                s.services.insert(s.services.end(), r.services.begin(), r.services.end());
+                if (s.services.size() > 16)
+                {
+                    s.services.resize(16); // the same ones, over and over
+                }
+                if (scaleModelFor(s.name, s.services) != nullptr)
+                {
+                    Event e{Event::Kind::Found, 0, s.name, 0.0};
+                    e.id = r.address;
+                    queue_.push(e);
+                }
+            }
+        }
+        put(off);
+        ::close(fd);
     }
 
     // A socket connected to _addr as _type, or -1 with errno set.
@@ -157,7 +320,7 @@ private:
         }
         fd_ = fd;
         pollfd p{fd, POLLOUT, 0};
-        for (int waited = 0; waited < CONNECT_TIMEOUT_MS && running_ && active_; waited += 200)
+        for (int waited = 0; waited < CONNECT_TIMEOUT_MS && linkWanted(); waited += 200)
         {
             const int r = ::poll(&p, 1, 200);
             if (r > 0)
@@ -257,7 +420,7 @@ private:
             linkDown_ = true;
             return std::nullopt;
         }
-        for (int waited = 0; waited < REQUEST_TIMEOUT_MS && running_ && active_ && !linkDown_;
+        for (int waited = 0; waited < REQUEST_TIMEOUT_MS && linkWanted() && !linkDown_;
              waited += 200)
         {
             att::Pdu pdu;
@@ -278,7 +441,7 @@ private:
     {
         std::vector<att::Characteristic> all;
         uint16_t start = 0x0001;
-        while (running_ && active_ && !linkDown_)
+        while (linkWanted() && !linkDown_)
         {
             const auto rsp =
                 request(_fd, att::readByTypeRequest(start, 0xFFFF, att::UUID_CHARACTERISTIC),
@@ -450,7 +613,7 @@ private:
             {
                 status("connected, but couldn't subscribe to the weight");
             }
-            while (running_ && active_ && !linkDown_)
+            while (linkWanted() && !linkDown_)
             {
                 att::Pdu pdu;
                 if (receive(fd, pdu, 200))
@@ -471,7 +634,12 @@ private:
         return _t == BDADDR_LE_RANDOM ? BDADDR_LE_PUBLIC : BDADDR_LE_RANDOM;
     }
 
-    std::string address_;
+    mutable std::mutex mutex_; // wanted_, rechosen_'s setting, scanProblem_
+    std::string wanted_;       // the scale to connect to; empty: none chosen
+    std::string scanProblem_;
+    std::atomic<bool> rechosen_{false};
+    std::atomic<bool> scanning_{false};
+    std::string address_; // worker thread only: the one it is on
     uint8_t preferredType_ = BDADDR_LE_RANDOM;
     std::atomic<bool> running_{true};
     std::atomic<bool> active_{true}; // false while the screen sleeps
@@ -483,33 +651,10 @@ private:
     std::thread worker_; // last: started once everything above exists
 };
 
-class NoAddressSource : public Source
-{
-public:
-    std::vector<Event> poll(double _now) override
-    {
-        if (said_)
-        {
-            return {};
-        }
-        said_ = true;
-        return {{Event::Kind::Status, 0,
-                 "Linux needs --address <the Gina's address> (sudo hcitool lescan finds it)",
-                 _now}};
-    }
-
-private:
-    bool said_ = false;
-};
-
 } // namespace
 
 std::unique_ptr<Source> makeBleSource(const std::string &_address)
 {
-    if (_address.empty())
-    {
-        return std::make_unique<NoAddressSource>();
-    }
     return std::make_unique<LinuxBleSource>(_address);
 }
 

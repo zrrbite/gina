@@ -2,8 +2,10 @@
 # tmux session called "gina" so the owner can SSH in and type commands
 # (tmux attach -t gina), and comes back within seconds if it ever exits.
 #
-# The Gina's Bluetooth address lives in /etc/default/gina-console, not here:
+# A scale to start with lives in /etc/default/gina-console, not here:
 #   GINA_ADDRESS=XX:XX:XX:XX:XX:XX
+# One picked on the console's "which scale?" screen replaces it (it is saved
+# in ~/.config/gina/settings).
 # Install steps: see README.md next to this file.
 
 [Unit]
@@ -15,6 +17,10 @@ Conflicts=bluetooth.service
 [Service]
 User=pi
 Environment=HOME=/home/pi TERM=linux
+# Lets the console scan for scales (its "which scale?" screen): sending the
+# controller the scan commands needs this, and nothing else the console does.
+# tmux passes it on. See README.md, "Choosing a scale".
+AmbientCapabilities=CAP_NET_RAW
 EnvironmentFile=/etc/default/gina-console
 # Put VT7 on the screen first; switching consoles needs root, hence the +.
 ExecStartPre=+/bin/chvt 7

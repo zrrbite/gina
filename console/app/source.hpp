@@ -12,6 +12,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace gina
@@ -31,6 +32,12 @@ struct Event
         Found        // while scanning: a compatible scale advertised. text: its
                      // name, id: what choose() takes to connect to it
     };
+    Event() = default;
+    Event(Kind _kind, uint32_t _value, std::string _text, double _t = 0.0, std::string _id = {})
+        : kind(_kind), value(_value), text(std::move(_text)), t(_t), id(std::move(_id))
+    {
+    }
+
     Kind kind = Kind::Status;
     uint32_t value = 0;
     std::string text;

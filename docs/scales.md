@@ -10,6 +10,10 @@ second over Bluetooth LE, and a protocol that is either published or
 already worked out by someone. A display on the scale is not needed, since
 the console is the display.
 
+The console already picks its scale from a list of the compatible ones in
+range (`c`, then `d`). A model is on that list when it has a row in
+`console/core/src/scales.cpp`; today that is the Gina alone.
+
 ## With no display
 
 | Scale | Protocol | Notes |

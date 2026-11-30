@@ -23,8 +23,12 @@ yet; each gets its own design before it's built.
   the wording (grinder setting, water temperature, bloom amount and time,
   the valve), an animation per step, weighing the beans on the Gina
   itself, and making it "slightly ridiculous" throughout.
-- **Setup: choose which Gina to connect to.** Today the address is a
-  command-line option. A setup screen would list the Ginas in range.
+- **A second kind of scale.** The console now lists the compatible scales
+  in range and connects to the one picked (`c`, then `d`), but the only
+  model it knows is the Gina. Another needs a row in
+  `console/core/src/scales.cpp` and its own way to read the weight: both
+  links read the Gina's characteristics directly. Candidates are in
+  [scales.md](scales.md); the Decent Scale's protocol is published.
 - **A filter rinse isn't a brew.** A pour starts a brew by itself, so
   rinsing the filter on the scale starts one too.
 - **A physical button** wired to the Pi's GPIO, or a replacement touch

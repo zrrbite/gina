@@ -44,7 +44,7 @@ way that repo's roasting console is.
 ```sh
 cmake --preset debug && cmake --build --preset debug && ctest --preset debug
 
-build/console/gina-console              # the first Gina in range
+build/console/gina-console              # live: asks which scale, the first time
 build/console/gina-console --demo       # a pour-over brew, no Gina needed
 build/console/gina-console --replay captures/2026-11-28-handson.csv --speed 4
 build/console/gina-console --log captures/<name>.csv   # record the raw stream too
@@ -52,12 +52,18 @@ build/console/gina-console --log captures/<name>.csv   # record the raw stream t
 
 **On Linux** (the office Pi runs it) the build needs the kernel's Bluetooth
 headers (`libbluetooth-dev`) and nothing else: the console speaks GATT over an
-L2CAP socket, with no D-Bus and no root. Scanning does need root, so give it
-the Gina's address, found once with `sudo hcitool lescan`:
+L2CAP socket, with no D-Bus and no root. Listing the scales in range needs one
+capability, `CAP_NET_RAW` ([console/pi/README.md](console/pi/README.md),
+"Choosing a scale"). Without it, name the scale by its address:
 
 ```sh
 build/console/gina-console --address XX:XX:XX:XX:XX:XX --touch
 ```
+
+**Which scale.** The first live start shows the compatible scales in range;
+the arrows and Space pick one, and it is the scale from then on. `c`, then
+`d`, brings the list back to choose another. A sleeping scale shows up when
+it wakes. Only the Gina is known so far ([docs/scales.md](docs/scales.md)).
 
 For the screen timeout to switch the backlight off rather than just blank
 the screen, the console's user needs write access to it:
@@ -74,7 +80,7 @@ where bullet-ble is.
 | Space | brew: the coffee is in. It locks as the dose, or, if the scale was zeroed with it already on, the scale zeroes again and the brew goes on without one. With `auto-start` off it also starts the clock, once the coffee is locked. Mid-brew it does nothing. |
 | Enter | the next thing: zero the scale, lock the dose, confirm a step, stop a free brew |
 | `t` | tare (not while the clock runs) |
-| `p` / `c` | profiles, a rolling list (↑ ↓ and Enter pick one, or its number) / config (the settings) |
+| `p` / `c` | profiles, a rolling list (↑ ↓ and Enter pick one, or its number) / config (the settings; `d` there chooses the scale) |
 | `h` (or `?`) | help: every key and command |
 | `v` | verbose: every word on the brew screen, or back to just the numbers |
 | ↑ ↓ | choose, on the first two screens: who is brewing, then the size |

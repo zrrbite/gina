@@ -38,6 +38,33 @@ sudo udevadm control --reload-rules && sudo udevadm trigger --subsystem-match=ba
 - **Settings and history** are in `~/.config/gina/`: `settings`,
   `brews.csv`.
 
+## Choosing a scale
+
+`c` (settings), then `d`, lists the compatible scales in range; the arrows
+and Space pick one, and it is the scale from then on (`scale` and
+`scale-name` in `~/.config/gina/settings`). With no scale picked and none in
+`/etc/default/gina-console`, that list is the first screen.
+
+Listing them means scanning, and telling the Bluetooth controller to scan
+needs the `CAP_NET_RAW` capability. The unit grants it, and only it
+(`AmbientCapabilities=CAP_NET_RAW`); tmux passes it on to the console.
+Without it the screen says the console isn't allowed to scan, and
+everything else works: a scale already picked, or the one in
+`/etc/default/gina-console`, still connects.
+
+A unit installed before 2026-11-30 doesn't have the line. To add it:
+
+```sh
+sudo cp ~/gina/console/pi/gina-console.service /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl restart gina-console
+```
+
+Checked on this Pi on 2026-11-30 with a second console started by hand as
+`pi` holding only that capability: it found the Gina in 4 s, connected when
+she was picked, and a start after that connected without the capability.
+A sleeping scale isn't listed until it wakes. From further away it can take
+a while: the Mac, across the flat, heard the Gina about every 20 s.
+
 ## Without bluetoothd
 
 The Pi runs with the Bluetooth service masked (`sudo systemctl mask --now
