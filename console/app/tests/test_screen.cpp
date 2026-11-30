@@ -152,7 +152,7 @@ static void testWhileDosingTheScreenAsksForCoffee()
     v.net = 8.0; // a first scoop: nothing locks by itself below the range
     CHECK(contains(gina::render(v), "8.0 g: add more, to 15-16 g"));
     v.net = 42.0; // e.g. the filter, put on after the tare
-    CHECK(contains(gina::render(v), "t tares if not coffee; Enter locks it."));
+    CHECK(contains(gina::render(v), "t tares if not coffee; Space locks it."));
 }
 
 static int inkedRows(const std::vector<std::string> &_rows, int _from, int _to)
@@ -231,7 +231,7 @@ static void testTheFooterSaysWhatAKeyDoes()
     v.hint.clear();
     const std::string footer = gina::render(v).back();
     CHECK(footer.find("Space") != std::string::npos);
-    CHECK(footer.find("Enter") != std::string::npos);
+    CHECK(footer.find("Enter") == std::string::npos); // one name for the one key
     CHECK(footer.find("c config") != std::string::npos);
     CHECK(footer.find("quit") == std::string::npos);
 }

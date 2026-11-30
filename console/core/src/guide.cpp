@@ -52,7 +52,7 @@ std::string guideLine(Phase _phase, double _water, double _target, double _elaps
     {
         if (_zone != Zone::Under)
         {
-            return "Stop pouring! Press Enter when it has stopped dripping.";
+            return "Stop pouring! Press Space when it has stopped dripping.";
         }
         const double bloom = _target * BLOOM_SHARE;
         if (_water < bloom - 2.0)

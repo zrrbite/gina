@@ -58,7 +58,7 @@ static void testThePourIsABloomThenTheRest()
 static void testAtTheTargetItSaysStop()
 {
     CHECK(has(line(Phase::Brewing, 250, 100, Zone::On), "Stop"));
-    CHECK(has(line(Phase::Brewing, 250, 100, Zone::On), "Enter"));
+    CHECK(has(line(Phase::Brewing, 250, 100, Zone::On), "Space"));
     CHECK(has(line(Phase::Brewing, 262, 100, Zone::Over), "Stop"));
     CHECK(has(line(Phase::Done, 250, 190, Zone::On), "Enjoy"));
 }

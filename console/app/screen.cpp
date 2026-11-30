@@ -102,7 +102,7 @@ std::string stepPrompt(const View &_v, const Step &_s, bool _withKey = true)
     {
         if (_withKey)
         {
-            p += "  -- Enter when done";
+            p += "  -- Space when done";
         }
     }
     else if (_s.action == Action::Wait && _v.phase == Phase::Brewing)
@@ -172,13 +172,13 @@ std::string prompt(const View &_v)
         }
         if (_v.net < _v.doseMinG)
         {
-            return gramsText(_v.net) + " g: add more, to " + range + ". Enter locks it as it is.";
+            return gramsText(_v.net) + " g: add more, to " + range + ". Space locks it as it is.";
         }
         if (_v.net > _v.doseMaxG)
         {
             // Short enough for the column beside Gina; the tare advice first.
             return gramsText(_v.net) + " g, over " + range +
-                   ": t tares if not coffee; Enter locks it.";
+                   ": t tares if not coffee; Space locks it.";
         }
         return "Holding steady...";
     case Phase::Ready:
@@ -1069,9 +1069,9 @@ std::vector<Line> helpLines()
     out.emplace_back();
     auto key = [&](const char *_k, const char *_what)
     { out.push_back(Line().add(textkit::padDisplay(_k, 12), KEY).add(_what, TEXT)); };
-    key("Space", "brew: the coffee is in (locks it, or zeroes with it on)");
-    key("Enter", "the next thing: zero, lock the dose, confirm a step, stop the clock");
-    key("t", "tare (not while the clock runs)");
+    key("Space", "the next thing: the coffee is in, start, a step is done, stop");
+    key("Enter", "the same as Space");
+    key("t", "tare: zero the empty scale (not while the clock runs)");
     key("p", "profiles");
     key("c", "config: the settings");
     key("v", "verbose: every word on the brew screen, or just the numbers");
@@ -1540,7 +1540,7 @@ std::string footerRow(const View &_v)
     Row r(_v.mode);
     if (!_v.commandActive && !_v.hint.empty())
     {
-        // The key for what comes next (a tap does what Enter does). Plain
+        // The key for what comes next (a tap does the same). Plain
         // ASCII: the Pi's console font has room for little else.
         r.add(" > ", KEY);
         r.add(_v.hint, TEXT);
@@ -1551,8 +1551,8 @@ std::string footerRow(const View &_v)
         return commandRow(_v);
     }
     const std::pair<const char *, const char *> HINTS[] = {
-        {"Space", "brew"}, {"Enter", "next"}, {"t", "tare"}, {"p", "profiles"},
-        {"c", "config"},   {"/", "command"},  {"h", "help"}, {"v", "quiet"},
+        {"Space", "next"}, {"t", "tare"}, {"p", "profiles"}, {"c", "config"},
+        {"/", "command"},  {"h", "help"}, {"v", "quiet"},
     };
     r.add(" ");
     for (const auto &[k, what] : HINTS)

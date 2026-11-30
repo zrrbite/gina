@@ -1,5 +1,6 @@
 /*
- * What a tap anywhere does: always the obvious next thing.
+ * What a tap anywhere does, and Space, and Enter: one action, always the
+ * obvious next thing.
  */
 
 #include "check.hpp"
@@ -9,11 +10,25 @@ using gina::Phase;
 using gina::TapAction;
 using gina::tapAction;
 
-static void testATapStartsANewBrew()
+// Nothing weighed, or a brew just finished: the coffee is taken to be in.
+// The scale zeroes with it on and the water counts from there. (t is the
+// key for an empty scale.)
+static void testWithNothingWeighedATapBrewsWithTheCoffeeAlreadyIn()
 {
-    CHECK(tapAction(Phase::Done, false, true, true, false) == TapAction::Tare);
-    CHECK(tapAction(Phase::WaitingForDose, false, true, true, false) == TapAction::Tare);
+    CHECK(tapAction(Phase::Done, false, true, true, false) == TapAction::Brew);
+    CHECK(tapAction(Phase::WaitingForDose, false, true, true, false) == TapAction::Brew);
     CHECK(tapAction(Phase::WaitingForZero, false, true, true, false) == TapAction::Tare);
+}
+
+// One key for everything means the press that starts a brew and the press
+// that stops it are the same key: a second press right after the first
+// must not end the brew.
+static void testAStopRightAfterTheStartDoesNotCount()
+{
+    CHECK(!gina::stopCounts(0.0));
+    CHECK(!gina::stopCounts(9.9));
+    CHECK(gina::stopCounts(10.0));
+    CHECK(gina::stopCounts(180.0));
 }
 
 static void testAStepWaitingForATapComesFirst()
@@ -32,7 +47,7 @@ static void testWithCoffeeOnTheScaleATapLocksItForTheWater()
     // A step waiting for a tap still comes first ("Open the valve").
     CHECK(tapAction(Phase::WaitingForDose, true, false, true, true) == TapAction::ConfirmStep);
     // After a brew, coffee grounds on the scale don't matter: a new brew.
-    CHECK(tapAction(Phase::Done, false, true, true, true) == TapAction::Tare);
+    CHECK(tapAction(Phase::Done, false, true, true, true) == TapAction::Brew);
 }
 
 static void testAFreeBrewStopsOnATap()
@@ -56,7 +71,7 @@ static void testTheClockStartsOnATapOnlyWithoutAutoStart()
 
 static void testWithNothingWeighedYetSpaceIsForCoffeeAlreadyIn()
 {
-    CHECK(gina::keyHint(Phase::WaitingForDose, TapAction::Tare, "") ==
+    CHECK(gina::keyHint(Phase::WaitingForDose, TapAction::Brew, "") ==
           "Coffee already in? Space brews");
 }
 
@@ -68,16 +83,16 @@ static void testWithCoffeeOnTheScaleSpaceLocksIt()
 
 static void testAfterABrewBothWaysToTheNextAreNamed()
 {
-    CHECK(gina::keyHint(Phase::Done, TapAction::Tare, "") ==
-          "Next brew: Space if the coffee is in, Enter zeroes the scale first");
+    CHECK(gina::keyHint(Phase::Done, TapAction::Brew, "") ==
+          "Next brew: Space if the coffee is in, t zeroes the scale first");
 }
 
-static void testAStepWaitingForEnterIsNamed()
+static void testAStepWaitingForTheKeyIsNamed()
 {
     for (const Phase p : {Phase::WaitingForDose, Phase::Ready, Phase::Brewing})
     {
         CHECK(gina::keyHint(p, TapAction::ConfirmStep, "close the valve") ==
-              "Enter when done: close the valve");
+              "Space when done: close the valve");
     }
 }
 
@@ -86,7 +101,7 @@ static void testTheClockKeys()
     CHECK(gina::keyHint(Phase::Ready, TapAction::Start, "") ==
           "Space when you pour: it starts the clock");
     CHECK(gina::keyHint(Phase::Brewing, TapAction::Stop, "") ==
-          "Enter when it has drained, to stop the clock");
+          "Space when it has drained, to stop the clock");
 }
 
 static void testNoHintWhenNoKeyIsNeeded()
@@ -105,18 +120,19 @@ static bool cueIs(const gina::KeyCue &_c, const char *_key, const char *_what)
 
 static void testTheCueBeforeABrewIsSpace()
 {
-    CHECK(cueIs(gina::keyCue(Phase::WaitingForDose, TapAction::Tare), "Space", "brew"));
+    CHECK(cueIs(gina::keyCue(Phase::WaitingForDose, TapAction::Brew), "Space", "brew"));
     CHECK(cueIs(gina::keyCue(Phase::WaitingForDose, TapAction::LockDose), "Space", "brew"));
-    CHECK(cueIs(gina::keyCue(Phase::Done, TapAction::Tare), "Space", "brew"));
+    CHECK(cueIs(gina::keyCue(Phase::Done, TapAction::Brew), "Space", "brew"));
 }
 
-static void testTheCueDuringABrewIsEnter()
+// One name on the screen for the one key; Enter does the same.
+static void testTheCueDuringABrewIsSpaceToo()
 {
-    CHECK(cueIs(gina::keyCue(Phase::Brewing, TapAction::Stop), "Enter", "stop"));
+    CHECK(cueIs(gina::keyCue(Phase::Brewing, TapAction::Stop), "Space", "stop"));
     CHECK(cueIs(gina::keyCue(Phase::Ready, TapAction::Start), "Space",
                 "start")); // Space all the way in
-    CHECK(cueIs(gina::keyCue(Phase::Brewing, TapAction::ConfirmStep), "Enter", "done"));
-    CHECK(cueIs(gina::keyCue(Phase::Ready, TapAction::ConfirmStep), "Enter", "done"));
+    CHECK(cueIs(gina::keyCue(Phase::Brewing, TapAction::ConfirmStep), "Space", "done"));
+    CHECK(cueIs(gina::keyCue(Phase::Ready, TapAction::ConfirmStep), "Space", "done"));
 }
 
 static void testNoCueWhenNoKeyIsNeeded()
@@ -128,7 +144,8 @@ static void testNoCueWhenNoKeyIsNeeded()
 
 int main()
 {
-    testATapStartsANewBrew();
+    testWithNothingWeighedATapBrewsWithTheCoffeeAlreadyIn();
+    testAStopRightAfterTheStartDoesNotCount();
     testAStepWaitingForATapComesFirst();
     testWithCoffeeOnTheScaleATapLocksItForTheWater();
     testAFreeBrewStopsOnATap();
@@ -137,11 +154,11 @@ int main()
     testWithNothingWeighedYetSpaceIsForCoffeeAlreadyIn();
     testWithCoffeeOnTheScaleSpaceLocksIt();
     testAfterABrewBothWaysToTheNextAreNamed();
-    testAStepWaitingForEnterIsNamed();
+    testAStepWaitingForTheKeyIsNamed();
     testTheClockKeys();
     testNoHintWhenNoKeyIsNeeded();
     testTheCueBeforeABrewIsSpace();
-    testTheCueDuringABrewIsEnter();
+    testTheCueDuringABrewIsSpaceToo();
     testNoCueWhenNoKeyIsNeeded();
     return ginatest::summary("tap");
 }

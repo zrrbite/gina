@@ -1,8 +1,9 @@
 #pragma once
 
 /*
- * What a tap anywhere on the screen does, before there are buttons. A
- * colleague with no keyboard must be able to brew with taps alone.
+ * What a tap anywhere on the screen does, and Space, and Enter: one action,
+ * the next thing. A colleague with no keyboard must be able to brew with
+ * taps alone, and nobody should have to know which of two keys it is.
  */
 
 #include "gina/session.hpp"
@@ -15,7 +16,8 @@ namespace gina
 enum class TapAction
 {
     None,
-    Tare,        // start a new brew: zero the scale, add the coffee next
+    Tare,        // zero the scale: nothing has been read from it yet
+    Brew,        // the coffee is already in: zero with it on, water counts from here
     LockDose,    // the coffee is in: lock it as the dose, water counts from here
     ConfirmStep, // a profile step that ends on a tap: valve, stir, drained
     Start,       // start the clock (auto-start off)
@@ -26,13 +28,19 @@ enum class TapAction
 TapAction tapAction(Phase _phase, bool _waitingForTap, bool _freeBrew, bool _autoStart,
                     bool _coffeeOnScale);
 
+// A free brew is stopped by the key that started it, so a stop this soon
+// after the start is a second press of the start, not a stop.
+constexpr double STOP_AFTER_S = 10.0;
+bool stopCounts(double _brewingForS);
+
 // The footer's line: which key does what comes next, or nothing when no key
-// is needed. _enter is what Enter does now (what a tap does); _step is the
+// is needed. _enter is what the key does now (what a tap does); _step is the
 // pending profile step, for ConfirmStep.
 std::string keyHint(Phase _phase, TapAction _enter, const std::string &_step);
 
 // The quiet screen's footer: the one key for what comes next, in a word
-// ("Enter", "stop"), or no key when none is needed.
+// ("Space", "stop"), or no key when none is needed. Always Space: one name
+// for the one key, though Enter does the same.
 struct KeyCue
 {
     std::string key;

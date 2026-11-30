@@ -790,7 +790,7 @@ public:
         return sized(settings_.pourGoalS);
     }
 
-    // A tap, or Enter: the next thing.
+    // A tap, Space or Enter: the next thing.
     void act(TapAction _action, double _now)
     {
         switch (_action)
@@ -799,20 +799,22 @@ public:
             tare();
             break;
         case TapAction::LockDose:
-            if (session_.lockDose())
-            {
-                say("Coffee locked at " + printGrams(*session_.dose()) +
-                    " g. Pour: the water counts from here.");
-            }
+        case TapAction::Brew:
+        case TapAction::Start:
+            brew(_now);
             break;
         case TapAction::ConfirmStep:
             runner_.confirm();
             break;
-        case TapAction::Start:
-            session_.start(_now);
-            break;
         case TapAction::Stop:
-            finish(_now);
+            if (stopCounts(session_.elapsed(_now)))
+            {
+                finish(_now);
+            }
+            else
+            {
+                say("Brewing. Space stops the clock once it has drained.");
+            }
             break;
         case TapAction::None:
             break;
@@ -835,13 +837,13 @@ public:
                 : std::string("Started by the pour (the coffee wasn't weighed)."));
     }
 
-    // Space: the coffee's in, brew. A dose on the scale locks as it stands;
-    // coffee that went on before the zero is zeroed with, and the brew goes
-    // on without a dose. Mid-brew it does nothing: a bump can't stop it.
-    void brewKey(double _now)
+    // The coffee's in, brew. A dose on the scale locks as it stands; coffee
+    // that went on before the zero is zeroed with, and the brew goes on
+    // without a dose.
+    void brew(double _now)
     {
-        // With auto-start off, Space goes all the way in: the coffee is in,
-        // then the water is starting.
+        // With auto-start off, the key goes all the way in: the coffee is
+        // in, then the water is starting.
         if (session_.phase() == Phase::Ready && !settings_.autoStart)
         {
             session_.start(_now);
@@ -1421,20 +1423,14 @@ private:
         {
         case '\r':
         case '\n':
+        case ' ': // one key under three names: Space, Enter and a tap
             if (overlay_ != Overlay::None)
             {
                 overlay_ = Overlay::None;
             }
             else if (!sizeGate())
             {
-                act(currentTap(), _now); // Enter does what a tap does
-            }
-            break;
-        case ' ':
-            overlay_ = Overlay::None;
-            if (!sizeGate())
-            {
-                brewKey(_now);
+                act(currentTap(), _now);
             }
             break;
         case '\x1b':

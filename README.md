@@ -79,8 +79,8 @@ where bullet-ble is.
 
 | Key | |
 |---|---|
-| Space | brew: the coffee is in. It locks as the dose, or, if the scale was zeroed with it already on, the scale zeroes again and the brew goes on without one. With `auto-start` off it also starts the clock, once the coffee is locked. Mid-brew it does nothing. |
-| Enter | the next thing: zero the scale, lock the dose, confirm a step, stop a free brew |
+| Space | the next thing. Before a brew: the coffee is in. It locks as the dose, or, if it went on before the scale was zeroed, the scale zeroes again and the brew goes on without one. With `auto-start` off it then starts the clock. In a brew: a profile step is done, or a free brew has drained and the clock stops (not in a brew's first 10 seconds, so a double press can't end it). |
+| Enter | the same as Space |
 | `t` | tare (not while the clock runs) |
 | `p` / `c` | profiles, a rolling list (↑ ↓ and Enter pick one, or its number) / config (the settings; `d` there chooses the scale) |
 | `h` (or `?`) | help: every key and command |
@@ -88,7 +88,7 @@ where bullet-ble is.
 | ↑ ↓ | choose, on the first two screens: who is brewing, then the size |
 | Esc | back: close what's open, cancel a command, or, before the clock runs, one screen back. On the first screen: sleep (screen off, the Gina let go) |
 | `/` | a command: `/tare`, `/start`, `/stop`, `/profile [n\|name]`, `/settings`, `/set <key> <value>`, `/check <g>`, `/calibrate <g>`, `/quit` |
-| a tap (`--touch`) | what Enter does |
+| a tap (`--touch`) | the same as Space |
 
 There's no `q` to quit: on the Pi's keyboard a stray one would end a
 colleague's brew. `/quit` does it.
@@ -97,7 +97,7 @@ colleague's brew. `/quit` does it.
 (coffee brown while it's weighed, then the water in yellow, green or red
 against the target), a band that shrinks with what's left to go (coffee,
 then water; all green on target, all red over), the clock with the dose
-under it, and one key for what comes next (`Space brew`, `Enter stop`).
+under it, and one key for what comes next (`Space brew`, `Space stop`).
 The clock turns green when a brew finishes inside `finish-goal`. `v` shows
 every word: what to do, the target and the goals beside the clock, and the
 console's messages. A typed `/command` is answered on either screen. The
