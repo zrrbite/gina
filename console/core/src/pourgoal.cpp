@@ -8,15 +8,29 @@ namespace gina
 void PourTimer::reset()
 {
     pouredAt_.reset();
+    reachedAt_.reset();
 }
 
 bool PourTimer::update(double _waterG, double _targetG, double _toleranceG, double _elapsed)
 {
-    if (pouredAt_ || _waterG < _targetG - _toleranceG - 1e-9)
+    if (pouredAt_)
     {
         return false;
     }
-    pouredAt_ = _elapsed;
+    if (_waterG < _targetG - _toleranceG - 1e-9)
+    {
+        reachedAt_.reset(); // a spike, or not there yet
+        return false;
+    }
+    if (!reachedAt_)
+    {
+        reachedAt_ = _elapsed;
+    }
+    if (_elapsed - *reachedAt_ < HOLD_S - 1e-9)
+    {
+        return false;
+    }
+    pouredAt_ = reachedAt_;
     return true;
 }
 

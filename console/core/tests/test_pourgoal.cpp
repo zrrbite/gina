@@ -13,16 +13,20 @@ static void testTheMomentTheWaterIsAllIn()
     PourTimer t;
     CHECK(!t.update(30.0, 250.0, 2.0, 20.0));   // the bloom
     CHECK(!t.update(247.9, 250.0, 2.0, 100.0)); // a hair short of the tolerance
-    CHECK(t.update(248.0, 250.0, 2.0, 103.0));  // in
+    CHECK(!t.update(248.0, 250.0, 2.0, 103.0)); // there, but it has to stay
+    CHECK(!t.pouredAt().has_value());
+    CHECK(!t.update(248.5, 250.0, 2.0, 104.0));
+    CHECK(t.update(249.0, 250.0, 2.0, 104.5)); // still there 1.5 s on: in
     CHECK(t.pouredAt().has_value());
-    NEAR(*t.pouredAt(), 103.0, 1e-9);
+    NEAR(*t.pouredAt(), 103.0, 1e-9); // dated from when it got there
 }
 
 static void testItFiresOnce()
 {
     PourTimer t;
     t.update(250.0, 250.0, 2.0, 103.0);
-    CHECK(!t.update(251.0, 250.0, 2.0, 104.0));
+    CHECK(t.update(250.0, 250.0, 2.0, 105.0));
+    CHECK(!t.update(251.0, 250.0, 2.0, 106.0));
     NEAR(*t.pouredAt(), 103.0, 1e-9); // the first moment, not the latest
 }
 
@@ -30,9 +34,31 @@ static void testANewBrewStartsOver()
 {
     PourTimer t;
     t.update(250.0, 250.0, 2.0, 103.0);
+    t.update(250.0, 250.0, 2.0, 105.0);
     t.reset();
     CHECK(!t.pouredAt().has_value());
-    CHECK(t.update(250.0, 250.0, 2.0, 90.0));
+    CHECK(!t.update(250.0, 250.0, 2.0, 90.0));
+    CHECK(t.update(250.0, 250.0, 2.0, 91.5));
+    NEAR(*t.pouredAt(), 90.0, 1e-9);
+}
+
+// The brew of 2026-11-30: seven seconds in, with 55 g of water, the scale
+// read 226, 2871, 1933 and 995 g over 0.7 s and was back at 57 g. That is not
+// the water being in, and it must not spend the fireworks.
+static void testASpikeIsNotTheWaterBeingIn()
+{
+    PourTimer t;
+    CHECK(!t.update(54.7, 255.0, 2.0, 6.3));
+    CHECK(!t.update(2855.7, 255.0, 2.0, 7.2));
+    CHECK(!t.update(1917.5, 255.0, 2.0, 7.5));
+    CHECK(!t.update(979.4, 255.0, 2.0, 7.6));
+    CHECK(!t.update(41.3, 255.0, 2.0, 7.7)); // back down: forgotten
+    CHECK(!t.update(41.3, 255.0, 2.0, 9.5));
+    CHECK(!t.pouredAt().has_value());
+    // The real thing, later, still counts.
+    CHECK(!t.update(253.5, 255.0, 2.0, 104.0));
+    CHECK(t.update(254.0, 255.0, 2.0, 105.6));
+    NEAR(*t.pouredAt(), 104.0, 1e-9);
 }
 
 static void testOnTimeIsTheGoalGiveOrTakeTheMargin()
@@ -58,6 +84,7 @@ static void testABiggerBrewGetsMoreTime()
 int main()
 {
     testABiggerBrewGetsMoreTime();
+    testASpikeIsNotTheWaterBeingIn();
     testTheMomentTheWaterIsAllIn();
     testItFiresOnce();
     testANewBrewStartsOver();
