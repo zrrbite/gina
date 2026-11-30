@@ -436,14 +436,19 @@ public:
                 break;
             case Event::Kind::Connected:
                 link_ = "connected " + e.text;
+                // Whatever the last scale's factor was, this one brings its own.
+                deviceCountsPerKg_ = 0;
+                deviceFactorFixed_ = false;
+                applySettings();
                 break;
             case Event::Kind::Disconnected:
-                link_ = !linkActive_ ? "let go of the Gina to save her battery"
+                link_ = !linkActive_ ? "let go of the scale to save its battery"
                                      : "disconnected, looking again";
                 deglitch_.reset();
                 break;
             case Event::Kind::Calibration:
                 deviceCountsPerKg_ = e.value;
+                deviceFactorFixed_ = e.text == "fixed";
                 applySettings();
                 break;
             case Event::Kind::Battery:
@@ -873,9 +878,10 @@ public:
         v.link = link_;
         v.battery = battery_.percent(_now);
         v.countsPerKg = session_.countsPerKg();
-        v.calibrationFrom = settings_.countsPerKg > 0 ? "local"
-                            : deviceCountsPerKg_ > 0  ? "device"
-                                                      : "default";
+        v.calibrationFrom = deviceFactorFixed_          ? "device"
+                            : settings_.countsPerKg > 0 ? "local"
+                            : deviceCountsPerKg_ > 0    ? "device"
+                                                        : "default";
         v.phase = session_.phase();
         v.hasReading = session_.hasReading();
         v.net = session_.net();
@@ -1013,9 +1019,12 @@ private:
         c.autoStart = settings_.autoStart;
         c.startThresholdG = settings_.startThresholdG;
         session_.setConfig(c);
-        session_.setCountsPerKg(settings_.countsPerKg > 0 ? settings_.countsPerKg
-                                : deviceCountsPerKg_ > 0  ? deviceCountsPerKg_
-                                                          : DEFAULT_COUNTS_PER_KG);
+        // A scale that sends grams has a factor that is a fact about its
+        // messages; the local one was measured on a Gina's load cell.
+        session_.setCountsPerKg(deviceFactorFixed_          ? deviceCountsPerKg_
+                                : settings_.countsPerKg > 0 ? settings_.countsPerKg
+                                : deviceCountsPerKg_ > 0    ? deviceCountsPerKg_
+                                                            : DEFAULT_COUNTS_PER_KG);
     }
 
     void save()
@@ -1618,13 +1627,17 @@ private:
             {
                 say(_cmd.word + " <grams>: the known weight, e.g. " + _cmd.word + " 209", true);
             }
+            else if (_cmd.cmd == Cmd::Calibrate && deviceFactorFixed_)
+            {
+                say("This scale sends grams, so the console has nothing to calibrate", true);
+            }
             else if (session_.phase() == Phase::Brewing)
             {
                 say("Not during a brew: /stop first", true);
             }
             else if (!session_.hasReading() || session_.net() < 5.0)
             {
-                say("Tare with the Gina empty, put the known weight on, then " + _cmd.word + " " +
+                say("Tare with the scale empty, put the known weight on, then " + _cmd.word + " " +
                         printGrams(known),
                     true);
             }
@@ -1649,6 +1662,7 @@ private:
     std::string link_ = "starting";
     BatteryLevel battery_;
     uint32_t deviceCountsPerKg_ = 0;
+    bool deviceFactorFixed_ = false; // the scale sends grams: its factor isn't measured
     Overlay overlay_ = Overlay::None;
     bool commandActive_ = false;
     bool answering_ = false;             // running a typed command

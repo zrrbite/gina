@@ -1,7 +1,7 @@
 /*
  * The live link: a Core Bluetooth central that lists the compatible scales
- * in range, connects to the chosen one, reads its calibration factor and
- * battery, and subscribes to its weight.
+ * in range, connects to the chosen one, and reads its weight, its factor and
+ * its battery the way gina/scales.hpp says that kind of scale gives them.
  *
  * A scale is chosen by the identifier this Mac gave it (a UUID; Core
  * Bluetooth doesn't show addresses). It means nothing on another machine.
@@ -11,8 +11,9 @@
  * the console's thread; every callback turns into an Event on a mutex-guarded
  * queue that the console drains once a frame.
  *
- * Read-only by design, like tools/: it never writes a characteristic, only
- * the notification-enable flag Core Bluetooth sets for setNotifyValue.
+ * It never writes to a Gina, only the notification-enable flag Core Bluetooth
+ * sets for setNotifyValue. A scale that stays silent until spoken to (the
+ * Decent Scale) is sent its model's one start command, and nothing else.
  *
  * The executable must embed NSBluetoothAlwaysUsageDescription (Info.plist,
  * see console/CMakeLists.txt), or macOS kills it on the first call here.
@@ -27,14 +28,15 @@
 
 namespace
 {
-// What the link reads once connected; which scales to look for is in
-// gina/scales.hpp.
-NSString *const GINA_SERVICE = @"91341521-BAC2-42D9-BBB3-942F7A10976C";
-NSString *const WEIGHT = @"91341522-BAC2-42D9-BBB3-942F7A10976C";
-NSString *const CALIBRATION = @"91341523-BAC2-42D9-BBB3-942F7A10976C";
-NSString *const BATTERY_SERVICE = @"180F";
+// Every scale's battery is looked for in the standard place; the rest of
+// what the link reads is its model's row in gina/scales.hpp.
 NSString *const BATTERY_LEVEL = @"2A19";
 constexpr double RETRY_SECONDS = 1.0;
+
+bool isUuid(CBUUID *_uuid, const char *_text)
+{
+    return gina::sameUuid(_uuid.UUIDString.UTF8String, _text);
+}
 } // namespace
 
 @interface GinaCentral : NSObject <CBCentralManagerDelegate, CBPeripheralDelegate>
@@ -54,11 +56,15 @@ constexpr double RETRY_SECONDS = 1.0;
     CBCentralManager *central_;
     CBPeripheral *peripheral_; // strong: Core Bluetooth drops a peripheral nobody holds
     NSString *name_;
-    BOOL active_;      // NO while the console's screen sleeps
-    BOOL connected_;   // peripheral_ is connected, not just being waited for
-    BOOL scanning_;    // the "which scale?" screen is up: report, don't connect
-    BOOL batteryRead_; // the first battery value after connecting is the read
-    NSString *chosen_; // the chosen scale's identifier; nil: none chosen
+    BOOL active_;                   // NO while the console's screen sleeps
+    BOOL connected_;                // peripheral_ is connected, not just being waited for
+    BOOL scanning_;                 // the "which scale?" screen is up: report, don't connect
+    BOOL batteryRead_;              // the first battery value after connecting is the read
+    NSString *chosen_;              // the chosen scale's identifier; nil: none chosen
+    const gina::ScaleModel *model_; // what the connected scale turned out to be
+    CBCharacteristic *command_;     // where its start command goes, if it has one
+    BOOL weightOn_;                 // its weight is subscribed to
+    BOOL started_;                  // the start command has been sent
 }
 
 - (instancetype)initWithQueue:(gina::EventQueue *)_queue
@@ -144,7 +150,10 @@ constexpr double RETRY_SECONDS = 1.0;
     NSMutableArray<CBUUID *> *services = [NSMutableArray array];
     for (const gina::ScaleModel &m : gina::scaleModels())
     {
-        [services addObject:[CBUUID UUIDWithString:@(m.serviceUuid)]];
+        if (m.serviceUuid[0] != '\0')
+        {
+            [services addObject:[CBUUID UUIDWithString:@(m.serviceUuid)]];
+        }
     }
     return services;
 }
@@ -174,10 +183,11 @@ constexpr double RETRY_SECONDS = 1.0;
         {
             [self report:p name:p.name];
         }
-        // Duplicates on: every advertisement is reported, which is how the
-        // console knows a scale is still there.
+        // Everything in range, sorted out as it is heard: some scales go by
+        // their name, not a service. Duplicates on: every advertisement is
+        // reported, which is how the console knows a scale is still there.
         [central_
-            scanForPeripheralsWithServices:[self scaleServices]
+            scanForPeripheralsWithServices:nil
                                    options:@{CBCentralManagerScanOptionAllowDuplicatesKey : @YES}];
         return;
     }
@@ -248,9 +258,19 @@ constexpr double RETRY_SECONDS = 1.0;
         advertisementData:(NSDictionary<NSString *, id> *)_adv
                      RSSI:(NSNumber *)_rssi
 {
-    if (scanning_)
+    if (!scanning_)
     {
-        [self report:_p name:_adv[CBAdvertisementDataLocalNameKey]];
+        return;
+    }
+    NSString *name = _adv[CBAdvertisementDataLocalNameKey] ?: _p.name;
+    std::vector<std::string> services;
+    for (CBUUID *u in _adv[CBAdvertisementDataServiceUUIDsKey])
+    {
+        services.push_back(u.UUIDString.UTF8String);
+    }
+    if (gina::scaleModelFor(name != nil ? name.UTF8String : "", services) != nullptr)
+    {
+        [self report:_p name:name];
     }
 }
 
@@ -262,14 +282,16 @@ constexpr double RETRY_SECONDS = 1.0;
     }
     connected_ = YES;
     batteryRead_ = NO;
+    model_ = nullptr;
+    command_ = nil;
+    weightOn_ = started_ = NO;
     if (_p.name.length > 0)
     {
         name_ = _p.name;
     }
     queue_->push({gina::Event::Kind::Connected, 0, std::string(name_.UTF8String)});
-    [_p discoverServices:@[
-        [CBUUID UUIDWithString:GINA_SERVICE], [CBUUID UUIDWithString:BATTERY_SERVICE]
-    ]];
+    // All of them: what kind of scale this is shows in what it has.
+    [_p discoverServices:nil];
 }
 
 - (void)centralManager:(CBCentralManager *)_central
@@ -315,67 +337,115 @@ constexpr double RETRY_SECONDS = 1.0;
     didDiscoverCharacteristicsForService:(CBService *)_service
                                    error:(NSError *)_error
 {
+    if (_p != peripheral_)
+    {
+        return;
+    }
     for (CBCharacteristic *c in _service.characteristics)
     {
-        if ([c.UUID isEqual:[CBUUID UUIDWithString:WEIGHT]])
-        {
-            [_p setNotifyValue:YES forCharacteristic:c];
-        }
-        else if ([c.UUID isEqual:[CBUUID UUIDWithString:CALIBRATION]])
-        {
-            [_p readValueForCharacteristic:c];
-        }
-        else if ([c.UUID isEqual:[CBUUID UUIDWithString:BATTERY_LEVEL]])
+        if (isUuid(c.UUID, BATTERY_LEVEL.UTF8String))
         {
             [_p readValueForCharacteristic:c];
             if (c.properties & CBCharacteristicPropertyNotify)
             {
                 [_p setNotifyValue:YES forCharacteristic:c];
             }
+            continue;
+        }
+        for (const gina::ScaleModel &m : gina::scaleModels())
+        {
+            if (model_ != nullptr && model_ != &m)
+            {
+                continue; // one kind of scale at a time
+            }
+            if (isUuid(c.UUID, m.weightUuid))
+            {
+                model_ = &m;
+                if (m.countsPerKg > 0)
+                {
+                    queue_->push({gina::Event::Kind::Calibration, m.countsPerKg, "fixed"});
+                }
+                [_p setNotifyValue:YES forCharacteristic:c];
+            }
         }
     }
+    // The rest of the model's characteristics, which may have come with an
+    // earlier service than the weight did.
+    if (model_ == nullptr)
+    {
+        return;
+    }
+    for (CBService *s in _p.services)
+    {
+        for (CBCharacteristic *c in s.characteristics)
+        {
+            if (isUuid(c.UUID, model_->calibrationUuid) && c.value == nil)
+            {
+                [_p readValueForCharacteristic:c];
+            }
+            else if (isUuid(c.UUID, model_->commandUuid))
+            {
+                command_ = c;
+            }
+        }
+    }
+    [self start];
+}
+
+// The model's start command, once, when its weight is subscribed to and the
+// characteristic that takes it is known.
+- (void)start
+{
+    if (started_ || !weightOn_ || command_ == nil || model_ == nullptr || model_->start.empty())
+    {
+        return;
+    }
+    started_ = YES;
+    NSData *bytes = [NSData dataWithBytes:model_->start.data() length:model_->start.size()];
+    const BOOL acked = (command_.properties & CBCharacteristicPropertyWrite) != 0;
+    [peripheral_ writeValue:bytes
+          forCharacteristic:command_
+                       type:acked ? CBCharacteristicWriteWithResponse
+                                  : CBCharacteristicWriteWithoutResponse];
 }
 
 - (void)peripheral:(CBPeripheral *)_p
     didUpdateValueForCharacteristic:(CBCharacteristic *)_c
                               error:(NSError *)_error
 {
-    if (_error != nil || _c.value == nil)
+    if (_p != peripheral_ || _error != nil || _c.value == nil)
     {
         return;
     }
-    const auto value =
-        gina::decodeLe(static_cast<const uint8_t *>(_c.value.bytes), _c.value.length);
+    const auto *data = static_cast<const uint8_t *>(_c.value.bytes);
+    const std::size_t n = _c.value.length;
+    if (model_ != nullptr && isUuid(_c.UUID, model_->weightUuid))
+    {
+        if (const auto r = gina::decodeScale(*model_, data, n))
+        {
+            queue_->push({r->kind == gina::ScaleReading::Kind::Weight ? gina::Event::Kind::Weight
+                                                                      : gina::Event::Kind::Battery,
+                          r->value, ""});
+        }
+        return;
+    }
+    const auto value = gina::decodeLe(data, n);
     if (!value)
     {
         return;
     }
-    gina::Event::Kind kind;
-    if ([_c.UUID isEqual:[CBUUID UUIDWithString:WEIGHT]])
+    if (model_ != nullptr && isUuid(_c.UUID, model_->calibrationUuid))
     {
-        kind = gina::Event::Kind::Weight;
+        queue_->push({gina::Event::Kind::Calibration, *value, ""});
     }
-    else if ([_c.UUID isEqual:[CBUUID UUIDWithString:CALIBRATION]])
+    else if (isUuid(_c.UUID, BATTERY_LEVEL.UTF8String))
     {
-        kind = gina::Event::Kind::Calibration;
-    }
-    else if ([_c.UUID isEqual:[CBUUID UUIDWithString:BATTERY_LEVEL]])
-    {
-        kind = gina::Event::Kind::Battery;
-    }
-    else
-    {
-        return;
-    }
-    // The battery is read once on connecting and notified after that; the
-    // console trusts the two differently (gina/battery.hpp).
-    std::string text;
-    if (kind == gina::Event::Kind::Battery && !batteryRead_)
-    {
+        // The battery is read once on connecting and notified after that; the
+        // console trusts the two differently (gina/battery.hpp).
+        const BOOL first = !batteryRead_;
         batteryRead_ = YES;
-        text = "read";
+        queue_->push({gina::Event::Kind::Battery, *value, first ? "read" : ""});
     }
-    queue_->push({kind, *value, text});
 }
 
 - (void)peripheral:(CBPeripheral *)_p
@@ -386,6 +456,11 @@ constexpr double RETRY_SECONDS = 1.0;
     {
         [self status:[NSString
                          stringWithFormat:@"couldn't subscribe: %@", _error.localizedDescription]];
+    }
+    else if (_p == peripheral_ && model_ != nullptr && isUuid(_c.UUID, model_->weightUuid))
+    {
+        weightOn_ = YES;
+        [self start];
     }
 }
 

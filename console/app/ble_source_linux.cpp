@@ -18,8 +18,10 @@
  * (console/pi/README.md); without it the "which scale?" screen says so, and
  * a scale named with --address still works.
  *
- * Read-only, like the Mac link: the only write is the notification-enable
+ * Like the Mac link it never writes to a Gina, only the notification-enable
  * flag on the weight's (and battery's) Client Characteristic Configuration.
+ * A scale that stays silent until spoken to is sent its model's one start
+ * command (gina/scales.hpp), and nothing else.
  */
 
 // Linux only. CMake builds it only there; the guard is for tools that read
@@ -56,10 +58,30 @@ constexpr uint16_t ATT_CID = 4; // the Attribute Protocol's fixed L2CAP channel
 constexpr int CONNECT_TIMEOUT_MS = 8000;
 constexpr int REQUEST_TIMEOUT_MS = 5000;
 constexpr int RETRY_MS = 2000;
+constexpr uint8_t PROP_WRITE = 0x08;
 constexpr uint8_t PROP_NOTIFY = 0x10;
+constexpr uint8_t WRITE_CMD = 0x52; // a write that isn't answered
 
-const char *const WEIGHT_UUID = "91341522-bac2-42d9-bbb3-942f7a10976c";
-const char *const CALIBRATION_UUID = "91341523-bac2-42d9-bbb3-942f7a10976c";
+// A characteristic's UUID as written: four hex digits, or all thirty-two.
+std::string uuidText(const att::Characteristic &_c)
+{
+    static const char *const digits = "0123456789abcdef";
+    std::string out;
+    if (_c.is16)
+    {
+        for (int shift = 12; shift >= 0; shift -= 4)
+        {
+            out += digits[(_c.uuid16 >> shift) & 0xF];
+        }
+        return out;
+    }
+    for (auto b = _c.uuid128.rbegin(); b != _c.uuid128.rend(); ++b) // sent last byte first
+    {
+        out += digits[*b >> 4];
+        out += digits[*b & 0xF];
+    }
+    return out;
+}
 
 class LinuxBleSource : public Source
 {
@@ -352,7 +374,7 @@ private:
         return ::send(_fd, _pdu.data(), _pdu.size(), 0) == static_cast<ssize_t>(_pdu.size());
     }
 
-    // One PDU from the Gina within _timeoutMs. False: nothing yet. Sets
+    // One PDU from the scale within _timeoutMs. False: nothing yet. Sets
     // linkDown_ when the link has gone.
     bool receive(int _fd, att::Pdu &_out, int _timeoutMs)
     {
@@ -378,20 +400,27 @@ private:
         return true;
     }
 
-    // Notifications, indications and the Gina's own requests, which can arrive
+    // Notifications, indications and the scale's own requests, which can arrive
     // at any time, including between a request and its response.
     void unsolicited(int _fd, const att::Pdu &_pdu)
     {
         if (auto n = att::parseNotification(_pdu.data(), _pdu.size()))
         {
-            const auto value = decodeLe(n->value.data(), n->value.size());
-            if (value && n->handle == weightHandle_)
+            if (n->handle == weightHandle_ && model_ != nullptr)
             {
-                queue_.push({Event::Kind::Weight, *value, "", 0.0});
+                if (const auto r = decodeScale(*model_, n->value.data(), n->value.size()))
+                {
+                    queue_.push({r->kind == ScaleReading::Kind::Weight ? Event::Kind::Weight
+                                                                       : Event::Kind::Battery,
+                                 r->value, "", 0.0});
+                }
             }
-            else if (value && n->handle == batteryHandle_)
+            else if (n->handle == batteryHandle_)
             {
-                queue_.push({Event::Kind::Battery, *value, "", 0.0});
+                if (const auto value = decodeLe(n->value.data(), n->value.size()))
+                {
+                    queue_.push({Event::Kind::Battery, *value, "", 0.0});
+                }
             }
             if (_pdu[0] == att::INDICATE)
             {
@@ -406,7 +435,7 @@ private:
         }
         else if ((op & 0x01) == 0 && op < 0x20 && op != att::CONFIRM)
         {
-            // Any other request: say so, or the Gina would wait for an answer.
+            // Any other request: say so, or the scale would wait for an answer.
             send(_fd, att::errorResponse(op, 0x0000, att::ERR_REQUEST_NOT_SUPPORTED));
         }
     }
@@ -498,9 +527,11 @@ private:
         return 0;
     }
 
-    bool subscribe(int _fd, uint16_t _cccd)
+    // Notifications if the characteristic gives them, indications if not.
+    bool subscribe(int _fd, uint16_t _cccd, uint8_t _props)
     {
-        const auto rsp = request(_fd, att::writeRequest(_cccd, {0x01, 0x00}), att::WRITE_RSP);
+        const uint8_t how = (_props & PROP_NOTIFY) != 0 ? 0x01 : 0x02;
+        const auto rsp = request(_fd, att::writeRequest(_cccd, {how, 0x00}), att::WRITE_RSP);
         return rsp && (*rsp)[0] == att::WRITE_RSP;
     }
 
@@ -521,17 +552,17 @@ private:
         // [0x09, length, handle (2), name (length - 2)]
         if (!rsp || (*rsp)[0] != att::READ_BY_TYPE_RSP || rsp->size() < 4)
         {
-            return "Gina";
+            return "the scale";
         }
         const std::size_t len = std::min<std::size_t>((*rsp)[1], rsp->size() - 2);
-        return len > 2 ? std::string(rsp->begin() + 4, rsp->begin() + 2 + len) : "Gina";
+        return len > 2 ? std::string(rsp->begin() + 4, rsp->begin() + 2 + len) : "the scale";
     }
 
     // One connection, from connecting to losing it. Returns whether there was a
     // link to lose.
     bool session(const att::Address &_addr)
     {
-        status("connecting to the Gina at " + address_);
+        status("connecting to the scale at " + address_);
         int fd = -1;
         bool busy = false; // either address type: the other one's error mustn't hide it
         for (const uint8_t type : {preferredType_, otherType(preferredType_)})
@@ -549,9 +580,10 @@ private:
             // Busy: a link to her already exists that isn't ours, and she
             // takes one. Usually bluetoothd adopted one we gave up on.
             status(
-                busy ? "the Gina is held by a stale Bluetooth link: sudo hcitool ledc <handle from "
-                       "hcitool con>, and see console/pi/README.md"
-                     : "can't reach the Gina at " + address_ + ": " + std::strerror(errno));
+                busy
+                    ? "the scale is held by a stale Bluetooth link: sudo hcitool ledc <handle from "
+                      "hcitool con>, and see console/pi/README.md"
+                    : "can't reach the scale at " + address_ + ": " + std::strerror(errno));
             return false;
         }
         linkDown_ = false;
@@ -559,19 +591,33 @@ private:
 
         const std::string name = deviceName(fd);
         const auto all = discover(fd);
-        const auto weightUuid = att::uuidFromString(WEIGHT_UUID);
-        const auto calUuid = att::uuidFromString(CALIBRATION_UUID);
-        uint16_t calHandle = 0;
-        uint8_t batteryProps = 0;
+        std::vector<std::string> uuids;
         for (const auto &c : all)
         {
-            if (!c.is16 && c.uuid128 == *weightUuid)
+            uuids.push_back(uuidText(c));
+        }
+        model_ = scaleModelWith(uuids);
+        uint16_t calHandle = 0;
+        uint16_t commandHandle = 0;
+        uint8_t weightProps = 0;
+        uint8_t batteryProps = 0;
+        uint8_t commandProps = 0;
+        for (std::size_t i = 0; i < all.size(); ++i)
+        {
+            const auto &c = all[i];
+            if (model_ != nullptr && sameUuid(uuids[i], model_->weightUuid))
             {
                 weightHandle_ = c.valueHandle;
+                weightProps = c.properties;
             }
-            else if (!c.is16 && c.uuid128 == *calUuid)
+            else if (model_ != nullptr && sameUuid(uuids[i], model_->calibrationUuid))
             {
                 calHandle = c.valueHandle;
+            }
+            else if (model_ != nullptr && sameUuid(uuids[i], model_->commandUuid))
+            {
+                commandHandle = c.valueHandle;
+                commandProps = c.properties;
             }
             else if (c.is16 && c.uuid16 == att::UUID_BATTERY_LEVEL)
             {
@@ -582,11 +628,15 @@ private:
 
         if (weightHandle_ == 0)
         {
-            status("connected, but found no weight characteristic");
+            status("connected, but it has no weight the console can read");
         }
         else
         {
             queue_.push({Event::Kind::Connected, 0, name, 0.0});
+            if (model_->countsPerKg > 0)
+            {
+                queue_.push({Event::Kind::Calibration, model_->countsPerKg, "fixed", 0.0});
+            }
             if (calHandle != 0)
             {
                 if (const auto v = readValue(fd, calHandle))
@@ -604,14 +654,27 @@ private:
                 {
                     if (const uint16_t c = cccdFor(fd, batteryHandle_, all))
                     {
-                        subscribe(fd, c);
+                        subscribe(fd, c, batteryProps);
                     }
                 }
             }
             const uint16_t cccd = cccdFor(fd, weightHandle_, all);
-            if (cccd == 0 || !subscribe(fd, cccd))
+            if (cccd == 0 || !subscribe(fd, cccd, weightProps))
             {
                 status("connected, but couldn't subscribe to the weight");
+            }
+            else if (commandHandle != 0 && !model_->start.empty())
+            {
+                att::Pdu start = att::writeRequest(commandHandle, model_->start);
+                if ((commandProps & PROP_WRITE) != 0)
+                {
+                    request(fd, start, att::WRITE_RSP);
+                }
+                else
+                {
+                    start[0] = WRITE_CMD;
+                    send(fd, start);
+                }
             }
             while (linkWanted() && !linkDown_)
             {
@@ -644,7 +707,8 @@ private:
     std::atomic<bool> running_{true};
     std::atomic<bool> active_{true}; // false while the screen sleeps
     std::atomic<int> fd_{-1};
-    bool linkDown_ = false; // worker thread only
+    bool linkDown_ = false;             // worker thread only
+    const ScaleModel *model_ = nullptr; // what the connected scale turned out to be
     uint16_t weightHandle_ = 0;
     uint16_t batteryHandle_ = 0;
     EventQueue queue_;

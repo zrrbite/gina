@@ -10,9 +10,37 @@ second over Bluetooth LE, and a protocol that is either published or
 already worked out by someone. A display on the scale is not needed, since
 the console is the display.
 
-The console already picks its scale from a list of the compatible ones in
-range (`c`, then `d`). A model is on that list when it has a row in
-`console/core/src/scales.cpp`; today that is the Gina alone.
+## What the console reads today
+
+The console picks its scale from a list of the compatible ones in range
+(`c`, then `d`). A model is on that list when it has a row in
+`console/core/src/scales.cpp`: how to recognise it, which characteristic
+carries its weight, and how the bytes are read. The links know nothing else
+about a scale. Any scale's battery is read from the standard Battery Service
+when it has one.
+
+| Row | Recognised by | Weight | Tried on a real one |
+|---|---|---|---|
+| Goat Story Gina | her service, or a name starting `GINA` | load-cell counts, with her own factor | Yes: every brew so far |
+| Decent Scale | a name starting `Decent Scale` | tenths of a gram, in `FFF4`'s packets | No: written from the maker's page |
+| Bluetooth weight scale | the Weight Scale service, `181D` | Weight Measurement, `2A9D` | No: written from the specification |
+
+What to expect of the two untried rows:
+
+- **Decent Scale.** It sends nothing until it is written to, so the console
+  writes one command when it connects: display on, in grams, no heartbeat
+  (`03 0A 01 01 00 00 09`). The answer carries the battery, which the
+  maker says always reads 100 %. The console never tares the scale; it
+  zeroes in software, as with the Gina. Whether a Half Decent Scale
+  advertises the same name is not on the maker's pages.
+- **Bluetooth weight scale.** The standard service was made for bathroom
+  scales: 5 g steps, and most send one reading once the weight has
+  settled, not a stream. A scale like that will connect and show a weight,
+  but it is too coarse and too slow to brew by. No coffee scale found so
+  far uses this service; the row is there for the one that does.
+
+A new model with its own packets needs a row and a decoder, with a test
+from its documented examples (`console/core/tests/test_scales.cpp`).
 
 ## With no display
 

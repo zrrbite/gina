@@ -63,7 +63,9 @@ build/console/gina-console --address XX:XX:XX:XX:XX:XX --touch
 **Which scale.** The first live start shows the compatible scales in range;
 the arrows and Space pick one, and it is the scale from then on. `c`, then
 `d`, brings the list back to choose another. A sleeping scale shows up when
-it wakes. Only the Gina is known so far ([docs/scales.md](docs/scales.md)).
+it wakes. The console knows three kinds: the Gina, the Decent Scale, and any
+scale with Bluetooth's standard weight service. Only the Gina has been tried
+on the real thing ([docs/scales.md](docs/scales.md)).
 
 For the screen timeout to switch the backlight off rather than just blank
 the screen, the console's user needs write access to it:
