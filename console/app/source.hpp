@@ -67,8 +67,9 @@ public:
         (void)_active;
     }
 
-    // Look for compatible scales, reporting each as a Found event, instead of
-    // holding a link: the "which scale?" screen is up. A demo makes some up.
+    // Look for compatible scales, reporting each as a Found event: the
+    // "which scale?" screen is up. A link that is up stays up meanwhile; no
+    // new one is made until the scan ends. A demo makes some scales up.
     virtual void setScanning(bool _scanning)
     {
         (void)_scanning;

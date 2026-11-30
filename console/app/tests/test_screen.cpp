@@ -1025,6 +1025,27 @@ static void testTheScaleScreenSaysItIsLooking()
     checkSize(v);
 }
 
+// The scale in use stays connected while the list is up. It isn't on the
+// list, so it can't be picked again: the screen names it, and Esc keeps it.
+static void testTheScaleScreenNamesTheConnectedScaleApartFromTheList()
+{
+    View v = brewing();
+    v.overlay = Overlay::Devices;
+    v.deviceConnected = "GINA1379";
+    auto rows = gina::render(v);
+    CHECK(contains(rows, "GINA1379 is connected"));
+    CHECK(contains(rows, "Looking for other scales"));
+    CHECK(rows.back().find("pick") == std::string::npos); // nothing to pick
+    CHECK(rows.back().find("Esc keeps GINA1379") != std::string::npos);
+    checkSize(v);
+    v.devices = {{"GINA0042"}};
+    rows = gina::render(v);
+    CHECK(!contains(rows, "is connected")); // the list has the screen
+    CHECK(rows.back().find("pick") != std::string::npos);
+    CHECK(rows.back().find("Esc keeps GINA1379") != std::string::npos);
+    checkSize(v);
+}
+
 static void testSettingsSayHowToChooseAScale()
 {
     View v = brewing();
@@ -1040,6 +1061,7 @@ int main()
 {
     testTheScaleScreenListsWhatIsInRange();
     testTheScaleScreenSaysItIsLooking();
+    testTheScaleScreenNamesTheConnectedScaleApartFromTheList();
     testSettingsSayHowToChooseAScale();
     testTheProfilesMenuIsARollingList();
     testTheChristmasScreensaver();

@@ -436,6 +436,8 @@ public:
                 break;
             case Event::Kind::Connected:
                 link_ = "connected " + e.text;
+                connected_ = true;
+                connectedName_ = e.text;
                 // Whatever the last scale's factor was, this one brings its own.
                 deviceCountsPerKg_ = 0;
                 deviceFactorFixed_ = false;
@@ -444,6 +446,7 @@ public:
             case Event::Kind::Disconnected:
                 link_ = !linkActive_ ? "let go of the scale to save its battery"
                                      : "disconnected, looking again";
+                connected_ = false;
                 deglitch_.reset();
                 break;
             case Event::Kind::Calibration:
@@ -545,7 +548,7 @@ public:
                     {
                         const bool up =
                             arrow == textkit::ArrowKey::LEFT || arrow == textkit::ArrowKey::UP;
-                        const int last = static_cast<int>(found_.list(_now).size()) - 1;
+                        const int last = static_cast<int>(pickable(_now).size()) - 1;
                         deviceCursor_ =
                             std::clamp(deviceCursor_ + (up ? -1 : 1), 0, std::max(0, last));
                     }
@@ -932,10 +935,11 @@ public:
         v.waitingForTap = runner_.waitingForTap();
         v.overlay = overlay_;
         v.profileCursor = profileCursor_;
-        for (const FoundScale &d : found_.list(_now))
+        for (const FoundScale &d : pickable(_now))
         {
             v.devices.push_back({d.name});
         }
+        v.deviceConnected = connected_ ? connectedName_ : std::string();
         v.deviceCursor = deviceCursor_;
         v.deviceScroll = deviceScroll_;
         v.deviceProblem = source_.scanProblem();
@@ -1273,11 +1277,27 @@ private:
         deviceScroll_ = 0.0;
     }
 
+    // The scales to choose from: those in range, without the one in use. It
+    // stays connected while the list is up, and picking it again would be
+    // asking for a second connection to a scale that takes one.
+    std::vector<FoundScale> pickable(double _now) const
+    {
+        std::vector<FoundScale> out;
+        for (const FoundScale &d : found_.list(_now))
+        {
+            if (!(connected_ && d.id == chosenScale_))
+            {
+                out.push_back(d);
+            }
+        }
+        return out;
+    }
+
     // Space or Enter on the "which scale?" screen: connect to the one the
     // marker is on, now and from now on.
     void pickDevice(double _now)
     {
-        const auto list = found_.list(_now);
+        const auto list = pickable(_now);
         if (list.empty())
         {
             return; // still looking
@@ -1658,6 +1678,8 @@ private:
     std::string link_ = "starting";
     BatteryLevel battery_;
     uint32_t deviceCountsPerKg_ = 0;
+    bool connected_ = false;         // a scale is connected right now
+    std::string connectedName_;      // and what it calls itself
     bool deviceFactorFixed_ = false; // the scale sends grams: its factor isn't measured
     Overlay overlay_ = Overlay::None;
     bool commandActive_ = false;

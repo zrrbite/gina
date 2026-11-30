@@ -102,10 +102,8 @@ bool isUuid(CBUUID *_uuid, const char *_text)
     dispatch_async(dispatch_, ^{
       self->scanning_ = _scanning;
       [self->central_ stopScan];
-      if (_scanning)
-      {
-          [self drop]; // a connected scale doesn't advertise: let it go to list it
-      }
+      // The scale in use stays connected: the console shows it apart from
+      // the list, which is of the others.
       [self seek];
     });
 }
@@ -170,13 +168,16 @@ bool isUuid(CBUUID *_uuid, const char *_text)
 // scale, or say that none is chosen.
 - (void)seek
 {
-    if (!active_ || peripheral_ != nil || central_.state != CBManagerStatePoweredOn)
+    if (!active_ || central_.state != CBManagerStatePoweredOn)
     {
         return;
     }
     if (scanning_)
     {
-        [self status:@"looking for scales"];
+        if (!connected_)
+        {
+            [self status:@"looking for scales"];
+        }
         // A scale already connected to this Mac doesn't advertise.
         for (CBPeripheral *p in
              [central_ retrieveConnectedPeripheralsWithServices:[self scaleServices]])
@@ -190,6 +191,10 @@ bool isUuid(CBUUID *_uuid, const char *_text)
             scanForPeripheralsWithServices:nil
                                    options:@{CBCentralManagerScanOptionAllowDuplicatesKey : @YES}];
         return;
+    }
+    if (peripheral_ != nil)
+    {
+        return; // connected, or waiting for it to advertise
     }
     if (chosen_ == nil)
     {

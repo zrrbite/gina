@@ -1216,11 +1216,18 @@ std::vector<std::string> deviceBody(const View &_v, int _cols, int _rows)
     {
         // Three dots that come and go, so it is seen to be alive.
         const int dots = _v.animate ? static_cast<int>(_v.animT * 2.0) % 4 : 3;
-        out.push_back(centredRow(_v, _cols,
-                                 "Looking for scales" +
-                                     std::string(static_cast<std::size_t>(dots), '.') +
-                                     std::string(static_cast<std::size_t>(3 - dots), ' '),
-                                 TEXT));
+        if (!_v.deviceConnected.empty())
+        {
+            out.push_back(centredRow(_v, _cols, _v.deviceConnected + " is connected.", DIM));
+            out.push_back(textkit::emptyRow(_cols, _v.mode));
+        }
+        out.push_back(
+            centredRow(_v, _cols,
+                       std::string(_v.deviceConnected.empty() ? "Looking for scales"
+                                                              : "Looking for other scales") +
+                           std::string(static_cast<std::size_t>(dots), '.') +
+                           std::string(static_cast<std::size_t>(3 - dots), ' '),
+                       TEXT));
         out.push_back(textkit::emptyRow(_cols, _v.mode));
         out.push_back(centredRow(
             _v, _cols, "A sleeping scale shows up when it wakes: put something on it.", DIM));
@@ -1492,7 +1499,7 @@ std::string footerRow(const View &_v)
             r.add(" pick   ", TEXT);
         }
         r.add("Esc", KEY);
-        r.add(" back", TEXT);
+        r.add(_v.deviceConnected.empty() ? " back" : " keeps " + _v.deviceConnected, TEXT);
         r.pad(_v.cols - 7);
         r.add("h", KEY);
         r.add(" help ", DIM);

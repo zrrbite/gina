@@ -89,6 +89,7 @@ public:
     explicit LinuxBleSource(std::string _address) : wanted_(std::move(_address))
     {
         worker_ = std::thread([this] { run(); });
+        scanner_ = std::thread([this] { runScanner(); });
     }
 
     ~LinuxBleSource() override
@@ -102,6 +103,10 @@ public:
         if (worker_.joinable())
         {
             worker_.join();
+        }
+        if (scanner_.joinable())
+        {
+            scanner_.join();
         }
     }
 
@@ -159,10 +164,35 @@ private:
     }
 
     // Whether to keep the link (or the attempt at one) going: not while the
-    // console sleeps or scans, or once another scale has been chosen.
+    // console sleeps, or once another scale has been chosen. A scan doesn't
+    // end a link that is up: the scale in use stays connected while the
+    // list of the others is on screen.
     bool linkWanted() const
     {
-        return running_ && active_ && !scanning_ && !rechosen_;
+        return running_ && active_ && !rechosen_;
+    }
+
+    // Whether the scanner may scan now: the worker is either holding a link
+    // or parked. Never while it is connecting, when a scan started behind
+    // the kernel's back could get in the way.
+    bool scanAllowed() const
+    {
+        return running_ && active_ && scanning_ && (held_ || parked_);
+    }
+
+    void runScanner()
+    {
+        while (running_)
+        {
+            if (scanAllowed())
+            {
+                scan();
+            }
+            else
+            {
+                std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            }
+        }
     }
 
     void run()
@@ -177,10 +207,13 @@ private:
             }
             if (scanning_)
             {
-                scan();
+                // No new link while the list is up: the scanner has the radio.
+                parked_ = true;
+                pause(200);
                 said.clear();
                 continue;
             }
+            parked_ = false;
             std::string wanted;
             {
                 std::lock_guard<std::mutex> lock(mutex_);
@@ -264,7 +297,10 @@ private:
             return;
         }
         setScanProblem("");
-        status("looking for scales");
+        if (!held_)
+        {
+            status("looking for scales");
+        }
 
         // A name and the services can come in different reports (the
         // advertisement and the scan response), so they are put together per
@@ -276,7 +312,7 @@ private:
         };
         std::map<std::string, Seen> seen;
         uint8_t buf[512];
-        while (running_ && active_ && scanning_)
+        while (scanAllowed())
         {
             pollfd p{fd, POLLIN, 0};
             if (::poll(&p, 1, 200) <= 0)
@@ -676,6 +712,7 @@ private:
                     send(fd, start);
                 }
             }
+            held_ = true;
             while (linkWanted() && !linkDown_)
             {
                 att::Pdu pdu;
@@ -684,6 +721,7 @@ private:
                     unsolicited(fd, pdu);
                 }
             }
+            held_ = false;
         }
         // The destructor may have shut the socket down already; it never
         // closes it, so closing here is always this thread's job.
@@ -707,7 +745,10 @@ private:
     std::atomic<bool> running_{true};
     std::atomic<bool> active_{true}; // false while the screen sleeps
     std::atomic<int> fd_{-1};
-    bool linkDown_ = false;             // worker thread only
+    bool linkDown_ = false;           // worker thread only
+    std::atomic<bool> held_{false};   // the worker is in a link's receive loop
+    std::atomic<bool> parked_{false}; // the worker is waiting for a scan to end
+    std::thread scanner_;
     const ScaleModel *model_ = nullptr; // what the connected scale turned out to be
     uint16_t weightHandle_ = 0;
     uint16_t batteryHandle_ = 0;

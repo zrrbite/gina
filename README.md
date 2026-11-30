@@ -62,7 +62,8 @@ build/console/gina-console --address XX:XX:XX:XX:XX:XX --touch
 
 **Which scale.** The first live start shows the compatible scales in range;
 the arrows and Space pick one, and it is the scale from then on. `c`, then
-`d`, brings the list back to choose another. A sleeping scale shows up when
+`d`, brings the list back to choose another; the scale in use stays connected
+meanwhile and isn't on the list, and Esc keeps it. A sleeping scale shows up when
 it wakes. The console knows three kinds: the Gina, the Decent Scale, and any
 scale with Bluetooth's standard weight service. Only the Gina has been tried
 on the real thing ([docs/scales.md](docs/scales.md)).
