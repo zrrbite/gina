@@ -984,8 +984,63 @@ static void testTheProfilesMenuIsARollingList()
     }
 }
 
+// "Which scale?": the compatible scales in range, a rolling list like the
+// profiles; and something to read while there are none.
+static void testTheScaleScreenListsWhatIsInRange()
+{
+    View v = brewing();
+    v.overlay = Overlay::Devices;
+    v.devices = {{"GINA1379"}, {"GINA0042"}};
+    v.deviceCursor = 0;
+    auto rows = gina::render(v);
+    CHECK(contains(rows, "WHICH SCALE?"));
+    CHECK(inkedRows(rows, 1, v.rows - 1) >= 8); // the names, in big letters
+    CHECK(!contains(rows, "Looking"));
+    CHECK(rows.back().find("choose") != std::string::npos);
+    CHECK(rows.back().find("pick") != std::string::npos);
+    CHECK(rows.back().find("Esc") != std::string::npos);
+    const auto first = rows;
+    v.deviceCursor = 1;
+    rows = gina::render(v);
+    CHECK(rows != first); // the marker moved
+    v.animate = true;
+    checkSize(v);
+}
+
+static void testTheScaleScreenSaysItIsLooking()
+{
+    View v = brewing();
+    v.overlay = Overlay::Devices;
+    auto rows = gina::render(v);
+    CHECK(contains(rows, "WHICH SCALE?"));
+    CHECK(contains(rows, "Looking for scales"));
+    CHECK(rows.back().find("pick") == std::string::npos); // nothing to pick
+    CHECK(rows.back().find("Esc") != std::string::npos);
+    checkSize(v);
+    // Where it can't look, it says why instead.
+    v.deviceProblem = "This console may not scan: see console/pi/README.md";
+    rows = gina::render(v);
+    CHECK(contains(rows, "may not scan"));
+    CHECK(!contains(rows, "Looking for scales"));
+    checkSize(v);
+}
+
+static void testSettingsSayHowToChooseAScale()
+{
+    View v = brewing();
+    v.overlay = Overlay::Settings;
+    v.settings.scaleName = "GINA1379";
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, "GINA1379"));
+    CHECK(contains(rows, "d chooses the scale"));
+    checkSize(v);
+}
+
 int main()
 {
+    testTheScaleScreenListsWhatIsInRange();
+    testTheScaleScreenSaysItIsLooking();
+    testSettingsSayHowToChooseAScale();
     testTheProfilesMenuIsARollingList();
     testTheChristmasScreensaver();
     testEveryScreenIsExactlyTheTerminalsSize();

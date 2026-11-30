@@ -101,6 +101,13 @@ bool setOne(Settings &_s, const std::string &_key, const std::string &_value, st
     const std::string v = trim(_value);
     const std::string lv = lower(v);
 
+    if (_key == "scale" || _key == "scale-name")
+    {
+        // Any text: an address, an identifier, a name. "none" clears it.
+        (_key == "scale" ? _s.scale : _s.scaleName) = lv == "none" ? std::string() : v;
+        return true;
+    }
+
     if (_key == "saver")
     {
         if (lv == "seasonal" || lv == "clock")
@@ -300,7 +307,7 @@ const std::vector<std::string> &settingKeys()
         "auto-start",  "start-threshold", "dose-min",  "dose-max",    "water",
         "tolerance",   "calibration",     "profile",   "saver-after", "saver-disconnect",
         "sleep-after", "backlight",       "pour-goal", "pour-margin", "finish-goal",
-        "guide",       "saver",
+        "guide",       "saver",           "scale",     "scale-name",
     };
     return keys;
 }
@@ -350,6 +357,14 @@ std::string settingValue(const Settings &_s, const std::string &_key)
     if (_key == "guide")
     {
         return _s.guide ? "on" : "off";
+    }
+    if (_key == "scale")
+    {
+        return _s.scale.empty() ? "none" : _s.scale;
+    }
+    if (_key == "scale-name")
+    {
+        return _s.scaleName.empty() ? "none" : _s.scaleName;
     }
     if (_key == "saver")
     {

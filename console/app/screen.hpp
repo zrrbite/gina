@@ -27,7 +27,8 @@ enum class Overlay
     None,
     Help,
     Settings,
-    Profiles
+    Profiles,
+    Devices // "which scale?": the compatible scales in range
 };
 
 struct View
@@ -62,6 +63,16 @@ struct View
     bool waitingForTap = false;
 
     Overlay overlay = Overlay::None;
+    // "Which scale?": what the scan has found, where the marker is, and, when
+    // the console can't look for scales here, why.
+    struct Device
+    {
+        std::string name; // as advertised ("GINA1379")
+    };
+    std::vector<Device> devices;
+    int deviceCursor = 0;
+    double deviceScroll = -1.0; // where the list has rolled to; < 0: at the marker
+    std::string deviceProblem;
     int profileCursor = -1;      // the profiles menu's marker: 0 the free brew, then
                                  // the profiles in order; -1: on the one in use
     double profileScroll = -1.0; // where that list has rolled to; < 0: at the marker

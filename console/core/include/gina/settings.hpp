@@ -27,6 +27,10 @@
  *   pour-goal        m:ss | off    all the water in by this, for fireworks
  *   pour-margin      seconds       how close to the goal counts
  *   finish-goal      m:ss-m:ss | off   the window to finish the brew in
+ *   scale            none | id     the scale to connect to: its Bluetooth address,
+ *                                  or on a Mac the identifier the Mac gave it.
+ *                                  Set by picking one on the "which scale?" screen
+ *   scale-name       none | name   what that scale calls itself ("GINA1379")
  */
 
 #include <cstdint>
@@ -56,6 +60,8 @@ struct Settings
     double pourMarginS = 5.0;
     double finishFromS = 180.0; // 3:00-3:15; 0 and 0 are off
     double finishToS = 195.0;
+    std::string scale;     // empty: none chosen yet
+    std::string scaleName; // for the screen; the link goes by the id
 };
 
 const std::vector<std::string> &settingKeys();

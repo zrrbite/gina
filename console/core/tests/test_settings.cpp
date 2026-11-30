@@ -41,7 +41,7 @@ static void testEveryKeyIsInTheFile()
     {
         CHECK(text.find(k + " = ") != std::string::npos);
     }
-    CHECK(gina::settingKeys().size() == 17);
+    CHECK(gina::settingKeys().size() == 19);
 }
 
 static void testSetAcceptsGoodValues()
@@ -213,8 +213,29 @@ static void testTheScreensaverCanStayTheClock()
     CHECK(!gina::setSetting(s, "saver", "fish", err));
 }
 
+// Which scale to connect to: none until one is picked on the "which scale?"
+// screen, then its id (an address, or the Mac's identifier) and its name.
+static void testTheChosenScaleIsASetting()
+{
+    gina::Settings s;
+    std::string err;
+    CHECK(s.scale.empty() && gina::settingValue(s, "scale") == "none");
+    CHECK(gina::settingValue(s, "scale-name") == "none");
+    CHECK(gina::setSetting(s, "scale", " AA:BB:CC:DD:EE:FF ", err));
+    CHECK(s.scale == "AA:BB:CC:DD:EE:FF");
+    CHECK(gina::setSetting(s, "scale-name", "GINA1379", err));
+    CHECK(s.scaleName == "GINA1379");
+    const gina::Settings back = gina::parseSettings(gina::formatSettings(s));
+    CHECK(back.scale == "AA:BB:CC:DD:EE:FF" && back.scaleName == "GINA1379");
+    CHECK(gina::setSetting(s, "scale", "none", err));
+    CHECK(s.scale.empty());
+    CHECK(gina::setSetting(s, "scale-name", "none", err));
+    CHECK(s.scaleName.empty());
+}
+
 int main()
 {
+    testTheChosenScaleIsASetting();
     testTheScreensaverCanStayTheClock();
     testTheGuideIsOffUntilAskedFor();
     testDefaultsAreTheOneRecipe();

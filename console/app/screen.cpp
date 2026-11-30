@@ -1113,6 +1113,8 @@ std::vector<Line> settingsLines(const View &_v)
         {"finish-goal", "the window to finish the brew in; off"},
         {"guide", "ask Barista or Wife first, and guide the Wife; off: the sizes"},
         {"saver", "seasonal: reindeer and snow at Christmas; clock: always the clock"},
+        {"scale", "the scale to connect to; d picks one"},
+        {"scale-name", "what that scale calls itself"},
     };
     auto about = [](const std::string &_key) -> const char *
     {
@@ -1138,6 +1140,7 @@ std::vector<Line> settingsLines(const View &_v)
     }
     out.emplace_back();
     out.push_back(Line().add("/set <key> <value> changes one. Saved to " + _v.settingsPath, DIM));
+    out.push_back(Line().add("d", KEY).add(" chooses the scale, from the ones in range.", DIM));
     return out;
 }
 
@@ -1180,6 +1183,50 @@ std::vector<std::string> profileBody(const View &_v, int _cols, int _rows)
         items.push_back({shout(p.name), ""});
     }
     return rollingList(_v, _cols, _rows, items, cursor, _v.profileScroll, "WHICH BREW?", true);
+}
+
+// "Which scale?": the compatible scales in range, a rolling list like the
+// profiles. With none found yet it says it is looking, and how to get a
+// sleeping scale to show up; where the console can't look at all, why.
+std::vector<std::string> deviceBody(const View &_v, int _cols, int _rows)
+{
+    if (!_v.devices.empty() && _v.deviceProblem.empty())
+    {
+        std::vector<RollItem> items;
+        for (const View::Device &d : _v.devices)
+        {
+            std::string name = d.name.empty() ? "SCALE" : d.name;
+            for (char &c : name)
+            {
+                c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+            }
+            items.push_back({name, ""});
+        }
+        const int cursor = std::clamp(_v.deviceCursor, 0, static_cast<int>(items.size()) - 1);
+        return rollingList(_v, _cols, _rows, items, cursor, _v.deviceScroll, "WHICH SCALE?", true);
+    }
+    std::vector<std::string> out;
+    out.push_back(centredRow(_v, _cols, "WHICH SCALE?", TITLE));
+    out.push_back(textkit::emptyRow(_cols, _v.mode));
+    if (!_v.deviceProblem.empty())
+    {
+        out.push_back(centredRow(_v, _cols, _v.deviceProblem, TEXT));
+    }
+    else
+    {
+        // Three dots that come and go, so it is seen to be alive.
+        const int dots = _v.animate ? static_cast<int>(_v.animT * 2.0) % 4 : 3;
+        out.push_back(centredRow(_v, _cols,
+                                 "Looking for scales" +
+                                     std::string(static_cast<std::size_t>(dots), '.') +
+                                     std::string(static_cast<std::size_t>(3 - dots), ' '),
+                                 TEXT));
+        out.push_back(textkit::emptyRow(_cols, _v.mode));
+        out.push_back(centredRow(
+            _v, _cols, "A sleeping scale shows up when it wakes: put something on it.", DIM));
+    }
+    centre(out, _v, _cols, _rows);
+    return out;
 }
 
 // Christmas on the screensaver: snow over everything but one box (the line
@@ -1433,6 +1480,24 @@ std::string quietFooterRow(const View &_v)
 
 std::string footerRow(const View &_v)
 {
+    if (_v.overlay == Overlay::Devices && !_v.commandActive)
+    {
+        Row r(_v.mode);
+        r.add(" ");
+        if (!_v.devices.empty() && _v.deviceProblem.empty())
+        {
+            r.add("Up Down", KEY);
+            r.add(" choose   ", TEXT);
+            r.add("Space", KEY);
+            r.add(" pick   ", TEXT);
+        }
+        r.add("Esc", KEY);
+        r.add(" back", TEXT);
+        r.pad(_v.cols - 7);
+        r.add("h", KEY);
+        r.add(" help ", DIM);
+        return r.finish(_v.cols);
+    }
     if (_v.overlay == Overlay::Profiles && !_v.commandActive)
     {
         Row r(_v.mode);
@@ -1535,6 +1600,10 @@ std::vector<std::string> render(const View &_v)
     else if (_v.overlay == Overlay::Profiles)
     {
         body = profileBody(_v, cols, bodyRows);
+    }
+    else if (_v.overlay == Overlay::Devices)
+    {
+        body = deviceBody(_v, cols, bodyRows);
     }
     else
     {
