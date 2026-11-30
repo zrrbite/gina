@@ -83,13 +83,17 @@ target_compile_options(gina_screen PRIVATE -Wall -Wextra)
 target_link_libraries(gina_screen PUBLIC gina_core gina_textkit)
 
 # The Attribute Protocol, for the Linux Bluetooth link: pure, so tested anywhere.
-add_library(gina_att STATIC app/att.cpp)
+add_library(gina_att STATIC app/att.cpp app/adv.cpp)
 target_include_directories(gina_att PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/app)
 target_compile_options(gina_att PRIVATE -Wall -Wextra)
 add_executable(gina-test-att app/tests/test_att.cpp)
 target_compile_options(gina-test-att PRIVATE -Wall -Wextra)
 target_link_libraries(gina-test-att PRIVATE gina_att)
 add_test(NAME app_att COMMAND gina-test-att)
+add_executable(gina-test-adv app/tests/test_adv.cpp)
+target_compile_options(gina-test-adv PRIVATE -Wall -Wextra)
+target_link_libraries(gina-test-adv PRIVATE gina_att)
+add_test(NAME app_adv COMMAND gina-test-adv)
 
 foreach(suite screen mouse backlight huge fireworks saver)
     add_executable(gina-test-${suite} app/tests/test_${suite}.cpp)
