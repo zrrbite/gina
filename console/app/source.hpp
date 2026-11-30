@@ -26,7 +26,8 @@ struct Event
         Disconnected,
         Weight,      // value: raw counts from 0x91341522
         Calibration, // value: counts per kg from 0x91341523
-        Battery      // value: percent
+        Battery      // value: percent; text: "read" for the read on connecting,
+                     // empty for a level the Gina notified
     };
     Kind kind = Kind::Status;
     uint32_t value = 0;

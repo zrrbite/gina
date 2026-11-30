@@ -435,7 +435,7 @@ private:
             {
                 if (const auto v = readValue(fd, batteryHandle_))
                 {
-                    queue_.push({Event::Kind::Battery, *v, "", 0.0});
+                    queue_.push({Event::Kind::Battery, *v, "read", 0.0});
                 }
                 if (batteryProps & PROP_NOTIFY)
                 {
