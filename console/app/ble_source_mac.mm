@@ -1,6 +1,10 @@
 /*
- * The live link: a Core Bluetooth central that finds the Gina, reads its
- * calibration factor and battery, and subscribes to its weight.
+ * The live link: a Core Bluetooth central that lists the compatible scales
+ * in range, connects to the chosen one, reads its calibration factor and
+ * battery, and subscribes to its weight.
+ *
+ * A scale is chosen by the identifier this Mac gave it (a UUID; Core
+ * Bluetooth doesn't show addresses). It means nothing on another machine.
  *
  * Objective-C++ because Core Bluetooth can't be called from plain C++. The
  * manager runs on its own serial dispatch queue, so no run loop is needed on
@@ -15,6 +19,7 @@
  */
 
 #include "gina/decode.hpp"
+#include "gina/scales.hpp"
 #include "source.hpp"
 
 #import <CoreBluetooth/CoreBluetooth.h>
@@ -22,6 +27,8 @@
 
 namespace
 {
+// What the link reads once connected; which scales to look for is in
+// gina/scales.hpp.
 NSString *const GINA_SERVICE = @"91341521-BAC2-42D9-BBB3-942F7A10976C";
 NSString *const WEIGHT = @"91341522-BAC2-42D9-BBB3-942F7A10976C";
 NSString *const CALIBRATION = @"91341523-BAC2-42D9-BBB3-942F7A10976C";
@@ -32,8 +39,12 @@ constexpr double RETRY_SECONDS = 1.0;
 
 @interface GinaCentral : NSObject <CBCentralManagerDelegate, CBPeripheralDelegate>
 - (instancetype)initWithQueue:(gina::EventQueue *)_queue;
-// Let go of the Gina (NO) or find her again (YES).
+// Let go of the scale (NO) or find it again (YES).
 - (void)setActive:(BOOL)_active;
+// Look for compatible scales and report each (YES), or go back to the chosen one.
+- (void)setScanning:(BOOL)_scanning;
+// The scale to connect to: the identifier this Mac gave it. Empty: none.
+- (void)choose:(NSString *)_identifier;
 @end
 
 @implementation GinaCentral
@@ -43,7 +54,11 @@ constexpr double RETRY_SECONDS = 1.0;
     CBCentralManager *central_;
     CBPeripheral *peripheral_; // strong: Core Bluetooth drops a peripheral nobody holds
     NSString *name_;
-    BOOL active_; // NO while the console's screen sleeps
+    BOOL active_;      // NO while the console's screen sleeps
+    BOOL connected_;   // peripheral_ is connected, not just being waited for
+    BOOL scanning_;    // the "which scale?" screen is up: report, don't connect
+    BOOL batteryRead_; // the first battery value after connecting is the read
+    NSString *chosen_; // the chosen scale's identifier; nil: none chosen
 }
 
 - (instancetype)initWithQueue:(gina::EventQueue *)_queue
@@ -67,43 +82,130 @@ constexpr double RETRY_SECONDS = 1.0;
 {
     dispatch_async(dispatch_, ^{
       self->active_ = _active;
-      if (_active)
+      if (!_active)
       {
-          [self scan];
-          return;
+          [self->central_ stopScan];
+          [self drop];
       }
-      [self->central_ stopScan];
-      if (self->peripheral_ != nil)
-      {
-          [self->central_ cancelPeripheralConnection:self->peripheral_];
-      }
+      [self seek];
     });
 }
 
-- (void)scan
+- (void)setScanning:(BOOL)_scanning
+{
+    dispatch_async(dispatch_, ^{
+      self->scanning_ = _scanning;
+      [self->central_ stopScan];
+      if (_scanning)
+      {
+          [self drop]; // a connected scale doesn't advertise: let it go to list it
+      }
+      [self seek];
+    });
+}
+
+- (void)choose:(NSString *)_identifier
+{
+    dispatch_async(dispatch_, ^{
+      NSString *chosen = _identifier.length > 0 ? _identifier : nil;
+      if (self->peripheral_ != nil &&
+          ![self->peripheral_.identifier.UUIDString isEqualToString:chosen ?: @""])
+      {
+          [self drop];
+      }
+      self->chosen_ = chosen;
+      [self seek];
+    });
+}
+
+// Lets go of the scale, connected or still being waited for. Core Bluetooth
+// doesn't always call back for a connection that was only pending, so this
+// forgets the peripheral itself and the callbacks ignore anything stale.
+- (void)drop
+{
+    if (peripheral_ == nil)
+    {
+        return;
+    }
+    CBPeripheral *p = peripheral_;
+    const BOOL was = connected_;
+    peripheral_ = nil;
+    connected_ = NO;
+    [central_ cancelPeripheralConnection:p];
+    if (was)
+    {
+        queue_->push({gina::Event::Kind::Disconnected, 0, ""});
+    }
+}
+
+// The services of every scale the console knows: what a scan asks for.
+- (NSArray<CBUUID *> *)scaleServices
+{
+    NSMutableArray<CBUUID *> *services = [NSMutableArray array];
+    for (const gina::ScaleModel &m : gina::scaleModels())
+    {
+        [services addObject:[CBUUID UUIDWithString:@(m.serviceUuid)]];
+    }
+    return services;
+}
+
+- (void)report:(CBPeripheral *)_p name:(NSString *)_name
+{
+    NSString *name = _name.length > 0 ? _name : (_p.name ?: @"");
+    gina::Event e{gina::Event::Kind::Found, 0, std::string(name.UTF8String)};
+    e.id = _p.identifier.UUIDString.UTF8String;
+    queue_->push(e);
+}
+
+// Does whatever the state calls for: scan for the list, wait for the chosen
+// scale, or say that none is chosen.
+- (void)seek
 {
     if (!active_ || peripheral_ != nil || central_.state != CBManagerStatePoweredOn)
     {
         return;
     }
-    NSArray<CBUUID *> *services = @[ [CBUUID UUIDWithString:GINA_SERVICE] ];
-    // A Gina already connected to this Mac doesn't advertise, so ask for it
-    // by service before scanning.
-    NSArray<CBPeripheral *> *already = [central_ retrieveConnectedPeripheralsWithServices:services];
-    if (already.count > 0)
+    if (scanning_)
     {
-        [self connect:already.firstObject name:already.firstObject.name];
+        [self status:@"looking for scales"];
+        // A scale already connected to this Mac doesn't advertise.
+        for (CBPeripheral *p in
+             [central_ retrieveConnectedPeripheralsWithServices:[self scaleServices]])
+        {
+            [self report:p name:p.name];
+        }
+        // Duplicates on: every advertisement is reported, which is how the
+        // console knows a scale is still there.
+        [central_
+            scanForPeripheralsWithServices:[self scaleServices]
+                                   options:@{CBCentralManagerScanOptionAllowDuplicatesKey : @YES}];
         return;
     }
-    [self status:@"scanning for a Gina"];
-    [central_ scanForPeripheralsWithServices:services options:nil];
+    if (chosen_ == nil)
+    {
+        [self status:@"no scale chosen"];
+        return;
+    }
+    NSUUID *uuid = [[NSUUID alloc] initWithUUIDString:chosen_];
+    NSArray<CBPeripheral *> *known =
+        uuid != nil ? [central_ retrievePeripheralsWithIdentifiers:@[ uuid ]] : @[];
+    if (known.count == 0)
+    {
+        // The identifier is this Mac's own name for a scale: one from another
+        // machine, or from before the Mac forgot it, means nothing here.
+        [self status:@"the chosen scale isn't known to this Mac: choose again (c, then d)"];
+        return;
+    }
+    // A connection request doesn't time out: it completes when the scale
+    // next advertises, so there is no scanning to do for a known one.
+    [self connect:known.firstObject name:known.firstObject.name];
 }
 
 - (void)retryLater
 {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(RETRY_SECONDS * NSEC_PER_SEC)),
                    dispatch_, ^{
-                     [self scan];
+                     [self seek];
                    });
 }
 
@@ -112,8 +214,8 @@ constexpr double RETRY_SECONDS = 1.0;
     [central_ stopScan];
     peripheral_ = _p;
     peripheral_.delegate = self;
-    name_ = _name.length > 0 ? _name : @"Gina";
-    [self status:[NSString stringWithFormat:@"connecting to %@", name_]];
+    name_ = _name.length > 0 ? _name : @"the scale";
+    [self status:[NSString stringWithFormat:@"looking for %@", name_]];
     [central_ connectPeripheral:_p options:nil];
 }
 
@@ -124,7 +226,7 @@ constexpr double RETRY_SECONDS = 1.0;
     switch (_central.state)
     {
     case CBManagerStatePoweredOn:
-        [self scan];
+        [self seek];
         break;
     case CBManagerStatePoweredOff:
         [self status:@"Bluetooth is off"];
@@ -146,16 +248,24 @@ constexpr double RETRY_SECONDS = 1.0;
         advertisementData:(NSDictionary<NSString *, id> *)_adv
                      RSSI:(NSNumber *)_rssi
 {
-    if (peripheral_ != nil)
+    if (scanning_)
     {
-        return;
+        [self report:_p name:_adv[CBAdvertisementDataLocalNameKey]];
     }
-    NSString *name = _adv[CBAdvertisementDataLocalNameKey] ?: _p.name;
-    [self connect:_p name:name];
 }
 
 - (void)centralManager:(CBCentralManager *)_central didConnectPeripheral:(CBPeripheral *)_p
 {
+    if (_p != peripheral_)
+    {
+        return; // let go of meanwhile
+    }
+    connected_ = YES;
+    batteryRead_ = NO;
+    if (_p.name.length > 0)
+    {
+        name_ = _p.name;
+    }
     queue_->push({gina::Event::Kind::Connected, 0, std::string(name_.UTF8String)});
     [_p discoverServices:@[
         [CBUUID UUIDWithString:GINA_SERVICE], [CBUUID UUIDWithString:BATTERY_SERVICE]
@@ -166,7 +276,12 @@ constexpr double RETRY_SECONDS = 1.0;
     didFailToConnectPeripheral:(CBPeripheral *)_p
                          error:(NSError *)_error
 {
+    if (_p != peripheral_)
+    {
+        return;
+    }
     peripheral_ = nil;
+    connected_ = NO;
     [self status:[NSString stringWithFormat:@"couldn't connect: %@",
                                             _error.localizedDescription ?: @"no reason given"]];
     [self retryLater];
@@ -176,7 +291,12 @@ constexpr double RETRY_SECONDS = 1.0;
     didDisconnectPeripheral:(CBPeripheral *)_p
                       error:(NSError *)_error
 {
+    if (_p != peripheral_)
+    {
+        return;
+    }
     peripheral_ = nil;
+    connected_ = NO;
     queue_->push({gina::Event::Kind::Disconnected, 0, ""});
     [self retryLater];
 }
@@ -247,7 +367,15 @@ constexpr double RETRY_SECONDS = 1.0;
     {
         return;
     }
-    queue_->push({kind, *value, ""});
+    // The battery is read once on connecting and notified after that; the
+    // console trusts the two differently (gina/battery.hpp).
+    std::string text;
+    if (kind == gina::Event::Kind::Battery && !batteryRead_)
+    {
+        batteryRead_ = YES;
+        text = "read";
+    }
+    queue_->push({kind, *value, text});
 }
 
 - (void)peripheral:(CBPeripheral *)_p
@@ -272,7 +400,21 @@ namespace
 class BleSource : public Source
 {
 public:
-    BleSource() : central_([[GinaCentral alloc] initWithQueue:&queue_]) {}
+    explicit BleSource(const std::string &_id)
+        : central_([[GinaCentral alloc] initWithQueue:&queue_])
+    {
+        choose(_id);
+    }
+
+    void setScanning(bool _scanning) override
+    {
+        [central_ setScanning:_scanning ? YES : NO];
+    }
+
+    void choose(const std::string &_id) override
+    {
+        [central_ choose:@(_id.c_str())];
+    }
 
     // Core Bluetooth's callbacks don't know the console's clock, so events
     // are stamped as they are drained: at most one frame (50 ms) late.
@@ -298,9 +440,9 @@ private:
 
 } // namespace
 
-std::unique_ptr<Source> makeBleSource(const std::string &)
+std::unique_ptr<Source> makeBleSource(const std::string &_id)
 {
-    return std::make_unique<BleSource>();
+    return std::make_unique<BleSource>(_id);
 }
 
 } // namespace gina

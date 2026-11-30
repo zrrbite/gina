@@ -90,7 +90,7 @@ struct Options
     double speed = 1.0;
     std::string settingsPath = defaultSettingsPath();
     std::string logPath;   // raw events, before any filtering
-    std::string address;   // the Gina's Bluetooth address (Linux: required)
+    std::string address;   // a scale to start with, until one is picked on screen
     std::string tracePath; // why the screen woke, slept, or stayed on
     bool touch = false;    // taps: mouse clicks, and on Linux the touchscreen
     std::string touchDevice = "auto";
@@ -111,8 +111,8 @@ void usage()
                 "  --replay <csv>   play back a capture from tools/log_session.py\n"
                 "  --speed N        demo or replay at N times real time\n"
                 "  --settings <p>   the settings file (default ~/.config/gina/settings)\n"
-                "  --address <a>    the Gina's Bluetooth address, XX:XX:XX:XX:XX:XX\n"
-                "                   (Linux only, where scanning needs root)\n"
+                "  --address <a>    a scale to start with, by Bluetooth address (Linux);\n"
+                "                   one picked on screen (c, then d) replaces it\n"
                 "  --touch          a tap anywhere does the next thing: mouse clicks, and on\n"
                 "                   Linux the touchscreen, read from /dev/input\n"
                 "  --touch-device p the touchscreen's evdev device (default: the first found)\n"
@@ -460,8 +460,15 @@ public:
                                std::to_string(battery_.percent(e.t)) + " %");
                 break;
             case Event::Kind::Found:
+            {
+                const std::size_t before = found_.list(e.t).size();
                 found_.found(e.id, e.text, scaleModelFor(e.text, {}), e.t);
+                if (found_.list(e.t).size() != before)
+                {
+                    trace(e.t, "found a scale: " + e.text); // not its id: an address
+                }
                 break;
+            }
             case Event::Kind::Weight:
                 if (auto raw = deglitch_.push(e.value))
                 {
@@ -1232,12 +1239,18 @@ private:
         }
     }
 
-    // Live, with no scale named on the command line or picked before: there
+    // Live, with no scale picked before or named on the command line: there
     // is nothing to connect to until one is chosen.
     bool needsScale() const
     {
-        return opts_.mode == Options::Mode::Live && opts_.address.empty() &&
-               settings_.scale.empty();
+        return opts_.mode == Options::Mode::Live && wantedScale().empty();
+    }
+
+    // The scale to connect to: the one picked (the scale setting), or else
+    // the one named with --address, which is how the Pi was first set up.
+    const std::string &wantedScale() const
+    {
+        return settings_.scale.empty() ? opts_.address : settings_.scale;
     }
 
     // The "which scale?" screen, from an empty list.
@@ -1275,7 +1288,7 @@ private:
     // Keeps the source to what the screen and the settings say: scanning
     // while the "which scale?" screen is up (and the console awake), and
     // connecting to the chosen scale whenever that changes, whether it was
-    // picked there or set with /set scale. An --address always wins.
+    // picked there or set with /set scale.
     void followScale()
     {
         const bool scan = overlay_ == Overlay::Devices && !sleep_.asleep();
@@ -1284,9 +1297,9 @@ private:
             scanning_ = scan;
             source_.setScanning(scan);
         }
-        if (opts_.address.empty() && settings_.scale != chosenScale_)
+        if (wantedScale() != chosenScale_)
         {
-            chosenScale_ = settings_.scale;
+            chosenScale_ = wantedScale();
             source_.choose(chosenScale_);
         }
     }

@@ -65,19 +65,23 @@ static void testANameIsKeptWhenALaterAdvertisementHasNone()
     CHECK(f.list(2.5).at(1).name == "GINA7");
 }
 
+// A minute, not seconds: from across the flat the Gina was heard at 44, 66
+// and 82 s into a scan (2026-11-30), and a list that drops her in between
+// can't be picked from.
 static void testAScaleNotHeardFromDropsOff()
 {
     const auto *gina = scaleModelFor("GINA1379", {});
     FoundScales f;
     f.found("gone", "GINA1", gina, 0.0);
-    f.found("here", "GINA2", gina, 10.0);
-    CHECK(f.list(15.0).size() == 2); // the edge still counts
-    const auto l = f.list(15.1);
+    f.found("here", "GINA2", gina, 30.0);
+    CHECK(f.list(22.0).size() == 2); // 22 s between advertisements is normal
+    CHECK(f.list(60.0).size() == 2); // the edge still counts
+    const auto l = f.list(60.1);
     CHECK(l.size() == 1 && l[0].id == "here");
-    f.found("gone", "GINA1", gina, 16.0); // back again
-    CHECK(f.list(16.0).size() == 2);
+    f.found("gone", "GINA1", gina, 61.0); // back again
+    CHECK(f.list(61.0).size() == 2);
     f.clear();
-    CHECK(f.list(16.0).empty());
+    CHECK(f.list(61.0).empty());
 }
 
 int main()

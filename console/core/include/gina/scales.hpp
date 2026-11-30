@@ -46,7 +46,7 @@ class FoundScales
 {
 public:
     // How long after its last advertisement a scale stays on the list.
-    static constexpr double KEEP_S = 15.0;
+    static constexpr double KEEP_S = 60.0;
 
     // A compatible scale advertised at _t. A name once known is kept when a
     // later advertisement comes without one.

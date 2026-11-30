@@ -117,9 +117,10 @@ std::unique_ptr<Source> makeDemoSource(double _speed);
 std::unique_ptr<Source> makeReplaySource(std::vector<CaptureEvent> _events, std::string _name,
                                          double _speed);
 
-// The live Gina. On macOS, the first Gina in range over Core Bluetooth
-// (_address is ignored). On Linux, the Gina at _address over an L2CAP socket,
-// since scanning needs root there. Both reconnect on their own.
-std::unique_ptr<Source> makeBleSource(const std::string &_address);
+// The live scale: _id is the one to connect to, as choose() takes it, or
+// empty for none yet. On macOS over Core Bluetooth, by the Mac's identifier
+// for it; on Linux over an L2CAP socket, by its Bluetooth address. Both
+// reconnect on their own, and both list the scales in range while scanning.
+std::unique_ptr<Source> makeBleSource(const std::string &_id);
 
 } // namespace gina
