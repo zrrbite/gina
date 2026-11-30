@@ -911,8 +911,8 @@ public:
         v.saver = sleep_.saving();
         v.saverT = _now - saverAt_;
         v.saverConnected = linkActive_;
-        if (v.saver)
         {
+            // The season is for the brew screen too: at Christmas it snows.
             const std::time_t t = std::time(nullptr);
             std::tm tm{};
             localtime_r(&t, &tm);

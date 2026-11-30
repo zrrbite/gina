@@ -660,6 +660,41 @@ static void testTheSwirlTurnsBehindTheNumbers()
     CHECK(gina::render(v) == wordy);
 }
 
+// At Christmas it snows behind the numbers while the clock runs, as it does
+// on the screensaver.
+static void testItSnowsOnTheBrewAtChristmas()
+{
+    View v = quiet();
+    v.animate = true;
+    v.animT = 3.0;
+    const auto plain = gina::render(v);
+    v.season = gina::Season::Christmas;
+    const auto snowy = gina::render(v);
+    CHECK(snowy != plain);
+    int flakes = 0;
+    for (const auto &r : snowy)
+    {
+        flakes += static_cast<int>(std::count(r.begin(), r.end(), '*'));
+        CHECK(textkit::displayWidth(r) == v.cols);
+    }
+    CHECK(flakes >= 5);
+    CHECK(snowy[0] == plain[0] && snowy.back() == plain.back()); // not the title or the footer
+    CHECK(bandOf(v, "30 g to go") ==
+          [&]
+          {
+              View p = v;
+              p.season = gina::Season::None;
+              return bandOf(p, "30 g to go");
+          }());
+    v.animT = 4.0;
+    CHECK(gina::render(v) != snowy); // it falls
+    v.phase = Phase::Done;           // the clock has stopped: no snow
+    v.season = gina::Season::None;
+    const auto still = gina::render(v);
+    v.season = gina::Season::Christmas;
+    CHECK(gina::render(v) == still);
+}
+
 static void testTheAnimatedScreenIsExactlyTheTerminalsSize()
 {
     View v = quiet();
@@ -992,6 +1027,7 @@ int main()
     testTheCoffeeHasItsGaugeToo();
     testTheSheenSweepsWhileTheClockRuns();
     testTheSwirlTurnsBehindTheNumbers();
+    testItSnowsOnTheBrewAtChristmas();
     testTheAnimatedScreenIsExactlyTheTerminalsSize();
     testTheSizeScreenOffersBothSizes();
     testTheChosenSizeStandsOut();

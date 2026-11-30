@@ -574,6 +574,18 @@ void addSwirl(Row &_r, const View &_v, int _y, int _from, int _to, int _cols, in
     const int to = std::min(_to, _cols - 1);
     const double cx = _cols / 2.0;
     const double cy = _rows / 2.0;
+    // At Christmas it snows in front of the swirl: this row's flakes.
+    std::vector<Flake> flakes;
+    if (_v.season == Season::Christmas)
+    {
+        for (const Flake &f : snow(_v.animT, _cols, _rows))
+        {
+            if (f.row == _y)
+            {
+                flakes.push_back(f);
+            }
+        }
+    }
     std::string run;
     int runColour = -1;
     for (int x = _r.w; x < to; ++x)
@@ -585,7 +597,17 @@ void addSwirl(Row &_r, const View &_v, int _y, int _from, int _to, int _cols, in
         const double v = std::sin(3.0 * a + rr * 0.2 - _v.swirl) +
                          0.5 * std::sin(dx * 0.06 + dy * 0.09 + _v.swirl * 0.7);
         const char *glyph = v > 1.4 ? "\xE2\x96\x91" : v > 1.2 ? ":" : v > 1.0 ? "." : " ";
-        const int c = std::sin(a + rr * 0.04 - _v.swirl * 0.5) > 0 ? SWIRL_A : SWIRL_B;
+        int c = std::sin(a + rr * 0.04 - _v.swirl * 0.5) > 0 ? SWIRL_A : SWIRL_B;
+        char flake[2] = {0, 0};
+        for (const Flake &f : flakes)
+        {
+            if (f.col == x)
+            {
+                flake[0] = f.glyph;
+                glyph = flake;
+                c = f.glyph == '*' ? TEXT : DIM;
+            }
+        }
         if (c != runColour && !run.empty())
         {
             _r.add(run, runColour);
