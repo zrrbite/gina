@@ -22,6 +22,7 @@
 #include "gina/pourgoal.hpp"
 #include "gina/profile.hpp"
 #include "gina/recipe.hpp"
+#include "gina/scales.hpp"
 #include "gina/session.hpp"
 #include "gina/settings.hpp"
 #include "gina/sleep.hpp"
@@ -399,6 +400,10 @@ public:
             trace_.open(opts_.tracePath);
         }
         chooseSize(); // the first screen, by the settings just read
+        if (needsScale())
+        {
+            openDevices(); // no scale chosen yet: that comes first
+        }
         backlight_ = std::make_unique<Backlight>(settings_.backlight);
         if (!backlight_->problem().empty())
         {
@@ -453,6 +458,9 @@ public:
                 trace(e.t, "battery " + std::to_string(e.value) + " % (" +
                                (e.text == "read" ? "read" : "notified") + "), showing " +
                                std::to_string(battery_.percent(e.t)) + " %");
+                break;
+            case Event::Kind::Found:
+                found_.found(e.id, e.text, scaleModelFor(e.text, {}), e.t);
                 break;
             case Event::Kind::Weight:
                 if (auto raw = deglitch_.push(e.value))
@@ -521,7 +529,15 @@ public:
                 {
                     // The arrows choose the brew's size, and nothing else.
                     const bool live = admit(_now) && !commandActive_;
-                    if (live && overlay_ == Overlay::Profiles)
+                    if (live && overlay_ == Overlay::Devices)
+                    {
+                        const bool up =
+                            arrow == textkit::ArrowKey::LEFT || arrow == textkit::ArrowKey::UP;
+                        const int last = static_cast<int>(found_.list(_now).size()) - 1;
+                        deviceCursor_ =
+                            std::clamp(deviceCursor_ + (up ? -1 : 1), 0, std::max(0, last));
+                    }
+                    else if (live && overlay_ == Overlay::Profiles)
                     {
                         const bool up =
                             arrow == textkit::ArrowKey::LEFT || arrow == textkit::ArrowKey::UP;
@@ -566,6 +582,7 @@ public:
     // Once a frame: taps from the touchscreen.
     void poll(double _now)
     {
+        followScale();
         // The swirl turns faster as the water goes in faster.
         if (lastPollT_ >= 0.0)
         {
@@ -585,6 +602,11 @@ public:
             if (std::fabs(profileCursor_ - profileScroll_) < 0.02)
             {
                 profileScroll_ = profileCursor_;
+            }
+            deviceScroll_ += (deviceCursor_ - deviceScroll_) * std::min(1.0, dt * 14.0);
+            if (std::fabs(deviceCursor_ - deviceScroll_) < 0.02)
+            {
+                deviceScroll_ = deviceCursor_;
             }
             modeScroll_ += (modeIndex_ - modeScroll_) * std::min(1.0, dt * 14.0);
             if (std::fabs(modeIndex_ - modeScroll_) < 0.02)
@@ -895,6 +917,13 @@ public:
         v.waitingForTap = runner_.waitingForTap();
         v.overlay = overlay_;
         v.profileCursor = profileCursor_;
+        for (const FoundScale &d : found_.list(_now))
+        {
+            v.devices.push_back({d.name});
+        }
+        v.deviceCursor = deviceCursor_;
+        v.deviceScroll = deviceScroll_;
+        v.deviceProblem = source_.scanProblem();
         v.profileScroll = profileScroll_;
         v.settings = settings_;
         v.settingsPath = opts_.settingsPath;
@@ -1197,6 +1226,69 @@ private:
     {
         backlight_->set(true);
         setLink(true);
+        if (needsScale())
+        {
+            openDevices();
+        }
+    }
+
+    // Live, with no scale named on the command line or picked before: there
+    // is nothing to connect to until one is chosen.
+    bool needsScale() const
+    {
+        return opts_.mode == Options::Mode::Live && opts_.address.empty() &&
+               settings_.scale.empty();
+    }
+
+    // The "which scale?" screen, from an empty list.
+    void openDevices()
+    {
+        overlay_ = Overlay::Devices;
+        found_.clear();
+        deviceCursor_ = 0;
+        deviceScroll_ = 0.0;
+    }
+
+    // Space or Enter on the "which scale?" screen: connect to the one the
+    // marker is on, now and from now on.
+    void pickDevice(double _now)
+    {
+        const auto list = found_.list(_now);
+        if (list.empty())
+        {
+            return; // still looking
+        }
+        const FoundScale &d = list[static_cast<std::size_t>(
+            std::clamp(deviceCursor_, 0, static_cast<int>(list.size()) - 1))];
+        overlay_ = Overlay::None;
+        if (opts_.mode != Options::Mode::Live)
+        {
+            say("Scale: " + d.name + " (a demo: nothing to connect to)");
+            return;
+        }
+        settings_.scale = d.id;
+        settings_.scaleName = d.name;
+        save();
+        say("Scale: " + d.name + ", from now on");
+    }
+
+    // Keeps the source to what the screen and the settings say: scanning
+    // while the "which scale?" screen is up (and the console awake), and
+    // connecting to the chosen scale whenever that changes, whether it was
+    // picked there or set with /set scale. An --address always wins.
+    void followScale()
+    {
+        const bool scan = overlay_ == Overlay::Devices && !sleep_.asleep();
+        if (scan != scanning_)
+        {
+            scanning_ = scan;
+            source_.setScanning(scan);
+        }
+        if (opts_.address.empty() && settings_.scale != chosenScale_)
+        {
+            chosenScale_ = settings_.scale;
+            source_.choose(chosenScale_);
+        }
     }
 
     // Holds the Gina's connection, or lets it go to save her battery.
@@ -1282,6 +1374,16 @@ private:
             {
                 pickProfile(p);
             }
+            return;
+        }
+        if (overlay_ == Overlay::Devices && (_c == '\r' || _c == '\n' || _c == ' '))
+        {
+            pickDevice(_now);
+            return;
+        }
+        if (overlay_ == Overlay::Settings && _c == 'd')
+        {
+            openDevices(); // from the settings: choose another scale
             return;
         }
         if (overlay_ == Overlay::Profiles && (_c == '\r' || _c == '\n' || _c == ' '))
@@ -1539,10 +1641,15 @@ private:
     bool answering_ = false;             // running a typed command
     bool messageAnswersCommand_ = false; // message_ was said answering one
     bool verbose_ = false;               // v: the full screen
-    int profileCursor_ = 0;              // the profiles menu's marker
-    double profileScroll_ = 0.0;         // where its list has rolled to
-    bool choosingMode_ = true;           // the first screen: Barista or Wife
-    int modeIndex_ = 0;                  // 0 Barista, 1 Wife
+    FoundScales found_;    // what the scan has turned up, for the "which scale?" screen
+    int deviceCursor_ = 0; // that screen's marker
+    double deviceScroll_ = 0.0;
+    bool scanning_ = false;      // what the source was last told
+    std::string chosenScale_;    // the scale the source was last told to use
+    int profileCursor_ = 0;      // the profiles menu's marker
+    double profileScroll_ = 0.0; // where its list has rolled to
+    bool choosingMode_ = true;   // the first screen: Barista or Wife
+    int modeIndex_ = 0;          // 0 Barista, 1 Wife
     double modeScroll_ = 0.0;
     bool wife_ = false;       // the guide is on for this brew
     int card_ = -1;           // the guide card showing; -1: none

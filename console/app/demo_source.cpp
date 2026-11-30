@@ -75,6 +75,22 @@ public:
             out.push_back({Event::Kind::Calibration, DEFAULT_COUNTS_PER_KG, "", _now});
             out.push_back({Event::Kind::Battery, 88, "", _now});
         }
+        // Scanning: two made-up scales, the second a little later, each
+        // advertising about once a second.
+        if (scanning_ && scanFrom_ < 0.0)
+        {
+            scanFrom_ = _now;
+            nextAdvert_ = _now + 0.5;
+        }
+        if (scanning_ && _now >= nextAdvert_)
+        {
+            nextAdvert_ = _now + 1.0;
+            out.push_back({Event::Kind::Found, 0, "GINA1379", _now, "demo-1"});
+            if (_now - scanFrom_ >= 2.0)
+            {
+                out.push_back({Event::Kind::Found, 0, "GINA0042", _now, "demo-2"});
+            }
+        }
         // One sample per 0.1 demo seconds, as the Gina sends them.
         while (nextSample_ <= _now)
         {
@@ -83,6 +99,15 @@ public:
             ++n_;
         }
         return out;
+    }
+
+    void setScanning(bool _scanning) override
+    {
+        if (_scanning && !scanning_)
+        {
+            scanFrom_ = -1.0; // dated at the next poll
+        }
+        scanning_ = _scanning;
     }
 
 private:
@@ -102,6 +127,9 @@ private:
     bool started_ = false;
     double nextSample_ = 0.0;
     long n_ = 0;
+    bool scanning_ = false;
+    double scanFrom_ = -1.0;
+    double nextAdvert_ = 0.0;
 };
 
 } // namespace

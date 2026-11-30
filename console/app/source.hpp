@@ -26,13 +26,16 @@ struct Event
         Disconnected,
         Weight,      // value: raw counts from 0x91341522
         Calibration, // value: counts per kg from 0x91341523
-        Battery      // value: percent; text: "read" for the read on connecting,
+        Battery,     // value: percent; text: "read" for the read on connecting,
                      // empty for a level the Gina notified
+        Found        // while scanning: a compatible scale advertised. text: its
+                     // name, id: what choose() takes to connect to it
     };
     Kind kind = Kind::Status;
     uint32_t value = 0;
     std::string text;
     double t = 0.0; // when it happened, on the source's clock
+    std::string id; // Found: the scale's address, or the Mac's identifier for it
 };
 
 class Source
@@ -55,6 +58,26 @@ public:
     virtual void setActive(bool _active)
     {
         (void)_active;
+    }
+
+    // Look for compatible scales, reporting each as a Found event, instead of
+    // holding a link: the "which scale?" screen is up. A demo makes some up.
+    virtual void setScanning(bool _scanning)
+    {
+        (void)_scanning;
+    }
+
+    // The scale to connect to from now on, by a Found event's id. Empty: none.
+    virtual void choose(const std::string &_id)
+    {
+        (void)_id;
+    }
+
+    // Why this source can't look for scales, if it can't; shown on the
+    // "which scale?" screen in place of the list.
+    virtual std::string scanProblem() const
+    {
+        return {};
     }
 
     // Everything that happened up to _now on the source's clock, each event
