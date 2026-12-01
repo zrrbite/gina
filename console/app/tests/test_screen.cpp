@@ -1316,57 +1316,67 @@ static void testWhatIsLeftIsBigUnderTheBand()
     View v = quiet(); // 120 of 150 g, at 1:05
     auto rows = gina::render(v);
     CHECK(containsBig(rows, "120.0", 3)); // the weight, still the biggest
-    CHECK(containsBig(rows, "30g", 2));
+    CHECK(containsBig(rows, "30g", 1));
     CHECK(contains(rows, "to go"));
     CHECK(!contains(rows, "30 g to go")); // not in small print on the band
-    CHECK(containsBig(rows, "1:05", 2));
+    CHECK(containsBig(rows, "1:05", 1));
     CHECK(contains(rows, "15.4 g coffee"));
     CHECK(!contains(rows, "UNDER"));
     // Side by side: the clock against the left edge, the grams against the right.
-    const int at = rowOf(rows, gina::hugeNumber("30g", 2).back());
-    CHECK(at >= 0 && at == rowOf(rows, gina::hugeNumber("1:05", 2).back()));
+    const int at = rowOf(rows, gina::hugeNumber("30g", 1).back());
+    CHECK(at >= 0 && at == rowOf(rows, gina::hugeNumber("1:05", 1).back()));
     const std::string &r = rows[static_cast<std::size_t>(at)];
-    CHECK(r.rfind(gina::hugeNumber("30g", 2).back()) + gina::hugeNumber("30g", 2).back().size() >=
+    CHECK(r.rfind(gina::hugeNumber("30g", 1).back()) + gina::hugeNumber("30g", 1).back().size() >=
           r.find_last_not_of(' ') + 1);
-    CHECK(r.find(gina::hugeNumber("1:05", 2).back()) == 1);
+    CHECK(r.find(gina::hugeNumber("1:05", 1).back()) == 1);
     v.water = 150.5;
     rows = gina::render(v);
-    CHECK(containsBig(rows, "OK", 2));
+    CHECK(containsBig(rows, "OK", 1));
     CHECK(contains(rows, "on target"));
     v.water = 160.0;
     rows = gina::render(v);
-    CHECK(containsBig(rows, "+10g", 2));
+    CHECK(containsBig(rows, "+10g", 1));
     CHECK(contains(rows, "over"));
     v.phase = Phase::WaitingForDose; // the coffee's range, while it's weighed
     v.dose.reset();
     v.net = 8.0;
     rows = gina::render(v);
-    CHECK(containsBig(rows, "7.0g", 2)); // to the 15 g the dose starts at
+    CHECK(containsBig(rows, "7.0g", 1)); // to the 15 g the dose starts at
     CHECK(contains(rows, "to go"));
     CHECK(!contains(rows, "add more"));
     CHECK(!contains(rows, "coffee")); // none locked yet
 }
 
-// The figures are one size from the empty scale to the last of the water:
-// "15.0g" to go before the coffee is as big as "7.0g" and "250g" after it.
-static void testTheBigFiguresKeepTheirSizeThroughABrew()
+// The figures are one size from the empty scale to the last of the water,
+// over or not: sized for "+88.8g" of coffee too much, the widest a brew
+// shows, so a "+" never shrinks them mid-brew. At the Pi's 100 columns that
+// is the size under the big one.
+static void testTheBigFiguresKeepOneSizeThroughABrew()
 {
     View v = quiet();
     v.phase = Phase::WaitingForDose;
     v.dose.reset();
     v.elapsed = 0.0;
-    for (const auto &[net, figure] : {std::pair{0.0, "15.0g"}, std::pair{8.0, "7.0g"},
-                                      std::pair{15.4, "OK"}, std::pair{17.0, "+1.0g"}})
+    for (const auto &[net, figure] :
+         {std::pair{0.0, "15.0g"}, std::pair{8.0, "7.0g"}, std::pair{15.4, "OK"},
+          std::pair{17.0, "+1.0g"}, std::pair{28.0, "+12.0g"}})
     {
         v.net = net;
-        CHECK(containsBig(gina::render(v), figure, 2));
+        CHECK(containsBig(gina::render(v), figure, 1));
     }
     v = quiet();
-    v.water = 0.0;
-    v.target = 250.0;
-    CHECK(containsBig(gina::render(v), "250g", 2));
+    for (const auto &[water, figure] : {std::pair{0.0, "150g"}, std::pair{120.0, "30g"},
+                                        std::pair{150.0, "OK"}, std::pair{250.0, "+100g"}})
+    {
+        v.water = water;
+        CHECK(containsBig(gina::render(v), figure, 1));
+    }
     v.elapsed = 599.0; // 9:59
-    CHECK(containsBig(gina::render(v), "9:59", 2));
+    CHECK(containsBig(gina::render(v), "9:59", 1));
+    // Wider, there is room for the bigger size, "+88.8g" and all.
+    v.cols = 130;
+    v.water = 120.0;
+    CHECK(containsBig(gina::render(v), "30g", 2));
 }
 
 // The same while the clock runs, with the swirl and the snow around them.
@@ -1378,7 +1388,7 @@ static void testTheBigFiguresMoveWithTheScreen()
     v.swirl = 2.0;
     v.season = gina::Season::Christmas;
     const auto rows = gina::render(v);
-    CHECK(containsBig(rows, "30g", 2));
+    CHECK(containsBig(rows, "30g", 1));
     CHECK(contains(rows, "to go"));
     CHECK(contains(rows, "15.4 g coffee"));
     CHECK(!bandOf(v).empty());
@@ -1479,12 +1489,23 @@ static void testItSnowsOnEveryScreenAtChristmas()
     screens.emplace_back("the battery", battery);
     for (auto &[what, v] : screens)
     {
+        // Over a few seconds, as flakes come and go behind what's there.
+        int more = 0;
+        for (double t = 30.0; t < 35.0; t += 0.5)
+        {
+            v.animT = t;
+            v.season = gina::Season::None;
+            const auto none = gina::render(v);
+            v.season = gina::Season::Christmas;
+            const auto some = gina::render(v);
+            more += flakes(some, 1, some.size() - 1) - flakes(none, 1, none.size() - 1);
+        }
         v.animT = 3.0;
+        v.season = gina::Season::None;
         const auto plain = gina::render(v);
         v.season = gina::Season::Christmas;
         const auto snowy = gina::render(v);
-        const std::size_t last = snowy.size() - 1;
-        if (flakes(snowy, 1, last) < flakes(plain, 1, last) + 3)
+        if (more < 20)
         {
             std::printf("no snow on %s\n", what);
             CHECK(false);
@@ -1715,7 +1736,7 @@ static void testAForestOfSnowyPinesAlongTheBottom()
     CHECK(forest.find(colour(101)) != std::string::npos);
     // The numbers above it are untouched.
     v.mode = textkit::Mode::NONE;
-    CHECK(containsBig(xmas, "30g", 2));
+    CHECK(containsBig(xmas, "30g", 1));
     CHECK(contains(xmas, "15.4 g coffee"));
 }
 
@@ -1818,7 +1839,7 @@ int main()
     testItSnowsOnEveryScreenAtChristmas();
     testTheBannerWearsAGarlandAtChristmas();
     testWhatIsLeftIsBigUnderTheBand();
-    testTheBigFiguresKeepTheirSizeThroughABrew();
+    testTheBigFiguresKeepOneSizeThroughABrew();
     testTheBigFiguresMoveWithTheScreen();
     testTheBandRunsTheWholeWidth();
     testTheBigFiguresGiveWayOnASmallScreen();

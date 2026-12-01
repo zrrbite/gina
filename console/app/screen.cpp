@@ -597,11 +597,11 @@ Scales quietScales(const std::string &_widest, const std::string &_clock,
     {
         const int readoutRows = (s > 0 ? hugeRows(s) : 1) + 1;
         const int weight = hugeScaleFor(_widest, _cols - 2, _rows - _fixed - readoutRows - 1);
-        // Sized for the widest a brew usually shows, so the figures don't
-        // change size as it goes: nine minutes and some, and "15.0g" of
-        // coffee to go before any is in.
+        // Sized for the widest a brew shows, so the figures never change size
+        // as it goes: nine minutes and some, and "+88.8g" of coffee too much.
+        // A "+" that didn't fit made them a size smaller while it showed.
         const int clockW = std::max(hugeWidth("8:88", s), hugeWidth(_clock, s));
-        const int figureW = std::max(hugeWidth("88.8g", s), hugeWidth(_figure, s));
+        const int figureW = std::max(hugeWidth("+88.8g", s), hugeWidth(_figure, s));
         const bool sideBySide = s == 0 || clockW + 2 + figureW <= _cols - 2;
         if (s == 0 || (sideBySide && weight > s))
         {
