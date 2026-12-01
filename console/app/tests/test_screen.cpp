@@ -2012,6 +2012,14 @@ static void testTheSkyIsFullOfTwinklingStars()
     v.saver = true;
     v.saverT = 60.0;
     CHECK(skyOn(gina::render(v)).size() >= 5);
+    // A blizzard hides them.
+    double height = 60.0;
+    while (gina::blizzard(height) < 1.0)
+    {
+        height += 0.5;
+    }
+    v.saverT = height + 5.0;
+    CHECK(skyOn(gina::render(v)).empty());
 }
 
 // The presents on the screen, as row * 1000 + column of a box's bottom left:

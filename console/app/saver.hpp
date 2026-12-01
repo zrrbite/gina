@@ -33,6 +33,10 @@ struct Flake
 };
 std::vector<Flake> snow(double _t, int _cols, int _rows);
 
+// How hard a blizzard blows _t seconds in: 0, calm, most of the time; 1 at
+// its height. There is one in every ten minutes; snow() blows about in it.
+double blizzard(double _t);
+
 // The reindeer: each walks left to right across a _cols-wide screen, stops
 // now and then to graze, walks on, and comes round again at the left. col is
 // the left edge of its DEER_W-wide picture and may be off either side.

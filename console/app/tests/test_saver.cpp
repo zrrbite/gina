@@ -5,6 +5,9 @@
 #include "../../core/tests/check.hpp"
 #include "saver.hpp"
 
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
 #include <vector>
 
 using gina::bounce;
@@ -122,11 +125,86 @@ static void testTheReindeerWalkAndGraze()
     CHECK(gina::herd(5.0, 0).empty());
 }
 
+// Now and then a blizzard: calm most of the time, then one in every ten
+// minutes, coming on and dying down rather than all at once.
+static void testNowAndThenABlizzard()
+{
+    CHECK(gina::blizzard(0.0) == 0.0); // not as the console starts
+    int calm = 0;
+    int between = 0;
+    int samples = 0;
+    double before = 0.0;
+    std::vector<double> strongest(6, 0.0);
+    for (double t = 0.0; t < 3600.0; t += 0.25)
+    {
+        const double b = gina::blizzard(t);
+        CHECK(b >= 0.0 && b <= 1.0);
+        CHECK(std::fabs(b - before) < 0.1); // no sudden starts
+        before = b;
+        ++samples;
+        calm += b == 0.0 ? 1 : 0;
+        between += b > 0.0 && b < 1.0 ? 1 : 0;
+        double &top = strongest[static_cast<std::size_t>(t / 600.0)];
+        top = std::max(top, b);
+    }
+    CHECK(calm * 10 > samples * 8);
+    CHECK(between > 0);
+    for (double top : strongest)
+    {
+        CHECK(top == 1.0); // one in every ten minutes
+    }
+}
+
+// In a blizzard the snow comes thick and blows about: three times the
+// flakes, carried sideways by the wind as well as falling.
+static void testInABlizzardTheSnowBlowsAbout()
+{
+    double wild = -1.0;
+    double still = -1.0;
+    for (double t = 60.0; t < 600.0 && (wild < 0.0 || still < 0.0); t += 0.5)
+    {
+        const double b = gina::blizzard(t);
+        if (b == 1.0 && wild < 0.0)
+        {
+            wild = t + 5.0; // well into it
+        }
+        if (b == 0.0 && gina::blizzard(t + 60.0) == 0.0 && still < 0.0)
+        {
+            still = t;
+        }
+    }
+    CHECK(wild > 0.0 && still > 0.0);
+    CHECK(gina::snow(wild, 100, 30).size() >= 3 * gina::snow(still, 100, 30).size() - 3);
+    // How far the flakes go sideways in a tenth of a second, all told.
+    auto sideways = [](double _t)
+    {
+        const auto a = gina::snow(_t, 100, 30);
+        const auto b = gina::snow(_t + 0.1, 100, 30);
+        int moved = 0;
+        for (std::size_t i = 0; i < a.size() && i < b.size(); ++i)
+        {
+            const int d = std::abs(a[i].col - b[i].col);
+            moved += std::min(d, 100 - d); // round the edge counts as near
+        }
+        return moved;
+    };
+    CHECK(sideways(wild) > 3 * sideways(still) + 20);
+    for (double t = wild - 20.0; t < wild + 20.0; t += 0.3)
+    {
+        for (const auto &f : gina::snow(t, 100, 30))
+        {
+            CHECK(f.col >= 0 && f.col < 100 && f.row >= 0 && f.row < 30);
+        }
+    }
+}
+
 int main()
 {
     testTheReindeerWalkAndGraze();
     testChristmasRunsFromAdventToBoxingDay();
     testSnowFallsAndStaysOnTheScreen();
+    testNowAndThenABlizzard();
+    testInABlizzardTheSnowBlowsAbout();
     testItStartsTopLeft();
     testTheBoxNeverLeavesTheScreen();
     testItBouncesAndCountsIt();

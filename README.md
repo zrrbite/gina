@@ -172,7 +172,9 @@ time left to right along the top, then each time its own way, either
 direction, high or low. Each time
 he goes over he drops a present, which falls from under the sleigh and
 lands on the snow in front of the trees; the last few (four on the Pi's
-screen) lie there side by side, each wrapped differently. It all keeps
+screen) lie there side by side, each wrapped differently. Once in every
+ten minutes a blizzard blows up for most of a minute: three times the snow,
+falling faster and blown sideways in gusts, and the stars gone behind it. It all keeps
 to the open space: never on a word or a digit, never in the gap between two
 words, and a tree, a reindeer or a present whole or not at all. The rest of the year it is the time of day in big
 digits, bouncing around the screen; `/set saver clock` keeps it that all

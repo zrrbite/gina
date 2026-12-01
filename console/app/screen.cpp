@@ -2103,20 +2103,22 @@ void addPresents(Scene &_s, int _highest, double _t)
 
 // Stars in the sky above the forest, behind everything else: one at a place
 // of its own in most patches of it, each twinkling on a timer of its own: out,
-// a '+' as it lights, then a '.' while it shines.
+// a '+' as it lights, then a '.' while it shines. A blizzard hides them, one
+// after another as it comes on.
 void addSky(Scene &_s, double _t)
 {
     constexpr int PATCH_W = 12;
     constexpr int PATCH_H = 4;
     const int sky = skyRows(_s);
+    const double hidden = blizzard(_t);
     for (int top = 0; top < sky; top += PATCH_H)
     {
         for (int left = 0; left < _s.cols(); left += PATCH_W)
         {
             const unsigned h = scramble(static_cast<unsigned>(top * 1000 + left) + 7u);
-            if (h % 4 == 0)
+            if (h % 4 == 0 || static_cast<double>((h >> 24) % 100) < hidden * 100.0)
             {
-                continue; // a patch without one
+                continue; // a patch without one, or one the blizzard hides
             }
             const int row = top + static_cast<int>((h >> 3) % PATCH_H);
             const int col = left + static_cast<int>((h >> 6) % (PATCH_W - 1));
