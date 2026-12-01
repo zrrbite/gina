@@ -584,7 +584,19 @@ public:
                         }
                         else if (choosing_)
                         {
+                            const int was = sizeIndex_;
                             sizeIndex_ = std::clamp(sizeIndex_ + (back ? -1 : 1), 0, SIZES - 1);
+                            if (sizeIndex_ != was && sizeStillSince_ >= 0.0)
+                            {
+                                // Moving the list shakes off the snow settled on it.
+                                shakenIndex_ = was;
+                                shakenStoodS_ = _now - sizeStillSince_;
+                                shakenAt_ = _now;
+                            }
+                            if (sizeIndex_ != was)
+                            {
+                                sizeStillSince_ = -1.0;
+                            }
                         }
                     }
                     i += used;
@@ -627,6 +639,16 @@ public:
             if (std::fabs(sizeIndex_ - sizeScroll_) < 0.02)
             {
                 sizeScroll_ = sizeIndex_;
+            }
+            // Snow settles on the sizes from when the list comes to rest.
+            if (!choosing_)
+            {
+                sizeStillSince_ = -1.0;
+                shakenIndex_ = -1;
+            }
+            else if (sizeScroll_ == sizeIndex_ && sizeStillSince_ < 0.0)
+            {
+                sizeStillSince_ = _now;
             }
             profileScroll_ += (profileCursor_ - profileScroll_) * std::min(1.0, dt * 14.0);
             if (std::fabs(profileCursor_ - profileScroll_) < 0.02)
@@ -934,6 +956,10 @@ public:
         v.choosingSize = choosing_;
         v.sizeIndex = sizeIndex_;
         v.sizeScroll = sizeScroll_;
+        v.sizeStillS = sizeStillSince_ >= 0.0 ? _now - sizeStillSince_ : 0.0;
+        v.shakenIndex = shakenIndex_;
+        v.shakenStoodS = shakenStoodS_;
+        v.shakenAgoS = _now - shakenAt_;
         static const char *const BLURBS[SIZES] = {"one big mug", "a mug and a half",
                                                   "two big mugs"};
         for (int i = 0; i < SIZES; ++i)
@@ -1882,11 +1908,15 @@ private:
     bool choosingMode_ = true;   // the first screen: Barista or Wife
     int modeIndex_ = 0;          // 0 Barista, 1 Wife
     double modeScroll_ = 0.0;
-    bool wife_ = false;       // the guide is on for this brew
-    int card_ = -1;           // the guide card showing; -1: none
-    bool choosing_ = false;   // the size screen is up
-    int sizeIndex_ = 0;       // which size: see sizeFactorOf
-    double sizeScroll_ = 0.0; // where the size list has rolled to
+    bool wife_ = false;            // the guide is on for this brew
+    int card_ = -1;                // the guide card showing; -1: none
+    bool choosing_ = false;        // the size screen is up
+    int sizeIndex_ = 0;            // which size: see sizeFactorOf
+    double sizeScroll_ = 0.0;      // where the size list has rolled to
+    double sizeStillSince_ = -1.0; // when it came to rest; < 0: moving, or not up
+    int shakenIndex_ = -1;         // where it stood when an arrow last moved it
+    double shakenStoodS_ = 0.0;    // and for how long
+    double shakenAt_ = 0.0;
     double lastPollT_ = -1.0; // for the swirl's speed
     double lastWater_ = 0.0;
     double flow_ = 0.0; // grams a second, smoothed

@@ -1520,6 +1520,8 @@ constexpr double SLEIGH_CROSSING_S = 14.0;
 constexpr int PRESENT_W = 6;
 constexpr int PRESENT_STRETCH = 25;  // columns of the ground to each present lying there
 constexpr double PRESENT_FALL = 8.0; // rows a second, a second
+constexpr double SHAKEN_FALL = 40.0; // snow shaken off the sizes: rows a second, a second
+constexpr double SHAKEN_S = 2.0;     // by when it has all gone
 
 // A number from _n that looks random and is the same every time: where a
 // star is, when it blinks, which present.
@@ -1707,13 +1709,19 @@ public:
         }
     }
 
-    // One cell where it is open: the snow on the ground.
-    void put(int _row, int _col, char _glyph, int _colour)
+    // One cell where it is open: the snow on the ground, or on the sizes
+    // (a glyph of more than one byte, "▄").
+    void put(int _row, int _col, const std::string &_glyph, int _colour)
     {
         if (onScreen(_row, _col) && open(_row, _col))
         {
             set(_row, _col, _glyph, _colour);
         }
+    }
+
+    void put(int _row, int _col, char _glyph, int _colour)
+    {
+        put(_row, _col, std::string(1, _glyph), _colour);
     }
 
     // A flake falls where it is open sky: clear of the scene as well.
@@ -1751,8 +1759,12 @@ public:
 private:
     void set(int _row, int _col, char _glyph, int _colour)
     {
-        cells_[static_cast<std::size_t>(_row)][static_cast<std::size_t>(_col)] = {
-            std::string(1, _glyph), _colour};
+        set(_row, _col, std::string(1, _glyph), _colour);
+    }
+
+    void set(int _row, int _col, const std::string &_glyph, int _colour)
+    {
+        cells_[static_cast<std::size_t>(_row)][static_cast<std::size_t>(_col)] = {_glyph, _colour};
         mine_[static_cast<std::size_t>(_row)][static_cast<std::size_t>(_col)] = true;
         changed_[static_cast<std::size_t>(_row)] = true;
     }
@@ -2139,6 +2151,121 @@ void addSky(Scene &_s, double _t)
     }
 }
 
+// Whether _v is the size screen.
+bool onSizes(const View &_v)
+{
+    return _v.overlay == Overlay::None && !_v.choosingMode && _v.choosingSize;
+}
+
+// Snow lying on a screen's big glyphs once it has stood still _stoodS
+// seconds: in the cell over each cell of a glyph's top (█ or ▀, on a row with
+// no glyph on the row above). Each cell has its own times, from where it is:
+// a flake (stage 1) after 2 to 14 s, a layer (2) 6 to 26 s after that, and
+// on a third of them a drift (3) 25 to 85 s later still. _still: the screen's
+// rows drawn without animation.
+struct Lying
+{
+    int row;
+    int col;
+    int stage;
+};
+
+std::vector<Lying> lyingOn(const std::vector<std::string> &_still, double _stoodS)
+{
+    static const std::string FULL = "\xE2\x96\x88";  // █
+    static const std::string UPPER = "\xE2\x96\x80"; // ▀
+    static const std::string LOWER = "\xE2\x96\x84"; // ▄
+    std::vector<Lying> out;
+    if (_stoodS <= 0.0)
+    {
+        return out;
+    }
+    std::vector<std::vector<Cell>> rows;
+    for (const std::string &r : _still)
+    {
+        rows.push_back(paintedCells(r));
+    }
+    for (std::size_t r = 1; r < rows.size(); ++r)
+    {
+        const auto &above = rows[r - 1];
+        const bool covered =
+            std::any_of(above.begin(), above.end(), [&](const Cell &_c)
+                        { return _c.glyph == FULL || _c.glyph == UPPER || _c.glyph == LOWER; });
+        if (covered)
+        {
+            continue; // not a top
+        }
+        for (std::size_t c = 0; c < rows[r].size() && c < above.size(); ++c)
+        {
+            const std::string &g = rows[r][c].glyph;
+            if ((g != FULL && g != UPPER) || above[c].glyph != " ")
+            {
+                continue;
+            }
+            const unsigned h = scramble(static_cast<unsigned>(r * 1000 + c) + 31u);
+            const double flake = 2.0 + static_cast<double>(h % 120) / 10.0;
+            const double layer = flake + 6.0 + static_cast<double>((h >> 8) % 200) / 10.0;
+            const double drift = (h >> 16) % 3 == 0
+                                     ? layer + 25.0 + static_cast<double>((h >> 18) % 600) / 10.0
+                                     : 1e9;
+            const int stage = _stoodS >= drift   ? 3
+                              : _stoodS >= layer ? 2
+                              : _stoodS >= flake ? 1
+                                                 : 0;
+            if (stage > 0)
+            {
+                out.push_back({static_cast<int>(r) - 1, static_cast<int>(c), stage});
+            }
+        }
+    }
+    return out;
+}
+
+void addLying(Scene &_s, const std::vector<Lying> &_lying)
+{
+    for (const Lying &l : _lying)
+    {
+        _s.put(l.row, l.col,
+               l.stage == 1   ? std::string(".")
+               : l.stage == 2 ? std::string("\xE2\x96\x84")  // ▄
+                              : std::string("\xE2\x96\x88"), // █
+               SNOW);
+    }
+}
+
+// The snow that lay on the sizes, _agoS seconds after an arrow shook it off:
+// it hops, flies out from the middle of the number it lay on, the faster the
+// further out it lay, and falls, faster and faster, into the open beside and
+// below it, until it is lost in the forest or off the screen.
+void addShakenOff(Scene &_s, const std::vector<Lying> &_lying, double _agoS)
+{
+    const int bottom = _s.rows() >= 12 && _s.cols() >= 40 ? skyRows(_s) : _s.rows();
+    // The middle of what lay on each row: one number's top.
+    std::vector<std::pair<int, int>> spans(static_cast<std::size_t>(_s.rows()), {_s.cols(), -1});
+    for (const Lying &l : _lying)
+    {
+        auto &[from, to] = spans[static_cast<std::size_t>(std::clamp(l.row, 0, _s.rows() - 1))];
+        from = std::min(from, l.col);
+        to = std::max(to, l.col);
+    }
+    for (const Lying &l : _lying)
+    {
+        const auto &[from, to] =
+            spans[static_cast<std::size_t>(std::clamp(l.row, 0, _s.rows() - 1))];
+        const unsigned h = scramble(static_cast<unsigned>(l.row * 1000 + l.col) + 77u);
+        const double out = (l.col - (from + to) / 2.0) * 4.0 +
+                           static_cast<double>(static_cast<int>(h % 5) - 2) * 2.0; // cols/s
+        const double hop = 3.0 + static_cast<double>((h >> 4) % 4);                // rows/s up
+        const int row =
+            l.row + static_cast<int>(std::lround(0.5 * SHAKEN_FALL * _agoS * _agoS - hop * _agoS));
+        const int col = l.col + static_cast<int>(std::lround(out * _agoS));
+        if (row < bottom)
+        {
+            _s.put(row, col, l.stage >= 2 ? '*' : '.', SNOW);
+        }
+    }
+}
+
 void addSnow(Scene &_s, double _t)
 {
     for (const Flake &f : snow(_t, _s.cols(), _s.rows()))
@@ -2149,15 +2276,24 @@ void addSnow(Scene &_s, double _t)
 
 // The whole of it, over rows _first on of _out; _still is those rows drawn
 // without animation. A screen too small for the forest and the sleigh still
-// gets the snow.
+// gets the snow. _shaken: the snow an arrow has just shaken off the sizes.
 void addChristmasScene(std::vector<std::string> &_out, int _first,
-                       const std::vector<std::string> &_still, const View &_v)
+                       const std::vector<std::string> &_still, const View &_v,
+                       const std::vector<Lying> &_shaken = {})
 {
     Scene s(_out, _first, _still);
     const bool room = s.rows() >= 12 && s.cols() >= 40;
     if (room)
     {
         addForest(s, _v.animT, _v.decemberDay);
+    }
+    if (onSizes(_v))
+    {
+        addLying(s, lyingOn(_still, _v.sizeStillS));
+        addShakenOff(s, _shaken, _v.shakenAgoS);
+    }
+    if (room)
+    {
         addPresents(s, 0, _v.animT);
         addSleigh(s, 0, _v.animT);
     }
@@ -2701,7 +2837,16 @@ std::vector<std::string> render(const View &_v)
     {
         View still = _v;
         still.animate = false;
-        addChristmasScene(out, 1, bodyFor(still, cols, bodyRows), _v);
+        // The snow an arrow shook off the sizes lay on the list as it stood.
+        std::vector<Lying> shaken;
+        if (onSizes(_v) && _v.shakenIndex >= 0 && _v.shakenAgoS < SHAKEN_S)
+        {
+            View stood = still;
+            stood.sizeIndex = _v.shakenIndex;
+            stood.sizeScroll = -1.0;
+            shaken = lyingOn(bodyFor(stood, cols, bodyRows), _v.shakenStoodS);
+        }
+        addChristmasScene(out, 1, bodyFor(still, cols, bodyRows), _v, shaken);
     }
     // Fireworks over everything, for all the water in on time.
     for (const Spark &sp : fireworks(cols, rows, _v.fireworksT, 1379, _v.fireworksSmall))

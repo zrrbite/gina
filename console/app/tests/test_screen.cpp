@@ -1616,6 +1616,14 @@ static void testChristmasNeverCoversAWord()
         View v = choosing();
         v.sizeIndex = i;
         screens.push_back(v);
+        v.sizeStillS = 300.0; // snow lying on the sizes
+        screens.push_back(v);
+        v.sizeStillS = 0.0;
+        v.sizeScroll = i - 0.3;
+        v.shakenIndex = std::max(0, i - 1);
+        v.shakenStoodS = 300.0;
+        v.shakenAgoS = 0.2; // and falling off
+        screens.push_back(v);
     }
     for (Overlay o : {Overlay::Help, Overlay::Settings, Overlay::Telemetry, Overlay::Devices,
                       Overlay::Profiles})
@@ -2236,8 +2244,173 @@ static void testTheDayOfDecemberHangsOnAPine()
     CHECK(seen);
 }
 
+// The cells of a painted row with their colours (-1: none), for telling the
+// snow that lies (bright white) from the snow that falls (grey).
+static std::vector<std::pair<std::string, int>> colouredCells(const std::string &_row)
+{
+    std::vector<std::pair<std::string, int>> out;
+    int c = -1;
+    for (std::size_t i = 0; i < _row.size();)
+    {
+        if (_row[i] == '\x1b')
+        {
+            const auto end = _row.find('m', i);
+            const std::string params = _row.substr(i + 2, end - i - 2);
+            c = params.rfind("38;5;", 0) == 0 ? std::atoi(params.c_str() + 5) : -1;
+            i = end + 1;
+            continue;
+        }
+        const auto ch = static_cast<unsigned char>(_row[i]);
+        const std::size_t n = ch < 0x80 ? 1 : ch < 0xE0 ? 2 : ch < 0xF0 ? 3 : 4;
+        out.push_back({_row.substr(i, n), c});
+        i += n;
+    }
+    return out;
+}
+
+// The snow lying on the sizes: in the body over the forest, bright white
+// '.' (a flake), '▄' (a layer) and '█' (a drift), weighed 1, 2 and 3. Each
+// cell of it is at (row * 1000 + column) in _at.
+static int snowLying(const std::vector<std::string> &_rows, std::vector<int> *_at = nullptr)
+{
+    int weight = 0;
+    for (std::size_t r = 1; r + 7 < _rows.size(); ++r)
+    {
+        const auto cells = colouredCells(_rows[r]);
+        for (std::size_t c = 0; c < cells.size(); ++c)
+        {
+            const auto &[g, colour] = cells[c];
+            const int w = colour != 231         ? 0
+                          : g == "."            ? 1
+                          : g == "\xE2\x96\x84" ? 2
+                          : g == "\xE2\x96\x88" ? 3
+                                                : 0;
+            weight += w;
+            if (w > 0 && _at != nullptr)
+            {
+                _at->push_back(static_cast<int>(r * 1000 + c));
+            }
+        }
+    }
+    return weight;
+}
+
+// At Christmas, while the size list stands still, snow settles on top of
+// the numbers: a flake here and there, then a layer, then drifts.
+static void testSnowSettlesOnTheSizesWhileTheyStandStill()
+{
+    View v = choosing();
+    v.season = gina::Season::Christmas;
+    v.animT = 60.0; // Santa is away
+    v.mode = textkit::Mode::ANSI256;
+    v.sizeIndex = 1;
+    std::vector<int> weights;
+    for (double still : {0.0, 6.0, 20.0, 45.0, 120.0})
+    {
+        v.sizeStillS = still;
+        weights.push_back(snowLying(gina::render(v)));
+    }
+    CHECK(weights[0] == 0);
+    for (std::size_t i = 1; i < weights.size(); ++i)
+    {
+        CHECK(weights[i] > weights[i - 1]); // more and more
+    }
+    CHECK(weights.back() >= 60);
+    // On top of the numbers: right over the top of a glyph, all of it.
+    std::vector<int> at;
+    snowLying(gina::render(v), &at);
+    View plain = v;
+    plain.season = gina::Season::None;
+    plain.animate = false;
+    plain.mode = textkit::Mode::NONE;
+    const auto bare = gina::render(plain);
+    for (int a : at)
+    {
+        const auto below = cellsOf(bare[static_cast<std::size_t>(a / 1000 + 1)]);
+        const auto &g = below[static_cast<std::size_t>(a % 1000)];
+        CHECK(g == "\xE2\x96\x88" || g == "\xE2\x96\x80"); // █ or ▀: the top of a glyph
+    }
+    // On the big one and on its neighbours.
+    std::vector<int> rowsOf;
+    for (int a : at)
+    {
+        rowsOf.push_back(a / 1000);
+    }
+    std::sort(rowsOf.begin(), rowsOf.end());
+    rowsOf.erase(std::unique(rowsOf.begin(), rowsOf.end()), rowsOf.end());
+    CHECK(rowsOf.size() == 3);
+    // Only on the sizes, and only at Christmas.
+    View brew = quiet();
+    brew.season = gina::Season::Christmas;
+    brew.animT = 60.0;
+    brew.mode = textkit::Mode::ANSI256;
+    brew.sizeStillS = 120.0;
+    CHECK(snowLying(gina::render(brew)) == 0);
+    v.season = gina::Season::None;
+    CHECK(snowLying(gina::render(v)) == 0);
+}
+
+// The bright white snow falling on the screen, as row * 1000 + column.
+static std::vector<int> snowFalling(const std::vector<std::string> &_rows)
+{
+    std::vector<int> out;
+    for (std::size_t r = 1; r + 1 < _rows.size(); ++r)
+    {
+        const auto cells = colouredCells(_rows[r]);
+        for (std::size_t c = 0; c < cells.size(); ++c)
+        {
+            if (cells[c].second == 231 && (cells[c].first == "*" || cells[c].first == "."))
+            {
+                out.push_back(static_cast<int>(r * 1000 + c));
+            }
+        }
+    }
+    return out;
+}
+
+// An arrow moves the list, and the snow that had settled falls off where the
+// number stood, down out of sight.
+static void testTheSnowFallsOffWhenTheSizeChanges()
+{
+    View v = choosing();
+    v.season = gina::Season::Christmas;
+    v.animT = 60.0;
+    v.mode = textkit::Mode::ANSI256;
+    v.sizeIndex = 2;
+    v.sizeScroll = 1.3; // on its way
+    v.sizeStillS = 0.0;
+    v.shakenIndex = 1;
+    v.shakenStoodS = 120.0;
+    double lowest = -1.0;
+    for (double ago : {0.1, 0.3, 0.5})
+    {
+        v.shakenAgoS = ago;
+        const auto falling = snowFalling(gina::render(v));
+        CHECK(falling.size() >= 10);
+        double mean = 0.0;
+        for (int f : falling)
+        {
+            mean += f / 1000;
+        }
+        mean /= std::max<std::size_t>(1, falling.size());
+        CHECK(mean > lowest); // down
+        lowest = mean;
+    }
+    v.shakenAgoS = 3.0;
+    CHECK(snowFalling(gina::render(v)).empty()); // gone
+    // Nothing falls when nothing had settled.
+    v.shakenAgoS = 0.3;
+    v.shakenStoodS = 0.5;
+    CHECK(snowFalling(gina::render(v)).empty());
+    // And none settles while the list moves.
+    v.shakenIndex = -1;
+    CHECK(snowLying(gina::render(v)) == 0);
+}
+
 int main()
 {
+    testSnowSettlesOnTheSizesWhileTheyStandStill();
+    testTheSnowFallsOffWhenTheSizeChanges();
     testTheDayOfDecemberHangsOnAPine();
     testSantaComesADifferentWayEachTime();
     testTheSkyIsFullOfTwinklingStars();

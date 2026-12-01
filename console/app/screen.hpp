@@ -141,6 +141,12 @@ struct View
     std::vector<Size> sizes;
     int sizeIndex = 0;
     double sizeScroll = -1.0; // where the list has rolled to; < 0: at sizeIndex
+    // At Christmas snow settles on the sizes while the list stands still, and
+    // falls off when an arrow moves it.
+    double sizeStillS = 0.0;   // how long the list has stood still; 0 while it moves
+    int shakenIndex = -1;      // where it stood before an arrow moved it; -1: nowhere
+    double shakenStoodS = 0.0; // how long it had stood there
+    double shakenAgoS = 0.0;   // seconds since that arrow
 
     // First of all: who is brewing. "Barista" is the numbers; "Wife" is the
     // guide, which says what to do at every step.

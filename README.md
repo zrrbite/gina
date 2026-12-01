@@ -174,7 +174,10 @@ he goes over he drops a present, which falls from under the sleigh and
 lands on the snow in front of the trees; the last few (four on the Pi's
 screen) lie there side by side, each wrapped differently. Once in every
 ten minutes a blizzard blows up for most of a minute: three times the snow,
-falling faster and blown sideways in gusts, and the stars gone behind it. It all keeps
+falling faster and blown sideways in gusts, and the stars gone behind it.
+On the size screen snow settles on the numbers while the list stands still,
+a flake at a time, then a layer, then drifts, and an arrow shakes it off:
+it flies off the sides and falls. It all keeps
 to the open space: never on a word or a digit, never in the gap between two
 words, and a tree, a reindeer or a present whole or not at all. The rest of the year it is the time of day in big
 digits, bouncing around the screen; `/set saver clock` keeps it that all
