@@ -1014,6 +1014,7 @@ public:
             v.saverClock = hm;
             v.season =
                 settings_.saverSeasonal ? seasonFor(tm.tm_mon + 1, tm.tm_mday) : Season::None;
+            v.decemberDay = tm.tm_mon == 11 ? tm.tm_mday : 0;
         }
         v.abandoned = session_.abandoned();
         v.hint = hint();

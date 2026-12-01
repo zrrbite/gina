@@ -2170,8 +2170,67 @@ static void testSantaComesADifferentWayEachTime()
     CHECK(heights.back() - heights.front() >= 10); // high and low
 }
 
+// In December the day of the month hangs on one of the tall pines, in a red
+// bauble: a different tree from day to day, and always one that can be seen.
+static void testTheDayOfDecemberHangsOnAPine()
+{
+    View v = quiet();
+    v.season = gina::Season::Christmas;
+    v.animT = 60.0;
+    const std::size_t tier = static_cast<std::size_t>(v.rows - 4); // the pines' lowest boughs
+    std::vector<int> cols;
+    for (int day = 1; day <= 31; ++day)
+    {
+        v.decemberDay = day;
+        const auto rows = gina::render(v);
+        const std::string bauble = "(" + std::to_string(day) + ")";
+        const auto at = rows[tier].find(bauble);
+        CHECK(at != std::string::npos);
+        if (at == std::string::npos)
+        {
+            continue;
+        }
+        // Hung among the boughs.
+        CHECK(at > 0 && rows[tier][at - 1] == '^');
+        const char after = rows[tier][at + bauble.size()];
+        CHECK(after == '^' || after == '\\');
+        cols.push_back(static_cast<int>(at));
+        // Seen on the size screen too, where words hide some of the trees.
+        View c = choosing();
+        c.season = gina::Season::Christmas;
+        c.animT = 60.0;
+        c.decemberDay = day;
+        CHECK(contains(gina::render(c), bauble));
+    }
+    std::sort(cols.begin(), cols.end());
+    cols.erase(std::unique(cols.begin(), cols.end()), cols.end());
+    CHECK(cols.size() >= 3); // not always the same tree
+    // Red, with the day in gold.
+    v.decemberDay = 7;
+    v.mode = textkit::Mode::ANSI256;
+    const auto painted = gina::render(v);
+    CHECK(painted[tier].find(colour(196) + "(") != std::string::npos);
+    CHECK(painted[tier].find(colour(226) + "7") != std::string::npos);
+    // Not before December: Advent starts in November.
+    v.mode = textkit::Mode::NONE;
+    v.decemberDay = 0;
+    const auto november = gina::render(v);
+    CHECK(november[tier].find('(') == std::string::npos);
+    // The screensaver's forest has it too.
+    v.saver = true;
+    v.decemberDay = 24;
+    bool seen = false;
+    for (double t = 60.0; t < 120.0 && !seen; t += 5.0) // the reindeer walk in front
+    {
+        v.saverT = t;
+        seen = contains(gina::render(v), "(24)");
+    }
+    CHECK(seen);
+}
+
 int main()
 {
+    testTheDayOfDecemberHangsOnAPine();
     testSantaComesADifferentWayEachTime();
     testTheSkyIsFullOfTwinklingStars();
     testSantaDropsAPresentAsHeGoesOver();

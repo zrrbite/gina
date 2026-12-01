@@ -1676,17 +1676,27 @@ public:
         int colour;
     };
 
-    // A picture, whole or not at all: every stroke of it that is on the
-    // screen must be open. Over the scene's earlier strokes, so what is
-    // drawn later stands in front.
-    void picture(const std::vector<Stroke> &_strokes)
+    // Whether a picture would be drawn: every stroke of it that is on the
+    // screen is open.
+    bool fits(const std::vector<Stroke> &_strokes) const
     {
         for (const Stroke &st : _strokes)
         {
             if (onScreen(st.row, st.col) && !open(st.row, st.col))
             {
-                return;
+                return false;
             }
+        }
+        return true;
+    }
+
+    // A picture, whole or not at all (see fits). Over the scene's earlier
+    // strokes, so what is drawn later stands in front.
+    void picture(const std::vector<Stroke> &_strokes)
+    {
+        if (!fits(_strokes))
+        {
+            return;
         }
         for (const Stroke &st : _strokes)
         {
@@ -1759,8 +1769,10 @@ private:
 // on a trunk, and about half with a star on top that blinks on a timer of
 // its own. The same for a width every time, so the forest stands still while
 // the snow falls. The swirl is cleared from its rows, so the trees stand
-// against the dark. _t: seconds, for the stars.
-void addForest(Scene &_s, double _t)
+// against the dark. _t: seconds, for the stars. _day: the day of December,
+// hung in a bauble on one of the tallest pines that can be seen, the next
+// one along each day; 0: none.
+void addForest(Scene &_s, double _t, int _day)
 {
     const int ground = _s.rows() - 1;
     for (int row = ground - FOREST_TIERS; row < ground; ++row)
@@ -1797,6 +1809,7 @@ void addForest(Scene &_s, double _t)
         pines.push_back({col, tiers});
         edge = col + tiers + 1 + next(3);
     }
+    std::vector<std::vector<Scene::Stroke>> trees;
     for (const Pine &p : pines)
     {
         std::vector<Scene::Stroke> tree;
@@ -1814,7 +1827,37 @@ void addForest(Scene &_s, double _t)
             tree.push_back({row, p.col + half, '\\', PINE});
         }
         tree.push_back({ground, p.col, '|', COFFEE});
-        _s.picture(tree);
+        trees.push_back(tree);
+    }
+    if (_day > 0)
+    {
+        std::vector<std::size_t> tall; // the tallest that can be seen
+        for (std::size_t i = 0; i < pines.size(); ++i)
+        {
+            if (pines[i].tiers == FOREST_TIERS && _s.fits(trees[i]))
+            {
+                tall.push_back(i);
+            }
+        }
+        if (!tall.empty())
+        {
+            // On the lowest boughs: "(7)" in the middle, "(24)" a column on.
+            const std::size_t i = tall[static_cast<std::size_t>(_day - 1) % tall.size()];
+            const std::string day = std::to_string(_day);
+            const int row = ground - 1;
+            int c = pines[i].col - 1;
+            trees[i].push_back({row, c++, '(', RED});
+            for (char d : day)
+            {
+                trees[i].push_back({row, c++, d, YELLOW});
+            }
+            trees[i].push_back({row, c, ')', RED});
+        }
+    }
+    for (std::size_t i = 0; i < pines.size(); ++i)
+    {
+        const Pine &p = pines[i];
+        _s.picture(trees[i]);
         // The star's timer, from where the tree stands, so it is the same
         // every time: lit for 55 to 85 % of a period of 0.7 to 2.6 s.
         const unsigned h = scramble(static_cast<unsigned>(p.col));
@@ -2112,7 +2155,7 @@ void addChristmasScene(std::vector<std::string> &_out, int _first,
     const bool room = s.rows() >= 12 && s.cols() >= 40;
     if (room)
     {
-        addForest(s, _v.animT);
+        addForest(s, _v.animT, _v.decemberDay);
         addPresents(s, 0, _v.animT);
         addSleigh(s, 0, _v.animT);
     }
@@ -2245,7 +2288,7 @@ std::vector<std::string> saverScreen(const View &_v, int _cols, int _rows)
         const bool room = _rows >= 12 && _cols >= 40;
         if (room)
         {
-            addForest(world, _v.saverT);
+            addForest(world, _v.saverT, _v.decemberDay);
             addPresents(world, 3, _v.saverT);
             addSleigh(world, 3, _v.saverT);
         }
