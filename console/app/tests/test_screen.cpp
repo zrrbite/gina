@@ -1655,7 +1655,8 @@ static void testChristmasNeverCoversAWord()
         for (auto [c, r] :
              {std::pair{100, 30}, std::pair{80, 24}, std::pair{47, 16}, std::pair{30, 10}})
         {
-            for (double t : {60.0, 2.0, 6.0, 10.0}) // Santa: not now, and on his way across
+            // Santa: not now, on his way across, and with presents under the trees.
+            for (double t : {60.0, 2.0, 6.0, 10.0, 420.0})
             {
                 View v = screen;
                 v.cols = c;
@@ -1845,6 +1846,45 @@ static std::vector<int> starsOn(const std::vector<std::string> &_rows)
     return out;
 }
 
+// Whether lights seen at moments (_seen: those lit at each, _every: all of
+// them) blink each on a timer of its own: at some moment one is lit and
+// another isn't, and at another the other way round; and none is lit at
+// every moment, nor at none.
+static bool blinkOnTheirOwn(const std::vector<std::vector<int>> &_seen,
+                            const std::vector<int> &_every)
+{
+    auto litAt = [](const std::vector<int> &_lit, int _at)
+    { return std::find(_lit.begin(), _lit.end(), _at) != _lit.end(); };
+    bool apart = false;
+    for (std::size_t i = 0; i < _every.size() && !apart; ++i)
+    {
+        for (std::size_t j = 0; j < _every.size() && !apart; ++j)
+        {
+            bool iNotJ = false;
+            bool jNotI = false;
+            for (const auto &lit : _seen)
+            {
+                const bool a = litAt(lit, _every[i]);
+                const bool b = litAt(lit, _every[j]);
+                iNotJ = iNotJ || (a && !b);
+                jNotI = jNotI || (b && !a);
+            }
+            apart = iNotJ && jNotI;
+        }
+    }
+    bool blinking = apart;
+    for (int at : _every)
+    {
+        int lit = 0;
+        for (const auto &l : _seen)
+        {
+            lit += litAt(l, at) ? 1 : 0;
+        }
+        blinking = blinking && lit > 0 && lit < static_cast<int>(_seen.size());
+    }
+    return blinking;
+}
+
 // Some of the pines have a star on top, yellow, and each blinks on a timer
 // of its own.
 static void testSomePinesHaveStarsThatBlinkOnTheirOwnTimers()
@@ -1868,36 +1908,7 @@ static void testSomePinesHaveStarsThatBlinkOnTheirOwnTimers()
     {
         CHECK(at / 1000 >= ground - 4 && at / 1000 < ground); // over the trees
     }
-    // Each on its own timer: at some moment one is lit and another isn't, and
-    // at another moment the other way round.
-    bool apart = false;
-    for (std::size_t i = 0; i < every.size() && !apart; ++i)
-    {
-        for (std::size_t j = 0; j < every.size() && !apart; ++j)
-        {
-            bool iNotJ = false;
-            bool jNotI = false;
-            for (const auto &lit : seen)
-            {
-                const bool a = std::find(lit.begin(), lit.end(), every[i]) != lit.end();
-                const bool b = std::find(lit.begin(), lit.end(), every[j]) != lit.end();
-                iNotJ = iNotJ || (a && !b);
-                jNotI = jNotI || (b && !a);
-            }
-            apart = iNotJ && jNotI;
-        }
-    }
-    CHECK(apart);
-    // And none of them is ever lit for the whole ten seconds, nor never.
-    for (int at : every)
-    {
-        int lit = 0;
-        for (const auto &l : seen)
-        {
-            lit += std::find(l.begin(), l.end(), at) != l.end() ? 1 : 0;
-        }
-        CHECK(lit > 0 && lit < static_cast<int>(seen.size()));
-    }
+    CHECK(blinkOnTheirOwn(seen, every));
 }
 
 // The screensaver's Christmas stands in the same snowy forest as every other
@@ -1911,7 +1922,11 @@ static void testTheScreensaverStandsInTheSameForest()
     v.saverT = 60.0; // Santa is away
     const auto rows = gina::render(v);
     const std::size_t ground = rows.size() - 1;
-    CHECK(!contains(rows, "|_|"));         // not its old trees
+    // Not its old trees, whose trunks were a brown "|_|" (a present has one in
+    // its wrapping, and a reindeer's legs by a trunk make one).
+    v.mode = textkit::Mode::ANSI256;
+    CHECK(!contains(gina::render(v), colour(101) + "|_|"));
+    v.mode = textkit::Mode::NONE;
     CHECK(count(rows[ground], "_") >= 40); // snow on the ground
     CHECK(count(rows[ground - 1], "^") >= 10);
     CHECK(contains(rows, "(o o)")); // the reindeer
@@ -1926,8 +1941,183 @@ static void testTheScreensaverStandsInTheSameForest()
     CHECK(stars); // with its stars blinking
 }
 
+// The stars in the sky, yellow: a '+' as one lights, then a '.' while it
+// shines. As row * 1000 + column, and which glyph.
+static std::vector<std::pair<int, char>> skyOn(const std::vector<std::string> &_rows)
+{
+    std::vector<std::pair<int, char>> out;
+    for (char glyph : {'+', '.'})
+    {
+        const std::string star = colour(226) + glyph;
+        for (std::size_t r = 1; r + 1 < _rows.size(); ++r)
+        {
+            for (auto at = _rows[r].find(star); at != std::string::npos;
+                 at = _rows[r].find(star, at + 1))
+            {
+                out.push_back(
+                    {static_cast<int>(r) * 1000 + textkit::displayWidth(_rows[r].substr(0, at)),
+                     glyph});
+            }
+        }
+    }
+    return out;
+}
+
+// Behind it all, stars all over the sky above the forest, each twinkling on
+// a timer of its own.
+static void testTheSkyIsFullOfTwinklingStars()
+{
+    View v = quiet();
+    v.season = gina::Season::Christmas;
+    v.mode = textkit::Mode::ANSI256;
+    std::vector<std::vector<int>> seen;
+    std::vector<int> every;
+    bool flared = false;
+    bool shone = false;
+    for (double t = 60.0; t < 70.0; t += 0.1) // Santa is away
+    {
+        v.animT = t;
+        seen.emplace_back();
+        for (auto [at, glyph] : skyOn(gina::render(v)))
+        {
+            seen.back().push_back(at);
+            flared = flared || glyph == '+';
+            shone = shone || glyph == '.';
+        }
+        every.insert(every.end(), seen.back().begin(), seen.back().end());
+    }
+    std::sort(every.begin(), every.end());
+    every.erase(std::unique(every.begin(), every.end()), every.end());
+    CHECK(every.size() >= 15);
+    CHECK(flared && shone);
+    const int ground = v.rows - 3;
+    bool left = false;
+    bool right = false;
+    bool high = false;
+    bool low = false;
+    for (int at : every)
+    {
+        CHECK(at / 1000 >= 1 && at / 1000 < ground - 4); // above the stars on the trees
+        left = left || at % 1000 < v.cols / 3;
+        right = right || at % 1000 >= v.cols * 2 / 3;
+        high = high || at / 1000 < ground / 3;
+        low = low || at / 1000 >= ground / 2;
+    }
+    CHECK(left && right && high && low); // all over it
+    CHECK(blinkOnTheirOwn(seen, every));
+    // Behind Santa: he flies in front of them.
+    v.mode = textkit::Mode::NONE;
+    v.animT = 6.0;
+    CHECK(contains(gina::render(v), "/'@"));
+    // And over the screensaver's forest too.
+    v.mode = textkit::Mode::ANSI256;
+    v.saver = true;
+    v.saverT = 60.0;
+    CHECK(skyOn(gina::render(v)).size() >= 5);
+}
+
+// The presents on the screen, as row * 1000 + column of a box's bottom left:
+//    _\/_
+//   |_||_|
+static std::vector<int> presentsOn(const std::vector<std::string> &_rows)
+{
+    std::vector<int> out;
+    for (std::size_t r = 1; r < _rows.size(); ++r)
+    {
+        for (auto at = _rows[r].find("|_||_|"); at != std::string::npos;
+             at = _rows[r].find("|_||_|", at + 1))
+        {
+            const int col = textkit::displayWidth(_rows[r].substr(0, at));
+            const auto above = cellsOf(_rows[r - 1]);
+            std::string bow;
+            for (int c = col + 1; c <= col + 4 && c < static_cast<int>(above.size()); ++c)
+            {
+                bow += above[static_cast<std::size_t>(c)];
+            }
+            if (bow == "_\\/_")
+            {
+                out.push_back(static_cast<int>(r) * 1000 + col);
+            }
+        }
+    }
+    return out;
+}
+
+// As Santa goes over he drops a present: it falls from under the sleigh and
+// lands on the snow in front of the trees, and the last few lie there.
+static void testSantaDropsAPresentAsHeGoesOver()
+{
+    View v = quiet();
+    v.season = gina::Season::Christmas;
+    const int ground = v.rows - 3;
+    v.animT = 1.0;
+    CHECK(presentsOn(gina::render(v)).empty()); // not yet
+    std::vector<int> fell;
+    int col = -1;
+    int santa = -1;
+    for (double t = 1.0; t < 30.0; t += 0.05)
+    {
+        v.animT = t;
+        const auto rows = gina::render(v);
+        const auto p = presentsOn(rows);
+        CHECK(p.size() <= 1);
+        if (p.empty())
+        {
+            continue;
+        }
+        if (col < 0)
+        {
+            col = p.front() % 1000;
+            santa = santaAt(rows);
+        }
+        CHECK(p.front() % 1000 == col); // straight down
+        if (fell.empty() || fell.back() != p.front() / 1000)
+        {
+            fell.push_back(p.front() / 1000);
+        }
+    }
+    CHECK(fell.size() >= 4); // seen falling
+    CHECK(std::is_sorted(fell.begin(), fell.end()));
+    CHECK(!fell.empty() && fell.back() == ground);       // on the snow
+    CHECK(santa >= 0 && std::abs(santa - 1 - col) <= 2); // from under the sleigh
+    v.animT = 60.0;
+    CHECK(presentsOn(gina::render(v)) == std::vector<int>{ground * 1000 + col});
+    // Every time he comes over there's another, and four lie under the trees.
+    for (double t : {3 * 120.0 + 60.0, 10 * 120.0 + 60.0})
+    {
+        v.animT = t;
+        const auto p = presentsOn(gina::render(v));
+        CHECK(p.size() == 4);
+        for (std::size_t i = 0; i < p.size(); ++i)
+        {
+            CHECK(p[i] / 1000 == ground);
+            for (std::size_t j = i + 1; j < p.size(); ++j)
+            {
+                CHECK(std::abs(p[i] % 1000 - p[j] % 1000) >= 6); // side by side
+            }
+        }
+    }
+    // Wrapped in red, with a yellow ribbon, among others.
+    v.mode = textkit::Mode::ANSI256;
+    v.animT = 3 * 120.0 + 60.0;
+    const auto painted = gina::render(v);
+    CHECK(painted[static_cast<std::size_t>(ground)].find(colour(196) + "|_") != std::string::npos);
+    CHECK(painted[static_cast<std::size_t>(ground)].find(colour(226) + "||") != std::string::npos);
+    // The screensaver's Santa drops them too.
+    v.mode = textkit::Mode::NONE;
+    v.saver = true;
+    v.saverT = 60.0;
+    CHECK(presentsOn(gina::render(v)).size() == 1);
+    // Not when it isn't Christmas.
+    v.season = gina::Season::None;
+    v.saver = false;
+    CHECK(presentsOn(gina::render(v)).empty());
+}
+
 int main()
 {
+    testTheSkyIsFullOfTwinklingStars();
+    testSantaDropsAPresentAsHeGoesOver();
     testSomePinesHaveStarsThatBlinkOnTheirOwnTimers();
     testTheScreensaverStandsInTheSameForest();
     testChristmasNeverCoversAWord();

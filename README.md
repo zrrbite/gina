@@ -165,10 +165,13 @@ every two minutes. Then the banner wears a garland too, its baubles
 changing colour once a second, and every screen gets a Christmas of its
 own behind it: snow falling, a forest of snow-covered pines along the
 bottom, about half of them with a star on top blinking on a timer of its
-own, and every two minutes Santa's sleigh across the sky, three reindeer
-and Rudolph out in front. It all keeps
+own, stars twinkling all over the sky above, and every two minutes Santa's
+sleigh across the sky, three reindeer and Rudolph out in front. Each time
+he goes over he drops a present, which falls from under the sleigh and
+lands on the snow in front of the trees; the last few (four on the Pi's
+screen) lie there side by side, each wrapped differently. It all keeps
 to the open space: never on a word or a digit, never in the gap between two
-words, and a tree or a reindeer whole or not at all. The rest of the year it is the time of day in big
+words, and a tree, a reindeer or a present whole or not at all. The rest of the year it is the time of day in big
 digits, bouncing around the screen; `/set saver clock` keeps it that all
 year, `/set saver seasonal` is the default.
 

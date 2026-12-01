@@ -1501,11 +1501,12 @@ std::vector<std::string> batteryScreen(const View &_v, int _cols, int _rows)
 // --- Christmas, on every screen ---------------------------------------------
 //
 // From 25 November to 26 December (saver = seasonal), behind whatever the
-// screen shows: a forest of snow-covered pines along the bottom, Santa's
-// sleigh across the sky every two minutes, and snow falling. It goes only
+// screen shows: a forest of snow-covered pines along the bottom, stars in the
+// sky above it, Santa's sleigh across the sky every two minutes dropping a
+// present, and snow falling. It goes only
 // where the screen, drawn without its animation, has nothing: CLEAR columns
 // either side of anything it has, never in a gap between two words, and a
-// tree or a reindeer whole or not at all, so every word and digit stays
+// tree, a reindeer or a present whole or not at all, so every word and digit stays
 // readable and nothing reads as a stray character. The swirl and the sheen
 // are animation: it goes over them.
 
@@ -1513,8 +1514,23 @@ constexpr int PINE = 64;    // the Pi's dark green, as the screensaver's trees
 constexpr int SNOW = 231;   // bright white
 constexpr int CLEAR = 2;    // columns kept clear either side of the screen's own
 constexpr int SHUT_IN = 12; // a gap with the screen's own this close on both sides: between words
+constexpr int FOREST_TIERS = 3; // the tallest pine's
 constexpr double SLEIGH_EVERY_S = 120.0;
 constexpr double SLEIGH_CROSSING_S = 14.0;
+constexpr int PRESENT_W = 6;
+constexpr int PRESENT_STRETCH = 25;  // columns of the ground to each present lying there
+constexpr double PRESENT_FALL = 8.0; // rows a second, a second
+
+// A number from _n that looks random and is the same every time: where a
+// star is, when it blinks, which present.
+unsigned scramble(unsigned _n)
+{
+    unsigned h = _n * 2654435761u + 0x9E3779B9u;
+    h ^= h >> 15;
+    h *= 2246822519u;
+    h ^= h >> 13;
+    return h;
+}
 
 // One display cell of a painted row: its glyph and its colour (-1: none).
 struct Cell
@@ -1699,6 +1715,18 @@ public:
         }
     }
 
+    // A star behind everything: where it is open and nothing is shown, not
+    // the screen's animation and not the scene.
+    void behind(int _row, int _col, char _glyph, int _colour)
+    {
+        if (onScreen(_row, _col) && open(_row, _col) &&
+            !mine_[static_cast<std::size_t>(_row)][static_cast<std::size_t>(_col)] &&
+            cells_[static_cast<std::size_t>(_row)][static_cast<std::size_t>(_col)].glyph == " ")
+        {
+            set(_row, _col, _glyph, _colour);
+        }
+    }
+
     void paintInto(std::vector<std::string> &_out, textkit::Mode _mode) const
     {
         for (std::size_t r = 0; r < cells_.size(); ++r)
@@ -1734,9 +1762,8 @@ private:
 // against the dark. _t: seconds, for the stars.
 void addForest(Scene &_s, double _t)
 {
-    constexpr int TIERS = 3;
     const int ground = _s.rows() - 1;
-    for (int row = ground - TIERS; row < ground; ++row)
+    for (int row = ground - FOREST_TIERS; row < ground; ++row)
     {
         for (int c = 0; c < _s.cols(); ++c)
         {
@@ -1761,7 +1788,7 @@ void addForest(Scene &_s, double _t)
     };
     for (int edge = next(3);;)
     {
-        const int tiers = 1 + next(TIERS);
+        const int tiers = 1 + next(FOREST_TIERS);
         const int col = edge + tiers + 1; // its left edge is a tier's width from its middle
         if (col + tiers + 1 > _s.cols())
         {
@@ -1790,10 +1817,7 @@ void addForest(Scene &_s, double _t)
         _s.picture(tree);
         // The star's timer, from where the tree stands, so it is the same
         // every time: lit for 55 to 85 % of a period of 0.7 to 2.6 s.
-        unsigned h = static_cast<unsigned>(p.col) * 2654435761u + 0x9E3779B9u;
-        h ^= h >> 15;
-        h *= 2246822519u;
-        h ^= h >> 13;
+        const unsigned h = scramble(static_cast<unsigned>(p.col));
         if (h % 2 == 0)
         {
             continue; // no star on this one
@@ -1860,6 +1884,16 @@ const Sprite &sleighTeam()
     return team;
 }
 
+int teamWidth()
+{
+    int width = 0;
+    for (const std::string &r : sleighTeam().rows)
+    {
+        width = std::max(width, static_cast<int>(r.size()));
+    }
+    return width;
+}
+
 // Every SLEIGH_EVERY_S, for SLEIGH_CROSSING_S, the sleigh crosses from left to
 // right with its top on _top. _t: seconds, from when the console started.
 void addSleigh(Scene &_s, int _top, double _t)
@@ -1870,11 +1904,7 @@ void addSleigh(Scene &_s, int _top, double _t)
         return;
     }
     const Sprite &team = sleighTeam();
-    int width = 0;
-    for (const std::string &r : team.rows)
-    {
-        width = std::max(width, static_cast<int>(r.size()));
-    }
+    const int width = teamWidth();
     const int left =
         -width + static_cast<int>(std::lround((_s.cols() + width) * p / SLEIGH_CROSSING_S));
     // The sleigh, then each reindeer with its reins, is a picture of its own:
@@ -1905,6 +1935,104 @@ void addSleigh(Scene &_s, int _top, double _t)
     }
 }
 
+// Each time Santa crosses he drops a present: it falls from under the sleigh,
+// faster and faster, and lands on the snow in front of the trees. The ground
+// is shared out in stretches, and each crossing's present lies on the next
+// stretch until the next one for it lands, so the last few lie there side by
+// side. _top: the sleigh's top row, as for addSleigh.
+//    _\/_
+//   |_||_|
+void addPresents(Scene &_s, int _top, double _t)
+{
+    const int ground = _s.rows() - 1;
+    const int stretches = std::max(1, _s.cols() / PRESENT_STRETCH);
+    const int stretchW = _s.cols() / stretches;
+    const int width = teamWidth();
+    const double t = std::max(0.0, _t);
+    const int from = _top + 3; // its top row, under the sleigh's
+    const int lands = ground - 1;
+    const double fallS = std::sqrt(2.0 * std::max(0, lands - from) / PRESENT_FALL);
+    struct Drop
+    {
+        int col;
+        double at; // seconds
+    };
+    // The k-th crossing's: under the sleigh's left edge, somewhere on its stretch.
+    auto drop = [&](long _k)
+    {
+        const unsigned h = scramble(static_cast<unsigned>(_k) + 101u);
+        const int stretch = static_cast<int>(_k % stretches);
+        const int col =
+            stretch * stretchW +
+            static_cast<int>(h % static_cast<unsigned>(std::max(1, stretchW - PRESENT_W + 1)));
+        const double p = (col + width) * SLEIGH_CROSSING_S / (_s.cols() + width);
+        return Drop{col, static_cast<double>(_k) * SLEIGH_EVERY_S + p};
+    };
+    // Wrapping and ribbon, a different pair each time round.
+    constexpr int WRAPS[][2] = {{RED, YELLOW}, {GREEN, RED}, {SNOW, RED}, {YELLOW, RED}};
+    const long now = static_cast<long>(t / SLEIGH_EVERY_S);
+    for (long k = std::max(0L, now - stretches); k <= now; ++k)
+    {
+        const Drop d = drop(k);
+        if (t < d.at || (k + stretches <= now && t >= drop(k + stretches).at + fallS))
+        {
+            continue; // not dropped yet, or the next for its stretch has landed
+        }
+        const double since = t - d.at;
+        const int row = static_cast<int>(
+            std::min(static_cast<double>(lands), from + 0.5 * PRESENT_FALL * since * since));
+        const int *wrap = WRAPS[k % 4];
+        const int box = wrap[0];
+        const int ribbon = wrap[1];
+        _s.picture({{row, d.col + 1, '_', box},
+                    {row, d.col + 2, '\\', ribbon},
+                    {row, d.col + 3, '/', ribbon},
+                    {row, d.col + 4, '_', box},
+                    {row + 1, d.col, '|', box},
+                    {row + 1, d.col + 1, '_', box},
+                    {row + 1, d.col + 2, '|', ribbon},
+                    {row + 1, d.col + 3, '|', ribbon},
+                    {row + 1, d.col + 4, '_', box},
+                    {row + 1, d.col + 5, '|', box}});
+    }
+}
+
+// Stars in the sky above the forest, behind everything else: one at a place
+// of its own in most patches of it, each twinkling on a timer of its own: out,
+// a '+' as it lights, then a '.' while it shines.
+void addSky(Scene &_s, double _t)
+{
+    constexpr int PATCH_W = 12;
+    constexpr int PATCH_H = 4;
+    const int sky = _s.rows() - 1 - FOREST_TIERS - 1; // the rows above the trees' stars
+    for (int top = 0; top < sky; top += PATCH_H)
+    {
+        for (int left = 0; left < _s.cols(); left += PATCH_W)
+        {
+            const unsigned h = scramble(static_cast<unsigned>(top * 1000 + left) + 7u);
+            if (h % 4 == 0)
+            {
+                continue; // a patch without one
+            }
+            const int row = top + static_cast<int>((h >> 3) % PATCH_H);
+            const int col = left + static_cast<int>((h >> 6) % (PATCH_W - 1));
+            if (row >= sky)
+            {
+                continue;
+            }
+            // Lit for 60 to 90 % of a period of 1.5 to 4.5 s.
+            const double period = 1.5 + static_cast<double>((h >> 10) % 31) / 10.0;
+            const double lit = 0.6 + static_cast<double>((h >> 15) % 31) / 100.0;
+            const double phase = static_cast<double>((h >> 20) % 1000) / 1000.0;
+            const double at = std::fmod(std::max(0.0, _t) / period + phase, 1.0);
+            if (at < lit)
+            {
+                _s.behind(row, col, at < lit * 0.25 ? '+' : '.', YELLOW);
+            }
+        }
+    }
+}
+
 void addSnow(Scene &_s, double _t)
 {
     for (const Flake &f : snow(_t, _s.cols(), _s.rows()))
@@ -1920,12 +2048,18 @@ void addChristmasScene(std::vector<std::string> &_out, int _first,
                        const std::vector<std::string> &_still, const View &_v)
 {
     Scene s(_out, _first, _still);
-    if (s.rows() >= 12 && s.cols() >= 40)
+    const bool room = s.rows() >= 12 && s.cols() >= 40;
+    if (room)
     {
         addForest(s, _v.animT);
+        addPresents(s, 0, _v.animT);
         addSleigh(s, 0, _v.animT);
     }
     addSnow(s, _v.animT);
+    if (room)
+    {
+        addSky(s, _v.animT);
+    }
     s.paintInto(_out, _v.mode);
 }
 
@@ -2047,12 +2181,18 @@ std::vector<std::string> saverScreen(const View &_v, int _cols, int _rows)
         // the line that says what wakes it, and the reindeer in front.
         const std::vector<std::string> still = scene; // what must stay readable
         Scene world(scene, 0, still);
-        if (_rows >= 12 && _cols >= 40)
+        const bool room = _rows >= 12 && _cols >= 40;
+        if (room)
         {
             addForest(world, _v.saverT);
+            addPresents(world, 3, _v.saverT);
             addSleigh(world, 3, _v.saverT);
         }
         addSnow(world, _v.saverT);
+        if (room)
+        {
+            addSky(world, _v.saverT);
+        }
         world.paintInto(scene, _v.mode);
         if (_rows >= 8)
         {
