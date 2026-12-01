@@ -7,6 +7,7 @@
  */
 
 #include "../../core/tests/check.hpp"
+#include "huge.hpp"
 #include "screen.hpp"
 
 #include <algorithm>
@@ -450,22 +451,6 @@ static void testTheQuietScreenIsJustNumbers()
     }
 }
 
-static void testTheQuietBandIsTheNumberToGo()
-{
-    View v = quiet(); // 120 of 150 g
-    CHECK(contains(gina::render(v), "30 g to go"));
-    CHECK(!contains(gina::render(v), "UNDER"));
-    v.water = 150.5;
-    CHECK(contains(gina::render(v), "on target"));
-    v.water = 160.0;
-    CHECK(contains(gina::render(v), "10 g over"));
-    v.phase = Phase::WaitingForDose; // the coffee's range, while it's weighed
-    v.dose.reset();
-    v.net = 8.0;
-    CHECK(contains(gina::render(v), "7.0 g to go")); // to the 15 g the dose starts at
-    CHECK(!contains(gina::render(v), "add more"));
-}
-
 static void testTheQuietScreenShowsTheDoseUnderTheClock()
 {
     View v = quiet();
@@ -582,11 +567,12 @@ static int count(const std::string &_row, const std::string &_glyph)
     return n;
 }
 
-static std::string bandOf(const View &_v, const std::string &_label)
+// The band: the row that is band from one side of the screen to the other.
+static std::string bandOf(const View &_v)
 {
     for (const std::string &r : gina::render(_v))
     {
-        if (r.find(_label) != std::string::npos)
+        if (count(r, "\xE2\x96\x88") + count(r, "\xE2\x96\x91") >= _v.cols - 2)
         {
             return r;
         }
@@ -601,16 +587,16 @@ static void testTheQuietBandShrinksWithWhatIsLeft()
     const std::string solid = "\xE2\x96\x88";
     const std::string track = "\xE2\x96\x91";
     View v = quiet(); // 120 of 150 g: a fifth left
-    const std::string far = bandOf(v, "30 g to go");
+    const std::string far = bandOf(v);
     CHECK(count(far, solid) > 0 && count(far, track) > 0);
     CHECK(count(far, track) > 3 * count(far, solid));
     v.water = 30.0; // most of it left
-    const std::string near = bandOf(v, "120 g to go");
+    const std::string near = bandOf(v);
     CHECK(count(near, solid) > count(far, solid));
     v.water = 150.5; // on target: the whole band, for across the room
-    CHECK(count(bandOf(v, "on target"), track) == 0);
+    CHECK(count(bandOf(v), track) == 0);
     v.water = 160.0;
-    CHECK(count(bandOf(v, "10 g over"), track) == 0);
+    CHECK(count(bandOf(v), track) == 0);
 }
 
 static void testTheCoffeeHasItsGaugeToo()
@@ -619,12 +605,12 @@ static void testTheCoffeeHasItsGaugeToo()
     v.phase = Phase::WaitingForDose;
     v.dose.reset();
     v.net = 12.0;
-    const std::string band = bandOf(v, "3.0 g to go");
+    const std::string band = bandOf(v);
     CHECK(count(band, "\xE2\x96\x88") > 0 && count(band, "\xE2\x96\x91") > 0);
     v.net = 15.4;
     CHECK(contains(gina::render(v), "on target"));
     v.net = 17.0;
-    CHECK(contains(gina::render(v), "1.0 g over"));
+    CHECK(contains(gina::render(v), "over"));
 }
 
 // While the clock runs the quiet screen moves: a sheen across the digits and
@@ -653,9 +639,9 @@ static void testTheSwirlTurnsBehindTheNumbers()
     CHECK(a != b);                               // it turns
     CHECK(a[0] == b[0] && a.back() == b.back()); // not the title or the footer
     v.swirl = 0.0;
-    const std::string band = bandOf(v, "30 g to go");
+    const std::string band = bandOf(v);
     v.swirl = 1.0;
-    CHECK(!band.empty() && bandOf(v, "30 g to go") == band); // the band is left whole
+    CHECK(!band.empty() && bandOf(v) == band); // the band is left whole
     for (const auto &r : b)
     {
         CHECK(textkit::displayWidth(r) == v.cols);
@@ -690,12 +676,12 @@ static void testItSnowsOnTheBrewAtChristmas()
     }
     CHECK(flakes >= 5);
     CHECK(snowy[0] == plain[0] && snowy.back() == plain.back()); // not the title or the footer
-    CHECK(bandOf(v, "30 g to go") ==
+    CHECK(bandOf(v) ==
           [&]
           {
               View p = v;
               p.season = gina::Season::None;
-              return bandOf(p, "30 g to go");
+              return bandOf(p);
           }());
     v.animT = 4.0;
     CHECK(gina::render(v) != snowy); // it falls
@@ -1308,8 +1294,106 @@ static void testTelemetryHasTheFiguresTheBannerDropped()
     }
 }
 
+// _text in the big font at _scale: every one of its rows is on the screen.
+static bool containsBig(const std::vector<std::string> &_rows, const std::string &_text, int _scale)
+{
+    for (const std::string &g : gina::hugeNumber(_text, _scale))
+    {
+        if (!contains(_rows, g))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Under the band, big: the clock on the left and what's left to go on the
+// right, each with a line under it.
+static void testWhatIsLeftIsBigUnderTheBand()
+{
+    View v = quiet(); // 120 of 150 g, at 1:05
+    auto rows = gina::render(v);
+    CHECK(containsBig(rows, "120.0", 3)); // the weight, still the biggest
+    CHECK(containsBig(rows, "30g", 2));
+    CHECK(contains(rows, "to go"));
+    CHECK(!contains(rows, "30 g to go")); // not in small print on the band
+    CHECK(containsBig(rows, "1:05", 2));
+    CHECK(contains(rows, "15.4 g coffee"));
+    CHECK(!contains(rows, "UNDER"));
+    // Side by side: the clock against the left edge, the grams against the right.
+    const int at = rowOf(rows, gina::hugeNumber("30g", 2).back());
+    CHECK(at >= 0 && at == rowOf(rows, gina::hugeNumber("1:05", 2).back()));
+    const std::string &r = rows[static_cast<std::size_t>(at)];
+    CHECK(r.rfind(gina::hugeNumber("30g", 2).back()) + gina::hugeNumber("30g", 2).back().size() >=
+          r.find_last_not_of(' ') + 1);
+    CHECK(r.find(gina::hugeNumber("1:05", 2).back()) == 1);
+    v.water = 150.5;
+    rows = gina::render(v);
+    CHECK(containsBig(rows, "OK", 2));
+    CHECK(contains(rows, "on target"));
+    v.water = 160.0;
+    rows = gina::render(v);
+    CHECK(containsBig(rows, "+10g", 2));
+    CHECK(contains(rows, "over"));
+    v.phase = Phase::WaitingForDose; // the coffee's range, while it's weighed
+    v.dose.reset();
+    v.net = 8.0;
+    rows = gina::render(v);
+    CHECK(containsBig(rows, "7.0g", 2)); // to the 15 g the dose starts at
+    CHECK(contains(rows, "to go"));
+    CHECK(!contains(rows, "add more"));
+    CHECK(!contains(rows, "coffee")); // none locked yet
+}
+
+// The same while the clock runs, with the swirl and the snow around them.
+static void testTheBigFiguresMoveWithTheScreen()
+{
+    View v = quiet();
+    v.animate = true;
+    v.animT = 0.6;
+    v.swirl = 2.0;
+    v.season = gina::Season::Christmas;
+    const auto rows = gina::render(v);
+    CHECK(containsBig(rows, "30g", 2));
+    CHECK(contains(rows, "to go"));
+    CHECK(contains(rows, "15.4 g coffee"));
+    CHECK(!bandOf(v).empty());
+    checkSize(v);
+}
+
+// The band is the whole width: no words at its end.
+static void testTheBandRunsTheWholeWidth()
+{
+    View v = quiet();
+    const std::string band = bandOf(v);
+    CHECK(!band.empty());
+    CHECK(textkit::displayWidth(band) == v.cols);
+    CHECK(count(band, "\xE2\x96\x88") + count(band, "\xE2\x96\x91") == v.cols - 2);
+}
+
+// Narrow or short, the figures shrink, and then are plain text, before the
+// weight gives way.
+static void testTheBigFiguresGiveWayOnASmallScreen()
+{
+    View v = quiet();
+    v.cols = 40;
+    v.rows = 12;
+    auto rows = gina::render(v);
+    CHECK(contains(rows, "to go"));
+    CHECK(inkedRows(rows, 1, 6) >= 3); // the weight is still big
+    v.cols = 24;
+    v.rows = 8;
+    rows = gina::render(v);
+    CHECK(contains(rows, "30 g"));
+    checkSize(v);
+}
+
 int main()
 {
+    testWhatIsLeftIsBigUnderTheBand();
+    testTheBigFiguresMoveWithTheScreen();
+    testTheBandRunsTheWholeWidth();
+    testTheBigFiguresGiveWayOnASmallScreen();
     testTheBannerDoesNotShiftWhenTheScaleConnects();
     testTelemetryHasTheFiguresTheBannerDropped();
     testTheBatteryScreenIsABarAcrossTheScreen();
@@ -1354,7 +1438,6 @@ int main()
     testTheNewSettingsAreDescribed();
     testTheQuietScreenIsTheDefault();
     testTheQuietScreenIsJustNumbers();
-    testTheQuietBandIsTheNumberToGo();
     testTheQuietScreenShowsTheDoseUnderTheClock();
     testTheQuietScreenKeepsTheProfileStep();
     testTheQuietFooterIsTheNextKey();

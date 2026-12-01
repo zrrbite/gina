@@ -98,9 +98,11 @@ colleague's brew. `/quit` does it.
 
 **The screen is quiet by default.** It shows the numbers only: the weight
 (coffee brown while it's weighed, then the water in yellow, green or red
-against the target), a band that shrinks with what's left to go (coffee,
-then water; all green on target, all red over), the clock with the dose
-under it, and one key for what comes next (`Space brew`, `Space stop`).
+against the target), a band across the whole width that shrinks with
+what's left to go (coffee, then water; all green on target, all red over),
+and under it, big, the clock on the left with the dose under it and what's
+left on the right (`30g` to go, `OK` on target, `+10g` over), and one key
+for what comes next (`Space brew`, `Space stop`).
 The clock turns green when a brew finishes inside `finish-goal`. `v` shows
 every word: what to do, the target and the goals beside the clock, and the
 console's messages. A typed `/command` is answered on either screen. The

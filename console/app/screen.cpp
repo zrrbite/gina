@@ -111,6 +111,8 @@ constexpr const char *FULL = "\xE2\x96\x88";  // █
 constexpr const char *SHADE = "\xE2\x96\x91"; // ░
 constexpr int TRACK = 240;                    // the Pi's dark grey
 
+void addSwirl(Row &_r, const View &_v, int _y, int _from, int _to, int _cols, int _rows);
+
 bool brewStarted(const View &_v)
 {
     return _v.phase == Phase::Ready || _v.phase == Phase::Brewing || _v.phase == Phase::Done;
@@ -343,7 +345,9 @@ std::string bandRow(const View &_v, int _cols, const std::string &_label, bool _
 {
     Row r(_v.mode);
     r.add(" ");
-    const int bandW = std::max(0, _cols - 4 - textkit::displayWidth(_label));
+    // Without a label the band has the whole width, but for a column each side.
+    const int bandW = _label.empty() ? std::max(0, _cols - 2)
+                                     : std::max(0, _cols - 4 - textkit::displayWidth(_label));
     const int solid = static_cast<int>(std::lround(std::clamp(_fill, 0.0, 1.0) * bandW));
     std::string band;
     std::string track;
@@ -360,8 +364,11 @@ std::string bandRow(const View &_v, int _cols, const std::string &_label, bool _
     }
     r.add(band, _dosing ? DIM : _colour);
     r.add(track, TRACK);
-    r.add("  ");
-    r.add(_label, _dosing ? DIM : _colour);
+    if (!_label.empty())
+    {
+        r.add("  ");
+        r.add(_label, _dosing ? DIM : _colour);
+    }
     return r.finish(_cols);
 }
 
@@ -493,11 +500,16 @@ std::vector<std::string> mainBody(const View &_v, int _cols, int _rows)
 
 // The quiet screen's band: what's left to go as a shrinking bar and a number,
 // for the coffee and then the water; full green on target, full red over.
+// The quiet screen's gauge: how much of the band is solid (what's left to
+// go), its colour, and what's left in words: a figure, its unit and a word
+// under it. "30" "g" "to go"; "OK" "" "on target"; "+10" "g" "over".
 struct QuietBand
 {
-    std::string label;
     double fill;
     int colour;
+    std::string figure;
+    std::string unit;
+    std::string caption;
 };
 
 QuietBand quietBand(const View &_v, Zone _zone)
@@ -507,25 +519,117 @@ QuietBand quietBand(const View &_v, Zone _zone)
         if (_v.net < _v.doseMinG)
         {
             const double left = _v.doseMinG - std::max(0.0, _v.net);
-            return {printf1("%.1f", left) + " g to go", left / _v.doseMinG, COFFEE};
+            return {left / _v.doseMinG, COFFEE, printf1("%.1f", left), "g", "to go"};
         }
         if (_v.net > _v.doseMaxG)
         {
-            return {printf1("%.1f", _v.net - _v.doseMaxG) + " g over", 1.0, RED};
+            return {1.0, RED, "+" + printf1("%.1f", _v.net - _v.doseMaxG), "g", "over"};
         }
-        return {"on target", 1.0, GREEN};
+        return {1.0, GREEN, "OK", "", "on target"};
     }
     switch (_zone)
     {
     case Zone::Under:
-        return {wholeGrams(_v.target - _v.water) + " g to go",
-                (_v.target - _v.water) / std::max(1.0, _v.target), YELLOW};
+        return {(_v.target - _v.water) / std::max(1.0, _v.target), YELLOW,
+                wholeGrams(_v.target - _v.water), "g", "to go"};
     case Zone::On:
-        return {"on target", 1.0, GREEN};
+        return {1.0, GREEN, "OK", "", "on target"};
     case Zone::Over:
-        return {wholeGrams(_v.water - _v.target) + " g over", 1.0, RED};
+        return {1.0, RED, "+" + wholeGrams(_v.water - _v.target), "g", "over"};
     }
-    return {std::string(), 1.0, DIM};
+    return {1.0, DIM, "", "", ""};
+}
+
+// Under the band: the clock on the left and what's left on the right, both
+// in the big font at _scale (plain text at 0), with a line under each: the
+// coffee under the clock, the word under the grams. Each row as its two
+// sides, so the animated screen can put the swirl between them.
+struct Readout
+{
+    struct Side
+    {
+        std::string text;
+        int colour = DIM;
+    };
+    std::vector<std::pair<Side, Side>> rows;
+};
+
+Readout readout(const View &_v, const QuietBand &_qb, int _scale, int _clockColour)
+{
+    Readout out;
+    const std::string clock = clockLabel(_v.elapsed);
+    if (_scale > 0)
+    {
+        const auto l = hugeNumber(clock, _scale);
+        const auto r = hugeNumber(_qb.figure + _qb.unit, _scale);
+        for (std::size_t i = 0; i < l.size(); ++i)
+        {
+            out.rows.push_back({{l[i], _clockColour}, {r[i], _qb.colour}});
+        }
+    }
+    else
+    {
+        out.rows.push_back({{clock, _clockColour},
+                            {_qb.figure + (_qb.unit.empty() ? "" : " " + _qb.unit), _qb.colour}});
+    }
+    Readout::Side coffee;
+    if (_v.dose)
+    {
+        coffee = {gramsText(*_v.dose) + " g coffee", _v.doseInRange ? COFFEE : RED};
+    }
+    out.rows.push_back({coffee, {_qb.caption, _qb.colour}});
+    return out;
+}
+
+// The readout's figures are kept a size under the weight, so the weight is
+// still the headline. The scale for them and for the weight, given the rows
+// the rest takes (_fixed: the band, the gap, a step).
+struct Scales
+{
+    int weight;
+    int readout;
+};
+
+Scales quietScales(const std::string &_widest, const std::string &_clock,
+                   const std::string &_figure, int _cols, int _rows, int _fixed)
+{
+    for (int s = 2; s >= 0; --s)
+    {
+        const int readoutRows = (s > 0 ? hugeRows(s) : 1) + 1;
+        const int weight = hugeScaleFor(_widest, _cols - 2, _rows - _fixed - readoutRows - 1);
+        // Sized for the usual widest, so a brew doesn't change size as the
+        // numbers change: nine minutes and some, and a three-digit amount.
+        const int clockW = std::max(hugeWidth("8:88", s), hugeWidth(_clock, s));
+        const int figureW = std::max(hugeWidth("888g", s), hugeWidth(_figure, s));
+        const bool sideBySide = s == 0 || clockW + 4 + figureW <= _cols - 2;
+        if (s == 0 || (sideBySide && weight > s))
+        {
+            return {weight, s};
+        }
+    }
+    return {0, 0};
+}
+
+// One readout row: the left side from column 1, the right side ending a
+// column short of the edge; with _swirl, the swirl between them.
+std::string sidesRow(const View &_v, int _cols, int _rows, int _y, const Readout::Side &_l,
+                     const Readout::Side &_r, bool _swirl)
+{
+    Row r(_v.mode);
+    r.add(" ");
+    r.add(_l.text, _l.colour);
+    const int rightAt = std::max(r.w + 2, _cols - 1 - textkit::displayWidth(_r.text));
+    if (_swirl && r.w + 3 < rightAt - 2)
+    {
+        addSwirl(r, _v, _y, r.w + 3, rightAt - 2, _cols, _rows);
+    }
+    r.pad(rightAt);
+    r.add(_r.text, _r.colour);
+    if (_swirl)
+    {
+        addSwirl(r, _v, _y, r.w + 1, _cols, _cols, _rows);
+    }
+    return r.finish(_cols);
 }
 
 // --- A sheen and a swirl while the clock runs ------------------------------
@@ -656,12 +760,12 @@ void addSwirl(Row &_r, const View &_v, int _y, int _from, int _to, int _cols, in
 // layout as quietBody's, centred by hand so each row knows where it is.
 std::vector<std::string> animatedBody(const View &_v, int _cols, int _rows,
                                       const std::string &_value, const std::string &_widest,
-                                      int _scale, int _zc, Zone _zone, int _clockScale,
-                                      int _clockColour, const Step *_step)
+                                      int _scale, int _zc, const QuietBand &_qb,
+                                      const Readout &_readout, const Step *_step)
 {
     const int weightRows = _scale > 0 ? hugeRows(_scale) : 1;
-    const int clockRows = _clockScale > 0 ? hugeRows(1) : 1;
-    const int n = weightRows + 1 + 1 + clockRows + 1 + (_step != nullptr ? 1 : 0);
+    const int n =
+        weightRows + 1 + 1 + static_cast<int>(_readout.rows.size()) + (_step != nullptr ? 1 : 0);
     const int top = std::max(0, (_rows - n) / 2);
     std::vector<std::string> out;
     int y = 0;
@@ -700,8 +804,7 @@ std::vector<std::string> animatedBody(const View &_v, int _cols, int _rows,
         out.push_back(r.finish(_cols));
         ++y;
     }
-    const QuietBand qb = quietBand(_v, _zone);
-    out.push_back(bandRow(_v, _cols, qb.label, false, qb.colour, qb.fill));
+    out.push_back(bandRow(_v, _cols, "", false, _qb.colour, _qb.fill));
     ++y;
     if (_v.guide.empty())
     {
@@ -712,26 +815,9 @@ std::vector<std::string> animatedBody(const View &_v, int _cols, int _rows,
         out.push_back(centredRow(_v, _cols, _v.guide, TEXT)); // the guide: what to do now
         ++y;
     }
-    const std::string clock = clockLabel(_v.elapsed);
-    const int clockW = _clockScale > 0 ? hugeWidth("88:88", 1) : 6;
-    for (const std::string &g :
-         _clockScale > 0 ? hugeNumber(clock, 1) : std::vector<std::string>{clock})
+    for (const auto &[l, r] : _readout.rows)
     {
-        Row r(_v.mode);
-        r.add(" ");
-        r.add(g, _clockColour);
-        addSwirl(r, _v, y++, 1 + clockW + 3, _cols, _cols, _rows);
-        out.push_back(r.finish(_cols));
-    }
-    {
-        Row r(_v.mode);
-        r.add(" ");
-        if (_v.dose)
-        {
-            r.add(gramsText(*_v.dose) + " g", _v.doseInRange ? COFFEE : RED);
-        }
-        addSwirl(r, _v, y++, 1 + clockW + 3, _cols, _cols, _rows);
-        out.push_back(r.finish(_cols));
+        out.push_back(sidesRow(_v, _cols, _rows, y++, l, r, true));
     }
     if (_step != nullptr)
     {
@@ -749,8 +835,9 @@ std::vector<std::string> animatedBody(const View &_v, int _cols, int _rows,
     return out;
 }
 
-// The quiet screen's body, the default: the weight, the band, the clock with
-// the dose under it in the coffee's colour, and a profile's current step.
+// The quiet screen's body, the default: the weight, the band across the
+// whole width, and under it, big, the clock and what's left to go, with the
+// coffee and the word for it under them; and a profile's current step.
 // Nothing a colleague has to read; v shows the rest.
 std::vector<std::string> quietBody(const View &_v, int _cols, int _rows)
 {
@@ -760,12 +847,13 @@ std::vector<std::string> quietBody(const View &_v, int _cols, int _rows)
     const int zc = dosing ? COFFEE : zoneColour(zone);
     const Step *step = currentStep(_v);
 
-    const int clockScale = hugeScaleFor("88:88", _cols / 3, 4) > 0 ? 1 : 0;
-    const int clockRows = clockScale > 0 ? hugeRows(1) : 1;
-    // The band, a gap, the clock, the dose and the step; the weight gets the rest.
-    const int fixed = 1 + 1 + clockRows + 1 + (step != nullptr ? 1 : 0);
+    // The band and the gap under it, and the step; the readout and the
+    // weight share the rest.
+    const int fixed = 1 + 1 + (step != nullptr ? 1 : 0);
     const std::string widest = value.size() > 5 ? value : std::string("888.8");
-    const int scale = hugeScaleFor(widest, _cols - 2, _rows - fixed - 1);
+    const QuietBand qb = quietBand(_v, zone);
+    const Scales scales =
+        quietScales(widest, clockLabel(_v.elapsed), qb.figure + qb.unit, _cols, _rows, fixed);
 
     // The clock: bright while it runs; when done, green in the finish window.
     int clockColour = DIM;
@@ -779,43 +867,28 @@ std::vector<std::string> quietBody(const View &_v, int _cols, int _rows)
                               _v.elapsed <= _v.finishToS + 1e-9;
         clockColour = inWindow ? GREEN : TEXT;
     }
+    const Readout ro = readout(_v, qb, scales.readout, clockColour);
 
     if (_v.phase == Phase::Brewing && _v.animate)
     {
-        return animatedBody(_v, _cols, _rows, value, widest, scale, zc, zone, clockScale,
-                            clockColour, step);
+        return animatedBody(_v, _cols, _rows, value, widest, scales.weight, zc, qb, ro, step);
     }
 
     std::vector<std::string> out;
-    auto line = [&](const std::string &_text, int _colour)
-    {
-        Row r(_v.mode);
-        r.add(" ");
-        r.add(_text, _colour);
-        out.push_back(r.finish(_cols));
-    };
-    addWeight(out, _v, _cols, value, widest, scale, zc);
-    const QuietBand qb = quietBand(_v, zone);
-    out.push_back(bandRow(_v, _cols, qb.label, false, qb.colour, qb.fill));
+    addWeight(out, _v, _cols, value, widest, scales.weight, zc);
+    out.push_back(bandRow(_v, _cols, "", false, qb.colour, qb.fill));
     out.push_back(_v.guide.empty() ? textkit::emptyRow(_cols, _v.mode)
                                    : centredRow(_v, _cols, _v.guide, TEXT));
-    const std::string clock = clockLabel(_v.elapsed);
-    for (const std::string &g :
-         clockScale > 0 ? hugeNumber(clock, 1) : std::vector<std::string>{clock})
+    for (const auto &[l, r] : ro.rows)
     {
-        line(g, clockColour);
-    }
-    if (_v.dose)
-    {
-        line(gramsText(*_v.dose) + " g", _v.doseInRange ? COFFEE : RED);
-    }
-    else
-    {
-        out.push_back(textkit::emptyRow(_cols, _v.mode));
+        out.push_back(sidesRow(_v, _cols, _rows, 0, l, r, false));
     }
     if (step != nullptr)
     {
-        line(stepPrompt(_v, *step, false), TEXT);
+        Row r(_v.mode);
+        r.add(" ");
+        r.add(stepPrompt(_v, *step, false), TEXT);
+        out.push_back(r.finish(_cols));
     }
     centre(out, _v, _cols, _rows);
     return out;
