@@ -675,7 +675,7 @@ static void testItSnowsOnTheBrewAtChristmas()
         CHECK(textkit::displayWidth(r) == v.cols);
     }
     CHECK(flakes >= 5);
-    CHECK(snowy[0] == plain[0] && snowy.back() == plain.back()); // not the title or the footer
+    CHECK(snowy.back() == plain.back()); // not on the footer (the title has its garland)
     CHECK(bandOf(v) ==
           [&]
           {
@@ -689,7 +689,9 @@ static void testItSnowsOnTheBrewAtChristmas()
     v.season = gina::Season::None;
     const auto still = gina::render(v);
     v.season = gina::Season::Christmas;
-    CHECK(gina::render(v) == still);
+    const auto stopped = gina::render(v);
+    CHECK(std::equal(stopped.begin() + 1, stopped.end(),
+                     still.begin() + 1)); // the title has its garland
 }
 
 static void testTheAnimatedScreenIsExactlyTheTerminalsSize()
@@ -1388,8 +1390,45 @@ static void testTheBigFiguresGiveWayOnASmallScreen()
     checkSize(v);
 }
 
+// At Christmas the banner's empty middle is a garland: baubles on a string,
+// changing colour. Nothing else on the banner moves for it.
+static void testTheBannerWearsAGarlandAtChristmas()
+{
+    View v = quiet();
+    v.mode = textkit::Mode::ANSI256;
+    const std::string plain = gina::render(v)[0];
+    v.season = gina::Season::Christmas;
+    const std::string xmas = gina::render(v)[0];
+    CHECK(xmas != plain);
+    CHECK(textkit::displayWidth(xmas) == v.cols);
+    CHECK(count(xmas, "o") >= 4);
+    CHECK(count(xmas, "~") >= 10);
+    CHECK(count(plain, "~") == 0);
+    auto column = [](const std::string &_row, const std::string &_what)
+    { return textkit::displayWidth(_row.substr(0, _row.find(_what))); };
+    CHECK(column(xmas, "GINA1379") == column(plain, "GINA1379"));
+    CHECK(column(xmas, "free brew") == column(plain, "free brew"));
+    // It twinkles; without the season the banner stays as it is.
+    v.animT = 1.0;
+    CHECK(gina::render(v)[0] != xmas);
+    v.season = gina::Season::None;
+    CHECK(gina::render(v)[0] == plain);
+    // Not connected: the status still has its place, the garland what's left.
+    v.season = gina::Season::Christmas;
+    v.connected = false;
+    v.link = "disconnected, looking again";
+    const std::string looking = gina::render(v)[0];
+    CHECK(looking.find("disconnected, looking again") != std::string::npos);
+    CHECK(count(looking, "~") >= 5);
+    // No room, no garland.
+    v.cols = 50;
+    CHECK(count(gina::render(v)[0], "~") == 0);
+    checkSize(v);
+}
+
 int main()
 {
+    testTheBannerWearsAGarlandAtChristmas();
     testWhatIsLeftIsBigUnderTheBand();
     testTheBigFiguresMoveWithTheScreen();
     testTheBandRunsTheWholeWidth();

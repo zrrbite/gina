@@ -1689,6 +1689,55 @@ std::vector<std::string> saverScreen(const View &_v, int _cols, int _rows)
     return out;
 }
 
+// At Christmas, the banner's empty middle up to column _to: a string of
+// baubles, a star every fourth, the colours moving along it once a second.
+// Plain ASCII, in colours the Pi's console has.
+void addGarland(Row &_r, const View &_v, int _to)
+{
+    constexpr int STRING = 64; // the Pi's dark green, as the saver's trees
+    constexpr int MARGIN = 3;
+    constexpr int SPACING = 5;
+    const int from = _r.w + MARGIN;
+    const int n = _to - MARGIN - from;
+    if (n < 20)
+    {
+        return; // no room to be a garland
+    }
+    static const int BAUBLES[] = {RED, YELLOW, KEY, 90};
+    const int shift = static_cast<int>(std::floor(std::max(0.0, _v.animT)));
+    _r.pad(from);
+    std::string run;
+    int runColour = STRING;
+    auto put = [&](const char *_glyph, int _colour)
+    {
+        if (_colour != runColour && !run.empty())
+        {
+            _r.add(run, runColour);
+            run.clear();
+        }
+        runColour = _colour;
+        run += _glyph;
+    };
+    for (int i = 0; i < n; ++i)
+    {
+        if (i % SPACING != SPACING / 2)
+        {
+            put("~", STRING);
+            continue;
+        }
+        const int k = i / SPACING;
+        if (k % 4 == 3)
+        {
+            put("*", (k + shift) % 2 == 0 ? YELLOW : TEXT); // a star, twinkling
+        }
+        else
+        {
+            put("o", BAUBLES[(k + shift) % 4]);
+        }
+    }
+    _r.add(run, runColour);
+}
+
 std::string titleRow(const View &_v)
 {
     // The right side (profile, count, streak) is the game and always shows;
@@ -1740,6 +1789,10 @@ std::string titleRow(const View &_v)
         {
             left.add(status, DIM);
         }
+    }
+    if (_v.season == Season::Christmas)
+    {
+        addGarland(left, _v, _v.cols - rightW);
     }
     left.pad(_v.cols - rightW);
     left.add(right, TITLE);
