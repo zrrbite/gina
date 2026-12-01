@@ -61,8 +61,8 @@ build/console/gina-console --address XX:XX:XX:XX:XX:XX --touch
 ```
 
 **Which scale.** The first live start shows the compatible scales in range;
-the arrows and Space pick one, and it is the scale from then on. `c`, then
-`d`, brings the list back to choose another; the scale in use stays connected
+the arrows and Space pick one, and it is the scale from then on. Later,
+`d` brings the list back to choose another; the scale in use stays connected
 meanwhile and isn't on the list, and Esc keeps it. A sleeping scale shows up when
 it wakes. The console knows three kinds: the Gina, the Decent Scale, and any
 scale with Bluetooth's standard weight service. Only the Gina has been tried
@@ -83,7 +83,8 @@ where bullet-ble is.
 | Space | the next thing. Before a brew: the coffee is in. It locks as the dose, or, if it went on before the scale was zeroed, the scale zeroes again and the brew goes on without one. With `auto-start` off it then starts the clock. In a brew: a profile step is done, or a free brew has drained and the clock stops (not in a brew's first 10 seconds, so a double press can't end it). |
 | Enter | the same as Space |
 | `t` | tare (not while the clock runs) |
-| `p` / `c` | profiles, a rolling list (↑ ↓ and Enter pick one, or its number) / config (the settings; `d` there chooses the scale, `k` calibrates it) |
+| `p` / `c` | profiles, a rolling list (↑ ↓ and Enter pick one, or its number) / config (the settings) |
+| `k` / `d` / `i` | from any screen: calibrate the scale against a known weight / choose the scale from the ones in range / telemetry (link, battery, counts per kg, readings a second) |
 | `b`, held | the battery: the figure and a bar across the whole screen, for as long as the key is down. The title row has only a small bar |
 | `h` (or `?`) | help: every key and command |
 | `v` | verbose: every word on the brew screen, or back to just the numbers |
@@ -170,8 +171,8 @@ A brew left 10 quiet minutes ends as abandoned.
 `/check 209` says how far off it reads (logged to `checks.csv`).
 `/calibrate 209` sets a local factor from it. The Gina is never written to.
 
-**The calibration screen** does the same a step at a time: `c`, then `k`
-(or `/calibrate` with no weight). Empty the scale and Space zeroes it; put
+**The calibration screen** does the same a step at a time: `k` (or
+`/calibrate` with no weight). Empty the scale and Space zeroes it; put
 the known weight on and type what it weighs (it offers the weight used last
 time), and the screen shows the known weight over what the scale reads and
 how far off that is; Space sets the factor, saved in the settings and used

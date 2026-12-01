@@ -28,8 +28,9 @@ enum class Overlay
     Help,
     Settings,
     Profiles,
-    Devices,  // "which scale?": the compatible scales in range
-    Calibrate // the scale against a known weight
+    Devices,   // "which scale?": the compatible scales in range
+    Calibrate, // the scale against a known weight
+    Telemetry  // the figures about the scale and its link
 };
 
 struct View
@@ -38,8 +39,13 @@ struct View
     int rows = 24;
     textkit::Mode mode = textkit::Mode::NONE;
 
-    // The link: "connected GINA1379", "scanning for a Gina", "demo", ...
+    // The scale: whether it is connected, what it is called (empty before
+    // one is chosen), and, while it isn't connected, what the link is doing:
+    // "scanning for a Gina", "disconnected, looking again", ...
+    bool connected = false;
+    std::string scaleName;
     std::string link;
+    double readingsPerS = 0.0;   // weight readings arriving, for the telemetry
     int battery = -1;            // percent, or -1 before it is known
     uint32_t countsPerKg = 0;    // the factor in use
     std::string calibrationFrom; // "device", "local" or "default"

@@ -1131,6 +1131,9 @@ std::vector<Line> helpLines()
     key("t", "tare: zero the empty scale (not while the clock runs)");
     key("p", "profiles");
     key("c", "config: the settings");
+    key("k", "calibrate: the scale against a known weight");
+    key("d", "devices: choose the scale, from the ones in range");
+    key("i", "info: telemetry, the figures about the scale and its link");
     key("b", "hold: the battery, on the whole screen");
     key("v", "verbose: every word on the brew screen, or just the numbers");
     key("h", "this help (? too)");
@@ -1198,11 +1201,35 @@ std::vector<Line> settingsLines(const View &_v)
     }
     out.emplace_back();
     out.push_back(Line().add("/set <key> <value> changes one. Saved to " + _v.settingsPath, DIM));
-    out.push_back(Line()
-                      .add("d", KEY)
-                      .add(" chooses the scale, from the ones in range.   ", DIM)
-                      .add("k", KEY)
-                      .add(" calibrates the scale against a known weight.", DIM));
+    Line hot;
+    for (const auto &[k, what] :
+         {std::pair{"d", "scale"}, std::pair{"k", "calibrate"}, std::pair{"i", "telemetry"}})
+    {
+        hot.add(k, KEY).add(std::string(" ") + what + "   ", DIM);
+    }
+    out.push_back(hot.add("(from any screen)", DIM));
+    return out;
+}
+
+// i: the figures the brew screens have no room for.
+std::vector<Line> telemetryLines(const View &_v)
+{
+    std::vector<Line> out;
+    out.push_back(Line().add("TELEMETRY", TITLE));
+    out.emplace_back();
+    auto row = [&](const char *_what, const std::string &_value)
+    { out.push_back(Line().add(textkit::padDisplay(_what, 12), KEY).add(_value, TEXT)); };
+    row("scale", _v.scaleName.empty() ? "none chosen" : _v.scaleName);
+    row("link", _v.connected ? "connected" : _v.link.empty() ? "not connected" : _v.link);
+    row("battery", _v.battery >= 0 ? std::to_string(_v.battery) + " %" : "not known yet");
+    row("factor", _v.countsPerKg > 0
+                      ? std::to_string(_v.countsPerKg) + " counts/kg (" + _v.calibrationFrom + ")"
+                      : "none");
+    row("reading", _v.hasReading ? gramsText(_v.net) + " g since the zero" : "none yet");
+    row("readings", printf1("%.0f", _v.readingsPerS) + " a second");
+    row("brews", std::to_string(_v.brews) + ", best run on time " + std::to_string(_v.bestStreak));
+    out.emplace_back();
+    out.push_back(Line().add("k", KEY).add(" calibrate   ", DIM).add("Esc", KEY).add(" back", DIM));
     return out;
 }
 
@@ -1633,26 +1660,32 @@ std::string titleRow(const View &_v)
     right += " ";
     const int rightW = textkit::displayWidth(right);
 
+    // Left to right, what can't change width first: the mark, the name, the
+    // battery's bar (unlit until the battery is known). What the link is doing
+    // comes after them, so nothing moves when the scale connects.
     Row left(_v.mode);
-    left.add(" GINA ", TITLE);
-    left.add("  ");
-    left.add(_v.link.empty() ? "not connected" : _v.link, TEXT);
-    if (_v.battery >= 0)
+    left.add(" ");
+    if (_v.connected)
     {
-        // A bar, not a figure: b, held, has the figure.
-        constexpr int CELLS = 5;
-        const int lit = batteryCells(_v.battery, CELLS);
-        left.add("  \xC2\xB7  battery ", DIM); // ·
-        left.add(repeated(FULL, lit), batteryColour(_v.battery));
-        left.add(repeated(SHADE, CELLS - lit), TRACK);
+        left.add("\xE2\x96\xA0", GREEN); // ■
     }
-    if (_v.countsPerKg > 0)
+    else
     {
-        const std::string cal = "  \xC2\xB7  " + std::to_string(_v.countsPerKg) + " counts/kg (" +
-                                _v.calibrationFrom + ")";
-        if (left.w + textkit::displayWidth(cal) + rightW <= _v.cols)
+        left.add("\xC2\xB7", DIM); // ·
+    }
+    left.add(" " + (_v.scaleName.empty() ? std::string("GINA") : _v.scaleName), TITLE);
+    left.add("  ");
+    constexpr int CELLS = 5;
+    const int lit = _v.battery >= 0 ? batteryCells(_v.battery, CELLS) : 0;
+    left.add(repeated(FULL, lit), batteryColour(_v.battery));
+    left.add(repeated(SHADE, CELLS - lit), TRACK);
+    left.add(" ");
+    if (!_v.connected && !_v.link.empty())
+    {
+        const std::string status = " " + _v.link;
+        if (left.w + textkit::displayWidth(status) + rightW <= _v.cols)
         {
-            left.add(cal, DIM);
+            left.add(status, DIM);
         }
     }
     left.pad(_v.cols - rightW);
@@ -1870,7 +1903,9 @@ std::vector<std::string> render(const View &_v)
     }
     else
     {
-        std::vector<Line> lines = _v.overlay == Overlay::Help ? helpLines() : settingsLines(_v);
+        std::vector<Line> lines = _v.overlay == Overlay::Help        ? helpLines()
+                                  : _v.overlay == Overlay::Telemetry ? telemetryLines(_v)
+                                                                     : settingsLines(_v);
         lines.insert(lines.begin(), Line());
         for (int i = 0; i < bodyRows; ++i)
         {

@@ -13,7 +13,7 @@ the console is the display.
 ## What the console reads today
 
 The console picks its scale from a list of the compatible ones in range
-(`c`, then `d`). A model is on that list when it has a row in
+(`d`). A model is on that list when it has a row in
 `console/core/src/scales.cpp`: how to recognise it, which characteristic
 carries its weight, and how the bytes are read. The links know nothing else
 about a scale. Any scale's battery is read from the standard Battery Service

@@ -38,7 +38,8 @@ static View brewing()
     v.verbose = true;
     v.cols = 100;
     v.rows = 30;
-    v.link = "connected GINA1379";
+    v.connected = true;
+    v.scaleName = "GINA1379";
     v.battery = 97;
     v.countsPerKg = 21728;
     v.calibrationFrom = "device";
@@ -106,9 +107,13 @@ static void testTheHeaderNamesTheLink()
 {
     const auto rows = gina::render(brewing());
     CHECK(rows[0].find("GINA") != std::string::npos);
-    CHECK(rows[0].find("connected GINA1379") != std::string::npos);
+    // Connected is a mark beside the name, not a word, and the name is there once.
+    CHECK(rows[0].find("\xE2\x96\xA0 GINA1379") != std::string::npos);
+    CHECK(rows[0].find("connected") == std::string::npos);
+    CHECK(rows[0].find("GINA", rows[0].find("GINA") + 1) == std::string::npos);
+    CHECK(rows[0].find("counts/kg") == std::string::npos); // that is on the telemetry screen
     // The battery is a bar, lit in proportion: five cells, all but one at 97 %.
-    CHECK(rows[0].find("battery \xE2\x96\x88\xE2\x96\x88\xE2\x96\x88\xE2\x96\x88\xE2\x96\x91 ") !=
+    CHECK(rows[0].find(" \xE2\x96\x88\xE2\x96\x88\xE2\x96\x88\xE2\x96\x88\xE2\x96\x91 ") !=
           std::string::npos);
     CHECK(rows[0].find("97 %") == std::string::npos);
     CHECK(rows[0].find("Pour-over") != std::string::npos);
@@ -550,8 +555,9 @@ static void testTheClockIsGreenInTheFinishWindow()
     v.phase = Phase::Done;
     v.finishFromS = 180;
     v.finishToS = 195;
-    v.battery = -1;  // its bar in the title would be green too
-    v.elapsed = 188; // 120 of 150 g: the band is yellow, so green is the clock
+    v.battery = -1;      // its bar in the title would be green too
+    v.connected = false; // and so would the mark beside the name
+    v.elapsed = 188;     // 120 of 150 g: the band is yellow, so green is the clock
     CHECK(contains(gina::render(v), colour(46)));
     v.elapsed = 207;
     CHECK(!contains(gina::render(v), colour(46)));
@@ -1078,7 +1084,7 @@ static void testSettingsSayHowToChooseAScale()
     v.settings.scaleName = "GINA1379";
     const auto rows = gina::render(v);
     CHECK(contains(rows, "GINA1379"));
-    CHECK(contains(rows, "d chooses the scale"));
+    CHECK(contains(rows, "d scale"));
     checkSize(v);
 }
 
@@ -1255,13 +1261,78 @@ static void testSettingsAndHelpSayHowToCalibrateAndSeeTheBattery()
 {
     View v = brewing();
     v.overlay = Overlay::Settings;
-    CHECK(contains(gina::render(v), "calibrates the scale"));
+    CHECK(contains(gina::render(v), "k calibrate"));
+    CHECK(contains(gina::render(v), "i telemetry"));
     v.overlay = Overlay::Help;
     CHECK(contains(gina::render(v), "hold: the battery"));
+    CHECK(contains(gina::render(v), "calibrate: the scale against a known weight"));
+    CHECK(contains(gina::render(v), "telemetry"));
+}
+
+// Not connected: another mark, the same name in the same place, and what the
+// link is doing after everything that must not move.
+static void testTheBannerDoesNotShiftWhenTheScaleConnects()
+{
+    View v = brewing();
+    const std::string on = gina::render(v)[0];
+    v.connected = false;
+    v.link = "looking for GINA1379";
+    v.battery = -1;
+    const std::string off = gina::render(v)[0];
+    CHECK(off.find("\xC2\xB7 GINA1379") != std::string::npos);
+    CHECK(off.find("\xE2\x96\xA0") == std::string::npos);
+    CHECK(off.find("looking for GINA1379") != std::string::npos);
+    CHECK(on.find("looking") == std::string::npos);
+    // Display columns, not bytes: the marks are different lengths in UTF-8.
+    auto column = [](const std::string &_row, const std::string &_what)
+    { return textkit::displayWidth(_row.substr(0, _row.find(_what))); };
+    CHECK(column(on, "GINA1379") == column(off, "GINA1379"));
+    // The battery's place is kept before it is known: an unlit bar.
+    const std::string unlit = "\xE2\x96\x91\xE2\x96\x91\xE2\x96\x91\xE2\x96\x91\xE2\x96\x91";
+    CHECK(off.find(unlit) != std::string::npos);
+    CHECK(column(off, unlit) == column(on, "\xE2\x96\x88"));
+    CHECK(column(off, "looking") > column(off, unlit));
+    // With no scale named yet it is still called something.
+    v.scaleName.clear();
+    CHECK(gina::render(v)[0].find("\xC2\xB7 GINA ") != std::string::npos);
+    checkSize(v);
+}
+
+// i: what the banner used to carry, and more of it.
+static void testTelemetryHasTheFiguresTheBannerDropped()
+{
+    View v = brewing();
+    v.overlay = Overlay::Telemetry;
+    v.battery = 72;
+    v.readingsPerS = 10.0;
+    auto rows = gina::render(v);
+    CHECK(contains(rows, "TELEMETRY"));
+    CHECK(contains(rows, "GINA1379"));
+    CHECK(contains(rows, "connected"));
+    CHECK(contains(rows, "72 %"));
+    CHECK(contains(rows, "21728 counts/kg (device)"));
+    CHECK(contains(rows, "135.4 g"));
+    CHECK(contains(rows, "10 a second"));
+    v.connected = false;
+    v.link = "looking for GINA1379";
+    v.battery = -1;
+    rows = gina::render(v);
+    CHECK(contains(rows, "looking for GINA1379"));
+    CHECK(contains(rows, "not known yet"));
+    v.cols = 30;
+    v.rows = 6;
+    const auto small = gina::render(v);
+    CHECK(static_cast<int>(small.size()) == 6);
+    for (const std::string &r : small)
+    {
+        CHECK(textkit::displayWidth(r) == 30);
+    }
 }
 
 int main()
 {
+    testTheBannerDoesNotShiftWhenTheScaleConnects();
+    testTelemetryHasTheFiguresTheBannerDropped();
     testANarrowSizeScreenKeepsTheCoffeeInSmallPrint();
     testTheBatteryScreenIsABarAcrossTheScreen();
     testTheBatteryScreenSaysWhenNothingIsKnown();

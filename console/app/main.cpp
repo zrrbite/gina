@@ -41,6 +41,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
+#include <deque>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -436,9 +437,16 @@ public:
                 link_ = e.text;
                 break;
             case Event::Kind::Connected:
-                link_ = "connected " + e.text;
+                link_ = "connected";
                 connected_ = true;
                 connectedName_ = e.text;
+                // The banner shows the name before the scale connects too, so
+                // it is kept: a scale set up by its address has none until now.
+                if (opts_.mode == Options::Mode::Live && settings_.scaleName != e.text)
+                {
+                    settings_.scaleName = e.text;
+                    save();
+                }
                 // Whatever the last scale's factor was, this one brings its own.
                 deviceCountsPerKg_ = 0;
                 deviceFactorFixed_ = false;
@@ -479,6 +487,12 @@ public:
                 break;
             }
             case Event::Kind::Weight:
+                // For the telemetry: how many arrive a second.
+                weightTimes_.push_back(e.t);
+                while (weightTimes_.size() > 1 && weightTimes_.front() < e.t - 1.0)
+                {
+                    weightTimes_.pop_front();
+                }
                 if (auto raw = deglitch_.push(e.value))
                 {
                     const Phase before = session_.phase();
@@ -885,7 +899,13 @@ public:
         v.cols = _cols;
         v.rows = _rows;
         v.mode = _mode;
+        v.connected = connected_;
+        v.scaleName = connected_ ? connectedName_ : settings_.scaleName;
         v.link = link_;
+        for (const double t : weightTimes_)
+        {
+            v.readingsPerS += t > _now - 1.0 ? 1.0 : 0.0;
+        }
         v.battery = battery_.percent(_now);
         v.countsPerKg = session_.countsPerKg();
         v.calibrationFrom = deviceFactorFixed_          ? "device"
@@ -1549,11 +1569,7 @@ private:
             calibrateKey(_c, _now);
             return;
         }
-        if (overlay_ == Overlay::Settings && _c == 'k')
-        {
-            openCalibrate(); // from the settings: against a known weight
-            return;
-        }
+
         if (overlay_ == Overlay::Profiles && _c >= '0' && _c <= '9')
         {
             if (_c == '0')
@@ -1571,11 +1587,7 @@ private:
             pickDevice(_now);
             return;
         }
-        if (overlay_ == Overlay::Settings && _c == 'd')
-        {
-            openDevices(); // from the settings: choose another scale
-            return;
-        }
+
         if (overlay_ == Overlay::Profiles && (_c == '\r' || _c == '\n' || _c == ' '))
         {
             // Enter or Space picks what the arrows are on.
@@ -1627,6 +1639,17 @@ private:
             overlay_ = overlay_ == Overlay::Profiles ? Overlay::None : Overlay::Profiles;
             profileCursor_ = profileIndex(); // the marker starts on the one in use
             profileScroll_ = profileCursor_;
+            break;
+        // The settings' three screens, from anywhere: nobody should have to
+        // find the settings first to calibrate.
+        case 'k':
+            openCalibrate();
+            break;
+        case 'd':
+            openDevices();
+            break;
+        case 'i': // info
+            overlay_ = overlay_ == Overlay::Telemetry ? Overlay::None : Overlay::Telemetry;
             break;
         case 'c': // config
         case 's': // what it was called first
@@ -1828,9 +1851,10 @@ private:
     ProfileRunner runner_;
     std::string link_ = "starting";
     BatteryLevel battery_;
-    HeldKey batteryKey_;    // b: the battery screen while it is held
-    View::Calibrate cal_;   // the calibration screen's step and what was typed
-    bool calTyped_ = false; // its known weight was typed, not offered from last time
+    std::deque<double> weightTimes_; // when the last second's readings came
+    HeldKey batteryKey_;             // b: the battery screen while it is held
+    View::Calibrate cal_;            // the calibration screen's step and what was typed
+    bool calTyped_ = false;          // its known weight was typed, not offered from last time
     uint32_t deviceCountsPerKg_ = 0;
     bool connected_ = false;         // a scale is connected right now
     std::string connectedName_;      // and what it calls itself
