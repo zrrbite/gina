@@ -105,7 +105,10 @@ static void testTheHeaderNamesTheLink()
     const auto rows = gina::render(brewing());
     CHECK(rows[0].find("GINA") != std::string::npos);
     CHECK(rows[0].find("connected GINA1379") != std::string::npos);
-    CHECK(rows[0].find("97 %") != std::string::npos);
+    // The battery is a bar, lit in proportion: five cells, all but one at 97 %.
+    CHECK(rows[0].find("battery \xE2\x96\x88\xE2\x96\x88\xE2\x96\x88\xE2\x96\x88\xE2\x96\x91 ") !=
+          std::string::npos);
+    CHECK(rows[0].find("97 %") == std::string::npos);
     CHECK(rows[0].find("Pour-over") != std::string::npos);
 }
 
@@ -545,6 +548,7 @@ static void testTheClockIsGreenInTheFinishWindow()
     v.phase = Phase::Done;
     v.finishFromS = 180;
     v.finishToS = 195;
+    v.battery = -1;  // its bar in the title would be green too
     v.elapsed = 188; // 120 of 150 g: the band is yellow, so green is the clock
     CHECK(contains(gina::render(v), colour(46)));
     v.elapsed = 207;
@@ -1057,8 +1061,85 @@ static void testSettingsSayHowToChooseAScale()
     checkSize(v);
 }
 
+static std::string times(const std::string &_s, int _n)
+{
+    std::string out;
+    for (int i = 0; i < _n; ++i)
+    {
+        out += _s;
+    }
+    return out;
+}
+
+// b, held: the battery and nothing else, whatever was on the screen.
+static void testTheBatteryScreenIsABarAcrossTheScreen()
+{
+    View v = quiet();
+    v.battery = 72;
+    v.batteryScreen = true;
+    for (Overlay o : {Overlay::None, Overlay::Settings, Overlay::Profiles})
+    {
+        v.overlay = o;
+        const auto rows = gina::render(v);
+        CHECK(contains(rows, "BATTERY"));
+        CHECK(!contains(rows, "GINA ")); // no title row: it has the whole screen
+        CHECK(!contains(rows, "SETTINGS"));
+        // 92 columns of bar at 100 wide, 66 of them lit at 72 %.
+        CHECK(contains(rows, " " + times("\xE2\x96\x88", 66) + times("\xE2\x96\x91", 26) + " "));
+        CHECK(!contains(rows, "72 %")); // the figure is in big letters
+    }
+    checkSize(v);
+    // Too small for big letters: the figure in plain ones.
+    v.overlay = Overlay::None;
+    v.cols = 30;
+    v.rows = 6;
+    CHECK(contains(gina::render(v), "72 %"));
+    v.cols = 100;
+    v.rows = 30;
+    for (int cols : {20, 47, 80})
+    {
+        for (int rws : {1, 3, 8, 24})
+        {
+            v.cols = cols;
+            v.rows = rws;
+            checkSize(v);
+        }
+    }
+}
+
+static void testTheBatteryScreenSaysWhenNothingIsKnown()
+{
+    View v = quiet();
+    v.battery = -1;
+    v.batteryScreen = true;
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, "BATTERY"));
+    CHECK(contains(rows, "The scale hasn't said yet"));
+    CHECK(!contains(rows, "\xE2\x96\x91"));
+    checkSize(v);
+}
+
+static void testTheBatteryScreenStaysOffTheDarkScreen()
+{
+    View v = quiet();
+    v.batteryScreen = true;
+    v.asleep = true;
+    CHECK(!contains(gina::render(v), "BATTERY"));
+}
+
+static void testHelpSaysHowToSeeTheBattery()
+{
+    View v = brewing();
+    v.overlay = Overlay::Help;
+    CHECK(contains(gina::render(v), "hold: the battery"));
+}
+
 int main()
 {
+    testTheBatteryScreenIsABarAcrossTheScreen();
+    testTheBatteryScreenSaysWhenNothingIsKnown();
+    testTheBatteryScreenStaysOffTheDarkScreen();
+    testHelpSaysHowToSeeTheBattery();
     testTheScaleScreenListsWhatIsInRange();
     testTheScaleScreenSaysItIsLooking();
     testTheScaleScreenNamesTheConnectedScaleApartFromTheList();

@@ -37,4 +37,18 @@ private:
     double readAt_ = 0.0;
 };
 
+// How much is left, for the colour it is shown in.
+enum class BatteryState
+{
+    Low,    // under 20 %: charge it
+    Medium, // under 50 %
+    Good
+};
+
+BatteryState batteryState(int _percent);
+
+// How many of a bar's _cells are lit at _percent: in proportion, but never
+// none while there is charge left, and never all of them short of 100 %.
+int batteryCells(int _percent, int _cells);
+
 } // namespace gina

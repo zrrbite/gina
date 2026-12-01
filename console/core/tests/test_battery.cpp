@@ -50,8 +50,44 @@ static void testAReadAfterReconnectingDoesNotReplaceAMeasurement()
     CHECK(b.percent(5001.0) == 80);
 }
 
+// The bar in the title: so many cells of it lit, in proportion.
+static void testTheBarLightsInProportion()
+{
+    CHECK(gina::batteryCells(100, 5) == 5);
+    CHECK(gina::batteryCells(72, 5) == 4);
+    CHECK(gina::batteryCells(50, 5) == 3);
+    CHECK(gina::batteryCells(0, 5) == 0);
+    CHECK(gina::batteryCells(72, 80) == 58);
+}
+
+// A bar that looks empty says "dead" and one that looks full says "charged":
+// neither is shown until it is so.
+static void testTheBarIsNeitherEmptyNorFullBeforeTheBatteryIs()
+{
+    CHECK(gina::batteryCells(1, 5) == 1);
+    CHECK(gina::batteryCells(9, 5) == 1);
+    CHECK(gina::batteryCells(99, 5) == 4);
+    CHECK(gina::batteryCells(-1, 5) == 0);
+    CHECK(gina::batteryCells(140, 5) == 5);
+    CHECK(gina::batteryCells(50, 0) == 0);
+}
+
+static void testTheColourSaysHowMuchIsLeft()
+{
+    using gina::BatteryState;
+    CHECK(gina::batteryState(100) == BatteryState::Good);
+    CHECK(gina::batteryState(50) == BatteryState::Good);
+    CHECK(gina::batteryState(49) == BatteryState::Medium);
+    CHECK(gina::batteryState(20) == BatteryState::Medium);
+    CHECK(gina::batteryState(19) == BatteryState::Low);
+    CHECK(gina::batteryState(0) == BatteryState::Low);
+}
+
 int main()
 {
+    testTheBarLightsInProportion();
+    testTheBarIsNeitherEmptyNorFullBeforeTheBatteryIs();
+    testTheColourSaysHowMuchIsLeft();
     testNothingIsKnownAtFirst();
     testTheReadIsNotShownUntilSheHasHadTimeToMeasure();
     testAReadNothingContradictsIsShownInTheEnd();

@@ -16,7 +16,7 @@
 namespace gina
 {
 
-// Characters it draws: 0-9, '.', '-', ':', the capitals A-Z, and g. Anything
+// Characters it draws: 0-9, '.', '-', ':', '%', the capitals A-Z, and g. Anything
 // else (a space) is a gap.
 constexpr int HUGE_PIXEL_ROWS = 7;
 

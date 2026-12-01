@@ -84,6 +84,7 @@ where bullet-ble is.
 | Enter | the same as Space |
 | `t` | tare (not while the clock runs) |
 | `p` / `c` | profiles, a rolling list (↑ ↓ and Enter pick one, or its number) / config (the settings; `d` there chooses the scale) |
+| `b`, held | the battery: the figure and a bar across the whole screen, for as long as the key is down. The title row has only a small bar |
 | `h` (or `?`) | help: every key and command |
 | `v` | verbose: every word on the brew screen, or back to just the numbers |
 | ↑ ↓ | choose, on the first two screens: who is brewing, then the size |

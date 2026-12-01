@@ -1,6 +1,7 @@
 #include "screen.hpp"
 
 #include "fireworks.hpp"
+#include "gina/battery.hpp"
 #include "huge.hpp"
 #include "saver.hpp"
 #include "textkit/panel.hpp"
@@ -79,6 +80,35 @@ int zoneColour(Zone _z)
     }
     return DIM;
 }
+
+int batteryColour(int _percent)
+{
+    switch (batteryState(_percent))
+    {
+    case BatteryState::Low:
+        return RED;
+    case BatteryState::Medium:
+        return YELLOW;
+    case BatteryState::Good:
+        return GREEN;
+    }
+    return DIM;
+}
+
+// _n of a glyph in a row.
+std::string repeated(const char *_glyph, int _n)
+{
+    std::string out;
+    for (int i = 0; i < _n; ++i)
+    {
+        out += _glyph;
+    }
+    return out;
+}
+
+constexpr const char *FULL = "\xE2\x96\x88";  // █
+constexpr const char *SHADE = "\xE2\x96\x91"; // ░
+constexpr int TRACK = 240;                    // the Pi's dark grey
 
 bool brewStarted(const View &_v)
 {
@@ -310,7 +340,6 @@ void addWeight(std::vector<std::string> &_out, const View &_v, int _cols, const 
 std::string bandRow(const View &_v, int _cols, const std::string &_label, bool _dosing, int _colour,
                     double _fill = 1.0)
 {
-    constexpr int TRACK = 240; // the Pi's dark grey
     Row r(_v.mode);
     r.add(" ");
     const int bandW = std::max(0, _cols - 4 - textkit::displayWidth(_label));
@@ -1074,6 +1103,7 @@ std::vector<Line> helpLines()
     key("t", "tare: zero the empty scale (not while the clock runs)");
     key("p", "profiles");
     key("c", "config: the settings");
+    key("b", "hold: the battery, on the whole screen");
     key("v", "verbose: every word on the brew screen, or just the numbers");
     key("h", "this help (? too)");
     key("Esc", "back: close this, cancel a command, a screen back; on the first, sleep");
@@ -1231,6 +1261,72 @@ std::vector<std::string> deviceBody(const View &_v, int _cols, int _rows)
         out.push_back(textkit::emptyRow(_cols, _v.mode));
         out.push_back(centredRow(
             _v, _cols, "A sleeping scale shows up when it wakes: put something on it.", DIM));
+    }
+    centre(out, _v, _cols, _rows);
+    return out;
+}
+
+// A number in the big font, centred, with its unit beside the last row; plain
+// text where there is no room for big.
+void addBig(std::vector<std::string> &_out, const View &_v, int _cols, const std::string &_value,
+            const std::string &_unit, int _scale, int _colour)
+{
+    if (_scale <= 0)
+    {
+        _out.push_back(centredRow(_v, _cols, _value + " " + _unit, _colour));
+        return;
+    }
+    const auto glyphs = hugeNumber(_value, _scale);
+    const int left = std::max(0, (_cols - hugeWidth(_value, _scale)) / 2);
+    for (std::size_t i = 0; i < glyphs.size(); ++i)
+    {
+        Row r(_v.mode);
+        r.add(std::string(static_cast<std::size_t>(left), ' '));
+        r.add(glyphs[i], _colour);
+        if (i + 1 == glyphs.size())
+        {
+            r.add(" " + _unit, DIM);
+        }
+        _out.push_back(r.finish(_cols));
+    }
+}
+
+// b, held: the battery and nothing else. The figure as big as it goes, and a
+// bar across the screen in the colour of how much is left.
+std::vector<std::string> batteryScreen(const View &_v, int _cols, int _rows)
+{
+    std::vector<std::string> out;
+    out.push_back(centredRow(_v, _cols, "BATTERY", TITLE));
+    out.push_back(textkit::emptyRow(_cols, _v.mode));
+    if (_v.battery < 0)
+    {
+        out.push_back(centredRow(_v, _cols, "The scale hasn't said yet.", TEXT));
+    }
+    else
+    {
+        const int colour = batteryColour(_v.battery);
+        const std::string figure = std::to_string(_v.battery);
+        const int barRows = std::clamp(_rows / 6, 1, 5);
+        const int scale = std::min(3, hugeScaleFor("100%", _cols - 8, _rows - barRows - 5));
+        if (scale > 0)
+        {
+            addBig(out, _v, _cols, figure + "%", "", scale, colour);
+        }
+        else
+        {
+            out.push_back(centredRow(_v, _cols, figure + " %", colour));
+        }
+        out.push_back(textkit::emptyRow(_cols, _v.mode));
+        const int barW = std::max(0, _cols - 8);
+        const int lit = batteryCells(_v.battery, barW);
+        for (int i = 0; i < barRows; ++i)
+        {
+            Row r(_v.mode);
+            r.add("    ");
+            r.add(repeated(FULL, lit), colour);
+            r.add(repeated(SHADE, barW - lit), TRACK);
+            out.push_back(r.finish(_cols));
+        }
     }
     centre(out, _v, _cols, _rows);
     return out;
@@ -1429,7 +1525,12 @@ std::string titleRow(const View &_v)
     left.add(_v.link.empty() ? "not connected" : _v.link, TEXT);
     if (_v.battery >= 0)
     {
-        left.add("  \xC2\xB7  battery " + std::to_string(_v.battery) + " %", DIM); // ·
+        // A bar, not a figure: b, held, has the figure.
+        constexpr int CELLS = 5;
+        const int lit = batteryCells(_v.battery, CELLS);
+        left.add("  \xC2\xB7  battery ", DIM); // ·
+        left.add(repeated(FULL, lit), batteryColour(_v.battery));
+        left.add(repeated(SHADE, CELLS - lit), TRACK);
     }
     if (_v.countsPerKg > 0)
     {
@@ -1585,6 +1686,10 @@ std::vector<std::string> render(const View &_v)
     if (_v.saver)
     {
         return saverScreen(_v, cols, rows);
+    }
+    if (_v.batteryScreen)
+    {
+        return batteryScreen(_v, cols, rows);
     }
     std::vector<std::string> out;
     if (rows == 0)

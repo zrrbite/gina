@@ -18,6 +18,7 @@
 #include "gina/deglitch.hpp"
 #include "gina/guide.hpp"
 #include "gina/history.hpp"
+#include "gina/hold.hpp"
 #include "gina/idle.hpp"
 #include "gina/pourgoal.hpp"
 #include "gina/profile.hpp"
@@ -943,6 +944,7 @@ public:
         v.deviceCursor = deviceCursor_;
         v.deviceScroll = deviceScroll_;
         v.deviceProblem = source_.scanProblem();
+        v.batteryScreen = batteryKey_.held(_now);
         v.profileScroll = profileScroll_;
         v.settings = settings_;
         v.settingsPath = opts_.settingsPath;
@@ -1408,6 +1410,14 @@ private:
 
     void plainKey(char _c, double _now)
     {
+        // b, held: the battery screen, over whatever is up, for as long as
+        // the key keeps arriving.
+        if (_c == 'b')
+        {
+            batteryKey_.press(_now);
+            return;
+        }
+        batteryKey_.release();
         if (overlay_ == Overlay::Profiles && _c >= '0' && _c <= '9')
         {
             if (_c == '0')
@@ -1677,6 +1687,7 @@ private:
     ProfileRunner runner_;
     std::string link_ = "starting";
     BatteryLevel battery_;
+    HeldKey batteryKey_; // b: the battery screen while it is held
     uint32_t deviceCountsPerKg_ = 0;
     bool connected_ = false;         // a scale is connected right now
     std::string connectedName_;      // and what it calls itself

@@ -74,6 +74,8 @@ struct View
     double deviceScroll = -1.0; // where the list has rolled to; < 0: at the marker
     std::string deviceProblem;
     std::string deviceConnected; // the scale in use, still connected; it isn't in devices
+    // b is held: the battery has the whole screen, over whatever was on it.
+    bool batteryScreen = false;
     int profileCursor = -1;      // the profiles menu's marker: 0 the free brew, then
                                  // the profiles in order; -1: on the one in use
     double profileScroll = -1.0; // where that list has rolled to; < 0: at the marker
