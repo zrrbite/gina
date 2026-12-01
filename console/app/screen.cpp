@@ -1728,10 +1728,11 @@ private:
 
 // Snow-covered pines standing on snow, along the bottom row up: one row of
 // them, one to three tiers tall, side by side with a gap of up to two, each
-// on a trunk. The same for a width every time, so the forest stands still
-// while the snow falls. The swirl is cleared from its rows, so the trees
-// stand against the dark.
-void addForest(Scene &_s)
+// on a trunk, and about half with a star on top that blinks on a timer of
+// its own. The same for a width every time, so the forest stands still while
+// the snow falls. The swirl is cleared from its rows, so the trees stand
+// against the dark. _t: seconds, for the stars.
+void addForest(Scene &_s, double _t)
 {
     constexpr int TIERS = 3;
     const int ground = _s.rows() - 1;
@@ -1787,6 +1788,23 @@ void addForest(Scene &_s)
         }
         tree.push_back({ground, p.col, '|', COFFEE});
         _s.picture(tree);
+        // The star's timer, from where the tree stands, so it is the same
+        // every time: lit for 55 to 85 % of a period of 0.7 to 2.6 s.
+        unsigned h = static_cast<unsigned>(p.col) * 2654435761u + 0x9E3779B9u;
+        h ^= h >> 15;
+        h *= 2246822519u;
+        h ^= h >> 13;
+        if (h % 2 == 0)
+        {
+            continue; // no star on this one
+        }
+        const double period = 0.7 + static_cast<double>((h >> 4) % 20) / 10.0;
+        const double lit = 0.55 + static_cast<double>((h >> 12) % 31) / 100.0;
+        const double phase = static_cast<double>((h >> 20) % 1000) / 1000.0;
+        if (std::fmod(std::max(0.0, _t) / period + phase, 1.0) < lit)
+        {
+            _s.picture({{ground - p.tiers - 1, p.col, '*', YELLOW}});
+        }
     }
 }
 
@@ -1904,22 +1922,17 @@ void addChristmasScene(std::vector<std::string> &_out, int _first,
     Scene s(_out, _first, _still);
     if (s.rows() >= 12 && s.cols() >= 40)
     {
-        addForest(s);
+        addForest(s, _v.animT);
         addSleigh(s, 0, _v.animT);
     }
     addSnow(s, _v.animT);
     s.paintInto(_out, _v.mode);
 }
 
-// Christmas on the screensaver: snow over everything but one box (the line
-// that says what wakes it), and, when there is room for a ground (_ground
-// rows), trees standing on the bottom row and reindeer walking past in front
-// of them, stopping to graze. Plain ASCII, in
-// the colours the Pi's console has: dark green, brown, white, a red nose.
-void addChristmas(std::vector<std::string> &_out, const View &_v, int _cols, int _rows, int _ground,
-                  int _boxCol, int _boxRow, int _boxW, int _boxH)
+// The screensaver's reindeer, at Christmas, along the bottom _rows of the
+// screen: walking, or head down grazing, in front of whatever is there.
+void addReindeer(std::vector<std::string> &_out, const View &_v, int _cols, int _rows)
 {
-    constexpr int TREE = 64; // the Pi's dark green
     // ASCII text at (_row, _col), clipped to the screen; spaces show what's behind.
     // _solid: the gaps inside the text cover what's behind too (a body).
     auto put = [&](int _row, int _col, const std::string &_text, int _colour, bool _solid = false)
@@ -1964,30 +1977,6 @@ void addChristmas(std::vector<std::string> &_out, const View &_v, int _cols, int
         }
     };
 
-    for (const Flake &f : snow(_v.saverT, _cols, _rows))
-    {
-        const bool onClock = f.row >= _boxRow && f.row < _boxRow + _boxH && f.col >= _boxCol &&
-                             f.col < _boxCol + _boxW;
-        if (!onClock)
-        {
-            put(f.row, f.col, std::string(1, f.glyph), f.glyph == '*' ? TEXT : DIM);
-        }
-    }
-    if (_ground <= 0)
-    {
-        return;
-    }
-    static const char *const TREE_ART[] = {"  /^\\", " /^^^\\", "/^^^^^\\"};
-    for (const double at : {0.07, 0.29, 0.56, 0.81})
-    {
-        const int x = static_cast<int>(_cols * at);
-        put(_rows - 5, x + 3, "*", YELLOW);
-        for (int i = 0; i < 3; ++i)
-        {
-            put(_rows - 4 + i, x, TREE_ART[i], TREE);
-        }
-        put(_rows - 1, x + 2, "|_|", COFFEE);
-    }
     // The reindeer, head first to the right: walking, or head down grazing.
     for (const Deer &d : herd(_v.saverT, _cols))
     {
@@ -2054,13 +2043,20 @@ std::vector<std::string> saverScreen(const View &_v, int _cols, int _rows)
         {
             scene[1] = centredRow(_v, _cols, info, DIM);
         }
+        // The landscape of every other screen, Santa across the sky below
+        // the line that says what wakes it, and the reindeer in front.
         const std::vector<std::string> still = scene; // what must stay readable
-        addChristmas(scene, _v, _cols, _rows, _rows >= 8 ? 5 : 0, 0, 1, _cols, 1);
+        Scene world(scene, 0, still);
         if (_rows >= 12 && _cols >= 40)
         {
-            Scene sky(scene, 0, still);
-            addSleigh(sky, 3, _v.saverT); // across the sky, over the snow
-            sky.paintInto(scene, _v.mode);
+            addForest(world, _v.saverT);
+            addSleigh(world, 3, _v.saverT);
+        }
+        addSnow(world, _v.saverT);
+        world.paintInto(scene, _v.mode);
+        if (_rows >= 8)
+        {
+            addReindeer(scene, _v, _cols, _rows);
         }
         return scene;
     }

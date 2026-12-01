@@ -158,13 +158,15 @@ on-time streak. A finished brew also shows the best run and the pour
 closest to the goal.
 
 **The screensaver** (after `saver-after` minutes, 2) follows the season.
-From 25 November to 26 December it is a Christmas scene: snow falling,
-trees along the bottom, and three reindeer walking across, each stopping
-now and then to graze. Then the banner wears a garland too, its baubles
+From 25 November to 26 December it is a Christmas scene: the snowy
+forest every screen has then, with three reindeer walking across in front
+of it, each stopping now and then to graze, and Santa's sleigh over it all
+every two minutes. Then the banner wears a garland too, its baubles
 changing colour once a second, and every screen gets a Christmas of its
 own behind it: snow falling, a forest of snow-covered pines along the
-bottom, and every two minutes Santa's sleigh across the sky, three reindeer
-and Rudolph out in front (he flies over the screensaver too). It all keeps
+bottom, about half of them with a star on top blinking on a timer of its
+own, and every two minutes Santa's sleigh across the sky, three reindeer
+and Rudolph out in front. It all keeps
 to the open space: never on a word or a digit, never in the gap between two
 words, and a tree or a reindeer whole or not at all. The rest of the year it is the time of day in big
 digits, bouncing around the screen; `/set saver clock` keeps it that all
