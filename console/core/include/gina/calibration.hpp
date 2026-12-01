@@ -36,6 +36,21 @@ struct CheckRecord
     std::string action;       // "check", or "calibrate"
 };
 
+// A known weight the scale can be checked or set from, in grams.
+constexpr double KNOWN_MIN_G = 10.0;
+constexpr double KNOWN_MAX_G = 2000.0;
+
+// Typing a known weight, a key at a time: digits, one point and one decimal
+// after it, and Backspace. False when the key isn't part of a weight (or
+// would make it more than a weight can be), and _text is left alone.
+bool editGrams(std::string &_text, char _key);
+
+// What was typed, in grams; 0 unless it is a weight to set the scale from.
+double typedGrams(const std::string &_text);
+
+// The known weight of the newest row in the checks log; 0 when there is none.
+double lastKnownWeight(const std::string &_checksCsv);
+
 std::string checksHeader();
 std::string formatCheck(const CheckRecord &_r);
 

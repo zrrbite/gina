@@ -66,7 +66,8 @@ static View quiet()
 
 static void checkSize(const View &_v)
 {
-    for (Overlay o : {Overlay::None, Overlay::Help, Overlay::Settings, Overlay::Profiles})
+    for (Overlay o :
+         {Overlay::None, Overlay::Help, Overlay::Settings, Overlay::Profiles, Overlay::Calibrate})
     {
         View v = _v;
         v.overlay = o;
@@ -1077,7 +1078,7 @@ static void testTheBatteryScreenIsABarAcrossTheScreen()
     View v = quiet();
     v.battery = 72;
     v.batteryScreen = true;
-    for (Overlay o : {Overlay::None, Overlay::Settings, Overlay::Profiles})
+    for (Overlay o : {Overlay::None, Overlay::Settings, Overlay::Calibrate})
     {
         v.overlay = o;
         const auto rows = gina::render(v);
@@ -1127,9 +1128,114 @@ static void testTheBatteryScreenStaysOffTheDarkScreen()
     CHECK(!contains(gina::render(v), "BATTERY"));
 }
 
-static void testHelpSaysHowToSeeTheBattery()
+static View calibrating(int _step)
+{
+    View v = quiet();
+    v.phase = Phase::WaitingForDose;
+    v.overlay = Overlay::Calibrate;
+    v.calibrate.step = _step;
+    v.net = 208.5;
+    return v;
+}
+
+static void testCalibratingStartsWithAnEmptyScale()
+{
+    View v = calibrating(0);
+    v.net = 0.3;
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, "CALIBRATE"));
+    CHECK(contains(rows, "Take everything off the scale"));
+    CHECK(rows.back().find("Space") != std::string::npos);
+    CHECK(rows.back().find("zero") != std::string::npos);
+    CHECK(rows.back().find("Esc") != std::string::npos);
+    checkSize(v);
+}
+
+static void testCalibratingShowsTheKnownWeightAgainstTheReading()
+{
+    View v = calibrating(1);
+    auto rows = gina::render(v);
+    CHECK(contains(rows, "KNOWN WEIGHT"));
+    CHECK(contains(rows, "THE SCALE READS"));
+    CHECK(contains(rows, "Type what it weighs"));
+    CHECK(!contains(rows, "off by"));
+    CHECK(rows.back().find("0-9") != std::string::npos);
+    checkSize(v);
+
+    v.calibrate.known = "209";
+    rows = gina::render(v);
+    CHECK(!contains(rows, "Type what it weighs"));
+    CHECK(contains(rows, "off by -0.5 g (-0.24 %)"));
+    CHECK(rows.back().find("calibrate") != std::string::npos);
+    checkSize(v);
+
+    v.calibrate.problem = "Nothing is on the scale.";
+    CHECK(contains(gina::render(v), "Nothing is on the scale."));
+    checkSize(v);
+}
+
+static void testCalibratingSaysWhatChanged()
+{
+    View v = calibrating(2);
+    v.calibrate.known = "209";
+    v.calibrate.wasG = 208.5;
+    v.calibrate.before = 21728;
+    v.countsPerKg = 21780;
+    v.net = 209.0;
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, "CALIBRATED"));
+    CHECK(contains(rows, "It read 208.5 g for 209.0 g: off by -0.5 g (-0.24 %)"));
+    CHECK(contains(rows, "21728 -> 21780 counts/kg"));
+    CHECK(rows.back().find("done") != std::string::npos);
+    checkSize(v);
+}
+
+// A scale that sends grams, or a brew in progress: the screen says why not.
+static void testCalibratingSaysWhenItCannot()
+{
+    View v = calibrating(0);
+    v.calibrate.blocked = true;
+    v.calibrate.problem = "This scale sends grams: there is nothing to calibrate.";
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, "This scale sends grams"));
+    CHECK(!contains(rows, "Take everything off"));
+    CHECK(rows.back().find("zero") == std::string::npos);
+    checkSize(v);
+}
+
+// The scale's own factor is one key away once a local one is in use.
+static void testCalibratingOffersTheScalesOwnFactorBack()
+{
+    View v = calibrating(1);
+    CHECK(gina::render(v).back().find("scale's own") == std::string::npos);
+    v.calibrationFrom = "local";
+    CHECK(gina::render(v).back().find("scale's own") != std::string::npos);
+    checkSize(v);
+}
+
+static void testCalibratingFitsSmallScreens()
+{
+    for (int step : {0, 1, 2})
+    {
+        View v = calibrating(step);
+        v.calibrate.known = "209.5";
+        for (int cols : {20, 47, 80})
+        {
+            for (int rws : {1, 3, 8, 24})
+            {
+                v.cols = cols;
+                v.rows = rws;
+                checkSize(v);
+            }
+        }
+    }
+}
+
+static void testSettingsAndHelpSayHowToCalibrateAndSeeTheBattery()
 {
     View v = brewing();
+    v.overlay = Overlay::Settings;
+    CHECK(contains(gina::render(v), "calibrates the scale"));
     v.overlay = Overlay::Help;
     CHECK(contains(gina::render(v), "hold: the battery"));
 }
@@ -1139,7 +1245,13 @@ int main()
     testTheBatteryScreenIsABarAcrossTheScreen();
     testTheBatteryScreenSaysWhenNothingIsKnown();
     testTheBatteryScreenStaysOffTheDarkScreen();
-    testHelpSaysHowToSeeTheBattery();
+    testCalibratingStartsWithAnEmptyScale();
+    testCalibratingShowsTheKnownWeightAgainstTheReading();
+    testCalibratingSaysWhatChanged();
+    testCalibratingSaysWhenItCannot();
+    testCalibratingOffersTheScalesOwnFactorBack();
+    testCalibratingFitsSmallScreens();
+    testSettingsAndHelpSayHowToCalibrateAndSeeTheBattery();
     testTheScaleScreenListsWhatIsInRange();
     testTheScaleScreenSaysItIsLooking();
     testTheScaleScreenNamesTheConnectedScaleApartFromTheList();

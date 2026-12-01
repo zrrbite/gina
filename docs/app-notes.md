@@ -76,7 +76,9 @@ My calls, to revisit:
 **Built in gina-console as `/check <grams>` and `/calibrate <grams>`**
 (2026-11-28). Those are simpler than the plan below: the known weight is
 typed in each time rather than kept as named reference objects, and the log
-is `checks.csv`. The phone app can still do the fuller version.
+is `checks.csv`. The phone app can still do the fuller version. Since
+2026-12-01 there is a screen for it too (`k` in the settings): known weight
+over the reading, and the difference.
 
 Done entirely in the app. **Nothing is written to the Gina.**
 

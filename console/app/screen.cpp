@@ -2,6 +2,7 @@
 
 #include "fireworks.hpp"
 #include "gina/battery.hpp"
+#include "gina/calibration.hpp"
 #include "huge.hpp"
 #include "saver.hpp"
 #include "textkit/panel.hpp"
@@ -1116,7 +1117,7 @@ std::vector<Line> helpLines()
     key("/settings", "show the settings");
     key("/set", "<key> <value> change one, e.g. /set auto-start off");
     key("/check", "<grams> weigh a known weight: how far off is the scale?");
-    key("/calibrate", "<grams> set the scale from it (kept here, not on the Gina)");
+    key("/calibrate", "[grams] set the scale from a known weight (kept here, not on it)");
     key("/quit", "leave");
     return out;
 }
@@ -1170,7 +1171,11 @@ std::vector<Line> settingsLines(const View &_v)
     }
     out.emplace_back();
     out.push_back(Line().add("/set <key> <value> changes one. Saved to " + _v.settingsPath, DIM));
-    out.push_back(Line().add("d", KEY).add(" chooses the scale, from the ones in range.", DIM));
+    out.push_back(Line()
+                      .add("d", KEY)
+                      .add(" chooses the scale, from the ones in range.   ", DIM)
+                      .add("k", KEY)
+                      .add(" calibrates the scale against a known weight.", DIM));
     return out;
 }
 
@@ -1289,6 +1294,88 @@ void addBig(std::vector<std::string> &_out, const View &_v, int _cols, const std
         }
         _out.push_back(r.finish(_cols));
     }
+}
+
+// "off by -0.5 g (-0.24 %)": a reading against the weight it should be.
+std::string offBy(double _measuredG, double _knownG)
+{
+    char buf[64];
+    std::snprintf(buf, sizeof buf, "off by %+.1f g (%+.2f %%)", _measuredG - _knownG,
+                  errorPercent(_measuredG, _knownG));
+    return buf;
+}
+
+// Calibrating, a step to a screen: empty the scale; the known weight against
+// what the scale makes of it; what changed.
+std::vector<std::string> calibrateBody(const View &_v, int _cols, int _rows)
+{
+    const View::Calibrate &c = _v.calibrate;
+    std::vector<std::string> out;
+    auto blank = [&] { out.push_back(textkit::emptyRow(_cols, _v.mode)); };
+    auto problem = [&]
+    {
+        if (!c.problem.empty())
+        {
+            blank();
+            out.push_back(centredRow(_v, _cols, c.problem, RED));
+        }
+    };
+    const std::string reading = _v.hasReading ? gramsText(_v.net) : "-";
+    const double known = typedGrams(c.known);
+    if (c.blocked)
+    {
+        out.push_back(centredRow(_v, _cols, "CALIBRATE", TITLE));
+        blank();
+        out.push_back(centredRow(_v, _cols, c.problem, TEXT));
+    }
+    else if (c.step == 0)
+    {
+        const int scale = std::min(3, hugeScaleFor("2000.0", _cols - 8, _rows - 6));
+        out.push_back(centredRow(_v, _cols, "CALIBRATE", TITLE));
+        blank();
+        out.push_back(centredRow(_v, _cols, "Take everything off the scale.", TEXT));
+        blank();
+        addBig(out, _v, _cols, reading, "g", scale, DIM);
+        problem();
+    }
+    else if (c.step == 1)
+    {
+        // Two numbers, one over the other, the same size.
+        const int scale = std::min(2, hugeScaleFor("2000.0", _cols - 8, (_rows - 8) / 2));
+        out.push_back(centredRow(_v, _cols, "KNOWN WEIGHT", TITLE));
+        addBig(out, _v, _cols, c.known.empty() ? "0" : c.known, "g", scale,
+               c.known.empty() ? TRACK : TEXT);
+        blank();
+        out.push_back(centredRow(_v, _cols, "THE SCALE READS", TITLE));
+        addBig(out, _v, _cols, reading, "g", scale, known > 0.0 ? YELLOW : DIM);
+        blank();
+        out.push_back(known > 0.0 && _v.hasReading
+                          ? centredRow(_v, _cols, offBy(_v.net, known), TEXT)
+                          : centredRow(_v, _cols,
+                                       "Put a weight you know on the scale. Type what it weighs, "
+                                       "in grams.",
+                                       DIM));
+        problem();
+    }
+    else
+    {
+        const int scale = std::min(3, hugeScaleFor("2000.0", _cols - 8, _rows - 8));
+        char was[96];
+        std::snprintf(was, sizeof was, "It read %.1f g for %.1f g: %s.", c.wasG, known,
+                      offBy(c.wasG, known).c_str());
+        out.push_back(centredRow(_v, _cols, "CALIBRATED", TITLE));
+        blank();
+        addBig(out, _v, _cols, reading, "g", scale, GREEN);
+        blank();
+        out.push_back(centredRow(_v, _cols, was, TEXT));
+        out.push_back(
+            centredRow(_v, _cols,
+                       std::to_string(c.before) + " -> " + std::to_string(_v.countsPerKg) +
+                           " counts/kg, kept on this console; the scale isn't written to.",
+                       DIM));
+    }
+    centre(out, _v, _cols, _rows);
+    return out;
 }
 
 // b, held: the battery and nothing else. The figure as big as it goes, and a
@@ -1606,6 +1693,39 @@ std::string footerRow(const View &_v)
         r.add(" help ", DIM);
         return r.finish(_v.cols);
     }
+    if (_v.overlay == Overlay::Calibrate && !_v.commandActive)
+    {
+        const View::Calibrate &c = _v.calibrate;
+        Row r(_v.mode);
+        r.add(" ");
+        auto key = [&](const char *_k, const std::string &_what)
+        {
+            r.add(_k, KEY);
+            r.add(" " + _what + "   ", TEXT);
+        };
+        if (!c.blocked && c.step == 0)
+        {
+            key("Space", "zero it");
+        }
+        else if (!c.blocked && c.step == 1)
+        {
+            key("0-9", "its weight");
+            key("Space", "calibrate");
+        }
+        else if (!c.blocked)
+        {
+            key("Space", "done");
+        }
+        if (!c.blocked && _v.calibrationFrom == "local")
+        {
+            key("r", "the scale's own");
+        }
+        if (c.blocked || c.step != 2)
+        {
+            key("Esc", "back");
+        }
+        return r.finish(_v.cols);
+    }
     if (_v.overlay == Overlay::Profiles && !_v.commandActive)
     {
         Row r(_v.mode);
@@ -1716,6 +1836,10 @@ std::vector<std::string> render(const View &_v)
     else if (_v.overlay == Overlay::Devices)
     {
         body = deviceBody(_v, cols, bodyRows);
+    }
+    else if (_v.overlay == Overlay::Calibrate)
+    {
+        body = calibrateBody(_v, cols, bodyRows);
     }
     else
     {

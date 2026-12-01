@@ -28,7 +28,8 @@ enum class Overlay
     Help,
     Settings,
     Profiles,
-    Devices // "which scale?": the compatible scales in range
+    Devices,  // "which scale?": the compatible scales in range
+    Calibrate // the scale against a known weight
 };
 
 struct View
@@ -74,6 +75,18 @@ struct View
     double deviceScroll = -1.0; // where the list has rolled to; < 0: at the marker
     std::string deviceProblem;
     std::string deviceConnected; // the scale in use, still connected; it isn't in devices
+    // Calibrating: the scale emptied and zeroed, then a known weight on it
+    // and its weight typed in, then what came of it. The reading is net.
+    struct Calibrate
+    {
+        int step = 0;         // 0: empty the scale; 1: the known weight is on; 2: done
+        std::string known;    // the known weight as typed, "209.5"
+        std::string problem;  // why Space did nothing, or why it can't be done at all
+        bool blocked = false; // the problem is final: nothing to do here but go back
+        uint32_t before = 0;  // step 2: the factor that was replaced
+        double wasG = 0.0;    // step 2: what the scale read for the known weight
+    };
+    Calibrate calibrate;
     // b is held: the battery has the whole screen, over whatever was on it.
     bool batteryScreen = false;
     int profileCursor = -1;      // the profiles menu's marker: 0 the free brew, then

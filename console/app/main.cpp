@@ -654,7 +654,11 @@ public:
         {
             return;
         }
-        if (!sizeGate())
+        if (overlay_ == Overlay::Calibrate)
+        {
+            calibrateKey(' ', _now);
+        }
+        else if (!sizeGate())
         {
             act(currentTap(), _now);
         }
@@ -944,6 +948,7 @@ public:
         v.deviceCursor = deviceCursor_;
         v.deviceScroll = deviceScroll_;
         v.deviceProblem = source_.scanProblem();
+        v.calibrate = cal_;
         v.batteryScreen = batteryKey_.held(_now);
         v.profileScroll = profileScroll_;
         v.settings = settings_;
@@ -1161,7 +1166,8 @@ private:
 
     // Weigh a known weight: log how far off the scale is, and with _calibrate
     // set a local factor that makes it right. The Gina itself is never written.
-    void checkScale(double _knownG, bool _calibrate)
+    // False when the weight gave a factor no scale has, and nothing was set.
+    bool checkScale(double _knownG, bool _calibrate)
     {
         CheckRecord r;
         r.when = nowStamp();
@@ -1179,13 +1185,13 @@ private:
             std::snprintf(line, sizeof line, "Check: %.1f g for %.1f g, %+.2f %%%s", r.measuredG,
                           _knownG, err, off ? ": /calibrate would set it right" : ", within 0.5 %");
             say(line, off);
-            return;
+            return true;
         }
         const uint32_t factor = factorFor(session_.netCounts(), _knownG);
         if (factor < 5000 || factor > 100000)
         {
             say("That gives an odd factor; is the known weight what's on the scale?", true);
-            return;
+            return false;
         }
         settings_.countsPerKg = factor;
         applySettings();
@@ -1195,6 +1201,126 @@ private:
             "Calibrated: %u -> %u counts/kg, kept here (/set calibration device undoes it)",
             r.countsPerKg, factor);
         say(line);
+        return true;
+    }
+
+    // The calibration screen (k in the settings, or /calibrate): first the
+    // empty scale is zeroed, then a known weight goes on and its weight is
+    // typed. It opens on the weight used last time.
+    void openCalibrate()
+    {
+        overlay_ = Overlay::Calibrate;
+        cal_ = View::Calibrate();
+        calTyped_ = false;
+        if (deviceFactorFixed_)
+        {
+            cal_.blocked = true;
+            cal_.problem = "This scale sends its weight in grams: there is nothing to calibrate.";
+            return;
+        }
+        if (session_.phase() == Phase::Brewing)
+        {
+            cal_.blocked = true;
+            cal_.problem = "A brew is running. Stop it first.";
+            return;
+        }
+        std::string log;
+        if (readFile(checksPath_, log))
+        {
+            const double last = lastKnownWeight(log);
+            if (last >= KNOWN_MIN_G && last <= KNOWN_MAX_G)
+            {
+                cal_.known = printGrams(last);
+                if (cal_.known.size() > 2 &&
+                    cal_.known.compare(cal_.known.size() - 2, 2, ".0") == 0)
+                {
+                    cal_.known.resize(cal_.known.size() - 2); // "209", as it would be typed
+                }
+            }
+        }
+    }
+
+    void calibrateKey(char _c, double _now)
+    {
+        (void)_now;
+        const bool go = _c == '\r' || _c == '\n' || _c == ' ';
+        if (_c == '\x1b' || (go && (cal_.blocked || cal_.step == 2)))
+        {
+            overlay_ = Overlay::None;
+            return;
+        }
+        if (cal_.blocked)
+        {
+            return;
+        }
+        if (_c == 'r' && settings_.countsPerKg > 0)
+        {
+            // Back to the factor the scale itself reports.
+            settings_.countsPerKg = 0;
+            applySettings();
+            save();
+            cal_.problem.clear();
+            cal_.step = std::min(cal_.step, 1);
+            say("The scale's own factor again: " + std::to_string(session_.countsPerKg()) +
+                " counts/kg");
+            return;
+        }
+        if (!go)
+        {
+            if (cal_.step == 1)
+            {
+                // The weight from last time is an offer: the first digit
+                // typed replaces it.
+                std::string text =
+                    !calTyped_ && _c >= '0' && _c <= '9' ? std::string() : cal_.known;
+                if (editGrams(text, _c))
+                {
+                    cal_.known = text;
+                    calTyped_ = true;
+                    cal_.problem.clear();
+                }
+            }
+            return;
+        }
+        if (session_.phase() == Phase::Brewing)
+        {
+            cal_.problem = "A brew is running. Stop it first.";
+        }
+        else if (!session_.hasReading())
+        {
+            cal_.problem = "No reading from the scale yet.";
+        }
+        else if (cal_.step == 0)
+        {
+            session_.tare();
+            runner_.reset();
+            pour_.reset();
+            fireworksAt_ = -1.0;
+            cal_.problem.clear();
+            cal_.step = 1;
+        }
+        else if (const double known = typedGrams(cal_.known); known <= 0.0)
+        {
+            cal_.problem = "Type the weight first: 10 to 2000 g.";
+        }
+        else if (session_.net() < 5.0)
+        {
+            cal_.problem = "Nothing is on the scale.";
+        }
+        else
+        {
+            cal_.before = session_.countsPerKg();
+            cal_.wasG = session_.net();
+            if (checkScale(known, true))
+            {
+                cal_.problem.clear();
+                cal_.step = 2;
+            }
+            else
+            {
+                cal_.problem = "That gives an odd factor. Is that what is on the scale?";
+            }
+        }
     }
 
     // Appends a row to a CSV log, writing its header when the file is new.
@@ -1418,6 +1544,16 @@ private:
             return;
         }
         batteryKey_.release();
+        if (overlay_ == Overlay::Calibrate)
+        {
+            calibrateKey(_c, _now);
+            return;
+        }
+        if (overlay_ == Overlay::Settings && _c == 'k')
+        {
+            openCalibrate(); // from the settings: against a known weight
+            return;
+        }
         if (overlay_ == Overlay::Profiles && _c >= '0' && _c <= '9')
         {
             if (_c == '0')
@@ -1648,8 +1784,13 @@ private:
         case Cmd::Check:
         case Cmd::Calibrate:
         {
+            if (_cmd.cmd == Cmd::Calibrate && _cmd.args.empty())
+            {
+                openCalibrate(); // no weight given: the screen asks for it
+                break;
+            }
             const double known = _cmd.args.empty() ? 0.0 : std::atof(_cmd.args[0].c_str());
-            if (known < 10.0 || known > 2000.0)
+            if (known < KNOWN_MIN_G || known > KNOWN_MAX_G)
             {
                 say(_cmd.word + " <grams>: the known weight, e.g. " + _cmd.word + " 209", true);
             }
@@ -1687,7 +1828,9 @@ private:
     ProfileRunner runner_;
     std::string link_ = "starting";
     BatteryLevel battery_;
-    HeldKey batteryKey_; // b: the battery screen while it is held
+    HeldKey batteryKey_;    // b: the battery screen while it is held
+    View::Calibrate cal_;   // the calibration screen's step and what was typed
+    bool calTyped_ = false; // its known weight was typed, not offered from last time
     uint32_t deviceCountsPerKg_ = 0;
     bool connected_ = false;         // a scale is connected right now
     std::string connectedName_;      // and what it calls itself

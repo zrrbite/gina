@@ -83,13 +83,13 @@ where bullet-ble is.
 | Space | the next thing. Before a brew: the coffee is in. It locks as the dose, or, if it went on before the scale was zeroed, the scale zeroes again and the brew goes on without one. With `auto-start` off it then starts the clock. In a brew: a profile step is done, or a free brew has drained and the clock stops (not in a brew's first 10 seconds, so a double press can't end it). |
 | Enter | the same as Space |
 | `t` | tare (not while the clock runs) |
-| `p` / `c` | profiles, a rolling list (↑ ↓ and Enter pick one, or its number) / config (the settings; `d` there chooses the scale) |
+| `p` / `c` | profiles, a rolling list (↑ ↓ and Enter pick one, or its number) / config (the settings; `d` there chooses the scale, `k` calibrates it) |
 | `b`, held | the battery: the figure and a bar across the whole screen, for as long as the key is down. The title row has only a small bar |
 | `h` (or `?`) | help: every key and command |
 | `v` | verbose: every word on the brew screen, or back to just the numbers |
 | ↑ ↓ | choose, on the first two screens: who is brewing, then the size |
 | Esc | back: close what's open, cancel a command, or, before the clock runs, one screen back. On the first screen: sleep (screen off, the Gina let go) |
-| `/` | a command: `/tare`, `/start`, `/stop`, `/profile [n\|name]`, `/settings`, `/set <key> <value>`, `/check <g>`, `/calibrate <g>`, `/quit` |
+| `/` | a command: `/tare`, `/start`, `/stop`, `/profile [n\|name]`, `/settings`, `/set <key> <value>`, `/check <g>`, `/calibrate [g]`, `/quit` |
 | a tap (`--touch`) | the same as Space |
 
 There's no `q` to quit: on the Pi's keyboard a stray one would end a
@@ -169,6 +169,13 @@ A brew left 10 quiet minutes ends as abandoned.
 **Checking the scale.** Tare with the Gina empty, put a known weight on, and
 `/check 209` says how far off it reads (logged to `checks.csv`).
 `/calibrate 209` sets a local factor from it. The Gina is never written to.
+
+**The calibration screen** does the same a step at a time: `c`, then `k`
+(or `/calibrate` with no weight). Empty the scale and Space zeroes it; put
+the known weight on and type what it weighs (it offers the weight used last
+time), and the screen shows the known weight over what the scale reads and
+how far off that is; Space sets the factor, saved in the settings and used
+from then on. `r` there goes back to the scale's own factor.
 
 The office Pi runs it from boot; see [console/pi/README.md](console/pi/README.md).
 
