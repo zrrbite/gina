@@ -161,8 +161,12 @@ closest to the goal.
 From 25 November to 26 December it is a Christmas scene: snow falling,
 trees along the bottom, and three reindeer walking across, each stopping
 now and then to graze. Then the banner wears a garland too, its baubles
-changing colour once a second, and it snows on every screen, in the open
-space only, so nothing written or drawn there is covered. The rest of the year it is the time of day in big
+changing colour once a second, and every screen gets a Christmas of its
+own behind it: snow falling, a forest of snow-covered pines along the
+bottom, and every two minutes Santa's sleigh across the sky, three reindeer
+and Rudolph out in front (he flies over the screensaver too). It all keeps
+to the open space: never on a word or a digit, never in the gap between two
+words, and a tree or a reindeer whole or not at all. The rest of the year it is the time of day in big
 digits, bouncing around the screen; `/set saver clock` keeps it that all
 year, `/set saver seasonal` is the default.
 

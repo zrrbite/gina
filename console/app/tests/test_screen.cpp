@@ -1513,8 +1513,308 @@ static void testItSnowsOnEveryScreenAtChristmas()
     checkSize(v);
 }
 
+// A row's display cells, for a screen drawn without colour.
+static std::vector<std::string> cellsOf(const std::string &_row)
+{
+    std::vector<std::string> out;
+    for (std::size_t i = 0; i < _row.size();)
+    {
+        const auto ch = static_cast<unsigned char>(_row[i]);
+        const std::size_t n = ch < 0x80 ? 1 : ch < 0xE0 ? 2 : ch < 0xF0 ? 3 : 4;
+        out.push_back(_row.substr(i, n));
+        i += n;
+    }
+    return out;
+}
+
+// Christmas keeps to the open space: every character of the screen's own is
+// still there, and nothing of Christmas is within two columns of one on its
+// row, nor in a gap with one on both sides within twelve. _v is drawn
+// still (no swirl), so all it shows is its own.
+static bool christmasKeepsClear(View _v)
+{
+    _v.animate = false;
+    _v.season = gina::Season::None;
+    const auto own = gina::render(_v);
+    _v.season = gina::Season::Christmas;
+    const auto xmas = gina::render(_v);
+    bool ok = own.size() == xmas.size() && own.back() == xmas.back();
+    for (std::size_t r = 1; ok && r + 1 < own.size(); ++r) // the title has its garland
+    {
+        const auto a = cellsOf(own[r]);
+        const auto b = cellsOf(xmas[r]);
+        ok = a.size() == b.size();
+        for (std::size_t c = 0; ok && c < a.size(); ++c)
+        {
+            if (a[c] != " ")
+            {
+                ok = b[c] == a[c];
+                continue;
+            }
+            if (b[c] == " ")
+            {
+                continue;
+            }
+            for (std::size_t d = c >= 2 ? c - 2 : 0; ok && d <= c + 2 && d < a.size(); ++d)
+            {
+                ok = a[d] == " ";
+            }
+            // Nor in a gap between two words: shut in on both sides.
+            bool left = false;
+            bool right = false;
+            for (std::size_t d = 1; d <= 12; ++d)
+            {
+                left = left || (c >= d && a[c - d] != " ");
+                right = right || (c + d < a.size() && a[c + d] != " ");
+            }
+            ok = ok && !(left && right);
+        }
+        if (!ok)
+        {
+            std::printf("  own: |%s|\n xmas: |%s|\n", own[r].c_str(), xmas[r].c_str());
+        }
+    }
+    return ok;
+}
+
+static void testChristmasNeverCoversAWord()
+{
+    std::vector<View> screens;
+    screens.push_back(quiet());
+    View dosing = quiet();
+    dosing.phase = Phase::WaitingForDose;
+    dosing.dose.reset();
+    dosing.net = 8.0;
+    screens.push_back(dosing);
+    View done = quiet();
+    done.phase = Phase::Done;
+    screens.push_back(done);
+    screens.push_back(brewing()); // v: every word
+    for (int i = 0; i < 3; ++i)
+    {
+        View v = choosing();
+        v.sizeIndex = i;
+        screens.push_back(v);
+    }
+    for (Overlay o : {Overlay::Help, Overlay::Settings, Overlay::Telemetry, Overlay::Devices,
+                      Overlay::Profiles})
+    {
+        View v = quiet();
+        v.overlay = o;
+        screens.push_back(v);
+    }
+    View devices = quiet();
+    devices.overlay = Overlay::Devices;
+    devices.devices = {{"GINA1379"}, {"Decent Scale"}};
+    screens.push_back(devices);
+    for (int step : {0, 1, 2})
+    {
+        View v = calibrating(step);
+        v.calibrate.known = "500";
+        v.calibrate.wasG = 498.1;
+        v.calibrate.before = 21728;
+        screens.push_back(v);
+    }
+    View battery = quiet();
+    battery.batteryScreen = true;
+    screens.push_back(battery);
+    View card = quiet();
+    card.phase = Phase::WaitingForDose;
+    card.card = "Rinse the filter with hot water, then empty the cup.";
+    card.cardNumber = 1;
+    card.cardCount = 3;
+    screens.push_back(card);
+    View mode = choosing();
+    mode.choosingSize = false;
+    mode.choosingMode = true;
+    screens.push_back(mode);
+    int checked = 0;
+    for (const View &screen : screens)
+    {
+        for (auto [c, r] :
+             {std::pair{100, 30}, std::pair{80, 24}, std::pair{47, 16}, std::pair{30, 10}})
+        {
+            for (double t : {60.0, 2.0, 6.0, 10.0}) // Santa: not now, and on his way across
+            {
+                View v = screen;
+                v.cols = c;
+                v.rows = r;
+                v.animT = t;
+                CHECK(christmasKeepsClear(v));
+                ++checked;
+            }
+        }
+    }
+    CHECK(checked > 300);
+}
+
+// The brew screen moves while the clock runs: the scene goes over the swirl,
+// never over the numbers.
+static void testChristmasGoesOverTheSwirlNotTheNumbers()
+{
+    View v = quiet();
+    v.animate = true;
+    v.swirl = 1.3;
+    for (double t : {60.0, 6.0})
+    {
+        v.animT = t;
+        View still = v;
+        still.animate = false;
+        const auto own = gina::render(still);
+        v.season = gina::Season::Christmas;
+        const auto xmas = gina::render(v);
+        v.season = gina::Season::None;
+        for (std::size_t r = 1; r + 1 < own.size(); ++r)
+        {
+            const auto a = cellsOf(own[r]);
+            const auto b = cellsOf(xmas[r]);
+            for (std::size_t c = 0; c < a.size() && c < b.size(); ++c)
+            {
+                if (a[c] != " ")
+                {
+                    CHECK(b[c] == a[c]);
+                }
+            }
+        }
+    }
+}
+
+// Snow-covered pines along the bottom of the screen, standing on snow.
+static void testAForestOfSnowyPinesAlongTheBottom()
+{
+    View v = quiet();
+    v.animT = 60.0; // Santa isn't flying
+    const auto plain = gina::render(v);
+    v.season = gina::Season::Christmas;
+    const auto xmas = gina::render(v);
+    const std::size_t ground = static_cast<std::size_t>(v.rows - 3); // the body's last row
+    CHECK(count(xmas[ground], "|") >= 6);                            // trunks
+    CHECK(count(xmas[ground], "_") >= 60);                           // and snow between them
+    CHECK(count(xmas[ground - 1], "^") >= 20);
+    CHECK(count(xmas[ground - 1], "/") >= 6);
+    CHECK(count(xmas[ground - 2], "/^") >= 3); // some taller
+    CHECK(!contains(plain, "/^\\"));
+    // It stands still while the snow falls.
+    v.animT = 61.0;
+    const auto later = gina::render(v);
+    for (std::size_t r = ground - 3; r <= ground; ++r)
+    {
+        CHECK(cellsOf(later[r]).size() == cellsOf(xmas[r]).size());
+        CHECK(count(later[r], "^") == count(xmas[r], "^"));
+    }
+    // Green, with snow on it, on brown trunks.
+    v.mode = textkit::Mode::ANSI256;
+    const auto painted = gina::render(v);
+    std::string forest;
+    for (std::size_t r = ground - 3; r <= ground; ++r)
+    {
+        forest += painted[r];
+    }
+    CHECK(forest.find(colour(64)) != std::string::npos);
+    CHECK(forest.find(colour(231)) != std::string::npos);
+    CHECK(forest.find(colour(101)) != std::string::npos);
+    // The numbers above it are untouched.
+    v.mode = textkit::Mode::NONE;
+    CHECK(containsBig(xmas, "30g", 2));
+    CHECK(contains(xmas, "15.4 g coffee"));
+}
+
+// Santa's column on the screen, or -1 when he isn't on it.
+static int santaAt(const std::vector<std::string> &_rows)
+{
+    for (const std::string &r : _rows)
+    {
+        const auto at = r.find("(\")");
+        if (at != std::string::npos)
+        {
+            return textkit::displayWidth(r.substr(0, at));
+        }
+    }
+    return -1;
+}
+
+// Every two minutes Santa crosses the sky, left to right, in his sleigh,
+// with three reindeer and Rudolph out in front, his nose red.
+static void testSantaFliesOverOnceInAWhile()
+{
+    View v = quiet();
+    v.season = gina::Season::Christmas;
+    v.animT = 60.0;
+    CHECK(santaAt(gina::render(v)) < 0);
+    v.animT = 6.0;
+    const auto rows = gina::render(v);
+    const int at = santaAt(rows);
+    CHECK(at >= 0);
+    CHECK(rowOf(rows, "(\")") >= 1 && rowOf(rows, "(\")") <= 3); // in the sky, up top
+    int deer = 0;
+    for (const std::string &r : rows)
+    {
+        deer += count(r, "/'>");
+    }
+    CHECK(deer == 3);
+    CHECK(contains(rows, "/'@")); // Rudolph
+    v.animT = 7.0;
+    CHECK(santaAt(gina::render(v)) > at); // on his way
+    v.animT = 126.0;
+    CHECK(santaAt(gina::render(v)) == at); // and back two minutes later
+    v.mode = textkit::Mode::ANSI256;
+    v.animT = 6.0;
+    const auto painted = gina::render(v);
+    const std::string nose = colour(196) + "@";
+    CHECK(contains(painted, nose));
+    v.season = gina::Season::None;
+    v.mode = textkit::Mode::NONE;
+    CHECK(santaAt(gina::render(v)) < 0);
+}
+
+// The screensaver has its own Christmas: Santa flies over that too.
+static void testSantaFliesOverTheScreensaver()
+{
+    View v = quiet();
+    v.saver = true;
+    v.season = gina::Season::Christmas;
+    v.saverT = 6.0;
+    const auto rows = gina::render(v);
+    CHECK(santaAt(rows) >= 0);
+    CHECK(contains(rows, "put a cup on or press a key")); // still says what wakes it
+    v.saverT = 60.0;
+    CHECK(santaAt(gina::render(v)) < 0);
+    for (auto [c, r] : {std::pair{100, 30}, std::pair{40, 12}, std::pair{20, 5}})
+    {
+        v.cols = c;
+        v.rows = r;
+        v.saverT = 6.0;
+        const auto small = gina::render(v);
+        CHECK(static_cast<int>(small.size()) == r);
+        for (const std::string &row : small)
+        {
+            CHECK(textkit::displayWidth(row) == c);
+        }
+    }
+}
+
+// A small screen has room for the snow, not the forest or the sleigh.
+static void testTheSceneNeedsRoom()
+{
+    View v = quiet();
+    v.season = gina::Season::Christmas;
+    v.animT = 6.0;
+    v.cols = 30;
+    v.rows = 10;
+    const auto rows = gina::render(v);
+    CHECK(!contains(rows, "/^\\"));
+    CHECK(santaAt(rows) < 0);
+    checkSize(v);
+}
+
 int main()
 {
+    testChristmasNeverCoversAWord();
+    testChristmasGoesOverTheSwirlNotTheNumbers();
+    testAForestOfSnowyPinesAlongTheBottom();
+    testSantaFliesOverOnceInAWhile();
+    testSantaFliesOverTheScreensaver();
+    testTheSceneNeedsRoom();
     testItSnowsOnEveryScreenAtChristmas();
     testTheBannerWearsAGarlandAtChristmas();
     testWhatIsLeftIsBigUnderTheBand();

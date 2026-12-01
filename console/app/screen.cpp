@@ -709,18 +709,6 @@ void addSwirl(Row &_r, const View &_v, int _y, int _from, int _to, int _cols, in
     const int to = std::min(_to, _cols - 1);
     const double cx = _cols / 2.0;
     const double cy = _rows / 2.0;
-    // At Christmas it snows in front of the swirl: this row's flakes.
-    std::vector<Flake> flakes;
-    if (_v.season == Season::Christmas)
-    {
-        for (const Flake &f : snow(_v.animT, _cols, _rows))
-        {
-            if (f.row == _y)
-            {
-                flakes.push_back(f);
-            }
-        }
-    }
     std::string run;
     int runColour = -1;
     for (int x = _r.w; x < to; ++x)
@@ -732,17 +720,7 @@ void addSwirl(Row &_r, const View &_v, int _y, int _from, int _to, int _cols, in
         const double v = std::sin(3.0 * a + rr * 0.2 - _v.swirl) +
                          0.5 * std::sin(dx * 0.06 + dy * 0.09 + _v.swirl * 0.7);
         const char *glyph = v > 1.4 ? "\xE2\x96\x91" : v > 1.2 ? ":" : v > 1.0 ? "." : " ";
-        int c = std::sin(a + rr * 0.04 - _v.swirl * 0.5) > 0 ? SWIRL_A : SWIRL_B;
-        char flake[2] = {0, 0};
-        for (const Flake &f : flakes)
-        {
-            if (f.col == x)
-            {
-                flake[0] = f.glyph;
-                glyph = flake;
-                c = f.glyph == '*' ? TEXT : DIM;
-            }
-        }
+        const int c = std::sin(a + rr * 0.04 - _v.swirl * 0.5) > 0 ? SWIRL_A : SWIRL_B;
         if (c != runColour && !run.empty())
         {
             _r.add(run, runColour);
@@ -1520,6 +1498,419 @@ std::vector<std::string> batteryScreen(const View &_v, int _cols, int _rows)
     return out;
 }
 
+// --- Christmas, on every screen ---------------------------------------------
+//
+// From 25 November to 26 December (saver = seasonal), behind whatever the
+// screen shows: a forest of snow-covered pines along the bottom, Santa's
+// sleigh across the sky every two minutes, and snow falling. It goes only
+// where the screen, drawn without its animation, has nothing: CLEAR columns
+// either side of anything it has, never in a gap between two words, and a
+// tree or a reindeer whole or not at all, so every word and digit stays
+// readable and nothing reads as a stray character. The swirl and the sheen
+// are animation: it goes over them.
+
+constexpr int PINE = 64;    // the Pi's dark green, as the screensaver's trees
+constexpr int SNOW = 231;   // bright white
+constexpr int CLEAR = 2;    // columns kept clear either side of the screen's own
+constexpr int SHUT_IN = 12; // a gap with the screen's own this close on both sides: between words
+constexpr double SLEIGH_EVERY_S = 120.0;
+constexpr double SLEIGH_CROSSING_S = 14.0;
+
+// One display cell of a painted row: its glyph and its colour (-1: none).
+struct Cell
+{
+    std::string glyph;
+    int colour = -1;
+};
+
+// A painted row as cells. The screens paint with textkit, so the only escapes
+// are a 256-colour foreground (38;5;n) and the reset after it.
+std::vector<Cell> paintedCells(const std::string &_row)
+{
+    std::vector<Cell> out;
+    int colour = -1;
+    for (std::size_t i = 0; i < _row.size();)
+    {
+        const auto ch = static_cast<unsigned char>(_row[i]);
+        if (ch == 0x1B && i + 1 < _row.size() && _row[i + 1] == '[')
+        {
+            std::size_t j = i + 2;
+            while (j < _row.size() && !(_row[j] >= 0x40 && _row[j] <= 0x7E))
+            {
+                ++j;
+            }
+            const std::string params = _row.substr(i + 2, j - i - 2);
+            colour = params.compare(0, 5, "38;5;") == 0 ? std::atoi(params.c_str() + 5) : -1;
+            i = j + 1;
+            continue;
+        }
+        const std::size_t n = ch < 0x80 ? 1 : ch < 0xE0 ? 2 : ch < 0xF0 ? 3 : 4;
+        out.push_back({_row.substr(i, n), colour});
+        i += n;
+    }
+    return out;
+}
+
+// Cells back into a painted row, a run of one colour at a time.
+std::string paintedRow(const std::vector<Cell> &_cells, textkit::Mode _mode)
+{
+    std::string out;
+    std::string run;
+    int runColour = -1;
+    auto flush = [&]
+    {
+        out += runColour < 0 ? run : textkit::paint(run, static_cast<uint8_t>(runColour), _mode);
+        run.clear();
+    };
+    for (const Cell &c : _cells)
+    {
+        if (c.colour != runColour && !run.empty())
+        {
+            flush();
+        }
+        runColour = c.colour;
+        run += c.glyph;
+    }
+    flush();
+    return out;
+}
+
+// What the scene draws on: the screen's rows as shown, what of them is the
+// screen's own (from the same screen drawn still), and what the scene has put
+// there itself.
+class Scene
+{
+public:
+    // _shown[_first..] and _still are the same rows of one screen, _still
+    // drawn without its animation.
+    Scene(const std::vector<std::string> &_shown, int _first,
+          const std::vector<std::string> &_still)
+        : first_(_first)
+    {
+        for (std::size_t r = 0; r < _still.size(); ++r)
+        {
+            cells_.push_back(paintedCells(_shown[static_cast<std::size_t>(_first) + r]));
+            std::vector<bool> own;
+            for (const Cell &c : paintedCells(_still[r]))
+            {
+                own.push_back(c.glyph != " ");
+            }
+            own_.push_back(own);
+            mine_.emplace_back(own.size(), false);
+        }
+        changed_.assign(cells_.size(), false);
+    }
+
+    int rows() const
+    {
+        return static_cast<int>(cells_.size());
+    }
+
+    int cols() const
+    {
+        return cells_.empty() ? 0 : static_cast<int>(cells_.front().size());
+    }
+
+    // Whether anything of the screen's own, or with _scene of the scene too,
+    // is within _reach columns of (_row, _col) on its row.
+    bool near(int _row, int _col, int _reach, bool _scene) const
+    {
+        const auto &own = own_[static_cast<std::size_t>(_row)];
+        const auto &mine = mine_[static_cast<std::size_t>(_row)];
+        for (int c = std::max(0, _col - _reach); c <= _col + _reach && c < cols(); ++c)
+        {
+            if (own[static_cast<std::size_t>(c)] || (_scene && mine[static_cast<std::size_t>(c)]))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool onScreen(int _row, int _col) const
+    {
+        return _row >= 0 && _row < rows() && _col >= 0 && _col < cols();
+    }
+
+    // Whether the scene may draw at (_row, _col), on the screen: CLEAR
+    // columns from the screen's own, and not in a gap it shuts in on both
+    // sides (with _scene, the scene's own strokes count too).
+    bool open(int _row, int _col, bool _scene = false) const
+    {
+        if (near(_row, _col, CLEAR, _scene))
+        {
+            return false;
+        }
+        bool left = false;
+        bool right = false;
+        for (int d = CLEAR + 1; d <= SHUT_IN; ++d)
+        {
+            left = left || (_col - d >= 0 && near(_row, _col - d, 0, _scene));
+            right = right || (_col + d < cols() && near(_row, _col + d, 0, _scene));
+        }
+        return !(left && right);
+    }
+
+    // One stroke of a picture: a glyph in a colour at a place.
+    struct Stroke
+    {
+        int row;
+        int col;
+        char glyph;
+        int colour;
+    };
+
+    // A picture, whole or not at all: every stroke of it that is on the
+    // screen must be open. Over the scene's earlier strokes, so what is
+    // drawn later stands in front.
+    void picture(const std::vector<Stroke> &_strokes)
+    {
+        for (const Stroke &st : _strokes)
+        {
+            if (onScreen(st.row, st.col) && !open(st.row, st.col))
+            {
+                return;
+            }
+        }
+        for (const Stroke &st : _strokes)
+        {
+            if (onScreen(st.row, st.col))
+            {
+                set(st.row, st.col, st.glyph, st.colour);
+            }
+        }
+    }
+
+    // One cell where it is open: the snow on the ground.
+    void put(int _row, int _col, char _glyph, int _colour)
+    {
+        if (onScreen(_row, _col) && open(_row, _col))
+        {
+            set(_row, _col, _glyph, _colour);
+        }
+    }
+
+    // A flake falls where it is open sky: clear of the scene as well.
+    void flake(int _row, int _col, char _glyph, int _colour)
+    {
+        if (onScreen(_row, _col) && open(_row, _col, true))
+        {
+            set(_row, _col, _glyph, _colour);
+        }
+    }
+
+    void paintInto(std::vector<std::string> &_out, textkit::Mode _mode) const
+    {
+        for (std::size_t r = 0; r < cells_.size(); ++r)
+        {
+            if (changed_[r])
+            {
+                _out[static_cast<std::size_t>(first_) + r] = paintedRow(cells_[r], _mode);
+            }
+        }
+    }
+
+private:
+    void set(int _row, int _col, char _glyph, int _colour)
+    {
+        cells_[static_cast<std::size_t>(_row)][static_cast<std::size_t>(_col)] = {
+            std::string(1, _glyph), _colour};
+        mine_[static_cast<std::size_t>(_row)][static_cast<std::size_t>(_col)] = true;
+        changed_[static_cast<std::size_t>(_row)] = true;
+    }
+
+    int first_;
+    std::vector<std::vector<Cell>> cells_;
+    std::vector<std::vector<bool>> own_;
+    std::vector<std::vector<bool>> mine_;
+    std::vector<bool> changed_;
+};
+
+// Snow-covered pines standing on snow, along the bottom row up: one row of
+// them, one to three tiers tall, side by side with a gap of up to two, each
+// on a trunk. The same for a width every time, so the forest stands still
+// while the snow falls. The swirl is cleared from its rows, so the trees
+// stand against the dark.
+void addForest(Scene &_s)
+{
+    constexpr int TIERS = 3;
+    const int ground = _s.rows() - 1;
+    for (int row = ground - TIERS; row < ground; ++row)
+    {
+        for (int c = 0; c < _s.cols(); ++c)
+        {
+            _s.put(row, c, ' ', -1);
+        }
+    }
+    for (int c = 0; c < _s.cols(); ++c)
+    {
+        _s.put(ground, c, '_', TEXT); // snow on the ground
+    }
+    struct Pine
+    {
+        int col;
+        int tiers;
+    };
+    std::vector<Pine> pines;
+    unsigned seed = 1379;
+    auto next = [&](unsigned _n)
+    {
+        seed = seed * 1103515245u + 12345u;
+        return static_cast<int>((seed >> 16) % _n);
+    };
+    for (int edge = next(3);;)
+    {
+        const int tiers = 1 + next(TIERS);
+        const int col = edge + tiers + 1; // its left edge is a tier's width from its middle
+        if (col + tiers + 1 > _s.cols())
+        {
+            break;
+        }
+        pines.push_back({col, tiers});
+        edge = col + tiers + 1 + next(3);
+    }
+    for (const Pine &p : pines)
+    {
+        std::vector<Scene::Stroke> tree;
+        for (int t = 0; t < p.tiers; ++t)
+        {
+            const int row = ground - p.tiers + t;
+            const int half = t + 1;
+            tree.push_back({row, p.col - half, '/', SNOW}); // snow lies on the boughs
+            for (int c = p.col - half + 1; c < p.col + half; ++c)
+            {
+                // The tip is snow, and a dusting of it on the needles.
+                const bool snowy = t == 0 || (c * 7 + row * 3) % 5 == 0;
+                tree.push_back({row, c, '^', snowy ? SNOW : PINE});
+            }
+            tree.push_back({row, p.col + half, '\\', PINE});
+        }
+        tree.push_back({ground, p.col, '|', COFFEE});
+        _s.picture(tree);
+    }
+}
+
+// Santa in his sleigh, three reindeer and Rudolph out in front, facing
+// right, three rows tall. Each row's text and a key for each character's
+// colour: W white, R red, Y gold, B brown, N Rudolph's nose; a space is
+// see-through.
+struct Sprite
+{
+    std::vector<std::string> rows;
+    std::vector<std::string> keys;
+};
+
+constexpr std::size_t TEAM_SLEIGH_W = 10; // the sleigh's columns, then each reindeer's
+constexpr std::size_t TEAM_STRIDE = 12;
+
+const Sprite &sleighTeam()
+{
+    static const Sprite team = []
+    {
+        Sprite t;
+        t.rows = {" *^", "_(\")__", "\\____/=--'"};
+        t.keys = {" WR", "YRWRYY", "RRRRRRYBBB"};
+        constexpr int DEER = 4;
+        constexpr int STRIDE = static_cast<int>(TEAM_STRIDE);
+        auto at = [&](std::size_t _row, int _col, const std::string &_text, const std::string &_key)
+        {
+            std::string &r = t.rows[_row];
+            std::string &k = t.keys[_row];
+            const auto end = static_cast<std::size_t>(_col) + _text.size();
+            if (r.size() < end)
+            {
+                r.resize(end, ' ');
+                k.resize(end, ' ');
+            }
+            r.replace(static_cast<std::size_t>(_col), _text.size(), _text);
+            k.replace(static_cast<std::size_t>(_col), _key.size(), _key);
+        };
+        for (int d = 0; d < DEER; ++d)
+        {
+            const int b = static_cast<int>(TEAM_SLEIGH_W) + STRIDE * d;
+            const bool rudolph = d == DEER - 1;
+            at(0, b + 6, "Y", "B"); // antlers
+            at(1, b, rudolph ? ",____/'@" : ",____/'>", rudolph ? "BBBBBBBN" : "BBBBBBBB");
+            at(2, b + 1, "/\\  /\\", "BB  BB");
+            if (!rudolph)
+            {
+                at(2, b + 9, "--'", "BBB"); // the reins to the one in front
+            }
+        }
+        return t;
+    }();
+    return team;
+}
+
+// Every SLEIGH_EVERY_S, for SLEIGH_CROSSING_S, the sleigh crosses from left to
+// right with its top on _top. _t: seconds, from when the console started.
+void addSleigh(Scene &_s, int _top, double _t)
+{
+    const double p = std::fmod(std::max(0.0, _t), SLEIGH_EVERY_S);
+    if (p >= SLEIGH_CROSSING_S)
+    {
+        return;
+    }
+    const Sprite &team = sleighTeam();
+    int width = 0;
+    for (const std::string &r : team.rows)
+    {
+        width = std::max(width, static_cast<int>(r.size()));
+    }
+    const int left =
+        -width + static_cast<int>(std::lround((_s.cols() + width) * p / SLEIGH_CROSSING_S));
+    // The sleigh, then each reindeer with its reins, is a picture of its own:
+    // one behind a word is hidden whole while the rest fly on.
+    for (std::size_t from = 0; from < static_cast<std::size_t>(width);)
+    {
+        const std::size_t to = from == 0 ? TEAM_SLEIGH_W : from + TEAM_STRIDE;
+        std::vector<Scene::Stroke> piece;
+        for (std::size_t r = 0; r < team.rows.size(); ++r)
+        {
+            for (std::size_t c = from; c < to && c < team.rows[r].size(); ++c)
+            {
+                const char k = team.keys[r][c];
+                const int colour = k == 'W'   ? SNOW
+                                   : k == 'R' ? RED
+                                   : k == 'N' ? RED
+                                   : k == 'Y' ? YELLOW
+                                              : COFFEE;
+                if (k != ' ')
+                {
+                    piece.push_back({_top + static_cast<int>(r), left + static_cast<int>(c),
+                                     team.rows[r][c], colour});
+                }
+            }
+        }
+        _s.picture(piece);
+        from = to;
+    }
+}
+
+void addSnow(Scene &_s, double _t)
+{
+    for (const Flake &f : snow(_t, _s.cols(), _s.rows()))
+    {
+        _s.flake(f.row, f.col, f.glyph, f.glyph == '*' ? TEXT : DIM);
+    }
+}
+
+// The whole of it, over rows _first on of _out; _still is those rows drawn
+// without animation. A screen too small for the forest and the sleigh still
+// gets the snow.
+void addChristmasScene(std::vector<std::string> &_out, int _first,
+                       const std::vector<std::string> &_still, const View &_v)
+{
+    Scene s(_out, _first, _still);
+    if (s.rows() >= 12 && s.cols() >= 40)
+    {
+        addForest(s);
+        addSleigh(s, 0, _v.animT);
+    }
+    addSnow(s, _v.animT);
+    s.paintInto(_out, _v.mode);
+}
+
 // Christmas on the screensaver: snow over everything but one box (the line
 // that says what wakes it), and, when there is room for a ground (_ground
 // rows), trees standing on the bottom row and reindeer walking past in front
@@ -1663,7 +2054,14 @@ std::vector<std::string> saverScreen(const View &_v, int _cols, int _rows)
         {
             scene[1] = centredRow(_v, _cols, info, DIM);
         }
+        const std::vector<std::string> still = scene; // what must stay readable
         addChristmas(scene, _v, _cols, _rows, _rows >= 8 ? 5 : 0, 0, 1, _cols, 1);
+        if (_rows >= 12 && _cols >= 40)
+        {
+            Scene sky(scene, 0, still);
+            addSleigh(sky, 3, _v.saverT); // across the sky, over the snow
+            sky.paintInto(scene, _v.mode);
+        }
         return scene;
     }
     const Bounce b = bounce(_v.saverT, _cols, _rows, boxW, boxH);
@@ -1958,111 +2356,9 @@ std::string footerRow(const View &_v)
     return r.finish(_v.cols);
 }
 
-// A painted row's display cells, each its glyph; colour escapes take none.
-std::vector<std::string> plainCells(const std::string &_row)
+// Everything between the title and the message row: which screen is up.
+std::vector<std::string> bodyFor(const View &_v, int cols, int bodyRows)
 {
-    std::vector<std::string> out;
-    for (std::size_t i = 0; i < _row.size();)
-    {
-        const auto ch = static_cast<unsigned char>(_row[i]);
-        if (ch == 0x1B && i + 1 < _row.size() && _row[i + 1] == '[')
-        {
-            std::size_t j = i + 2;
-            while (j < _row.size() && !(_row[j] >= 0x40 && _row[j] <= 0x7E))
-            {
-                ++j;
-            }
-            i = j + 1;
-            continue;
-        }
-        const std::size_t n = ch < 0x80 ? 1 : ch < 0xE0 ? 2 : ch < 0xF0 ? 3 : 4;
-        out.push_back(_row.substr(i, n));
-        i += n;
-    }
-    return out;
-}
-
-// Whether a flake may fall at _col: in open space. Not in the space between
-// two words, nor inside a big digit, nor against the band: the cells either
-// side are blank, and there isn't ink close by on both sides at once.
-bool openAt(const std::vector<std::string> &_cells, int _col)
-{
-    constexpr int ENCLOSED = 12;
-    const int n = static_cast<int>(_cells.size());
-    auto blank = [&](int _c) { return _c < 0 || _c >= n || _cells[_c] == " "; };
-    if (!blank(_col) || _col >= n || !blank(_col - 1) || !blank(_col + 1))
-    {
-        return false;
-    }
-    bool left = false;
-    bool right = false;
-    for (int d = 2; d <= ENCLOSED; ++d)
-    {
-        left = left || !blank(_col - d);
-        right = right || !blank(_col + d);
-    }
-    return !(left && right);
-}
-
-// At Christmas, snow on rows _first to _first + _n - 1 of a screen, in its
-// open space only, so whatever is written or drawn there stays readable.
-// The flakes are laid out for those rows alone, as the brew screen's swirl
-// lays out its own for the body, so where the two meet they are the same.
-void addSnow(std::vector<std::string> &_out, const View &_v, int _cols, int _first, int _n)
-{
-    if (_v.season != Season::Christmas || _n <= 0)
-    {
-        return;
-    }
-    for (const Flake &f : snow(_v.animT, _cols, _n))
-    {
-        const int row = _first + f.row;
-        if (row < 0 || row >= static_cast<int>(_out.size()))
-        {
-            continue;
-        }
-        std::string &r = _out[static_cast<std::size_t>(row)];
-        if (!openAt(plainCells(r), f.col))
-        {
-            continue;
-        }
-        r = textkit::overlayInto(
-            r, f.col, textkit::paint(std::string(1, f.glyph), f.glyph == '*' ? TEXT : DIM, _v.mode),
-            _v.mode);
-    }
-}
-
-} // namespace
-
-std::vector<std::string> render(const View &_v)
-{
-    const int cols = std::max(0, _v.cols);
-    const int rows = std::max(0, _v.rows);
-    if (_v.asleep)
-    {
-        // Dark: whatever the backlight can or can't do, nothing is drawn.
-        return std::vector<std::string>(static_cast<std::size_t>(rows),
-                                        std::string(static_cast<std::size_t>(cols), ' '));
-    }
-    if (_v.saver)
-    {
-        return saverScreen(_v, cols, rows);
-    }
-    if (_v.batteryScreen)
-    {
-        std::vector<std::string> out = batteryScreen(_v, cols, rows);
-        addSnow(out, _v, cols, 0, rows - 1);
-        return out;
-    }
-    std::vector<std::string> out;
-    if (rows == 0)
-    {
-        return out;
-    }
-
-    // Title, body, message, footer: the rule under the title went, the
-    // weight needs the row.
-    const int bodyRows = std::max(0, rows - 3);
     std::vector<std::string> body;
     if (_v.overlay == Overlay::None)
     {
@@ -2104,6 +2400,45 @@ std::vector<std::string> render(const View &_v)
             body.push_back(r.finish(cols));
         }
     }
+    return body;
+}
+
+} // namespace
+
+std::vector<std::string> render(const View &_v)
+{
+    const int cols = std::max(0, _v.cols);
+    const int rows = std::max(0, _v.rows);
+    if (_v.asleep)
+    {
+        // Dark: whatever the backlight can or can't do, nothing is drawn.
+        return std::vector<std::string>(static_cast<std::size_t>(rows),
+                                        std::string(static_cast<std::size_t>(cols), ' '));
+    }
+    if (_v.saver)
+    {
+        return saverScreen(_v, cols, rows);
+    }
+    if (_v.batteryScreen)
+    {
+        std::vector<std::string> out = batteryScreen(_v, cols, rows);
+        if (_v.season == Season::Christmas && rows > 1)
+        {
+            const std::vector<std::string> still(out.begin(), out.end() - 1);
+            addChristmasScene(out, 0, still, _v);
+        }
+        return out;
+    }
+    std::vector<std::string> out;
+    if (rows == 0)
+    {
+        return out;
+    }
+
+    // Title, body, message, footer: the rule under the title went, the
+    // weight needs the row.
+    const int bodyRows = std::max(0, rows - 3);
+    const std::vector<std::string> body = bodyFor(_v, cols, bodyRows);
 
     // Title and footer win when the terminal is too short for everything.
     out.push_back(titleRow(_v));
@@ -2120,9 +2455,11 @@ std::vector<std::string> render(const View &_v)
     {
         out.insert(out.end() - 1, textkit::emptyRow(cols, _v.mode));
     }
-    if (rows >= 4)
+    if (rows >= 4 && _v.season == Season::Christmas)
     {
-        addSnow(out, _v, cols, 1, bodyRows);
+        View still = _v;
+        still.animate = false;
+        addChristmasScene(out, 1, bodyFor(still, cols, bodyRows), _v);
     }
     // Fireworks over everything, for all the water in on time.
     for (const Spark &sp : fireworks(cols, rows, _v.fireworksT, 1379, _v.fireworksSmall))
