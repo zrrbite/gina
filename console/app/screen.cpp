@@ -1894,19 +1894,72 @@ int teamWidth()
     return width;
 }
 
-// Every SLEIGH_EVERY_S, for SLEIGH_CROSSING_S, the sleigh crosses from left to
-// right with its top on _top. _t: seconds, from when the console started.
-void addSleigh(Scene &_s, int _top, double _t)
+// The rows of the sky: above the stars on the trees.
+int skyRows(const Scene &_s)
 {
-    const double p = std::fmod(std::max(0.0, _t), SLEIGH_EVERY_S);
+    return _s.rows() - 1 - FOREST_TIERS - 1;
+}
+
+// Which way a crossing goes, and its top row.
+struct Flight
+{
+    bool leftward;
+    int top;
+};
+
+// The k-th crossing's: the first left to right along the top, _highest; then
+// each its own way, either way, as low as leaves a row over the trees' stars.
+Flight flightOf(long _k, const Scene &_s, int _highest)
+{
+    if (_k == 0)
+    {
+        return {false, _highest};
+    }
+    const int lowest = std::max(_highest, skyRows(_s) - 4);
+    const unsigned h = scramble(static_cast<unsigned>(_k) + 555u);
+    return {(h & 1u) != 0,
+            _highest + static_cast<int>((h >> 1) % static_cast<unsigned>(lowest - _highest + 1))};
+}
+
+// A glyph seen from the other side.
+char mirrored(char _c)
+{
+    switch (_c)
+    {
+    case '/':
+        return '\\';
+    case '\\':
+        return '/';
+    case '(':
+        return ')';
+    case ')':
+        return '(';
+    case '<':
+        return '>';
+    case '>':
+        return '<';
+    default:
+        return _c;
+    }
+}
+
+// Every SLEIGH_EVERY_S, for SLEIGH_CROSSING_S, the sleigh crosses the sky, the
+// way flightOf says, no higher than _highest. Going left, the team is seen
+// from the other side, Rudolph still in front. _t: seconds, from when the
+// console started.
+void addSleigh(Scene &_s, int _highest, double _t)
+{
+    const double t = std::max(0.0, _t);
+    const double p = std::fmod(t, SLEIGH_EVERY_S);
     if (p >= SLEIGH_CROSSING_S)
     {
         return;
     }
+    const Flight f = flightOf(static_cast<long>(t / SLEIGH_EVERY_S), _s, _highest);
     const Sprite &team = sleighTeam();
     const int width = teamWidth();
-    const int left =
-        -width + static_cast<int>(std::lround((_s.cols() + width) * p / SLEIGH_CROSSING_S));
+    const int across = static_cast<int>(std::lround((_s.cols() + width) * p / SLEIGH_CROSSING_S));
+    const int left = f.leftward ? _s.cols() - across : -width + across;
     // The sleigh, then each reindeer with its reins, is a picture of its own:
     // one behind a word is hidden whole while the rest fly on.
     for (std::size_t from = 0; from < static_cast<std::size_t>(width);)
@@ -1925,8 +1978,10 @@ void addSleigh(Scene &_s, int _top, double _t)
                                               : COFFEE;
                 if (k != ' ')
                 {
-                    piece.push_back({_top + static_cast<int>(r), left + static_cast<int>(c),
-                                     team.rows[r][c], colour});
+                    const int at =
+                        f.leftward ? width - 1 - static_cast<int>(c) : static_cast<int>(c);
+                    const char glyph = f.leftward ? mirrored(team.rows[r][c]) : team.rows[r][c];
+                    piece.push_back({f.top + static_cast<int>(r), left + at, glyph, colour});
                 }
             }
         }
@@ -1939,34 +1994,39 @@ void addSleigh(Scene &_s, int _top, double _t)
 // faster and faster, and lands on the snow in front of the trees. The ground
 // is shared out in stretches, and each crossing's present lies on the next
 // stretch until the next one for it lands, so the last few lie there side by
-// side. _top: the sleigh's top row, as for addSleigh.
+// side. _highest: as for addSleigh.
 //    _\/_
 //   |_||_|
-void addPresents(Scene &_s, int _top, double _t)
+void addPresents(Scene &_s, int _highest, double _t)
 {
     const int ground = _s.rows() - 1;
     const int stretches = std::max(1, _s.cols() / PRESENT_STRETCH);
     const int stretchW = _s.cols() / stretches;
     const int width = teamWidth();
     const double t = std::max(0.0, _t);
-    const int from = _top + 3; // its top row, under the sleigh's
     const int lands = ground - 1;
-    const double fallS = std::sqrt(2.0 * std::max(0, lands - from) / PRESENT_FALL);
     struct Drop
     {
         int col;
+        int from;  // its top row, under the sleigh's
         double at; // seconds
+        double fallS;
     };
-    // The k-th crossing's: under the sleigh's left edge, somewhere on its stretch.
+    // The k-th crossing's: somewhere on its stretch, when the sleigh (the
+    // team's left edge going right, its right edge going left) is over it.
     auto drop = [&](long _k)
     {
+        const Flight f = flightOf(_k, _s, _highest);
         const unsigned h = scramble(static_cast<unsigned>(_k) + 101u);
         const int stretch = static_cast<int>(_k % stretches);
         const int col =
             stretch * stretchW +
             static_cast<int>(h % static_cast<unsigned>(std::max(1, stretchW - PRESENT_W + 1)));
-        const double p = (col + width) * SLEIGH_CROSSING_S / (_s.cols() + width);
-        return Drop{col, static_cast<double>(_k) * SLEIGH_EVERY_S + p};
+        const int across = f.leftward ? _s.cols() - col - PRESENT_W + width : col + width;
+        const double p = across * SLEIGH_CROSSING_S / (_s.cols() + width);
+        const int from = f.top + 3;
+        return Drop{col, from, static_cast<double>(_k) * SLEIGH_EVERY_S + p,
+                    std::sqrt(2.0 * std::max(0, lands - from) / PRESENT_FALL)};
     };
     // Wrapping and ribbon, a different pair each time round.
     constexpr int WRAPS[][2] = {{RED, YELLOW}, {GREEN, RED}, {SNOW, RED}, {YELLOW, RED}};
@@ -1974,13 +2034,14 @@ void addPresents(Scene &_s, int _top, double _t)
     for (long k = std::max(0L, now - stretches); k <= now; ++k)
     {
         const Drop d = drop(k);
-        if (t < d.at || (k + stretches <= now && t >= drop(k + stretches).at + fallS))
+        const Drop next = drop(k + stretches);
+        if (t < d.at || (k + stretches <= now && t >= next.at + next.fallS))
         {
             continue; // not dropped yet, or the next for its stretch has landed
         }
         const double since = t - d.at;
         const int row = static_cast<int>(
-            std::min(static_cast<double>(lands), from + 0.5 * PRESENT_FALL * since * since));
+            std::min(static_cast<double>(lands), d.from + 0.5 * PRESENT_FALL * since * since));
         const int *wrap = WRAPS[k % 4];
         const int box = wrap[0];
         const int ribbon = wrap[1];
@@ -2004,7 +2065,7 @@ void addSky(Scene &_s, double _t)
 {
     constexpr int PATCH_W = 12;
     constexpr int PATCH_H = 4;
-    const int sky = _s.rows() - 1 - FOREST_TIERS - 1; // the rows above the trees' stars
+    const int sky = skyRows(_s);
     for (int top = 0; top < sky; top += PATCH_H)
     {
         for (int left = 0; left < _s.cols(); left += PATCH_W)

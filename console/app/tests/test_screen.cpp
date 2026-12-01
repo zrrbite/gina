@@ -1777,8 +1777,6 @@ static void testSantaFliesOverOnceInAWhile()
     CHECK(contains(rows, "/'@")); // Rudolph
     v.animT = 7.0;
     CHECK(santaAt(gina::render(v)) > at); // on his way
-    v.animT = 126.0;
-    CHECK(santaAt(gina::render(v)) == at); // and back two minutes later
     v.mode = textkit::Mode::ANSI256;
     v.animT = 6.0;
     const auto painted = gina::render(v);
@@ -2114,8 +2112,67 @@ static void testSantaDropsAPresentAsHeGoesOver()
     CHECK(presentsOn(gina::render(v)).empty());
 }
 
+// Santa doesn't come the same way every time: the first time left to right
+// along the top, then each crossing its own way, either way, high or low,
+// his team always out in front and the present dropping from under him.
+static void testSantaComesADifferentWayEachTime()
+{
+    View v = quiet();
+    v.saver = true; // an open sky, nothing to hide behind
+    v.season = gina::Season::Christmas;
+    const int ground = v.rows - 1;
+    std::vector<int> heights;
+    int rightward = 0;
+    int leftward = 0;
+    for (int k = 0; k < 12; ++k)
+    {
+        v.saverT = k * 120.0 + 7.0; // halfway across
+        const auto rows = gina::render(v);
+        const int row = rowOf(rows, "(\")");
+        const int at = santaAt(rows);
+        CHECK(row >= 3 &&
+              row < ground - 5); // under the line that says what wakes it, over the trees
+        v.saverT += 1.0;
+        const int later = santaAt(gina::render(v));
+        CHECK(later != at);
+        const bool right = later > at;
+        rightward += right ? 1 : 0;
+        leftward += right ? 0 : 1;
+        if (k == 0)
+        {
+            CHECK(right && row == 4); // the first time: left to right, along the top
+        }
+        // Rudolph leads, his nose to the front.
+        const std::size_t r = static_cast<std::size_t>(rowOf(rows, right ? "/'@" : "@'\\"));
+        const int nose = textkit::displayWidth(rows[r].substr(0, rows[r].find('@')));
+        CHECK(right ? nose > at : nose < at);
+        heights.push_back(row);
+        // The present comes from under the sleigh, whichever way it goes.
+        for (double t = k * 120.0; t < k * 120.0 + 14.0; t += 0.05)
+        {
+            v.saverT = t;
+            const auto now = gina::render(v);
+            const auto p = presentsOn(now);
+            if (std::any_of(p.begin(), p.end(), [&](int _p) { return _p / 1000 == row + 3; }))
+            {
+                const int santa = santaAt(now);
+                const auto first =
+                    std::find_if(p.begin(), p.end(), [&](int _p) { return _p / 1000 == row + 3; });
+                CHECK(std::abs(*first % 1000 - santa) <= 3);
+                break;
+            }
+        }
+    }
+    CHECK(rightward >= 3 && leftward >= 3);
+    std::sort(heights.begin(), heights.end());
+    heights.erase(std::unique(heights.begin(), heights.end()), heights.end());
+    CHECK(heights.size() >= 5);
+    CHECK(heights.back() - heights.front() >= 10); // high and low
+}
+
 int main()
 {
+    testSantaComesADifferentWayEachTime();
     testTheSkyIsFullOfTwinklingStars();
     testSantaDropsAPresentAsHeGoesOver();
     testSomePinesHaveStarsThatBlinkOnTheirOwnTimers();

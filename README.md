@@ -166,7 +166,9 @@ changing colour once a second, and every screen gets a Christmas of its
 own behind it: snow falling, a forest of snow-covered pines along the
 bottom, about half of them with a star on top blinking on a timer of its
 own, stars twinkling all over the sky above, and every two minutes Santa's
-sleigh across the sky, three reindeer and Rudolph out in front. Each time
+sleigh across the sky, three reindeer and Rudolph out in front: the first
+time left to right along the top, then each time its own way, either
+direction, high or low. Each time
 he goes over he drops a present, which falls from under the sleigh and
 lands on the snow in front of the trees; the last few (four on the Pi's
 screen) lie there side by side, each wrapped differently. It all keeps
