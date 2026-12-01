@@ -82,6 +82,11 @@ public:
     // it, or a finished brew, is zeroed now, and the brew goes on with no dose.
     // Either way the clock then waits for the water.
     BrewStart brew();
+    // Let go of a brew that hasn't started (Ready: the coffee locked, no
+    // water yet): back to weighing the coffee, from the same zero, so coffee
+    // still on the scale is weighed again. False, and nothing changes, in any
+    // other phase.
+    bool unlock();
     // Start the clock by hand (auto-start off, or no dose locked yet).
     void start(double _now);
     // Stop the clock.

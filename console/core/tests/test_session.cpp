@@ -392,8 +392,56 @@ static void testTheUsualAutoStartIsNotAPourStart()
     CHECK(!s.startedByPour());
 }
 
+// Back to the sizes, or asleep, before the water: the locked coffee is let
+// go and weighed again, from the same zero.
+static void testUnlockingGoesBackToWeighingTheCoffee()
+{
+    Session s = dosed();
+    CHECK(s.phase() == Phase::Ready);
+    CHECK(s.unlock());
+    CHECK(s.phase() == Phase::WaitingForDose);
+    CHECK(!s.dose().has_value());
+    NEAR(s.net(), 15.4, 0.05); // the coffee is still coffee
+    CHECK(!s.unlock());        // once is enough
+    // Still on the scale and in range, it locks again by itself.
+    hold(s, 15.4, 3.3, 5.6);
+    CHECK(s.phase() == Phase::Ready);
+}
+
+// Zeroed with the coffee in, there is no dose to let go: it starts again
+// from that zero.
+static void testUnlockingWithTheCoffeeZeroedIn()
+{
+    Session s;
+    hold(s, 15.4, 0.0, 0.5);
+    s.tare();
+    CHECK(s.brew() == gina::BrewStart::DoseUnknown);
+    CHECK(s.phase() == Phase::Ready);
+    CHECK(s.unlock());
+    CHECK(s.phase() == Phase::WaitingForDose);
+    NEAR(s.net(), 0.0, 0.05);
+}
+
+// Once the water is in, it is a brew: nothing to let go.
+static void testUnlockingLeavesABrewAlone()
+{
+    Session s = dosed();
+    hold(s, 15.4 + 10.0, 3.3, 4.0);
+    CHECK(s.phase() == Phase::Brewing);
+    CHECK(!s.unlock());
+    CHECK(s.phase() == Phase::Brewing);
+    s.stop(5.0);
+    CHECK(!s.unlock());
+    CHECK(s.phase() == Phase::Done);
+    Session fresh;
+    CHECK(!fresh.unlock());
+}
+
 int main()
 {
+    testUnlockingGoesBackToWeighingTheCoffee();
+    testUnlockingWithTheCoffeeZeroedIn();
+    testUnlockingLeavesABrewAlone();
     testTheFirstReadingIsTheZero();
     testTheDoseLocksOnceSteadyForTwoSeconds();
     testAStillChangingDoseDoesNotLock();

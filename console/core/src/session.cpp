@@ -216,6 +216,21 @@ BrewStart Session::brew()
     return BrewStart::DoseUnknown;
 }
 
+bool Session::unlock()
+{
+    if (phase_ != Phase::Ready)
+    {
+        return false;
+    }
+    dose_.reset();
+    recent_.clear();
+    startTime_ = stopTime_ = 0.0;
+    abandoned_ = false;
+    pourWatch_.reset(lastTime_, net(), lastRaw_);
+    phase_ = Phase::WaitingForDose;
+    return true;
+}
+
 void Session::start(double _now)
 {
     if (phase_ == Phase::WaitingForDose || phase_ == Phase::Ready)

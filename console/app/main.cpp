@@ -706,6 +706,13 @@ public:
             {
                 tare(); // the next brew starts from here
             }
+            else if (session_.unlock())
+            {
+                // Back here after the coffee was locked (Esc, or asleep and
+                // woken): that brew is over. Coffee still on the scale is
+                // weighed again, against this size's range.
+                trace(now_, "back to the sizes: the locked coffee let go");
+            }
             applySettings();
             card_ = wife_ ? 0 : -1;
             return true;
