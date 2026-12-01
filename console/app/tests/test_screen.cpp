@@ -2128,16 +2128,15 @@ static void testSantaDropsAPresentAsHeGoesOver()
     CHECK(presentsOn(gina::render(v)).empty());
 }
 
-// Santa doesn't come the same way every time: the first time left to right
-// along the top, then each crossing its own way, either way, high or low,
-// his team always out in front and the present dropping from under him.
+// Santa doesn't come the same way every time: the first time left to right,
+// then each crossing its own way, either way, but always along the top, clear
+// of anything a screen shows below, his team always out in front and the
+// present dropping from under him.
 static void testSantaComesADifferentWayEachTime()
 {
     View v = quiet();
     v.saver = true; // an open sky, nothing to hide behind
     v.season = gina::Season::Christmas;
-    const int ground = v.rows - 1;
-    std::vector<int> heights;
     int rightward = 0;
     int leftward = 0;
     for (int k = 0; k < 12; ++k)
@@ -2146,8 +2145,7 @@ static void testSantaComesADifferentWayEachTime()
         const auto rows = gina::render(v);
         const int row = rowOf(rows, "(\")");
         const int at = santaAt(rows);
-        CHECK(row >= 3 &&
-              row < ground - 5); // under the line that says what wakes it, over the trees
+        CHECK(row == 4); // along the top, under the line that says what wakes it
         v.saverT += 1.0;
         const int later = santaAt(gina::render(v));
         CHECK(later != at);
@@ -2156,13 +2154,12 @@ static void testSantaComesADifferentWayEachTime()
         leftward += right ? 0 : 1;
         if (k == 0)
         {
-            CHECK(right && row == 4); // the first time: left to right, along the top
+            CHECK(right); // the first time: left to right
         }
         // Rudolph leads, his nose to the front.
         const std::size_t r = static_cast<std::size_t>(rowOf(rows, right ? "/'@" : "@'\\"));
         const int nose = textkit::displayWidth(rows[r].substr(0, rows[r].find('@')));
         CHECK(right ? nose > at : nose < at);
-        heights.push_back(row);
         // The present comes from under the sleigh, whichever way it goes.
         for (double t = k * 120.0; t < k * 120.0 + 14.0; t += 0.05)
         {
@@ -2180,10 +2177,6 @@ static void testSantaComesADifferentWayEachTime()
         }
     }
     CHECK(rightward >= 3 && leftward >= 3);
-    std::sort(heights.begin(), heights.end());
-    heights.erase(std::unique(heights.begin(), heights.end()), heights.end());
-    CHECK(heights.size() >= 5);
-    CHECK(heights.back() - heights.front() >= 10); // high and low
 }
 
 // In December the day of the month hangs on one of the tall pines, in a red
