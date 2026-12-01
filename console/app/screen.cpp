@@ -1634,7 +1634,7 @@ std::string titleRow(const View &_v)
     const int rightW = textkit::displayWidth(right);
 
     // Left to right, what can't change width first: the mark, the name, the
-    // battery's bar (unlit until the battery is known). What the link is doing
+    // battery's bar (its place left empty until the battery is known). What the link is doing
     // comes after them, so nothing moves when the scale connects.
     Row left(_v.mode);
     left.add(" ");
@@ -1649,9 +1649,16 @@ std::string titleRow(const View &_v)
     left.add(" " + (_v.scaleName.empty() ? std::string("GINA") : _v.scaleName), TITLE);
     left.add("  ");
     constexpr int CELLS = 5;
-    const int lit = _v.battery >= 0 ? batteryCells(_v.battery, CELLS) : 0;
-    left.add(repeated(FULL, lit), batteryColour(_v.battery));
-    left.add(repeated(SHADE, CELLS - lit), TRACK);
+    if (_v.battery >= 0)
+    {
+        const int lit = batteryCells(_v.battery, CELLS);
+        left.add(repeated(FULL, lit), batteryColour(_v.battery));
+        left.add(repeated(SHADE, CELLS - lit), TRACK);
+    }
+    else
+    {
+        left.add(std::string(CELLS, ' ')); // its place, kept
+    }
     left.add(" ");
     if (!_v.connected && !_v.link.empty())
     {

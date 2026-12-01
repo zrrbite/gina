@@ -1267,11 +1267,10 @@ static void testTheBannerDoesNotShiftWhenTheScaleConnects()
     auto column = [](const std::string &_row, const std::string &_what)
     { return textkit::displayWidth(_row.substr(0, _row.find(_what))); };
     CHECK(column(on, "GINA1379") == column(off, "GINA1379"));
-    // The battery's place is kept before it is known: an unlit bar.
-    const std::string unlit = "\xE2\x96\x91\xE2\x96\x91\xE2\x96\x91\xE2\x96\x91\xE2\x96\x91";
-    CHECK(off.find(unlit) != std::string::npos);
-    CHECK(column(off, unlit) == column(on, "\xE2\x96\x88"));
-    CHECK(column(off, "looking") > column(off, unlit));
+    // The battery's place is kept before it is known, and left empty: an
+    // unlit bar there read as a dead battery.
+    CHECK(off.find("\xE2\x96\x91") == std::string::npos);
+    CHECK(column(off, "looking") == column(on, "\xE2\x96\x88") + 7);
     // With no scale named yet it is still called something.
     v.scaleName.clear();
     CHECK(gina::render(v)[0].find("\xC2\xB7 GINA ") != std::string::npos);
