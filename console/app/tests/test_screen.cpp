@@ -7,7 +7,6 @@
  */
 
 #include "../../core/tests/check.hpp"
-#include "huge.hpp"
 #include "screen.hpp"
 
 #include <algorithm>
@@ -736,23 +735,15 @@ static View choosing()
     return v;
 }
 
-// The coffee a size takes, as the screen draws it: in big letters beside the
-// water. This is the bottom row of them, which is level with the water's.
-static std::string dose(const std::string &_text)
-{
-    return gina::hugeNumber(_text, 1).back();
-}
-
 static void testTheSizeScreenOffersBothSizes()
 {
     View v = choosing();
     v.sizeIndex = 1; // the middle one: its neighbours show above and below
     const auto rows = gina::render(v);
     CHECK(inkedRows(rows, 1, v.rows - 1) >= 7); // the numbers, big
-    CHECK(contains(rows, dose("15-16g")));      // and the coffee each takes, big too
-    CHECK(contains(rows, dose("22.5-24g")));
-    CHECK(contains(rows, dose("30-32g")));
-    CHECK(!contains(rows, "15-16 g")); // not in small print as well
+    CHECK(contains(rows, "15-16 g"));           // and the coffee each takes
+    CHECK(contains(rows, "22.5-24 g"));
+    CHECK(contains(rows, "30-32 g"));
     CHECK(!contains(rows, "g to go")); // not the brew screen yet
     CHECK(rows.back().find("choose") != std::string::npos);
     CHECK(rows.back().find("Space") != std::string::npos);
@@ -798,38 +789,27 @@ static void testTheChosenSizeRollsToTheMiddle()
 {
     View v = choosing();
     const int middle = v.rows / 2;
-    auto rows = gina::render(v); // 250, the first: the others below it
-    CHECK(std::abs(rowOf(rows, dose("15-16g")) - middle) <= 5); // its coffee, beside it
-    CHECK(rowOf(rows, dose("22.5-24g")) > rowOf(rows, dose("15-16g")));
+    auto rows = gina::render(v);                           // 250, the first: the others below it
+    CHECK(std::abs(rowOf(rows, "15-16 g") - middle) <= 5); // the label, under its number
+    CHECK(rowOf(rows, "22.5-24 g") > rowOf(rows, "15-16 g"));
     v.sizeIndex = 1;
     rows = gina::render(v); // 375: one above, one below
-    CHECK(std::abs(rowOf(rows, dose("22.5-24g")) - middle) <= 5);
-    CHECK(rowOf(rows, dose("15-16g")) < middle && rowOf(rows, dose("30-32g")) > middle);
+    CHECK(std::abs(rowOf(rows, "22.5-24 g") - middle) <= 5);
+    CHECK(rowOf(rows, "15-16 g") < middle && rowOf(rows, "30-32 g") > middle);
     v.sizeIndex = 2;
     rows = gina::render(v);
-    CHECK(std::abs(rowOf(rows, dose("30-32g")) - middle) <= 5);
+    CHECK(std::abs(rowOf(rows, "30-32 g") - middle) <= 5);
     // The one in the middle is drawn bigger than its neighbours.
     v.sizeIndex = 1;
     rows = gina::render(v);
-    const int mid = rowOf(rows, dose("22.5-24g"));
-    const int above = rowOf(rows, dose("15-16g"));
+    const int mid = rowOf(rows, "22.5-24 g");
+    const int above = rowOf(rows, "15-16 g");
     CHECK(inkedRows(rows, mid - 8, mid) > inkedRows(rows, above - 8, above));
     // On the way from one to the next it is in between.
     const auto settled = rows;
     v.sizeScroll = 0.5;
     const auto rolling = gina::render(v);
     CHECK(rolling != settled);
-    checkSize(v);
-}
-
-// Where the big letters don't fit beside the number, the coffee is a line
-// under it, as it was.
-static void testANarrowSizeScreenKeepsTheCoffeeInSmallPrint()
-{
-    View v = choosing();
-    v.cols = 50;
-    const auto rows = gina::render(v);
-    CHECK(contains(rows, "15-16 g"));
     checkSize(v);
 }
 
@@ -1333,7 +1313,6 @@ int main()
 {
     testTheBannerDoesNotShiftWhenTheScaleConnects();
     testTelemetryHasTheFiguresTheBannerDropped();
-    testANarrowSizeScreenKeepsTheCoffeeInSmallPrint();
     testTheBatteryScreenIsABarAcrossTheScreen();
     testTheBatteryScreenSaysWhenNothingIsKnown();
     testTheBatteryScreenStaysOffTheDarkScreen();

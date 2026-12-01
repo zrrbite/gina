@@ -830,8 +830,6 @@ struct RollItem
 {
     std::string big;   // in the huge font
     std::string label; // under it
-    std::string side;  // beside it, in the huge font a size down, where that fits;
-                       // then there is no label
 };
 
 std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
@@ -879,8 +877,6 @@ std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
         bool chosen = false;
         int glyphRow = 0;
         int glyphRows = 1;
-        std::string side; // after the text, on the same row
-        int sideColour = DIM;
     };
     std::vector<Piece> pieces(static_cast<std::size_t>(_rows));
     auto place = [&](int _k, bool _big)
@@ -898,15 +894,6 @@ std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
             scale > 0 ? hugeNumber(it.big, scale)
                       : std::vector<std::string>{(chosen ? "> " : "  ") + it.big};
         const int w = textkit::displayWidth(glyphs.front());
-        // The words beside it, level with its last row.
-        constexpr int SIDE_GAP = 4;
-        const int sideScale = std::max(1, scale - 1);
-        const bool beside = scale > 0 && !it.side.empty() && hugeRows(sideScale) <= h &&
-                            w + SIDE_GAP + hugeWidth(it.side, sideScale) <= _cols - 4;
-        const std::vector<std::string> sideGlyphs =
-            beside ? hugeNumber(it.side, sideScale) : std::vector<std::string>();
-        const int sideRows = static_cast<int>(sideGlyphs.size());
-        const int sideW = beside ? hugeWidth(it.side, sideScale) : 0;
         const int top = middle + static_cast<int>(std::lround(d * pitch)) - (h + 1) / 2;
         for (int i = 0; i <= h; ++i) // the glyph rows, then the label
         {
@@ -926,18 +913,6 @@ std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
                 p.colour = chosen ? TEXT : DIM;
                 p.glyphRow = i;
                 p.glyphRows = h;
-                p.side = beside && i >= h - sideRows
-                             ? std::string(SIDE_GAP, ' ') +
-                                   sideGlyphs[static_cast<std::size_t>(i - (h - sideRows))]
-                             : std::string();
-                p.sideColour = chosen ? COFFEE : DIM;
-                p.left = std::max(1, (_cols - w - (beside ? SIDE_GAP + sideW : 0)) / 2);
-                continue;
-            }
-            else if (beside)
-            {
-                p.used = false; // the words are beside it: nothing under
-                continue;
             }
             else if (_even)
             {
@@ -1005,10 +980,9 @@ std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
         {
             r.add(p.text, p.colour);
         }
-        r.add(p.side, p.sideColour);
         if (_v.animate)
         {
-            addSwirl(r, _v, y, r.w + 3, _cols, _cols, _rows);
+            addSwirl(r, _v, y, p.left + p.width + 3, _cols, _cols, _rows);
         }
         out.push_back(r.finish(_cols));
     }
@@ -1029,12 +1003,11 @@ std::vector<std::string> sizeBody(const View &_v, int _cols, int _rows)
         {
             items.push_back(
                 {printf1("%g", sz.waterG) + "g",
-                 (sz.blurb.empty() ? std::string() : sz.blurb + ", ") + coffee + " of beans", ""});
+                 (sz.blurb.empty() ? std::string() : sz.blurb + ", ") + coffee + " of beans"});
         }
         else
         {
-            items.push_back({printf1("%g", sz.waterG), coffee,
-                             printf1("%g", sz.doseMinG) + "-" + printf1("%g", sz.doseMaxG) + "g"});
+            items.push_back({printf1("%g", sz.waterG), coffee});
         }
     }
     return rollingList(_v, _cols, _rows, items, _v.sizeIndex, _v.sizeScroll,
