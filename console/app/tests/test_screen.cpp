@@ -1347,6 +1347,28 @@ static void testWhatIsLeftIsBigUnderTheBand()
     CHECK(!contains(rows, "coffee")); // none locked yet
 }
 
+// The figures are one size from the empty scale to the last of the water:
+// "15.0g" to go before the coffee is as big as "7.0g" and "250g" after it.
+static void testTheBigFiguresKeepTheirSizeThroughABrew()
+{
+    View v = quiet();
+    v.phase = Phase::WaitingForDose;
+    v.dose.reset();
+    v.elapsed = 0.0;
+    for (const auto &[net, figure] : {std::pair{0.0, "15.0g"}, std::pair{8.0, "7.0g"},
+                                      std::pair{15.4, "OK"}, std::pair{17.0, "+1.0g"}})
+    {
+        v.net = net;
+        CHECK(containsBig(gina::render(v), figure, 2));
+    }
+    v = quiet();
+    v.water = 0.0;
+    v.target = 250.0;
+    CHECK(containsBig(gina::render(v), "250g", 2));
+    v.elapsed = 599.0; // 9:59
+    CHECK(containsBig(gina::render(v), "9:59", 2));
+}
+
 // The same while the clock runs, with the swirl and the snow around them.
 static void testTheBigFiguresMoveWithTheScreen()
 {
@@ -1430,6 +1452,7 @@ int main()
 {
     testTheBannerWearsAGarlandAtChristmas();
     testWhatIsLeftIsBigUnderTheBand();
+    testTheBigFiguresKeepTheirSizeThroughABrew();
     testTheBigFiguresMoveWithTheScreen();
     testTheBandRunsTheWholeWidth();
     testTheBigFiguresGiveWayOnASmallScreen();
