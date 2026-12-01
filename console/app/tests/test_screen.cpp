@@ -11,6 +11,7 @@
 #include "screen.hpp"
 
 #include <algorithm>
+#include <cstdio>
 #include <cstdlib>
 #include <string>
 #include <vector>
@@ -685,13 +686,12 @@ static void testItSnowsOnTheBrewAtChristmas()
           }());
     v.animT = 4.0;
     CHECK(gina::render(v) != snowy); // it falls
-    v.phase = Phase::Done;           // the clock has stopped: no snow
+    v.phase = Phase::Done;           // the clock has stopped: it still snows
     v.season = gina::Season::None;
     const auto still = gina::render(v);
     v.season = gina::Season::Christmas;
     const auto stopped = gina::render(v);
-    CHECK(std::equal(stopped.begin() + 1, stopped.end(),
-                     still.begin() + 1)); // the title has its garland
+    CHECK(!std::equal(stopped.begin() + 1, stopped.end(), still.begin() + 1));
 }
 
 static void testTheAnimatedScreenIsExactlyTheTerminalsSize()
@@ -1448,8 +1448,74 @@ static void testTheBannerWearsAGarlandAtChristmas()
     checkSize(v);
 }
 
+static int flakes(const std::vector<std::string> &_rows, std::size_t _from, std::size_t _to)
+{
+    int n = 0;
+    for (std::size_t i = _from; i < _to && i < _rows.size(); ++i)
+    {
+        n += count(_rows[i], "*");
+    }
+    return n;
+}
+
+// At Christmas it snows on every screen, behind whatever is on it: in the
+// blank cells only, so every word stays readable.
+static void testItSnowsOnEveryScreenAtChristmas()
+{
+    std::vector<std::pair<const char *, View>> screens;
+    screens.emplace_back("the sizes", choosing());
+    for (Overlay o : {Overlay::Help, Overlay::Settings, Overlay::Telemetry, Overlay::Devices,
+                      Overlay::Profiles, Overlay::Calibrate})
+    {
+        View v = quiet();
+        v.overlay = o;
+        screens.emplace_back("an overlay", v);
+    }
+    View done = quiet();
+    done.phase = Phase::Done;
+    screens.emplace_back("a finished brew", done);
+    View battery = quiet();
+    battery.batteryScreen = true;
+    screens.emplace_back("the battery", battery);
+    for (auto &[what, v] : screens)
+    {
+        v.animT = 3.0;
+        const auto plain = gina::render(v);
+        v.season = gina::Season::Christmas;
+        const auto snowy = gina::render(v);
+        const std::size_t last = snowy.size() - 1;
+        if (flakes(snowy, 1, last) < flakes(plain, 1, last) + 3)
+        {
+            std::printf("no snow on %s\n", what);
+            CHECK(false);
+        }
+        CHECK(snowy.back() == plain.back()); // the footer is left alone
+        for (std::size_t i = 0; i < snowy.size(); ++i)
+        {
+            CHECK(textkit::displayWidth(snowy[i]) == v.cols);
+        }
+        v.animT = 4.0;
+        CHECK(gina::render(v) != snowy); // it falls
+    }
+    // Behind the words: help's still says what Space does.
+    View v = quiet();
+    v.overlay = Overlay::Help;
+    v.season = gina::Season::Christmas;
+    for (double t = 0.0; t < 20.0; t += 0.5)
+    {
+        v.animT = t;
+        CHECK(contains(gina::render(v), "the next thing: the coffee is in, start"));
+    }
+    v.mode = textkit::Mode::ANSI256;
+    checkSize(v);
+    v.cols = 20;
+    v.rows = 5;
+    checkSize(v);
+}
+
 int main()
 {
+    testItSnowsOnEveryScreenAtChristmas();
     testTheBannerWearsAGarlandAtChristmas();
     testWhatIsLeftIsBigUnderTheBand();
     testTheBigFiguresKeepTheirSizeThroughABrew();

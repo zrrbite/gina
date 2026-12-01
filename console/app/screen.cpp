@@ -1958,6 +1958,80 @@ std::string footerRow(const View &_v)
     return r.finish(_v.cols);
 }
 
+// A painted row's display cells, each its glyph; colour escapes take none.
+std::vector<std::string> plainCells(const std::string &_row)
+{
+    std::vector<std::string> out;
+    for (std::size_t i = 0; i < _row.size();)
+    {
+        const auto ch = static_cast<unsigned char>(_row[i]);
+        if (ch == 0x1B && i + 1 < _row.size() && _row[i + 1] == '[')
+        {
+            std::size_t j = i + 2;
+            while (j < _row.size() && !(_row[j] >= 0x40 && _row[j] <= 0x7E))
+            {
+                ++j;
+            }
+            i = j + 1;
+            continue;
+        }
+        const std::size_t n = ch < 0x80 ? 1 : ch < 0xE0 ? 2 : ch < 0xF0 ? 3 : 4;
+        out.push_back(_row.substr(i, n));
+        i += n;
+    }
+    return out;
+}
+
+// Whether a flake may fall at _col: in open space. Not in the space between
+// two words, nor inside a big digit, nor against the band: the cells either
+// side are blank, and there isn't ink close by on both sides at once.
+bool openAt(const std::vector<std::string> &_cells, int _col)
+{
+    constexpr int ENCLOSED = 12;
+    const int n = static_cast<int>(_cells.size());
+    auto blank = [&](int _c) { return _c < 0 || _c >= n || _cells[_c] == " "; };
+    if (!blank(_col) || _col >= n || !blank(_col - 1) || !blank(_col + 1))
+    {
+        return false;
+    }
+    bool left = false;
+    bool right = false;
+    for (int d = 2; d <= ENCLOSED; ++d)
+    {
+        left = left || !blank(_col - d);
+        right = right || !blank(_col + d);
+    }
+    return !(left && right);
+}
+
+// At Christmas, snow on rows _first to _first + _n - 1 of a screen, in its
+// open space only, so whatever is written or drawn there stays readable.
+// The flakes are laid out for those rows alone, as the brew screen's swirl
+// lays out its own for the body, so where the two meet they are the same.
+void addSnow(std::vector<std::string> &_out, const View &_v, int _cols, int _first, int _n)
+{
+    if (_v.season != Season::Christmas || _n <= 0)
+    {
+        return;
+    }
+    for (const Flake &f : snow(_v.animT, _cols, _n))
+    {
+        const int row = _first + f.row;
+        if (row < 0 || row >= static_cast<int>(_out.size()))
+        {
+            continue;
+        }
+        std::string &r = _out[static_cast<std::size_t>(row)];
+        if (!openAt(plainCells(r), f.col))
+        {
+            continue;
+        }
+        r = textkit::overlayInto(
+            r, f.col, textkit::paint(std::string(1, f.glyph), f.glyph == '*' ? TEXT : DIM, _v.mode),
+            _v.mode);
+    }
+}
+
 } // namespace
 
 std::vector<std::string> render(const View &_v)
@@ -1976,7 +2050,9 @@ std::vector<std::string> render(const View &_v)
     }
     if (_v.batteryScreen)
     {
-        return batteryScreen(_v, cols, rows);
+        std::vector<std::string> out = batteryScreen(_v, cols, rows);
+        addSnow(out, _v, cols, 0, rows - 1);
+        return out;
     }
     std::vector<std::string> out;
     if (rows == 0)
@@ -2043,6 +2119,10 @@ std::vector<std::string> render(const View &_v)
     while (static_cast<int>(out.size()) < rows)
     {
         out.insert(out.end() - 1, textkit::emptyRow(cols, _v.mode));
+    }
+    if (rows >= 4)
+    {
+        addSnow(out, _v, cols, 1, bodyRows);
     }
     // Fireworks over everything, for all the water in on time.
     for (const Spark &sp : fireworks(cols, rows, _v.fireworksT, 1379, _v.fireworksSmall))

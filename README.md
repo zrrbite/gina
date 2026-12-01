@@ -161,8 +161,8 @@ closest to the goal.
 From 25 November to 26 December it is a Christmas scene: snow falling,
 trees along the bottom, and three reindeer walking across, each stopping
 now and then to graze. Then the banner wears a garland too, its baubles
-changing colour once a second, and it snows on the brew screen while the
-clock runs. The rest of the year it is the time of day in big
+changing colour once a second, and it snows on every screen, in the open
+space only, so nothing written or drawn there is covered. The rest of the year it is the time of day in big
 digits, bouncing around the screen; `/set saver clock` keeps it that all
 year, `/set saver seasonal` is the default.
 
