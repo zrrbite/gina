@@ -1776,6 +1776,13 @@ private:
     std::vector<bool> changed_;
 };
 
+// A run of columns, first to last; none when first > last.
+struct Columns
+{
+    int first = 0;
+    int last = -1;
+};
+
 // Snow-covered pines standing on snow, along the bottom row up: one row of
 // them, one to three tiers tall, side by side with a gap of up to two, each
 // on a trunk, and about half with a star on top that blinks on a timer of
@@ -1783,8 +1790,9 @@ private:
 // the snow falls. The swirl is cleared from its rows, so the trees stand
 // against the dark. _t: seconds, for the stars. _day: the day of December,
 // hung in a bauble on one of the tallest pines that can be seen, the next
-// one along each day; 0: none.
-void addForest(Scene &_s, double _t, int _day)
+// one along each day; 0: none. Returns the columns the bauble is in, for
+// the presents to keep out of.
+Columns addForest(Scene &_s, double _t, int _day)
 {
     const int ground = _s.rows() - 1;
     for (int row = ground - FOREST_TIERS; row < ground; ++row)
@@ -1841,6 +1849,7 @@ void addForest(Scene &_s, double _t, int _day)
         tree.push_back({ground, p.col, '|', COFFEE});
         trees.push_back(tree);
     }
+    Columns bauble;
     if (_day > 0)
     {
         std::vector<std::size_t> tall; // the tallest that can be seen
@@ -1864,6 +1873,7 @@ void addForest(Scene &_s, double _t, int _day)
                 trees[i].push_back({row, c++, d, YELLOW});
             }
             trees[i].push_back({row, c, ')', RED});
+            bauble = {pines[i].col - 1, c};
         }
     }
     for (std::size_t i = 0; i < pines.size(); ++i)
@@ -1885,6 +1895,7 @@ void addForest(Scene &_s, double _t, int _day)
             _s.picture({{ground - p.tiers - 1, p.col, '*', YELLOW}});
         }
     }
+    return bauble;
 }
 
 // Santa in his sleigh, three reindeer and Rudolph out in front, facing
@@ -2036,10 +2047,12 @@ void addSleigh(Scene &_s, int _top, double _t)
 // faster and faster, and lands on the snow in front of the trees. The ground
 // is shared out in stretches, and each crossing's present lies on the next
 // stretch until the next one for it lands, so the last few lie there side by
-// side. _top: as for addSleigh.
+// side. None lies in front of _clear (the day's bauble), nor a column either
+// side of it: one that would moves to the other side of it. _top: as for
+// addSleigh.
 //    _\/_
 //   |_||_|
-void addPresents(Scene &_s, int _top, double _t)
+void addPresents(Scene &_s, int _top, double _t, Columns _clear = {})
 {
     const int ground = _s.rows() - 1;
     const int stretches = std::max(1, _s.cols() / PRESENT_STRETCH);
@@ -2060,9 +2073,16 @@ void addPresents(Scene &_s, int _top, double _t)
     {
         const unsigned h = scramble(static_cast<unsigned>(_k) + 101u);
         const int stretch = static_cast<int>(_k % stretches);
-        const int col =
+        int col =
             stretch * stretchW +
             static_cast<int>(h % static_cast<unsigned>(std::max(1, stretchW - PRESENT_W + 1)));
+        if (_clear.first <= _clear.last && col - 1 <= _clear.last &&
+            col + PRESENT_W >= _clear.first)
+        {
+            const int right = _clear.last + 2; // a column clear between them
+            col = right + PRESENT_W <= (stretch + 1) * stretchW ? right
+                                                                : _clear.first - 1 - PRESENT_W;
+        }
         const int across = leftward(_k) ? _s.cols() - col - PRESENT_W + width : col + width;
         const double p = across * SLEIGH_CROSSING_S / (_s.cols() + width);
         return Drop{col, static_cast<double>(_k) * SLEIGH_EVERY_S + p};
@@ -2266,9 +2286,10 @@ void addChristmasScene(std::vector<std::string> &_out, int _first,
 {
     Scene s(_out, _first, _still);
     const bool room = s.rows() >= 12 && s.cols() >= 40;
+    Columns bauble;
     if (room)
     {
-        addForest(s, _v.animT, _v.decemberDay);
+        bauble = addForest(s, _v.animT, _v.decemberDay);
     }
     if (onSizes(_v))
     {
@@ -2277,7 +2298,7 @@ void addChristmasScene(std::vector<std::string> &_out, int _first,
     }
     if (room)
     {
-        addPresents(s, 0, _v.animT);
+        addPresents(s, 0, _v.animT, bauble);
         addSleigh(s, 0, _v.animT);
     }
     addSnow(s, _v.animT);
@@ -2409,8 +2430,8 @@ std::vector<std::string> saverScreen(const View &_v, int _cols, int _rows)
         const bool room = _rows >= 12 && _cols >= 40;
         if (room)
         {
-            addForest(world, _v.saverT, _v.decemberDay);
-            addPresents(world, 3, _v.saverT);
+            const Columns bauble = addForest(world, _v.saverT, _v.decemberDay);
+            addPresents(world, 3, _v.saverT, bauble);
             addSleigh(world, 3, _v.saverT);
         }
         addSnow(world, _v.saverT);

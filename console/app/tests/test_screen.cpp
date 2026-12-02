@@ -2210,6 +2210,15 @@ static void testTheDayOfDecemberHangsOnAPine()
         c.animT = 60.0;
         c.decemberDay = day;
         CHECK(contains(gina::render(c), bauble));
+        // No present lies in front of it.
+        for (double t : {7 * 120.0 + 60.0, 8 * 120.0 + 60.0, 9 * 120.0 + 60.0, 10 * 120.0 + 60.0})
+        {
+            v.animT = t;
+            const auto later = gina::render(v);
+            CHECK(presentsOn(later).size() == 4);
+            CHECK(later[tier].find(bauble) == at);
+        }
+        v.animT = 60.0;
     }
     std::sort(cols.begin(), cols.end());
     cols.erase(std::unique(cols.begin(), cols.end()), cols.end());
