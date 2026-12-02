@@ -162,24 +162,24 @@ closest to the goal.
 From 25 November to 26 December it is a Christmas scene: the snowy
 forest every screen has then, with three reindeer walking across in front
 of it, each stopping now and then to graze, and Santa's sleigh over it all
-every two minutes. Then the banner wears a garland too, its baubles
+every 45 seconds. Then the banner wears a garland too, its baubles
 changing colour once a second, and every screen gets a Christmas of its
 own behind it: snow falling, a forest of snow-covered pines along the
 bottom, about half of them with a star on top blinking on a timer of its
 own and, in December, the day of the month in a red bauble on one of the
-tall ones, the next one along each day like an advent calendar; stars twinkling all over the sky above, and every two minutes Santa's
+tall ones, the next one along each day like an advent calendar; stars twinkling all over the sky above, and every 45 seconds Santa's
 sleigh across the sky, three reindeer and Rudolph out in front: the first
 time left to right along the top, then each time its own way and at a
 height of its own. Where words are in his way he goes through a wormhole:
 in at a swirling mouth on one side of them and out of the one on the other,
 a reindeer at a time, so for a moment the team is on both sides. Each time
 he goes over he drops a present, which falls from under the sleigh and
-lands on the snow in front of the trees; the last few (four on the Pi's
-screen) lie there side by side, each wrapped differently, none of them in
-front of the day's bauble. Five seconds after one lands it opens, and a
+lands on the snow in front of the trees, wrapped differently each time and
+never in front of the day's bauble. Five seconds after one lands it opens, and a
 toy jumps out and sits in the box: a squishy cat, a rubber duck, a mouse,
 a robot, a teddy, a squishy fish, a frog or a bunny, a different one each
-time, so the ones lying there all differ. Once in every
+time. A minute after it lands it goes, toy and all, in a sparkle, so no
+more than two lie there at once. Once in every
 ten minutes a blizzard blows up for most of a minute: three times the snow,
 falling faster and blown sideways in gusts, and the stars gone behind it.
 On the size screen snow settles on the numbers while the list stands still,

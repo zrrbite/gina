@@ -1763,7 +1763,7 @@ static int santaAt(const std::vector<std::string> &_rows)
     return -1;
 }
 
-// Every two minutes Santa crosses the sky, left to right, in his sleigh,
+// Every 45 seconds Santa crosses the sky, left to right, in his sleigh,
 // with three reindeer and Rudolph out in front, his nose red.
 static void testSantaFliesOverOnceInAWhile()
 {
@@ -1790,8 +1790,19 @@ static void testSantaFliesOverOnceInAWhile()
     const auto painted = gina::render(v);
     const std::string nose = colour(196) + "@";
     CHECK(contains(painted, nose));
-    v.season = gina::Season::None;
+    // And he's back: six to eight times in five minutes.
     v.mode = textkit::Mode::NONE;
+    int crossings = 0;
+    bool was = false;
+    for (double t = 0.0; t < 300.0; t += 0.5)
+    {
+        v.animT = t;
+        const bool over = santaAt(gina::render(v)) >= 0;
+        crossings += over && !was ? 1 : 0;
+        was = over;
+    }
+    CHECK(crossings >= 6 && crossings <= 8);
+    v.season = gina::Season::None;
     CHECK(santaAt(gina::render(v)) < 0);
 }
 
@@ -1900,7 +1911,7 @@ static void testSomePinesHaveStarsThatBlinkOnTheirOwnTimers()
     v.mode = textkit::Mode::ANSI256;
     std::vector<std::vector<int>> seen;
     std::vector<int> every;
-    for (double t = 60.0; t < 70.0; t += 0.1) // Santa is away
+    for (double t = 30.0; t < 40.0; t += 0.1) // Santa is away, nothing going
     {
         v.animT = t;
         seen.push_back(starsOn(gina::render(v)));
@@ -1980,7 +1991,7 @@ static void testTheSkyIsFullOfTwinklingStars()
     std::vector<int> every;
     bool flared = false;
     bool shone = false;
-    for (double t = 60.0; t < 70.0; t += 0.1) // Santa is away
+    for (double t = 30.0; t < 40.0; t += 0.1) // Santa is away, nothing going
     {
         v.animT = t;
         seen.emplace_back();
@@ -2073,7 +2084,7 @@ static std::vector<int> presentsOn(const std::vector<std::string> &_rows)
 }
 
 // As Santa goes over he drops a present: it falls from under the sleigh and
-// lands on the snow in front of the trees, and the last few lie there.
+// lands on the snow in front of the trees, and lies there a while.
 static void testSantaDropsAPresentAsHeGoesOver()
 {
     View v = quiet();
@@ -2109,14 +2120,14 @@ static void testSantaDropsAPresentAsHeGoesOver()
     CHECK(std::is_sorted(fell.begin(), fell.end()));
     CHECK(!fell.empty() && fell.back() == ground);       // on the snow
     CHECK(santa >= 0 && std::abs(santa - 1 - col) <= 2); // from under the sleigh
-    v.animT = 60.0;
+    v.animT = 40.0;                                      // before the next crossing
     CHECK(presentsOn(gina::render(v)) == std::vector<int>{ground * 1000 + col});
-    // Every time he comes over there's another, and four lie under the trees.
-    for (double t : {3 * 120.0 + 60.0, 10 * 120.0 + 60.0})
+    // Every time he comes over there's another, beside the one before.
+    for (double t : {3 * gina::SANTA_EVERY_S + 30.0, 10 * gina::SANTA_EVERY_S + 30.0})
     {
         v.animT = t;
         const auto p = presentsOn(gina::render(v));
-        CHECK(p.size() == 4);
+        CHECK(!p.empty() && p.size() <= 2);
         for (std::size_t i = 0; i < p.size(); ++i)
         {
             CHECK(p[i] / 1000 == ground);
@@ -2128,14 +2139,14 @@ static void testSantaDropsAPresentAsHeGoesOver()
     }
     // Wrapped in red, with a yellow ribbon, among others.
     v.mode = textkit::Mode::ANSI256;
-    v.animT = 3 * 120.0 + 60.0;
+    v.animT = 4 * gina::SANTA_EVERY_S + 30.0; // the fifth: red and yellow
     const auto painted = gina::render(v);
     CHECK(painted[static_cast<std::size_t>(ground)].find(colour(196) + "|_") != std::string::npos);
     CHECK(painted[static_cast<std::size_t>(ground)].find(colour(226) + "||") != std::string::npos);
     // The screensaver's Santa drops them too.
     v.mode = textkit::Mode::NONE;
     v.saver = true;
-    v.saverT = 60.0;
+    v.saverT = 40.0;
     CHECK(presentsOn(gina::render(v)).size() == 1);
     // Not when it isn't Christmas.
     v.season = gina::Season::None;
@@ -2157,7 +2168,7 @@ static void testSantaComesADifferentWayEachTime()
     std::vector<int> heights;
     for (int k = 0; k < 12; ++k)
     {
-        v.saverT = k * 120.0 + 7.0; // halfway across
+        v.saverT = k * gina::SANTA_EVERY_S + 7.0; // halfway across
         const auto rows = gina::render(v);
         const int row = rowOf(rows, "(\")");
         const int at = santaAt(rows);
@@ -2183,7 +2194,7 @@ static void testSantaComesADifferentWayEachTime()
         const int nose = textkit::displayWidth(rows[r].substr(0, rows[r].find('@')));
         CHECK(right ? nose > at : nose < at);
         // The present comes from under the sleigh, whichever way it goes.
-        for (double t = k * 120.0; t < k * 120.0 + 14.0; t += 0.05)
+        for (double t = k * gina::SANTA_EVERY_S; t < k * gina::SANTA_EVERY_S + 14.0; t += 0.05)
         {
             v.saverT = t;
             const auto now = gina::render(v);
@@ -2234,11 +2245,11 @@ static void testTheDayOfDecemberHangsOnAPine()
         c.decemberDay = day;
         CHECK(contains(gina::render(c), bauble));
         // No present lies in front of it, nor what came out of one.
-        for (double t : {7 * 120.0 + 60.0, 8 * 120.0 + 60.0, 9 * 120.0 + 60.0, 10 * 120.0 + 60.0})
+        for (int k = 7; k <= 12; ++k)
         {
-            v.animT = t;
+            v.animT = k * gina::SANTA_EVERY_S + 30.0;
             const auto later = gina::render(v);
-            CHECK(presentsOn(later).size() == 4);
+            CHECK(!presentsOn(later).empty());
             CHECK(later[tier].find(bauble) == at);
         }
         v.animT = 60.0;
@@ -2523,15 +2534,15 @@ static void testAToyComesOutOfEveryPresent()
     v.mode = textkit::Mode::ANSI256;
     std::vector<std::string> kinds;
     std::vector<int> colours;
-    for (int k = 3; k < 15; ++k)
+    for (int k = 3; k < 20; ++k)
     {
-        v.animT = k * 120.0 + 60.0;
+        v.animT = k * gina::SANTA_EVERY_S + 30.0;
         const auto painted = gina::render(v);
         v.mode = textkit::Mode::NONE;
         const auto rows = gina::render(v);
         v.mode = textkit::Mode::ANSI256;
         const auto p = presentsOn(rows);
-        CHECK(p.size() == 4);
+        CHECK(!p.empty() && p.size() <= 2);
         std::vector<std::string> lying;
         for (int at : p)
         {
@@ -2560,7 +2571,7 @@ static void testAToyComesOutOfEveryPresent()
     // The screensaver's presents have them too.
     v.mode = textkit::Mode::NONE;
     v.saver = true;
-    v.saverT = 60.0;
+    v.saverT = 40.0;
     const auto saver = gina::render(v);
     CHECK(presentsOn(saver).size() == 1);
     CHECK(!presentsOn(saver).empty() &&
@@ -2673,7 +2684,7 @@ static void testCatchThePresentsAtChristmas()
     CHECK(countOf({rows[static_cast<std::size_t>(ground)]}, "[+]") >= 3);
     CHECK(contains(rows, "best " + std::to_string(g.best())));
     // His usual crossing waits while a round is on: here, between passes.
-    v.animT = 120.0 * 9 + 7.0; // when he would be halfway over
+    v.animT = gina::SANTA_EVERY_S * 9 + 7.0; // when he would be halfway over
     gina::CatchGame fresh;
     fresh.arrow(false, v.cols, 0.0);
     v.catchGame = fresh.view(0.5);
@@ -2682,7 +2693,8 @@ static void testCatchThePresentsAtChristmas()
     CHECK(santaAt(gina::render(v)) >= 0);
     // ...and so does the present he drops then: none falls during a round.
     double falling = -1.0;
-    for (double t = 120.0 * 9; t < 120.0 * 9 + 20.0 && falling < 0.0; t += 0.1)
+    for (double t = gina::SANTA_EVERY_S * 9; t < gina::SANTA_EVERY_S * 9 + 20.0 && falling < 0.0;
+         t += 0.1)
     {
         v.animT = t;
         const auto p = presentsOn(gina::render(v));
@@ -2767,7 +2779,7 @@ static void testSantaGoesThroughWormholesPastWords()
         bool holes = false;
         for (double p = 0.5; p < 14.0; p += 0.5)
         {
-            v.animT = k * 120.0 + p;
+            v.animT = k * gina::SANTA_EVERY_S + p;
             const auto painted = gina::render(v);
             const auto mouths = mouthsOn(painted, sky);
             View plain = v;
@@ -2808,9 +2820,68 @@ static void testSantaGoesThroughWormholesPastWords()
     saver.mode = textkit::Mode::ANSI256;
     for (int k = 0; k < 12; ++k)
     {
-        saver.saverT = k * 120.0 + 7.0;
+        saver.saverT = k * gina::SANTA_EVERY_S + 7.0;
         CHECK(mouthsOn(gina::render(saver), saver.rows - 7).empty());
     }
+}
+
+// Presents don't pile up under the trees: each lies there PRESENT_LIES_S
+// after it lands, toy and all, then goes in a sparkle, so there are never
+// more than two.
+static void testPresentsDontPileUp()
+{
+    View v = quiet();
+    v.season = gina::Season::Christmas;
+    const int ground = v.rows - 3;
+    int most = 0;
+    for (double t = 0.0; t < 12 * gina::SANTA_EVERY_S; t += 1.0)
+    {
+        v.animT = t;
+        const auto p = presentsOn(gina::render(v));
+        most = std::max(most, static_cast<int>(std::count_if(p.begin(), p.end(), [&](int _p)
+                                                             { return _p / 1000 == ground; })));
+    }
+    CHECK(most == 2);
+    // The first one, from landing to gone.
+    double landed = -1.0;
+    int box = -1;
+    for (double t = 1.0; t < 30.0 && landed < 0.0; t += 0.05)
+    {
+        v.animT = t;
+        const auto p = presentsOn(gina::render(v));
+        if (!p.empty() && p.front() / 1000 == ground)
+        {
+            landed = t;
+            box = p.front();
+        }
+    }
+    CHECK(landed > 0.0);
+    auto at = [&](double _t)
+    {
+        v.animT = _t;
+        return gina::render(v);
+    };
+    auto here = [&](const std::vector<std::string> &_rows)
+    {
+        std::string cells;
+        for (int up = 0; up <= 2; ++up)
+        {
+            cells += onTheBox(_rows, box, up);
+        }
+        return cells;
+    };
+    auto lies = [&](const std::vector<std::string> &_rows)
+    {
+        const auto p = presentsOn(_rows);
+        return std::find(p.begin(), p.end(), box) != p.end();
+    };
+    CHECK(lies(at(landed + gina::PRESENT_LIES_S - 1.0)));
+    const auto going = at(landed + gina::PRESENT_LIES_S + 0.2);
+    CHECK(!lies(going));
+    CHECK(here(going).find('*') != std::string::npos); // a sparkle where it was
+    const auto gone = at(landed + gina::PRESENT_LIES_S + 2.0);
+    CHECK(!lies(gone));
+    CHECK(here(gone).find("[") == std::string::npos && here(gone).find("(") == std::string::npos);
 }
 
 int main()
@@ -2823,6 +2894,7 @@ int main()
     testTheSkyIsFullOfTwinklingStars();
     testSantaDropsAPresentAsHeGoesOver();
     testAToyComesOutOfEveryPresent();
+    testPresentsDontPileUp();
     testCatchThePresentsAtChristmas();
     testSomePinesHaveStarsThatBlinkOnTheirOwnTimers();
     testTheScreensaverStandsInTheSameForest();

@@ -23,6 +23,11 @@
 namespace gina
 {
 
+// At Christmas: Santa comes over every SANTA_EVERY_S, and each present he
+// drops lies on the snow PRESENT_LIES_S after it lands, then goes.
+constexpr double SANTA_EVERY_S = 45.0;
+constexpr double PRESENT_LIES_S = 60.0;
+
 enum class Overlay
 {
     None,

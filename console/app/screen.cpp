@@ -1504,7 +1504,7 @@ std::vector<std::string> batteryScreen(const View &_v, int _cols, int _rows)
 //
 // From 25 November to 26 December (saver = seasonal), behind whatever the
 // screen shows: a forest of snow-covered pines along the bottom, stars in the
-// sky above it, Santa's sleigh across the sky every two minutes dropping a
+// sky above it, Santa's sleigh across the sky every 45 seconds dropping a
 // present with a toy in it, and snow falling. It goes only
 // where the screen, drawn without its animation, has nothing: CLEAR columns
 // either side of anything it has, never in a gap between two words, and a
@@ -1517,7 +1517,7 @@ constexpr int SNOW = 231;   // bright white
 constexpr int CLEAR = 2;    // columns kept clear either side of the screen's own
 constexpr int SHUT_IN = 12; // a gap with the screen's own this close on both sides: between words
 constexpr int FOREST_TIERS = 3; // the tallest pine's
-constexpr double SLEIGH_EVERY_S = 120.0;
+constexpr double SLEIGH_EVERY_S = SANTA_EVERY_S;
 constexpr double SLEIGH_CROSSING_S = 14.0;
 constexpr int PRESENT_W = 6;
 constexpr int PRESENT_STRETCH = 25;  // columns of the ground to each present lying there
@@ -1525,6 +1525,7 @@ constexpr double PRESENT_FALL = 8.0; // rows a second, a second
 // A present's wrapping and ribbon, a different pair each time round.
 constexpr int WRAPS[][2] = {{RED, YELLOW}, {GREEN, RED}, {SNOW, RED}, {YELLOW, RED}};
 constexpr double TOY_AFTER_S = 5.0;  // after a present lands, it opens
+constexpr double POOF_S = 0.8;       // a present going, in a sparkle
 constexpr double TOY_HOP_S = 0.7;    // the toy's jump out of it
 constexpr double TOY_HOP = 3.0;      // rows, at the top of the jump
 constexpr double SHAKEN_FALL = 40.0; // snow shaken off the sizes: rows a second, a second
@@ -2270,16 +2271,33 @@ std::vector<Scene::Stroke> toyAt(const Toy &_toy, int _row, int _col)
     return strokes;
 }
 
+// A present going: a sparkle for POOF_S where it lay, its top on _top
+// (_since seconds into it).
+void addPoof(Scene &_s, int _col, int _top, double _since)
+{
+    const int frame = static_cast<int>(_since / 0.2);
+    for (int r = _top - 1; r <= _top + 1; ++r)
+    {
+        for (int c = _col; c < _col + PRESENT_W; ++c)
+        {
+            const unsigned h = scramble(static_cast<unsigned>(r * 131 + c * 7 + frame * 977));
+            if (h % 3 != 0)
+            {
+                _s.put(r, c, h % 2 != 0 ? '*' : '.', h % 4 < 2 ? YELLOW : SNOW);
+            }
+        }
+    }
+}
+
 // Each time Santa crosses he drops a present: it falls from under the sleigh,
 // faster and faster, and lands on the snow in front of the trees. The ground
-// is shared out in stretches, and each crossing's present lies on the next
-// stretch until the next one for it lands, so the last few lie there side by
-// side. TOY_AFTER_S after it lands it opens: the lid goes, and a toy jumps
-// out and sits in the box, the next of TOYS each time, so the few lying there
-// all differ. None lies in front of _clear (the day's bauble), toy and all:
-// one that would moves to the other side of it. _top: as for addSleigh.
-// _falling: false shows only the ones down already (during a round of the
-// catching game, when his own crossing waits).
+// is shared out in stretches, each crossing's present on the next stretch,
+// and it lies there PRESENT_LIES_S (or until the next for its stretch lands,
+// on a narrow screen), then goes in a sparkle: never more than a couple. TOY_AFTER_S after it lands
+// it opens: the lid goes, and a toy jumps out and sits in the box, the next of TOYS each time, so
+// the few lying there all differ. None lies in front of _clear (the day's bauble), toy and all: one
+// that would moves to the other side of it. _top: as for addSleigh. _falling: false shows only the
+// ones down already (during a round of the catching game, when his own crossing waits).
 //    _\/_       /\_/\
 //   |_||_|      (^.^)
 //              |_||_|
@@ -2325,22 +2343,28 @@ void addPresents(Scene &_s, int _top, double _t, Columns _clear = {}, bool _fall
                     std::sqrt(2.0 * std::max(0, lands - from) / PRESENT_FALL)};
     };
     const long now = static_cast<long>(t / SLEIGH_EVERY_S);
-    for (long k = std::max(0L, now - stretches); k <= now; ++k)
+    const long back = static_cast<long>(
+        std::ceil((SLEIGH_CROSSING_S + 10.0 + PRESENT_LIES_S + POOF_S) / SLEIGH_EVERY_S));
+    for (long k = std::max(0L, now - back); k <= now; ++k)
     {
         const Drop d = drop(k);
-        if (k + stretches <= now)
-        {
-            const Drop next = drop(k + stretches);
-            if (t >= next.at + next.fallS)
-            {
-                continue; // the next for its stretch has landed
-            }
-        }
         if (t < d.at)
         {
             continue; // not dropped yet
         }
         const double since = t - d.at;
+        const Drop next = drop(k + stretches);
+        const double ends =
+            std::min(d.fallS + PRESENT_LIES_S, next.at + next.fallS - d.at); // since dropped
+        if (since >= ends + POOF_S)
+        {
+            continue; // gone
+        }
+        if (since >= ends)
+        {
+            addPoof(_s, d.col, lands, since - ends);
+            continue;
+        }
         const int from = d.from;
         const double fallS = d.fallS;
         if (!_falling && since < fallS)
