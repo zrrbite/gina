@@ -172,7 +172,10 @@ the first time left to right, then each time its own way. Each time
 he goes over he drops a present, which falls from under the sleigh and
 lands on the snow in front of the trees; the last few (four on the Pi's
 screen) lie there side by side, each wrapped differently, none of them in
-front of the day's bauble. Once in every
+front of the day's bauble. Five seconds after one lands it opens, and a
+toy jumps out and sits in the box: a squishy cat, a rubber duck, a mouse,
+a robot, a teddy, a squishy fish, a frog or a bunny, a different one each
+time, so the ones lying there all differ. Once in every
 ten minutes a blizzard blows up for most of a minute: three times the snow,
 falling faster and blown sideways in gusts, and the stars gone behind it.
 On the size screen snow settles on the numbers while the list stands still,

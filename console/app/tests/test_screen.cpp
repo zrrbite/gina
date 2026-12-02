@@ -2030,9 +2030,29 @@ static void testTheSkyIsFullOfTwinklingStars()
     CHECK(skyOn(gina::render(v)).empty());
 }
 
+// What is on the box at row * 1000 + column of its bottom left, over its six
+// columns: _up rows above it (1: where the lid is, " _\/_ " while it is shut).
+static std::string onTheBox(const std::vector<std::string> &_rows, int _box, int _up = 1)
+{
+    const int r = _box / 1000 - _up;
+    if (r < 0)
+    {
+        return "";
+    }
+    const auto cells = cellsOf(_rows[static_cast<std::size_t>(r)]);
+    std::string out;
+    for (int c = _box % 1000; c < _box % 1000 + 6 && c < static_cast<int>(cells.size()); ++c)
+    {
+        out += cells[static_cast<std::size_t>(c)];
+    }
+    return out;
+}
+
 // The presents on the screen, as row * 1000 + column of a box's bottom left:
-//    _\/_
-//   |_||_|
+// a box with its lid on, or with what came out of it sitting in it.
+//    _\/_       /\_/\
+//   |_||_|      (^.^)
+//              |_||_|
 static std::vector<int> presentsOn(const std::vector<std::string> &_rows)
 {
     std::vector<int> out;
@@ -2041,16 +2061,11 @@ static std::vector<int> presentsOn(const std::vector<std::string> &_rows)
         for (auto at = _rows[r].find("|_||_|"); at != std::string::npos;
              at = _rows[r].find("|_||_|", at + 1))
         {
-            const int col = textkit::displayWidth(_rows[r].substr(0, at));
-            const auto above = cellsOf(_rows[r - 1]);
-            std::string bow;
-            for (int c = col + 1; c <= col + 4 && c < static_cast<int>(above.size()); ++c)
+            const int box =
+                static_cast<int>(r) * 1000 + textkit::displayWidth(_rows[r].substr(0, at));
+            if (onTheBox(_rows, box) != "      ")
             {
-                bow += above[static_cast<std::size_t>(c)];
-            }
-            if (bow == "_\\/_")
-            {
-                out.push_back(static_cast<int>(r) * 1000 + col);
+                out.push_back(box);
             }
         }
     }
@@ -2210,7 +2225,7 @@ static void testTheDayOfDecemberHangsOnAPine()
         c.animT = 60.0;
         c.decemberDay = day;
         CHECK(contains(gina::render(c), bauble));
-        // No present lies in front of it.
+        // No present lies in front of it, nor what came out of one.
         for (double t : {7 * 120.0 + 60.0, 8 * 120.0 + 60.0, 9 * 120.0 + 60.0, 10 * 120.0 + 60.0})
         {
             v.animT = t;
@@ -2233,7 +2248,7 @@ static void testTheDayOfDecemberHangsOnAPine()
     v.mode = textkit::Mode::NONE;
     v.decemberDay = 0;
     const auto november = gina::render(v);
-    CHECK(november[tier].find('(') == std::string::npos);
+    CHECK(november[tier].find_first_of("0123456789") == std::string::npos);
     // The screensaver's forest has it too.
     v.saver = true;
     v.decemberDay = 24;
@@ -2409,6 +2424,141 @@ static void testTheSnowFallsOffWhenTheSizeChanges()
     CHECK(snowLying(gina::render(v)) == 0);
 }
 
+// Five seconds after a present lands it opens: a toy jumps out of the box and
+// sits in it, a squishy cat, a teddy, a rubber duck and the like, in colours
+// of its own and a different one each time, so the few lying there all differ.
+static void testAToyComesOutOfEveryPresent()
+{
+    View v = quiet();
+    v.season = gina::Season::Christmas;
+    const int ground = v.rows - 3;
+    double landed = -1.0;
+    int box = -1;
+    for (double t = 1.0; t < 30.0 && landed < 0.0; t += 0.05)
+    {
+        v.animT = t;
+        const auto p = presentsOn(gina::render(v));
+        if (!p.empty() && p.front() / 1000 == ground)
+        {
+            landed = t;
+            box = p.front();
+        }
+    }
+    CHECK(landed > 0.0);
+    v.animT = landed + 4.8;
+    CHECK(onTheBox(gina::render(v), box).substr(1, 4) == "_\\/_"); // still wrapped
+    // Then it sits in the box where the lid was, clear of the trees behind.
+    v.animT = landed + 6.0;
+    const auto out = gina::render(v);
+    const std::string toy = onTheBox(out, box);
+    CHECK(toy.find("_\\/_") == std::string::npos);
+    CHECK(toy.find_first_of("()[]<>") != std::string::npos); // a face, a beak, a fin
+    CHECK(presentsOn(out) == std::vector<int>{box});
+    // It got there with a jump out of the box.
+    int highest = 0;
+    for (double t = landed + 4.8; t < landed + 6.0; t += 0.05)
+    {
+        v.animT = t;
+        const auto rows = gina::render(v);
+        for (int up = 1; up <= 6; ++up)
+        {
+            highest = onTheBox(rows, box, up) == toy ? std::max(highest, up) : highest;
+        }
+    }
+    CHECK(highest >= 3);
+    // Where a word is in the way it jumps only as high as there is room: it
+    // never vanishes on the way. Here, the dose under the clock.
+    View dated = quiet();
+    dated.season = gina::Season::Christmas;
+    dated.decemberDay = 2;
+    double opens = -1.0;
+    int under = -1;
+    for (double t = 1.0; t < 30.0 && opens < 0.0; t += 0.05)
+    {
+        dated.animT = t;
+        const auto p = presentsOn(gina::render(dated));
+        if (!p.empty() && p.front() / 1000 == ground)
+        {
+            opens = t + 5.0;
+            under = p.front();
+        }
+    }
+    CHECK(opens > 0.0);
+    dated.animT = opens + 1.5;
+    const std::string sitting = onTheBox(gina::render(dated), under);
+    int highestHere = 0;
+    for (double t = opens; t < opens + 1.0; t += 0.05)
+    {
+        dated.animT = t;
+        const auto rows = gina::render(dated);
+        int seen = 0;
+        for (int up = 1; up <= 6; ++up)
+        {
+            seen = onTheBox(rows, under, up) == sitting ? up : seen;
+        }
+        CHECK(seen > 0);
+        highestHere = std::max(highestHere, seen);
+    }
+    CHECK(highestHere >= 2); // a jump all the same
+    // All the while it keeps clear of every word, here and on the sizes.
+    for (View screen : {quiet(), choosing()})
+    {
+        screen.season = gina::Season::Christmas;
+        for (double t = landed + 4.5; t < landed + 6.5; t += 0.1)
+        {
+            screen.animT = t;
+            CHECK(christmasKeepsClear(screen));
+        }
+    }
+    // A different toy every time, the ones lying there all different, and
+    // in colours of their own.
+    v.mode = textkit::Mode::ANSI256;
+    std::vector<std::string> kinds;
+    std::vector<int> colours;
+    for (int k = 3; k < 15; ++k)
+    {
+        v.animT = k * 120.0 + 60.0;
+        const auto painted = gina::render(v);
+        v.mode = textkit::Mode::NONE;
+        const auto rows = gina::render(v);
+        v.mode = textkit::Mode::ANSI256;
+        const auto p = presentsOn(rows);
+        CHECK(p.size() == 4);
+        std::vector<std::string> lying;
+        for (int at : p)
+        {
+            const std::string toy = onTheBox(rows, at);
+            CHECK(toy.find_first_of("()[]<>") != std::string::npos);
+            CHECK(std::find(lying.begin(), lying.end(), toy) == lying.end());
+            lying.push_back(toy);
+            if (std::find(kinds.begin(), kinds.end(), toy) == kinds.end())
+            {
+                kinds.push_back(toy);
+            }
+            const auto cells = colouredCells(painted[static_cast<std::size_t>(at / 1000 - 1)]);
+            for (int c = at % 1000; c < at % 1000 + 6; ++c)
+            {
+                const auto &[glyph, colour] = cells[static_cast<std::size_t>(c)];
+                if (glyph != " " &&
+                    std::find(colours.begin(), colours.end(), colour) == colours.end())
+                {
+                    colours.push_back(colour);
+                }
+            }
+        }
+    }
+    CHECK(kinds.size() >= 8);
+    CHECK(colours.size() >= 5);
+    // The screensaver's presents have them too.
+    v.mode = textkit::Mode::NONE;
+    v.saver = true;
+    v.saverT = 60.0;
+    const auto saver = gina::render(v);
+    CHECK(presentsOn(saver).size() == 1);
+    CHECK(!presentsOn(saver).empty() &&
+          onTheBox(saver, presentsOn(saver).front()).find_first_of("()[]<>") != std::string::npos);
+}
+
 int main()
 {
     testSnowSettlesOnTheSizesWhileTheyStandStill();
@@ -2417,6 +2567,7 @@ int main()
     testSantaComesADifferentWayEachTime();
     testTheSkyIsFullOfTwinklingStars();
     testSantaDropsAPresentAsHeGoesOver();
+    testAToyComesOutOfEveryPresent();
     testSomePinesHaveStarsThatBlinkOnTheirOwnTimers();
     testTheScreensaverStandsInTheSameForest();
     testChristmasNeverCoversAWord();

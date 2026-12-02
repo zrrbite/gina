@@ -8,6 +8,7 @@
 #include "textkit/panel.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cmath>
 #include <cstdio>
@@ -1503,10 +1504,10 @@ std::vector<std::string> batteryScreen(const View &_v, int _cols, int _rows)
 // From 25 November to 26 December (saver = seasonal), behind whatever the
 // screen shows: a forest of snow-covered pines along the bottom, stars in the
 // sky above it, Santa's sleigh across the sky every two minutes dropping a
-// present, and snow falling. It goes only
+// present with a toy in it, and snow falling. It goes only
 // where the screen, drawn without its animation, has nothing: CLEAR columns
 // either side of anything it has, never in a gap between two words, and a
-// tree, a reindeer or a present whole or not at all, so every word and digit stays
+// tree, a reindeer, a present or a toy whole or not at all, so every word and digit stays
 // readable and nothing reads as a stray character. The swirl and the sheen
 // are animation: it goes over them.
 
@@ -1520,6 +1521,9 @@ constexpr double SLEIGH_CROSSING_S = 14.0;
 constexpr int PRESENT_W = 6;
 constexpr int PRESENT_STRETCH = 25;  // columns of the ground to each present lying there
 constexpr double PRESENT_FALL = 8.0; // rows a second, a second
+constexpr double TOY_AFTER_S = 5.0;  // after a present lands, it opens
+constexpr double TOY_HOP_S = 0.7;    // the toy's jump out of it
+constexpr double TOY_HOP = 3.0;      // rows, at the top of the jump
 constexpr double SHAKEN_FALL = 40.0; // snow shaken off the sizes: rows a second, a second
 constexpr double SHAKEN_S = 2.0;     // by when it has all gone
 
@@ -2043,15 +2047,66 @@ void addSleigh(Scene &_s, int _top, double _t)
     }
 }
 
+// What comes out of a present, for the kids: a picture two rows high and
+// PRESENT_W wide, its bottom row where the box's lid was. In the keys 'B' is
+// the toy's colour and 'D' its details (eyes, a beak, a nose). A row with
+// nothing in it isn't drawn, so the trees show over a toy one row high.
+struct Toy
+{
+    std::array<const char *, 2> rows;
+    std::array<const char *, 2> keys;
+    int body;
+    int detail;
+};
+
+constexpr int PINK = 213;
+constexpr std::array<Toy, 8> TOYS = {{
+    {{" /\\_/\\", " (^.^)"}, {" BBBBB", " BDBDB"}, 208, GREEN}, // a squishy cat, ginger
+    {{" __(o>", " \\___)"}, {" BBBBD", " BBBBB"}, YELLOW, RED}, // a rubber duck
+    {{"      ", "<:3 )~"}, {"      ", "DBBBBD"}, DIM, PINK},    // a mouse
+    {{"  _|_ ", " [o_o]"}, {"  BDB ", " BDBDB"}, TEXT, RED},    // a robot
+    {{" ()_()", " (o.o)"}, {" BBBBB", " BBDBB"}, 130, SNOW},    // a teddy
+    {{"      ", "><(('>"}, {"      ", "BBBBDB"}, 51, SNOW},     // a squishy fish
+    {{" @..@ ", "(----)"}, {" DBBD ", "BBBBBB"}, GREEN, SNOW},  // a frog
+    {{" (\\(\\ ", " (-.-)"}, {" BBBB ", " BBDBB"}, SNOW, PINK}, // a bunny
+}};
+
+// The toy with its bottom row on _row, over the box at _col: in front of the
+// trees, with a column clear either side of it.
+std::vector<Scene::Stroke> toyAt(const Toy &_toy, int _row, int _col)
+{
+    std::vector<Scene::Stroke> strokes;
+    for (int r = 0; r < 2; ++r)
+    {
+        const std::string art = _toy.rows[static_cast<std::size_t>(r)];
+        if (art.find_first_not_of(' ') == std::string::npos)
+        {
+            continue;
+        }
+        for (int c = -1; c <= PRESENT_W; ++c)
+        {
+            const bool in = c >= 0 && c < PRESENT_W && art[static_cast<std::size_t>(c)] != ' ';
+            const char key = in ? _toy.keys[static_cast<std::size_t>(r)][c] : ' ';
+            strokes.push_back({_row - 1 + r, _col + c, in ? art[static_cast<std::size_t>(c)] : ' ',
+                               !in          ? -1
+                               : key == 'D' ? _toy.detail
+                                            : _toy.body});
+        }
+    }
+    return strokes;
+}
+
 // Each time Santa crosses he drops a present: it falls from under the sleigh,
 // faster and faster, and lands on the snow in front of the trees. The ground
 // is shared out in stretches, and each crossing's present lies on the next
 // stretch until the next one for it lands, so the last few lie there side by
-// side. None lies in front of _clear (the day's bauble), nor a column either
-// side of it: one that would moves to the other side of it. _top: as for
-// addSleigh.
-//    _\/_
-//   |_||_|
+// side. TOY_AFTER_S after it lands it opens: the lid goes, and a toy jumps
+// out and sits in the box, the next of TOYS each time, so the few lying there
+// all differ. None lies in front of _clear (the day's bauble), toy and all:
+// one that would moves to the other side of it. _top: as for addSleigh.
+//    _\/_       /\_/\
+//   |_||_|      (^.^)
+//              |_||_|
 void addPresents(Scene &_s, int _top, double _t, Columns _clear = {})
 {
     const int ground = _s.rows() - 1;
@@ -2101,18 +2156,36 @@ void addPresents(Scene &_s, int _top, double _t, Columns _clear = {})
         const int row = static_cast<int>(
             std::min(static_cast<double>(lands), from + 0.5 * PRESENT_FALL * since * since));
         const int *wrap = WRAPS[k % 4];
-        const int box = wrap[0];
+        const int paper = wrap[0];
         const int ribbon = wrap[1];
-        _s.picture({{row, d.col + 1, '_', box},
-                    {row, d.col + 2, '\\', ribbon},
-                    {row, d.col + 3, '/', ribbon},
-                    {row, d.col + 4, '_', box},
-                    {row + 1, d.col, '|', box},
-                    {row + 1, d.col + 1, '_', box},
-                    {row + 1, d.col + 2, '|', ribbon},
-                    {row + 1, d.col + 3, '|', ribbon},
-                    {row + 1, d.col + 4, '_', box},
-                    {row + 1, d.col + 5, '|', box}});
+        std::vector<Scene::Stroke> box = {
+            {row + 1, d.col, '|', paper},      {row + 1, d.col + 1, '_', paper},
+            {row + 1, d.col + 2, '|', ribbon}, {row + 1, d.col + 3, '|', ribbon},
+            {row + 1, d.col + 4, '_', paper},  {row + 1, d.col + 5, '|', paper}};
+        const double opened = since - fallS - TOY_AFTER_S; // seconds
+        if (opened < 0.0)
+        {
+            box.insert(box.end(), {{row, d.col + 1, '_', paper},
+                                   {row, d.col + 2, '\\', ribbon},
+                                   {row, d.col + 3, '/', ribbon},
+                                   {row, d.col + 4, '_', paper}});
+            _s.picture(box);
+            continue;
+        }
+        for (int c = 0; c < PRESENT_W; ++c)
+        {
+            box.push_back({row, d.col + c, ' ', -1}); // open, the trees not in it
+        }
+        _s.picture(box);
+        // The jump: as high as there is room, so a word above doesn't hide it.
+        const Toy &toy = TOYS[static_cast<std::size_t>(k) % TOYS.size()];
+        const double f = std::min(1.0, opened / TOY_HOP_S);
+        int up = static_cast<int>(std::lround(TOY_HOP * 4.0 * f * (1.0 - f)));
+        while (up > 0 && !_s.fits(toyAt(toy, row - up, d.col)))
+        {
+            --up;
+        }
+        _s.picture(toyAt(toy, row - up, d.col));
     }
 }
 
