@@ -89,6 +89,7 @@ where bullet-ble is.
 | `h` (or `?`) | help: every key and command |
 | `v` | verbose: every word on the brew screen, or back to just the numbers |
 | ↑ ↓ | choose, on the first two screens: who is brewing, then the size |
+| ← → | at Christmas, before a brew (the size screen, or a finished brew's): the catching game below. Otherwise the same as ↑ ↓ |
 | Esc | back: close what's open, cancel a command, or, before the clock runs, one screen back. On the first screen: sleep (screen off, the Gina let go). A size chosen after that starts a new brew: coffee locked before is let go and weighed again |
 | `/` | a command: `/tare`, `/start`, `/stop`, `/profile [n\|name]`, `/settings`, `/set <key> <value>`, `/check <g>`, `/calibrate [g]`, `/quit` |
 | a tap (`--touch`) | the same as Space |
@@ -185,6 +186,14 @@ to the open space: never on a word or a digit, never in the gap between two
 words, and a tree, a reindeer or a present whole or not at all. The rest of the year it is the time of day in big
 digits, bouncing around the screen; `/set saver clock` keeps it that all
 year, `/set saver seasonal` is the default.
+
+**Catch the presents.** At Christmas, before a brew, ← or → brings a
+reindeer out onto the snow, and the screen gives way to a game: Santa comes
+over three times in a row, throwing presents ahead of him and behind, and
+the arrows move the reindeer to catch them on its back. Each catch shows
+`+1`; what it misses lies on the snow. The round ends with the score and the
+best ever (kept in `~/.config/gina/catch-best`). Esc stops it, and so does a
+brew starting. The size screen says so over the footer.
 
 **The screen timeout.** After `sleep-after` minutes unused the backlight goes
 off and the console lets go of the Gina, to save her battery. A key or a tap

@@ -392,6 +392,11 @@ public:
         const auto dir = std::filesystem::path(opts_.settingsPath).parent_path();
         historyPath_ = (dir / "brews.csv").string();
         checksPath_ = (dir / "checks.csv").string();
+        catchBestPath_ = (dir / "catch-best").string();
+        if (readFile(catchBestPath_, text))
+        {
+            catch_.setBest(std::max(0, std::atoi(text.c_str())));
+        }
         if (readFile(historyPath_, text))
         {
             history_ = parseHistory(text);
@@ -557,9 +562,16 @@ public:
                 const textkit::ArrowKey arrow = textkit::parseArrowKey(_k, i, used);
                 if (arrow != textkit::ArrowKey::NONE)
                 {
-                    // The arrows choose the brew's size, and nothing else.
+                    // The arrows choose the brew's size, and nothing else;
+                    // at Christmas, left and right play the catching game.
                     const bool live = admit(_now) && !commandActive_;
-                    if (live && overlay_ == Overlay::Devices)
+                    const bool sideways =
+                        arrow == textkit::ArrowKey::LEFT || arrow == textkit::ArrowKey::RIGHT;
+                    if (live && sideways && mayPlay())
+                    {
+                        catch_.arrow(arrow == textkit::ArrowKey::LEFT, termCols_, _now);
+                    }
+                    else if (live && overlay_ == Overlay::Devices)
                     {
                         const bool up =
                             arrow == textkit::ArrowKey::LEFT || arrow == textkit::ArrowKey::UP;
@@ -625,6 +637,18 @@ public:
     void poll(double _now)
     {
         followScale();
+        // The catching game: it ends if the screen it's on goes, a brew
+        // starting, say, and a new best is kept.
+        if (catch_.on() && !mayPlay())
+        {
+            catch_.stop();
+        }
+        catch_.update(_now);
+        if (catch_.takeNewBest())
+        {
+            std::ofstream out(catchBestPath_);
+            out << catch_.best() << "\n";
+        }
         // The swirl turns faster as the water goes in faster.
         if (lastPollT_ >= 0.0)
         {
@@ -922,11 +946,19 @@ public:
         }
     }
 
+    // The terminal's size, from each frame: the catching game is thrown for it.
+    void sizeIs(int _cols, int _rows)
+    {
+        termCols_ = _cols;
+        termRows_ = _rows;
+    }
+
     View view(int _cols, int _rows, textkit::Mode _mode, double _now) const
     {
         View v;
         v.cols = _cols;
         v.rows = _rows;
+        v.catchGame = catch_.view(_now);
         v.mode = _mode;
         v.connected = connected_;
         v.scaleName = connected_ ? connectedName_ : settings_.scaleName;
@@ -1038,8 +1070,7 @@ public:
             char hm[8];
             std::strftime(hm, sizeof hm, "%H:%M", &tm);
             v.saverClock = hm;
-            v.season =
-                settings_.saverSeasonal ? seasonFor(tm.tm_mon + 1, tm.tm_mday) : Season::None;
+            v.season = seasonNow();
             v.decemberDay = tm.tm_mon == 11 ? tm.tm_mday : 0;
         }
         v.abandoned = session_.abandoned();
@@ -1060,6 +1091,30 @@ private:
                    << " s, phase " << static_cast<int>(session_.phase()) << ")\n";
             trace_.flush();
         }
+    }
+
+    // The season, by today's date (Christmas from 25 November to 26 December).
+    Season seasonNow() const
+    {
+        if (!settings_.saverSeasonal)
+        {
+            return Season::None;
+        }
+        const std::time_t t = std::time(nullptr);
+        std::tm tm{};
+        localtime_r(&t, &tm);
+        return seasonFor(tm.tm_mon + 1, tm.tm_mday);
+    }
+
+    // Whether the catching game may be played now: at Christmas, before a brew
+    // (the size screen, or a finished brew's), with nothing open over it and
+    // room on the screen for it.
+    bool mayPlay() const
+    {
+        const bool between = choosing_ || session_.phase() == Phase::Done;
+        return between && !choosingMode_ && overlay_ == Overlay::None && !commandActive_ &&
+               !sleep_.saving() && termCols_ >= 40 && termRows_ >= 16 &&
+               seasonNow() == Season::Christmas;
     }
 
     // The message line fades after MESSAGE_SECONDS: on a screen colleagues
@@ -1646,7 +1701,11 @@ private:
             }
             break;
         case '\x1b':
-            if (overlay_ != Overlay::None)
+            if (catch_.on())
+            {
+                catch_.stop(); // the game, and nothing else
+            }
+            else if (overlay_ != Overlay::None)
             {
                 overlay_ = Overlay::None;
             }
@@ -1908,9 +1967,13 @@ private:
     bool choosingMode_ = true;   // the first screen: Barista or Wife
     int modeIndex_ = 0;          // 0 Barista, 1 Wife
     double modeScroll_ = 0.0;
-    bool wife_ = false;            // the guide is on for this brew
-    int card_ = -1;                // the guide card showing; -1: none
-    bool choosing_ = false;        // the size screen is up
+    bool wife_ = false;     // the guide is on for this brew
+    int card_ = -1;         // the guide card showing; -1: none
+    bool choosing_ = false; // the size screen is up
+    CatchGame catch_;       // the catching game, at Christmas
+    std::string catchBestPath_;
+    int termCols_ = 100; // the terminal, as the last frame had it
+    int termRows_ = 30;
     int sizeIndex_ = 0;            // which size: see sizeFactorOf
     double sizeScroll_ = 0.0;      // where the size list has rolled to
     double sizeStillSince_ = -1.0; // when it came to rest; < 0: moving, or not up
@@ -2048,6 +2111,7 @@ int main(int _argc, char **_argv)
             cols = opts.cols;
             rows = opts.rows;
         }
+        console.sizeIs(cols, rows);
         return render(console.view(cols, rows, mode, _now));
     };
 

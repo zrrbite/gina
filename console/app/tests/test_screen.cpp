@@ -2559,6 +2559,166 @@ static void testAToyComesOutOfEveryPresent()
           onTheBox(saver, presentsOn(saver).front()).find_first_of("()[]<>") != std::string::npos);
 }
 
+// The reindeer of the catching game: its head, "(o o)", as the row and the
+// column it starts at; {-1, -1}: none.
+static std::pair<int, int> deerAt(const std::vector<std::string> &_rows)
+{
+    for (std::size_t r = 0; r < _rows.size(); ++r)
+    {
+        const auto at = _rows[r].find("(o o)");
+        if (at != std::string::npos)
+        {
+            return {static_cast<int>(r), textkit::displayWidth(_rows[r].substr(0, at))};
+        }
+    }
+    return {-1, -1};
+}
+
+static int countOf(const std::vector<std::string> &_rows, const std::string &_s)
+{
+    int n = 0;
+    for (const std::string &r : _rows)
+    {
+        for (auto at = r.find(_s); at != std::string::npos; at = r.find(_s, at + 1))
+        {
+            ++n;
+        }
+    }
+    return n;
+}
+
+// At Christmas an arrow brings a reindeer out onto the snow and Santa over,
+// three times, throwing presents; the reindeer catches the ones that come
+// down on its back, and the round ends with the score.
+static void testCatchThePresentsAtChristmas()
+{
+    View v = quiet();
+    v.season = gina::Season::Christmas;
+    v.animT = 1000.0;
+    const int ground = v.rows - 3;
+    CHECK(deerAt(gina::render(v)).first < 0); // none until an arrow
+    gina::CatchGame g;
+    g.arrow(false, v.cols, 0.0);
+    v.catchGame = g.view(0.0);
+    auto rows = gina::render(v);
+    auto deer = deerAt(rows);
+    CHECK(deer.first == ground - 2);               // standing on the snow
+    CHECK(deer.second == v.catchGame.deerCol + 8); // its head to the right
+    CHECK(santaAt(rows) < 0);                      // he's on his way
+    g.arrow(true, v.cols, 0.1);
+    v.catchGame = g.view(0.1);
+    CHECK(deerAt(gina::render(v)).second == v.catchGame.deerCol + 1); // turned left
+    // The round: chase every present, and look at the screen as it goes.
+    const unsigned seed = v.catchGame.seed;
+    const auto gifts = gina::roundGifts(v.cols, seed);
+    const double end = gina::roundLength(v.cols, seed);
+    int santa = 0;
+    int mostInTheAir = 0;
+    bool plusOne = false;
+    for (double t = 0.1; t < end + 1.0; t += 0.1)
+    {
+        const auto now = g.view(t);
+        const auto next = std::find(now.gifts.begin(), now.gifts.end(), gina::Caught::Pending);
+        if (next != now.gifts.end())
+        {
+            const double to = gifts[static_cast<std::size_t>(next - now.gifts.begin())].to;
+            for (int i = 0; i < 4 && !gina::onTheBack(g.view(t).deerCol, to); ++i)
+            {
+                g.arrow(g.view(t).deerCol > to, v.cols, t);
+            }
+        }
+        g.update(t);
+        v.catchGame = g.view(t);
+        v.animT = 1000.0 + t;
+        rows = gina::render(v);
+        santa += santaAt(rows) >= 0 ? 1 : 0;
+        mostInTheAir = std::max(mostInTheAir, countOf(rows, "[+]"));
+        if (v.catchGame.sinceCatch < 0.3)
+        {
+            const auto d = deerAt(rows);
+            for (int r = d.first - 4; r < d.first - 1 && r >= 0; ++r)
+            {
+                const auto at = rows[static_cast<std::size_t>(r)].find("+1");
+                plusOne =
+                    plusOne || (at != std::string::npos &&
+                                std::abs(static_cast<int>(at) - (v.catchGame.deerCol + 6)) <= 4);
+            }
+        }
+    }
+    CHECK(santa > 30);        // over, three times
+    CHECK(mostInTheAir >= 2); // presents in the air
+    CHECK(plusOne);           // "+1" over it as one lands on its back
+    v.catchGame = g.view(end + 1.0);
+    rows = gina::render(v);
+    const std::string score =
+        std::to_string(v.catchGame.caught) + " of " + std::to_string(gifts.size()) + " caught";
+    CHECK(contains(rows, score));
+    CHECK(contains(rows, "new best"));
+    // A round left alone: what isn't caught lies on the snow until it's over.
+    gina::CatchGame idle;
+    idle.setBest(g.best());
+    idle.arrow(false, v.cols, 0.0);
+    const double over = gina::roundLength(v.cols, idle.view(0.0).seed) + 1.0;
+    idle.update(over);
+    v.catchGame = idle.view(over);
+    rows = gina::render(v);
+    CHECK(countOf({rows[static_cast<std::size_t>(ground)]}, "[+]") >= 3);
+    CHECK(contains(rows, "best " + std::to_string(g.best())));
+    // His usual crossing waits while a round is on: here, between passes.
+    v.animT = 120.0 * 9 + 7.0; // when he would be halfway over
+    gina::CatchGame fresh;
+    fresh.arrow(false, v.cols, 0.0);
+    v.catchGame = fresh.view(0.5);
+    CHECK(santaAt(gina::render(v)) < 0);
+    v.catchGame = {};
+    CHECK(santaAt(gina::render(v)) >= 0);
+    // ...and so does the present he drops then: none falls during a round.
+    double falling = -1.0;
+    for (double t = 120.0 * 9; t < 120.0 * 9 + 20.0 && falling < 0.0; t += 0.1)
+    {
+        v.animT = t;
+        const auto p = presentsOn(gina::render(v));
+        if (!p.empty() && p.front() / 1000 < ground)
+        {
+            falling = t;
+        }
+    }
+    CHECK(falling > 0.0);
+    v.animT = falling;
+    v.catchGame = fresh.view(0.5);
+    for (int at : presentsOn(gina::render(v)))
+    {
+        CHECK(at / 1000 == ground);
+    }
+    // While a round is on, the screen gives way to it: the body is the game's,
+    // the title stays, and the footer says how to play. After, it's back.
+    View sizes = choosing();
+    sizes.season = gina::Season::Christmas;
+    sizes.animT = 3.0;
+    const auto before = gina::render(sizes);
+    CHECK(contains(std::vector<std::string>(before.begin() + 1, before.end() - 1),
+                   "\u2588\u2588\u2588")); // the sizes, in big digits
+    gina::CatchGame round;
+    round.arrow(true, sizes.cols, 0.0);
+    sizes.catchGame = round.view(3.0);
+    rows = gina::render(sizes);
+    CHECK(!contains(std::vector<std::string>(rows.begin() + 1, rows.end() - 1),
+                    "\u2588\u2588\u2588"));
+    CHECK(rows.front() == before.front());
+    CHECK(contains({rows.back()}, "Left Right") && contains({rows.back()}, "Esc"));
+    CHECK(deerAt(rows).first > 0);
+    sizes.catchGame = {};
+    CHECK(gina::render(sizes) == before);
+    // How anyone finds out: the size screen says so at Christmas, over the
+    // footer, and the help does.
+    CHECK(contains({before[before.size() - 2]}, "Left Right catch the presents"));
+    View plain = choosing();
+    CHECK(!contains(gina::render(plain), "Left Right"));
+    View help = quiet();
+    help.overlay = Overlay::Help;
+    CHECK(contains(gina::render(help), "catch the presents"));
+}
+
 int main()
 {
     testSnowSettlesOnTheSizesWhileTheyStandStill();
@@ -2568,6 +2728,7 @@ int main()
     testTheSkyIsFullOfTwinklingStars();
     testSantaDropsAPresentAsHeGoesOver();
     testAToyComesOutOfEveryPresent();
+    testCatchThePresentsAtChristmas();
     testSomePinesHaveStarsThatBlinkOnTheirOwnTimers();
     testTheScreensaverStandsInTheSameForest();
     testChristmasNeverCoversAWord();

@@ -1162,6 +1162,7 @@ std::vector<Line> helpLines()
     key("i", "info: telemetry, the figures about the scale and its link");
     key("b", "hold: the battery, on the whole screen");
     key("v", "verbose: every word on the brew screen, or just the numbers");
+    key("Left Right", "at Christmas, before a brew: catch the presents Santa throws");
     key("h", "this help (? too)");
     key("Esc", "back: close this, cancel a command, a screen back; on the first, sleep");
     out.emplace_back();
@@ -1521,6 +1522,8 @@ constexpr double SLEIGH_CROSSING_S = 14.0;
 constexpr int PRESENT_W = 6;
 constexpr int PRESENT_STRETCH = 25;  // columns of the ground to each present lying there
 constexpr double PRESENT_FALL = 8.0; // rows a second, a second
+// A present's wrapping and ribbon, a different pair each time round.
+constexpr int WRAPS[][2] = {{RED, YELLOW}, {GREEN, RED}, {SNOW, RED}, {YELLOW, RED}};
 constexpr double TOY_AFTER_S = 5.0;  // after a present lands, it opens
 constexpr double TOY_HOP_S = 0.7;    // the toy's jump out of it
 constexpr double TOY_HOP = 3.0;      // rows, at the top of the jump
@@ -2000,23 +2003,15 @@ char mirrored(char _c)
     }
 }
 
-// Every SLEIGH_EVERY_S, for SLEIGH_CROSSING_S, the sleigh crosses the sky
-// with its top on _top, the way leftward says. Going left, the team is seen
-// from the other side, Rudolph still in front. _t: seconds, from when the
-// console started.
-void addSleigh(Scene &_s, int _top, double _t)
+// Santa's sleigh and team with its top on _top and its left edge at _left,
+// facing the way it goes. Going left, the team is seen from the other side,
+// Rudolph still in front.
+void addTeam(Scene &_s, int _top, int _left, bool _goingLeft)
 {
-    const double t = std::max(0.0, _t);
-    const double p = std::fmod(t, SLEIGH_EVERY_S);
-    if (p >= SLEIGH_CROSSING_S)
-    {
-        return;
-    }
-    const bool goingLeft = leftward(static_cast<long>(t / SLEIGH_EVERY_S));
     const Sprite &team = sleighTeam();
     const int width = teamWidth();
-    const int across = static_cast<int>(std::lround((_s.cols() + width) * p / SLEIGH_CROSSING_S));
-    const int left = goingLeft ? _s.cols() - across : -width + across;
+    const bool goingLeft = _goingLeft;
+    const int left = _left;
     // The sleigh, then each reindeer with its reins, is a picture of its own:
     // one behind a word is hidden whole while the rest fly on.
     for (std::size_t from = 0; from < static_cast<std::size_t>(width);)
@@ -2045,6 +2040,23 @@ void addSleigh(Scene &_s, int _top, double _t)
         _s.picture(piece);
         from = to;
     }
+}
+
+// Every SLEIGH_EVERY_S, for SLEIGH_CROSSING_S, the sleigh crosses the sky
+// with its top on _top, the way leftward says. _t: seconds, from when the
+// console started.
+void addSleigh(Scene &_s, int _top, double _t)
+{
+    const double t = std::max(0.0, _t);
+    const double p = std::fmod(t, SLEIGH_EVERY_S);
+    if (p >= SLEIGH_CROSSING_S)
+    {
+        return;
+    }
+    const bool goingLeft = leftward(static_cast<long>(t / SLEIGH_EVERY_S));
+    const int width = teamWidth();
+    const int across = static_cast<int>(std::lround((_s.cols() + width) * p / SLEIGH_CROSSING_S));
+    addTeam(_s, _top, goingLeft ? _s.cols() - across : -width + across, goingLeft);
 }
 
 // What comes out of a present, for the kids: a picture two rows high and
@@ -2104,10 +2116,12 @@ std::vector<Scene::Stroke> toyAt(const Toy &_toy, int _row, int _col)
 // out and sits in the box, the next of TOYS each time, so the few lying there
 // all differ. None lies in front of _clear (the day's bauble), toy and all:
 // one that would moves to the other side of it. _top: as for addSleigh.
+// _falling: false shows only the ones down already (during a round of the
+// catching game, when his own crossing waits).
 //    _\/_       /\_/\
 //   |_||_|      (^.^)
 //              |_||_|
-void addPresents(Scene &_s, int _top, double _t, Columns _clear = {})
+void addPresents(Scene &_s, int _top, double _t, Columns _clear = {}, bool _falling = true)
 {
     const int ground = _s.rows() - 1;
     const int stretches = std::max(1, _s.cols() / PRESENT_STRETCH);
@@ -2142,8 +2156,6 @@ void addPresents(Scene &_s, int _top, double _t, Columns _clear = {})
         const double p = across * SLEIGH_CROSSING_S / (_s.cols() + width);
         return Drop{col, static_cast<double>(_k) * SLEIGH_EVERY_S + p};
     };
-    // Wrapping and ribbon, a different pair each time round.
-    constexpr int WRAPS[][2] = {{RED, YELLOW}, {GREEN, RED}, {SNOW, RED}, {YELLOW, RED}};
     const long now = static_cast<long>(t / SLEIGH_EVERY_S);
     for (long k = std::max(0L, now - stretches); k <= now; ++k)
     {
@@ -2153,6 +2165,10 @@ void addPresents(Scene &_s, int _top, double _t, Columns _clear = {})
             continue; // not dropped yet, or the next for its stretch has landed
         }
         const double since = t - d.at;
+        if (!_falling && since < fallS)
+        {
+            continue;
+        }
         const int row = static_cast<int>(
             std::min(static_cast<double>(lands), from + 0.5 * PRESENT_FALL * since * since));
         const int *wrap = WRAPS[k % 4];
@@ -2353,6 +2369,110 @@ void addSnow(Scene &_s, double _t)
 // The whole of it, over rows _first on of _out; _still is those rows drawn
 // without animation. A screen too small for the forest and the sleigh still
 // gets the snow. _shaken: the snow an arrow has just shaken off the sizes.
+// The reindeer of the catching game, its legs on _ground and its left edge at
+// _col, facing the way it last went; its legs change step as it goes. Solid,
+// so the trees behind don't show through it.
+void addCatcher(Scene &_s, int _col, bool _left, int _ground)
+{
+    const bool step = (_col / DEER_STEP) % 2 != 0;
+    const std::string rows[] = {"        \\|/\\|/", "   _____(o o)", " ~/      \\@/",
+                                step ? "   ||----||" : "   /\\----/\\"};
+    std::vector<Scene::Stroke> strokes;
+    for (int r = 0; r < 4; ++r)
+    {
+        std::string row = rows[r];
+        row.resize(static_cast<std::size_t>(CATCHER_W), ' ');
+        if (_left)
+        {
+            std::reverse(row.begin(), row.end());
+            std::transform(row.begin(), row.end(), row.begin(), mirrored);
+        }
+        const auto first = row.find_first_not_of(' ');
+        const auto last = row.find_last_not_of(' ');
+        for (auto c = first; first != std::string::npos && c <= last; ++c)
+        {
+            strokes.push_back({_ground - 3 + r, _col + static_cast<int>(c), row[c],
+                               row[c] == ' '   ? -1
+                               : row[c] == '@' ? RED
+                                               : COFFEE});
+        }
+    }
+    _s.picture(strokes);
+}
+
+// Text on _row with its middle at _middle, kept on the screen; whole or not
+// at all.
+void addLabel(Scene &_s, int _row, int _middle, const std::string &_text, int _colour)
+{
+    const int width = static_cast<int>(_text.size());
+    const int left = std::clamp(_middle - width / 2, 0, std::max(0, _s.cols() - width));
+    std::vector<Scene::Stroke> strokes;
+    for (int i = 0; i < width; ++i)
+    {
+        strokes.push_back({_row, left + i, _text[static_cast<std::size_t>(i)], _colour});
+    }
+    _s.picture(strokes);
+}
+
+// The catching game (catchgame.hpp): Santa's passes, the presents he throws,
+// "[+]" in their wrapping and ribbon, and the reindeer on the snow, with "+1"
+// over it as one lands on its back and the score over it at the end. What
+// it misses goes on down and lies on the snow until the round is over.
+void addCatchGame(Scene &_s, const CatchView &_g)
+{
+    constexpr double MISSED_FALL_S = 0.35; // on from its back's height to the snow
+    const int ground = _s.rows() - 1;
+    const int back = ground - 3; // where a present lands on its back
+    const int thrown = 3;        // under the sleigh, as for addPresents
+    const RoundSleigh sleigh = roundSleigh(_g.t, _g.cols);
+    if (sleigh.flying)
+    {
+        const int middle = static_cast<int>(TEAM_SLEIGH_W) / 2;
+        const int x = static_cast<int>(std::lround(sleigh.x));
+        addTeam(_s, 0, sleigh.goingLeft ? x - (teamWidth() - 1 - middle) : x - middle,
+                sleigh.goingLeft);
+    }
+    addCatcher(_s, _g.deerCol, _g.deerLeft, ground);
+    const auto gifts = roundGifts(_g.cols, _g.seed);
+    for (std::size_t i = 0; i < gifts.size() && i < _g.gifts.size(); ++i)
+    {
+        const Gift &gift = gifts[i];
+        const double since = _g.t - gift.at;
+        if (since < 0.0 || (_g.gifts[i] == Caught::Yes && since >= CATCH_FALL_S))
+        {
+            continue; // not thrown yet, or caught
+        }
+        int row = 0;
+        double col = gift.to;
+        if (since < CATCH_FALL_S)
+        {
+            const double f = since / CATCH_FALL_S;
+            row = thrown + static_cast<int>(std::lround((back - thrown) * f * f));
+            col = gift.from + (gift.to - gift.from) * f;
+        }
+        else
+        {
+            const double f = std::min(1.0, (since - CATCH_FALL_S) / MISSED_FALL_S);
+            row = back + static_cast<int>(std::lround((ground - back) * f));
+        }
+        const int c = static_cast<int>(std::lround(col));
+        const int *wrap = WRAPS[i % 4];
+        _s.picture(
+            {{row, c, '[', wrap[0]}, {row, c + 1, '+', wrap[1]}, {row, c + 2, ']', wrap[0]}});
+    }
+    const int over = _g.deerCol + CATCHER_W / 2;
+    if (_g.sinceCatch >= 0.0 && _g.sinceCatch < 0.8)
+    {
+        addLabel(_s, ground - 5 - (_g.sinceCatch > 0.4 ? 1 : 0), over, "+1", YELLOW);
+    }
+    const bool ended = _g.t >= roundLength(_g.cols, _g.seed);
+    const std::string score =
+        !ended ? "caught " + std::to_string(_g.caught)
+               : std::to_string(_g.caught) + " of " + std::to_string(gifts.size()) + " caught" +
+                     (_g.newBest ? ", a new best!" : ", best " + std::to_string(_g.best));
+    addLabel(_s, ground - 4, over, score, ended ? YELLOW : SNOW);
+}
+
 void addChristmasScene(std::vector<std::string> &_out, int _first,
                        const std::vector<std::string> &_still, const View &_v,
                        const std::vector<Lying> &_shaken = {})
@@ -2371,8 +2491,15 @@ void addChristmasScene(std::vector<std::string> &_out, int _first,
     }
     if (room)
     {
-        addPresents(s, 0, _v.animT, bauble);
-        addSleigh(s, 0, _v.animT);
+        addPresents(s, 0, _v.animT, bauble, !_v.catchGame.on);
+        if (_v.catchGame.on)
+        {
+            addCatchGame(s, _v.catchGame); // Santa's busy with the game
+        }
+        else
+        {
+            addSleigh(s, 0, _v.animT);
+        }
     }
     addSnow(s, _v.animT);
     if (room)
@@ -2653,6 +2780,13 @@ std::string titleRow(const View &_v)
     return left.finish(_v.cols);
 }
 
+// Whether a round of the catching game has the screen: at Christmas, with
+// nothing open over it.
+bool playing(const View &_v)
+{
+    return _v.catchGame.on && _v.season == Season::Christmas && _v.overlay == Overlay::None;
+}
+
 std::string messageRow(const View &_v)
 {
     Row r(_v.mode);
@@ -2660,6 +2794,14 @@ std::string messageRow(const View &_v)
     if (!_v.message.empty() && (_v.verbose || _v.messageAnswersCommand))
     {
         r.add(" " + _v.message, _v.messageIsError ? RED : TEXT);
+    }
+    else if (_v.choosingSize && _v.season == Season::Christmas && _v.overlay == Overlay::None &&
+             !playing(_v))
+    {
+        // While the kettle boils: the catching game.
+        r.add(" ");
+        r.add("Left Right", KEY);
+        r.add(" catch the presents Santa throws", DIM);
     }
     return r.finish(_v.cols);
 }
@@ -2695,6 +2837,19 @@ std::string quietFooterRow(const View &_v)
 
 std::string footerRow(const View &_v)
 {
+    if (playing(_v) && !_v.commandActive)
+    {
+        Row r(_v.mode);
+        r.add(" ");
+        r.add("Left Right", KEY);
+        r.add(" catch the presents   ", TEXT);
+        r.add("Esc", KEY);
+        r.add(" stop", TEXT);
+        r.pad(_v.cols - 7);
+        r.add("h", KEY);
+        r.add(" help ", DIM);
+        return r.finish(_v.cols);
+    }
     if (_v.overlay == Overlay::Devices && !_v.commandActive)
     {
         Row r(_v.mode);
@@ -2891,9 +3046,14 @@ std::vector<std::string> render(const View &_v)
     }
 
     // Title, body, message, footer: the rule under the title went, the
-    // weight needs the row.
+    // weight needs the row. A round of the catching game has the body to
+    // itself, so nothing hides the presents as they fall.
     const int bodyRows = std::max(0, rows - 3);
-    const std::vector<std::string> body = bodyFor(_v, cols, bodyRows);
+    const bool game = playing(_v);
+    const std::vector<std::string> body =
+        game ? std::vector<std::string>(static_cast<std::size_t>(bodyRows),
+                                        textkit::emptyRow(cols, _v.mode))
+             : bodyFor(_v, cols, bodyRows);
 
     // Title and footer win when the terminal is too short for everything.
     out.push_back(titleRow(_v));
@@ -2923,7 +3083,7 @@ std::vector<std::string> render(const View &_v)
             stood.sizeScroll = -1.0;
             shaken = lyingOn(bodyFor(stood, cols, bodyRows), _v.shakenStoodS);
         }
-        addChristmasScene(out, 1, bodyFor(still, cols, bodyRows), _v, shaken);
+        addChristmasScene(out, 1, game ? body : bodyFor(still, cols, bodyRows), _v, shaken);
     }
     // Fireworks over everything, for all the water in on time.
     for (const Spark &sp : fireworks(cols, rows, _v.fireworksT, 1379, _v.fireworksSmall))

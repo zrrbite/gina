@@ -72,6 +72,7 @@ target_include_directories(gina_textkit PUBLIC ${GINA_BULLET_DIR}/text/include)
 # -- the screens: pure, so they get tests ----------------------------------------
 add_library(gina_screen STATIC
     app/screen.cpp
+    app/catchgame.cpp
     app/huge.cpp
     app/fireworks.cpp
     app/saver.cpp
@@ -96,7 +97,7 @@ target_compile_options(gina-test-adv PRIVATE -Wall -Wextra)
 target_link_libraries(gina-test-adv PRIVATE gina_att)
 add_test(NAME app_adv COMMAND gina-test-adv)
 
-foreach(suite screen mouse backlight huge fireworks saver)
+foreach(suite screen mouse backlight huge fireworks saver catchgame)
     add_executable(gina-test-${suite} app/tests/test_${suite}.cpp)
     target_compile_options(gina-test-${suite} PRIVATE -Wall -Wextra)
     target_link_libraries(gina-test-${suite} PRIVATE gina_screen)
