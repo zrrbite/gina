@@ -1973,12 +1973,137 @@ int skyRows(const Scene &_s)
     return _s.rows() - 1 - FOREST_TIERS - 1;
 }
 
+constexpr int TEAM_ROWS = 3;
+constexpr int MOUTH_A = 201; // a wormhole's swirl: magenta
+constexpr int MOUTH_B = 51;  // and bright cyan
+
+// A wormhole on Santa's way: he goes in at one mouth and comes out of the
+// other, past what is between them. The mouths' columns.
+struct Wormhole
+{
+    int in;
+    int out;
+};
+
+// The wormholes on Santa's way with his top on _top: one over each run of
+// columns the team can't be drawn in (the screen's own, or a gap it shuts in),
+// its mouths the columns either side. Runs with no room for a mouth and a
+// column of the way between them share one.
+std::vector<Wormhole> wormholes(const Scene &_s, int _top)
+{
+    auto blocked = [&](int _c)
+    {
+        for (int r = _top; r < _top + TEAM_ROWS; ++r)
+        {
+            if (_s.onScreen(r, _c) && !_s.open(r, _c))
+            {
+                return true;
+            }
+        }
+        return false;
+    };
+    std::vector<Wormhole> out;
+    for (int c = 0; c < _s.cols();)
+    {
+        if (!blocked(c))
+        {
+            ++c;
+            continue;
+        }
+        const int from = c;
+        while (c < _s.cols() && blocked(c))
+        {
+            ++c;
+        }
+        if (!out.empty() && from - out.back().out <= 3)
+        {
+            out.back().out = c;
+        }
+        else
+        {
+            out.push_back({from - 1, c});
+        }
+    }
+    return out;
+}
+
+// The team flies along a track: the screen's width without the wormholes,
+// mouths and all, so what goes into one mouth comes out of the other.
+int trackLength(const Scene &_s, const std::vector<Wormhole> &_holes)
+{
+    int length = _s.cols();
+    for (const Wormhole &w : _holes)
+    {
+        length -= w.out - w.in + 1;
+    }
+    return length;
+}
+
+// A place on the track, on the screen.
+int onScreen(int _track, const std::vector<Wormhole> &_holes)
+{
+    int x = _track;
+    for (const Wormhole &w : _holes)
+    {
+        if (x >= w.in)
+        {
+            x += w.out - w.in + 1;
+        }
+    }
+    return x;
+}
+
+// A column of the screen, on the track; in a wormhole, where it goes in.
+int onTrack(int _col, const std::vector<Wormhole> &_holes)
+{
+    int shift = 0;
+    for (const Wormhole &w : _holes)
+    {
+        if (_col > w.out)
+        {
+            shift += w.out - w.in + 1;
+        }
+        else if (_col >= w.in)
+        {
+            return w.in - shift;
+        }
+    }
+    return _col - shift;
+}
+
 // Whether the k-th crossing goes right to left: the first goes left to
 // right, then each its own way. Always along the top, where nothing a screen
 // shows is in the way.
 bool leftward(long _k)
 {
     return _k != 0 && (scramble(static_cast<unsigned>(_k) + 555u) & 1u) != 0;
+}
+
+// The k-th crossing's height and way through: the first along the top,
+// _highest; then each at a height of its own, as low as leaves a row over the
+// trees' stars, through wormholes past whatever is in the way. Along the top
+// if there's hardly any way left at its height.
+struct Flight
+{
+    int top;
+    std::vector<Wormhole> holes;
+};
+
+Flight flightOf(long _k, const Scene &_s, int _highest)
+{
+    int top = _highest;
+    if (_k != 0)
+    {
+        const int lowest = std::max(_highest, skyRows(_s) - 4);
+        const unsigned h = scramble(static_cast<unsigned>(_k) + 777u);
+        top = _highest + static_cast<int>(h % static_cast<unsigned>(lowest - _highest + 1));
+    }
+    Flight f{top, wormholes(_s, top)};
+    if (top != _highest && trackLength(_s, f.holes) < teamWidth() / 2)
+    {
+        f = {_highest, wormholes(_s, _highest)};
+    }
+    return f;
 }
 
 // A glyph seen from the other side.
@@ -2003,10 +2128,11 @@ char mirrored(char _c)
     }
 }
 
-// Santa's sleigh and team with its top on _top and its left edge at _left,
-// facing the way it goes. Going left, the team is seen from the other side,
-// Rudolph still in front.
-void addTeam(Scene &_s, int _top, int _left, bool _goingLeft)
+// Santa's sleigh and team with its top on _top and its left edge at _left
+// on the track through _holes, facing the way it goes. Going left, the team
+// is seen from the other side, Rudolph still in front.
+void addTeam(Scene &_s, int _top, int _left, bool _goingLeft,
+             const std::vector<Wormhole> &_holes = {})
 {
     const Sprite &team = sleighTeam();
     const int width = teamWidth();
@@ -2033,7 +2159,8 @@ void addTeam(Scene &_s, int _top, int _left, bool _goingLeft)
                     const int at =
                         goingLeft ? width - 1 - static_cast<int>(c) : static_cast<int>(c);
                     const char glyph = goingLeft ? mirrored(team.rows[r][c]) : team.rows[r][c];
-                    piece.push_back({_top + static_cast<int>(r), left + at, glyph, colour});
+                    piece.push_back(
+                        {_top + static_cast<int>(r), onScreen(left + at, _holes), glyph, colour});
                 }
             }
         }
@@ -2042,9 +2169,39 @@ void addTeam(Scene &_s, int _top, int _left, bool _goingLeft)
     }
 }
 
-// Every SLEIGH_EVERY_S, for SLEIGH_CROSSING_S, the sleigh crosses the sky
-// with its top on _top, the way leftward says. _t: seconds, from when the
-// console started.
+// The wormholes' mouths while the team on the track at _left is near one: a
+// ring a row taller than the team either way, swirling.
+void addMouths(Scene &_s, int _top, int _left, const std::vector<Wormhole> &_holes, double _t)
+{
+    constexpr int NEAR = 12; // columns
+    const int width = teamWidth();
+    int shift = 0;
+    for (const Wormhole &w : _holes)
+    {
+        const int at = w.in - shift; // where it is on the track
+        shift += w.out - w.in + 1;
+        if (_left > at + NEAR || _left + width < at - NEAR)
+        {
+            continue;
+        }
+        const int turn = static_cast<int>(std::max(0.0, _t) * 8.0);
+        for (int col : {w.in, w.out})
+        {
+            _s.put(_top - 1, col, '.', MOUTH_B);
+            for (int r = 0; r < TEAM_ROWS; ++r)
+            {
+                _s.put(_top + r, col, "@O0o"[(turn + r + col) % 4],
+                       (turn + r) % 2 == 0 ? MOUTH_A : MOUTH_B);
+            }
+            _s.put(_top + TEAM_ROWS, col, '\'', MOUTH_B);
+        }
+    }
+}
+
+// Every SLEIGH_EVERY_S, for SLEIGH_CROSSING_S, the sleigh crosses the sky the
+// way leftward says, at the height flightOf says (_top: the highest), through
+// wormholes past whatever is in the way. _t: seconds, from when the console
+// started.
 void addSleigh(Scene &_s, int _top, double _t)
 {
     const double t = std::max(0.0, _t);
@@ -2053,10 +2210,15 @@ void addSleigh(Scene &_s, int _top, double _t)
     {
         return;
     }
-    const bool goingLeft = leftward(static_cast<long>(t / SLEIGH_EVERY_S));
+    const long k = static_cast<long>(t / SLEIGH_EVERY_S);
+    const bool goingLeft = leftward(k);
+    const Flight f = flightOf(k, _s, _top);
     const int width = teamWidth();
-    const int across = static_cast<int>(std::lround((_s.cols() + width) * p / SLEIGH_CROSSING_S));
-    addTeam(_s, _top, goingLeft ? _s.cols() - across : -width + across, goingLeft);
+    const int track = trackLength(_s, f.holes);
+    const int across = static_cast<int>(std::lround((track + width) * p / SLEIGH_CROSSING_S));
+    const int left = goingLeft ? track - across : -width + across;
+    addMouths(_s, f.top, left, f.holes, _t);
+    addTeam(_s, f.top, left, goingLeft, f.holes);
 }
 
 // What comes out of a present, for the kids: a picture two rows high and
@@ -2129,15 +2291,16 @@ void addPresents(Scene &_s, int _top, double _t, Columns _clear = {}, bool _fall
     const int width = teamWidth();
     const double t = std::max(0.0, _t);
     const int lands = ground - 1;
-    const int from = _top + 3; // its top row, under the sleigh's
-    const double fallS = std::sqrt(2.0 * std::max(0, lands - from) / PRESENT_FALL);
     struct Drop
     {
         int col;
-        double at; // seconds
+        double at;    // seconds
+        int from;     // its top row, under the sleigh's
+        double fallS; // down to the snow
     };
     // The k-th crossing's: somewhere on its stretch, when the sleigh (the
-    // team's left edge going right, its right edge going left) is over it.
+    // team's left edge going right, its right edge going left) is over it,
+    // on its way along the track through any wormholes.
     auto drop = [&](long _k)
     {
         const unsigned h = scramble(static_cast<unsigned>(_k) + 101u);
@@ -2152,19 +2315,34 @@ void addPresents(Scene &_s, int _top, double _t, Columns _clear = {}, bool _fall
             col = right + PRESENT_W <= (stretch + 1) * stretchW ? right
                                                                 : _clear.first - 1 - PRESENT_W;
         }
-        const int across = leftward(_k) ? _s.cols() - col - PRESENT_W + width : col + width;
-        const double p = across * SLEIGH_CROSSING_S / (_s.cols() + width);
-        return Drop{col, static_cast<double>(_k) * SLEIGH_EVERY_S + p};
+        const Flight f = flightOf(_k, _s, _top);
+        const int track = trackLength(_s, f.holes);
+        const int on = onTrack(col, f.holes);
+        const int across = leftward(_k) ? track - on - PRESENT_W + width : on + width;
+        const double p = across * SLEIGH_CROSSING_S / (track + width);
+        const int from = f.top + TEAM_ROWS;
+        return Drop{col, static_cast<double>(_k) * SLEIGH_EVERY_S + p, from,
+                    std::sqrt(2.0 * std::max(0, lands - from) / PRESENT_FALL)};
     };
     const long now = static_cast<long>(t / SLEIGH_EVERY_S);
     for (long k = std::max(0L, now - stretches); k <= now; ++k)
     {
         const Drop d = drop(k);
-        if (t < d.at || (k + stretches <= now && t >= drop(k + stretches).at + fallS))
+        if (k + stretches <= now)
         {
-            continue; // not dropped yet, or the next for its stretch has landed
+            const Drop next = drop(k + stretches);
+            if (t >= next.at + next.fallS)
+            {
+                continue; // the next for its stretch has landed
+            }
+        }
+        if (t < d.at)
+        {
+            continue; // not dropped yet
         }
         const double since = t - d.at;
+        const int from = d.from;
+        const double fallS = d.fallS;
         if (!_falling && since < fallS)
         {
             continue;

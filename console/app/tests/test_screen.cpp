@@ -2143,10 +2143,10 @@ static void testSantaDropsAPresentAsHeGoesOver()
     CHECK(presentsOn(gina::render(v)).empty());
 }
 
-// Santa doesn't come the same way every time: the first time left to right,
-// then each crossing its own way, either way, but always along the top, clear
-// of anything a screen shows below, his team always out in front and the
-// present dropping from under him.
+// Santa doesn't come the same way every time: the first time left to right
+// along the top, then each crossing its own way and at a height of its own,
+// always in the sky over the trees, his team out in front and the present
+// dropping from under him.
 static void testSantaComesADifferentWayEachTime()
 {
     View v = quiet();
@@ -2154,13 +2154,20 @@ static void testSantaComesADifferentWayEachTime()
     v.season = gina::Season::Christmas;
     int rightward = 0;
     int leftward = 0;
+    std::vector<int> heights;
     for (int k = 0; k < 12; ++k)
     {
         v.saverT = k * 120.0 + 7.0; // halfway across
         const auto rows = gina::render(v);
         const int row = rowOf(rows, "(\")");
         const int at = santaAt(rows);
-        CHECK(row == 4); // along the top, under the line that says what wakes it
+        CHECK(row >= 4 &&
+              row + 2 < v.rows - 5); // under the line that says what wakes it, over the trees
+        CHECK(k != 0 || row == 4);   // the first time along the top
+        if (std::find(heights.begin(), heights.end(), row) == heights.end())
+        {
+            heights.push_back(row);
+        }
         v.saverT += 1.0;
         const int later = santaAt(gina::render(v));
         CHECK(later != at);
@@ -2192,6 +2199,7 @@ static void testSantaComesADifferentWayEachTime()
         }
     }
     CHECK(rightward >= 3 && leftward >= 3);
+    CHECK(heights.size() >= 4);
 }
 
 // In December the day of the month hangs on one of the tall pines, in a red
@@ -2719,12 +2727,99 @@ static void testCatchThePresentsAtChristmas()
     CHECK(contains(gina::render(help), "catch the presents"));
 }
 
+// The mouths of the wormholes Santa goes through: the columns with a swirl in
+// them, magenta or bright cyan, on the rows over the trees.
+static std::vector<int> mouthsOn(const std::vector<std::string> &_painted, int _sky)
+{
+    std::vector<int> out;
+    for (int r = 0; r < _sky && r < static_cast<int>(_painted.size()); ++r)
+    {
+        const auto cells = colouredCells(_painted[static_cast<std::size_t>(r)]);
+        for (std::size_t c = 0; c < cells.size(); ++c)
+        {
+            const auto &[glyph, colour] = cells[c];
+            if ((colour == 201 || colour == 51) &&
+                std::string("@O0o").find(glyph) != std::string::npos &&
+                std::find(out.begin(), out.end(), static_cast<int>(c)) == out.end())
+            {
+                out.push_back(static_cast<int>(c));
+            }
+        }
+    }
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
+// Where words are in his way, Santa goes through a wormhole: in at a mouth
+// on one side of them and out of the one on the other, a reindeer at a time,
+// so the team is on both sides at once while it goes through, and never on
+// a word.
+static void testSantaGoesThroughWormholesPastWords()
+{
+    View v = choosing();
+    v.season = gina::Season::Christmas;
+    v.mode = textkit::Mode::ANSI256;
+    const int sky = v.rows - 7;
+    int through = 0;
+    bool bothSides = false;
+    for (int k = 1; k < 30; ++k)
+    {
+        bool holes = false;
+        for (double p = 0.5; p < 14.0; p += 0.5)
+        {
+            v.animT = k * 120.0 + p;
+            const auto painted = gina::render(v);
+            const auto mouths = mouthsOn(painted, sky);
+            View plain = v;
+            plain.mode = textkit::Mode::NONE;
+            CHECK(christmasKeepsClear(plain));
+            if (mouths.size() < 2)
+            {
+                continue;
+            }
+            holes = true;
+            // The team on both sides of the words: the reindeer's brown
+            // on the far side of the last mouth and on the near side of the
+            // first, on the same rows.
+            for (std::size_t r = 0; r < static_cast<std::size_t>(sky); ++r)
+            {
+                const auto cells = colouredCells(painted[r]);
+                bool before = false;
+                bool after = false;
+                for (std::size_t c = 0; c < cells.size(); ++c)
+                {
+                    if (cells[c].second == 101 && cells[c].first != " ")
+                    {
+                        before = before || static_cast<int>(c) < mouths.front();
+                        after = after || static_cast<int>(c) > mouths.back();
+                    }
+                }
+                bothSides = bothSides || (before && after);
+            }
+        }
+        through += holes ? 1 : 0;
+    }
+    CHECK(through >= 3); // the size screen's numbers are often in his way
+    CHECK(bothSides);
+    // No wormholes where nothing is in the way: the screensaver's open sky.
+    View saver = quiet();
+    saver.saver = true;
+    saver.season = gina::Season::Christmas;
+    saver.mode = textkit::Mode::ANSI256;
+    for (int k = 0; k < 12; ++k)
+    {
+        saver.saverT = k * 120.0 + 7.0;
+        CHECK(mouthsOn(gina::render(saver), saver.rows - 7).empty());
+    }
+}
+
 int main()
 {
     testSnowSettlesOnTheSizesWhileTheyStandStill();
     testTheSnowFallsOffWhenTheSizeChanges();
     testTheDayOfDecemberHangsOnAPine();
     testSantaComesADifferentWayEachTime();
+    testSantaGoesThroughWormholesPastWords();
     testTheSkyIsFullOfTwinklingStars();
     testSantaDropsAPresentAsHeGoesOver();
     testAToyComesOutOfEveryPresent();
