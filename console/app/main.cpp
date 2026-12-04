@@ -507,6 +507,10 @@ public:
                     {
                         startedByPour(before, e.t);
                     }
+                    if (before == Phase::Brewing && session_.phase() == Phase::Ready)
+                    {
+                        moreCoffee(e.t);
+                    }
                     // Live, no weight arrives while asleep (the link is let go);
                     // a demo or replay keeps streaming, and a cup wakes it.
                     const bool moved = activity_.weight(session_.net(), e.t);
@@ -910,6 +914,20 @@ public:
         say(session_.dose()
                 ? "Started by the pour, with " + printGrams(*session_.dose()) + " g of coffee."
                 : std::string("Started by the pour (the coffee wasn't weighed)."));
+    }
+
+    // The clock started by itself on what settled short of a pour: more
+    // coffee, or a hand on the dripper. The session waits for the water again.
+    void moreCoffee(double _now)
+    {
+        runner_.reset();
+        pour_.reset();
+        fireworksAt_ = -1.0;
+        trace(_now, "settled short of a pour: more coffee, the clock waits again");
+        say(session_.dose() ? "More coffee: " + printGrams(*session_.dose()) +
+                                  " g. The clock starts with the water."
+                            : std::string("More coffee: zeroed again. The clock starts with "
+                                          "the water."));
     }
 
     // The coffee's in, brew. A dose on the scale locks as it stands; coffee

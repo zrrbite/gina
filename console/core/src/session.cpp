@@ -3,6 +3,7 @@
 #include "gina/decode.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace gina
 {
@@ -18,6 +19,7 @@ PourConfig pourConfig(const SessionConfig &_c)
 {
     PourConfig p;
     p.startG = _c.startThresholdG;
+    p.pourG = _c.pourG;
     p.steadyBandG = _c.steadyBandG;
     p.steadySeconds = _c.steadySeconds;
     return p;
@@ -79,32 +81,18 @@ void Session::update(uint32_t _raw, double _now)
 
     case Phase::WaitingForDose:
     {
-        const double n = net();
-        recent_.emplace_back(_now, n);
-        // Keep exactly one sample at or before the window's start, so the
-        // window is known to span the whole steady period.
-        const double windowStart = _now - config_.steadySeconds;
-        while (recent_.size() > 1 && recent_[1].first <= windowStart + EPS)
-        {
-            recent_.pop_front();
-        }
         // Only a dose in range locks by itself. Anything else steady -- the
         // filter put on after the tare, a first scoop, a test weight -- would
         // become the dose, and whatever followed it would count as water and
         // start the clock. Outside the range, the dose locks only by hand.
-        const bool spansWindow = recent_.front().first <= windowStart + EPS;
+        const double n = net();
+        const bool still = steady(_now);
         const bool inRange = n >= config_.doseMinG - EPS && n <= config_.doseMaxG + EPS;
-        if (spansWindow && inRange && n >= config_.minDoseG)
+        if (still && inRange && n >= config_.minDoseG)
         {
-            const auto [lo, hi] = std::minmax_element(recent_.begin(), recent_.end(),
-                                                      [](const auto &_a, const auto &_b)
-                                                      { return _a.second < _b.second; });
-            if (hi->second - lo->second <= config_.steadyBandG + EPS)
-            {
-                dose_ = n;
-                recent_.clear();
-                phase_ = Phase::Ready;
-            }
+            dose_ = n;
+            recent_.clear();
+            phase_ = Phase::Ready;
         }
         if (phase_ == Phase::WaitingForDose)
         {
@@ -116,17 +104,82 @@ void Session::update(uint32_t _raw, double _now)
     case Phase::Ready:
         if (config_.autoStart && water() > config_.startThresholdG)
         {
+            // The first water, or more coffee: the clock starts now, and
+            // goes back to waiting if the weight settles short of a pour.
             startTime_ = _now;
             phase_ = Phase::Brewing;
+            unsure_ = true;
+            recent_.clear();
+            steady(_now);
+        }
+        else if (steady(_now) && std::fabs(water()) > config_.steadyBandG + EPS &&
+                 std::fabs(water()) <= config_.startThresholdG + EPS)
+        {
+            relock(); // a little more coffee, still now
         }
         break;
 
     case Phase::Brewing:
+        if (unsure_ && water() > config_.pourG)
+        {
+            unsure_ = false; // past any spoonful: a pour
+            recent_.clear();
+        }
+        else if (unsure_ && steady(_now))
+        {
+            // Still, short of a pour: it was coffee, or a hand on the
+            // dripper. Back to waiting for the water.
+            relock();
+            startTime_ = 0.0;
+            unsure_ = false;
+            phase_ = Phase::Ready;
+        }
         break;
 
     case Phase::Done:
         watchForPour(_now, _raw);
         break;
+    }
+}
+
+// Keeps the reading for the window: whether the weight has stayed within
+// steadyBandG for the last steadySeconds. One reading at or before the
+// window's start is kept, so the window is known to span the whole period.
+bool Session::steady(double _now)
+{
+    recent_.emplace_back(_now, net());
+    const double windowStart = _now - config_.steadySeconds;
+    while (recent_.size() > 1 && recent_[1].first <= windowStart + EPS)
+    {
+        recent_.pop_front();
+    }
+    if (recent_.front().first > windowStart + EPS)
+    {
+        return false;
+    }
+    const auto [lo, hi] =
+        std::minmax_element(recent_.begin(), recent_.end(),
+                            [](const auto &_a, const auto &_b) { return _a.second < _b.second; });
+    return hi->second - lo->second <= config_.steadyBandG + EPS;
+}
+
+// What sits still on the scale now is the coffee: the dose, or, with the
+// coffee zeroed in, the zero. Not when it went down past the threshold:
+// something was taken off, and the coffee can't have been.
+void Session::relock()
+{
+    recent_.clear();
+    if (water() < -config_.startThresholdG - EPS)
+    {
+        return;
+    }
+    if (!dose_)
+    {
+        zeroRaw_ = lastRaw_;
+    }
+    else if (net() >= config_.minDoseG - EPS)
+    {
+        dose_ = net();
     }
 }
 
@@ -152,6 +205,7 @@ void Session::watchForPour(double _now, uint32_t _raw)
     }
     recent_.clear();
     abandoned_ = false;
+    unsure_ = false;
     startTime_ = p->t;
     stopTime_ = 0.0;
     startedByPour_ = true;
@@ -161,6 +215,7 @@ void Session::watchForPour(double _now, uint32_t _raw)
 void Session::tare()
 {
     abandoned_ = false;
+    unsure_ = false;
     startedByPour_ = false;
     dose_.reset();
     recent_.clear();
@@ -237,6 +292,7 @@ void Session::start(double _now)
     {
         startTime_ = _now;
         startedByPour_ = false;
+        unsure_ = false;
         phase_ = Phase::Brewing;
     }
 }
@@ -246,6 +302,7 @@ void Session::stop(double _now)
     if (phase_ == Phase::Brewing)
     {
         stopTime_ = _now;
+        unsure_ = false;
         phase_ = Phase::Done;
         pourWatch_.reset(_now, net(), lastRaw_); // the next brew may start with a pour
     }

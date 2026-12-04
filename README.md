@@ -140,7 +140,12 @@ profile brings its own amounts.
 
 A brew goes like this. Tare, add the coffee, and it locks once the scale has
 been steady for 2 s, with a tick if it is 15–16 g. The clock then starts by
-itself when water arrives (`/set auto-start off` makes that a keypress). If
+itself when water arrives (`/set auto-start off` makes that a keypress).
+Coffee added after the lock is still coffee: the clock starts on the first
+2 g, but if the weight then sits still short of 20 g past the dose, that was
+a spoonful more, and the clock goes back to waiting with the dose at what
+settled (under 2 g more, the dose just follows it). A pour gets past 20 g,
+and from there on it is water, through the bloom's wait too. If
 the coffee went in before the tare, Space brews anyway: the water counts from
 the coffee, and the dose goes into the history as unknown. And if nobody
 presses anything, the pour itself starts the brew. Weight that climbs more

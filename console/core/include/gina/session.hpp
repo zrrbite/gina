@@ -7,8 +7,11 @@
  *   WaitingForZero  nothing read yet; the first reading becomes the zero
  *   WaitingForDose  tared; coffee goes in, and locks once the reading is steady
  *                   and within the dose range (outside it, only by hand)
- *   Ready           the dose is locked; waiting for the first water
- *   Brewing         the clock runs; water counts from the dose
+ *   Ready           the dose is locked; waiting for the first water. Coffee
+ *                   added now is coffee: the dose follows it once it's still
+ *   Brewing         the clock runs; water counts from the dose. Started by
+ *                   the first water, it isn't sure yet: weight that settles
+ *                   short of a pour was more coffee, and it goes back to Ready
  *   Done            the clock is stopped
  *
  * The session keeps its zero in raw counts, not grams, so a calibration factor
@@ -52,6 +55,7 @@ struct SessionConfig
     double doseMaxG = 16.0;
     bool autoStart = true;        // start the clock when water first arrives
     double startThresholdG = 2.0; // water above the dose that counts as arriving
+    double pourG = 20.0;          // water this far past the dose is a pour, not more coffee
     double minDoseG = 3.0;        // less than this is not coffee yet
     double steadyBandG = 0.3;     // a dose is steady while it stays within this...
     double steadySeconds = 2.0;   // ...for this long
@@ -113,6 +117,8 @@ public:
 private:
     double grams(uint32_t _raw) const;
     void watchForPour(double _now, uint32_t _raw);
+    bool steady(double _now);
+    void relock();
 
     SessionConfig config_;
     uint32_t countsPerKg_;
@@ -128,6 +134,7 @@ private:
     bool abandoned_ = false;
     PourDetector pourWatch_; // while no dose is locked, and after a brew
     bool startedByPour_ = false;
+    bool unsure_ = false; // the clock started by itself, and it may be coffee yet
 };
 
 } // namespace gina

@@ -392,6 +392,97 @@ static void testTheUsualAutoStartIsNotAPourStart()
     CHECK(!s.startedByPour());
 }
 
+// After the lock, until the water: more coffee is coffee. A spoonful more
+// used to start the clock as water, which is why auto-start went off on the
+// Pi. The clock still starts on the first 2 g, but weight that settles short
+// of a pour (20 g) was coffee: the clock goes back to waiting, and the dose is
+// what settled.
+static void testCoffeeAddedAfterTheLockIsCoffee()
+{
+    Session s = dosed();
+    hold(s, 15.4 + 3.0, 3.3, 6.0); // a spoonful more, then still
+    CHECK(s.phase() == Phase::Ready);
+    CHECK(s.dose() && std::fabs(*s.dose() - 18.4) < 0.05);
+    NEAR(s.water(), 0.0, 0.05);
+    NEAR(s.elapsed(6.0), 0.0, 1e-9);
+    // Then the water starts the clock from its first 2 g, as ever.
+    pour(s, 18.4, 6.0, 12.0);
+    CHECK(s.phase() == Phase::Brewing);
+    NEAR(s.elapsed(12.0), 5.6, 1e-6); // from 6.4 s
+    NEAR(s.water(), 36.0, 0.05);
+}
+
+// Under the 2 g that starts the clock, the dose simply follows the coffee
+// once it's still.
+static void testALittleMoreCoffeeFollowsTheDose()
+{
+    Session s = dosed();
+    hold(s, 15.4 + 1.0, 3.3, 6.0);
+    CHECK(s.phase() == Phase::Ready);
+    CHECK(s.dose() && std::fabs(*s.dose() - 16.4) < 0.05);
+    NEAR(s.water(), 0.0, 0.05);
+}
+
+// A hand on the dripper, gone again: no brew.
+static void testAKnockIsNotABrew()
+{
+    Session s = dosed();
+    hold(s, 15.4 + 5.0, 3.3, 3.5);
+    hold(s, 15.4, 3.6, 7.0);
+    CHECK(s.phase() == Phase::Ready);
+    CHECK(s.dose() && std::fabs(*s.dose() - 15.4) < 0.05);
+    NEAR(s.elapsed(7.0), 0.0, 1e-9);
+}
+
+// Zeroed with the coffee in, there is no dose to follow: more coffee zeroes
+// the scale again.
+static void testMoreCoffeeWithTheCoffeeZeroedInZeroesAgain()
+{
+    Session s;
+    hold(s, 15.4, 0.0, 0.5);
+    CHECK(s.brew() == gina::BrewStart::DoseUnknown);
+    hold(s, 15.4 + 3.0, 0.6, 4.0);
+    CHECK(s.phase() == Phase::Ready);
+    CHECK(!s.dose().has_value());
+    NEAR(s.water(), 0.0, 0.05);
+}
+
+// A pour is water once it's 20 g past the coffee, and stays water through
+// the bloom's wait, still as the scale is then.
+static void testAPourIsWaterThroughTheBloom()
+{
+    Session s = dosed();
+    pour(s, 15.4, 3.3, 8.3);         // 30 g of bloom
+    hold(s, 15.4 + 30.0, 8.4, 40.0); // the wait
+    CHECK(s.phase() == Phase::Brewing);
+    NEAR(s.elapsed(40.0), 40.0 - 3.7, 1e-6); // from the first 2 g, at 3.7 s
+    CHECK(s.dose() && std::fabs(*s.dose() - 15.4) < 0.05);
+}
+
+// A kettle tipped fast lands all at once, as far as the scale can tell: water
+// all the same.
+static void testAFastPourIsWaterToo()
+{
+    Session s = dosed();
+    hold(s, 15.4 + 40.0, 3.3, 10.0);
+    CHECK(s.phase() == Phase::Brewing);
+    NEAR(s.elapsed(10.0), 6.7, 1e-6);
+}
+
+// With auto-start off the clock waits for Space; water poured before it is
+// still water, not coffee.
+static void testWithAutoStartOffWaterIsNotCoffee()
+{
+    SessionConfig c;
+    c.autoStart = false;
+    Session s = dosed(c);
+    pour(s, 15.4, 3.3, 8.3);
+    hold(s, 15.4 + 30.0, 8.4, 12.0);
+    CHECK(s.phase() == Phase::Ready);
+    CHECK(s.dose() && std::fabs(*s.dose() - 15.4) < 0.05);
+    NEAR(s.water(), 30.0, 0.05);
+}
+
 // Back to the sizes, or asleep, before the water: the locked coffee is let
 // go and weighed again, from the same zero.
 static void testUnlockingGoesBackToWeighingTheCoffee()
@@ -473,5 +564,12 @@ int main()
     testAfterABrewAPourStartsTheNext();
     testWithAutoStartOffAPourStartsNothing();
     testTheUsualAutoStartIsNotAPourStart();
+    testCoffeeAddedAfterTheLockIsCoffee();
+    testALittleMoreCoffeeFollowsTheDose();
+    testAKnockIsNotABrew();
+    testMoreCoffeeWithTheCoffeeZeroedInZeroesAgain();
+    testAPourIsWaterThroughTheBloom();
+    testAFastPourIsWaterToo();
+    testWithAutoStartOffWaterIsNotCoffee();
     return ginatest::summary("session");
 }
