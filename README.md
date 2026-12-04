@@ -202,7 +202,8 @@ over three times in a row, throwing presents ahead of him and behind, and
 the arrows move the reindeer to catch them on its back. Each catch shows
 `+1`; what it misses lies on the snow. The round ends with the score and the
 best ever (kept in `~/.config/gina/catch-best`). Esc stops it, and so does a
-brew starting. The size screen says so over the footer.
+brew starting. ↑ and ↓ do nothing during a round: the sizes are hidden
+behind it. The size screen says so over the footer.
 
 **The screen timeout.** After `sleep-after` minutes unused the backlight goes
 off and the console lets go of the Gina, to save her battery. A key or a tap

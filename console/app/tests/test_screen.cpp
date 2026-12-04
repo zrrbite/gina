@@ -2443,6 +2443,14 @@ static void testTheSnowFallsOffWhenTheSizeChanges()
     // And none settles while the list moves.
     v.shakenIndex = -1;
     CHECK(snowLying(gina::render(v)) == 0);
+    // A round of the catching game hides the sizes: no snow comes off them.
+    v.catchGame.on = true;
+    v.catchGame.cols = v.cols;
+    const auto round = snowFalling(gina::render(v));
+    v.shakenIndex = 1;
+    v.shakenStoodS = 120.0;
+    v.shakenAgoS = 0.3;
+    CHECK(snowFalling(gina::render(v)) == round);
 }
 
 // Five seconds after a present lands it opens: a toy jumps out of the box and

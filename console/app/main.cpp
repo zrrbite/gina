@@ -590,8 +590,9 @@ public:
                         const int last = static_cast<int>(builtinProfiles().size());
                         profileCursor_ = std::clamp(profileCursor_ + (up ? -1 : 1), 0, last);
                     }
-                    else if (live && overlay_ == Overlay::None)
+                    else if (live && overlay_ == Overlay::None && !catch_.on())
                     {
+                        // A round of the game hides the lists: nothing to move.
                         const bool back =
                             arrow == textkit::ArrowKey::LEFT || arrow == textkit::ArrowKey::UP;
                         if (choosingMode_)

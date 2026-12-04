@@ -2445,10 +2445,11 @@ void addSky(Scene &_s, double _t)
     }
 }
 
-// Whether _v is the size screen.
+// Whether _v is the size screen with the sizes on it: a round of the catching
+// game hides them.
 bool onSizes(const View &_v)
 {
-    return _v.overlay == Overlay::None && !_v.choosingMode && _v.choosingSize;
+    return _v.overlay == Overlay::None && !_v.choosingMode && _v.choosingSize && !_v.catchGame.on;
 }
 
 // Snow lying on a screen's big glyphs once it has stood still _stoodS
