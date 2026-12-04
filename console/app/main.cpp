@@ -701,7 +701,12 @@ public:
             choosing_ = false; // the water is going in: no question left to ask
             choosingMode_ = false;
             card_ = -1;
+            if (!brewSeen_ && overlay_ != Overlay::Calibrate)
+            {
+                overlay_ = Overlay::None; // the brew screen, whatever was open
+            }
         }
+        brewSeen_ = session_.phase() == Phase::Brewing;
 
         if (touch_ && touch_->taps() > 0)
         {
@@ -1988,6 +1993,7 @@ private:
     bool wife_ = false;     // the guide is on for this brew
     int card_ = -1;         // the guide card showing; -1: none
     bool choosing_ = false; // the size screen is up
+    bool brewSeen_ = false; // the clock was running at the last frame
     CatchGame catch_;       // the catching game, at Christmas
     std::string catchBestPath_;
     int termCols_ = 100; // the terminal, as the last frame had it
