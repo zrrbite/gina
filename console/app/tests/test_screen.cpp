@@ -737,6 +737,8 @@ static void testTheSizeScreenOffersBothSizes()
     CHECK(rows.back().find("Space") != std::string::npos);
     CHECK(rows[0].find("GINA") != std::string::npos); // the top bar stays
     CHECK(rows.back().find("Esc back") != std::string::npos);
+    // The weight is in the top bar here, and t zeroes it.
+    CHECK(rows.back().find("t tare") != std::string::npos);
     v.firstScreen = true; // nothing before it: Esc puts the screen to sleep
     CHECK(gina::render(v).back().find("Esc sleep") != std::string::npos);
     CHECK(gina::render(v).back().find("Esc back") == std::string::npos);
@@ -2884,6 +2886,62 @@ static void testPresentsDontPileUp()
     CHECK(here(gone).find("[") == std::string::npos && here(gone).find("(") == std::string::npos);
 }
 
+// The scale's weight sits in the top bar on every screen but the brew
+// screen, where the weight is the screen: put something on the scale and
+// see it, without going to brew; t zeroes it.
+static void testTheTopBarShowsTheWeightOffTheBrewScreen()
+{
+    auto top = [](const View &_v) { return gina::render(_v)[0]; };
+    auto shows = [&](const View &_v, const std::string &_g)
+    { return top(_v).find(_g + " g") != std::string::npos; };
+    View v = choosing();
+    v.net = 212.4;
+    CHECK(shows(v, "212.4"));
+    // In a place of its own, ending where it always ends: nothing moves.
+    const std::size_t end = top(v).find("212.4 g") + 7;
+    v.net = 3.0;
+    CHECK(top(v).find("3.0 g") + 5 == end);
+    v.net = -0.1; // the noise around zero is zero
+    CHECK(shows(v, "0.0"));
+    v.net = 212.4;
+    v.choosingSize = false;
+    v.choosingMode = true; // Barista or Wife
+    CHECK(shows(v, "212.4"));
+    v.choosingMode = false;
+    v.card = "Rinse the filter";
+    v.cardNumber = 1;
+    v.cardCount = 3;
+    CHECK(shows(v, "212.4"));
+    v.card.clear();
+    for (Overlay o : {Overlay::Help, Overlay::Settings, Overlay::Profiles, Overlay::Devices,
+                      Overlay::Telemetry})
+    {
+        v.overlay = o;
+        CHECK(shows(v, "212.4"));
+    }
+    v.overlay = Overlay::Calibrate; // the reading is that screen too
+    CHECK(!shows(v, "212.4"));
+    v.overlay = Overlay::None;
+    CHECK(!shows(v, "212.4")); // the brew screen
+    View w = brewing();
+    CHECK(!shows(w, "135.4"));
+    // A round of the catching game hides the brew screen: the weight shows.
+    w = choosing();
+    w.net = 212.4;
+    w.season = gina::Season::Christmas;
+    w.catchGame.on = true;
+    CHECK(shows(w, "212.4"));
+    // Nothing to show before a reading, or without the scale.
+    w = choosing();
+    w.hasReading = false;
+    CHECK(!shows(w, "0.0"));
+    w = choosing();
+    w.connected = false;
+    w.link = "scanning for a Gina";
+    CHECK(!shows(w, "0.0"));
+    CHECK(top(w).find("scanning for a Gina") != std::string::npos);
+}
+
 int main()
 {
     testSnowSettlesOnTheSizesWhileTheyStandStill();
@@ -2978,5 +3036,6 @@ int main()
     testTheGuidesSizeScreenSpellsItOut();
     testAGuideCardSaysOneThing();
     testTheGuideSpeaksOnTheBrewScreen();
+    testTheTopBarShowsTheWeightOffTheBrewScreen();
     return ginatest::summary("screen");
 }

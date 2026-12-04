@@ -2921,6 +2921,28 @@ void addGarland(Row &_r, const View &_v, int _to)
     _r.add(run, runColour);
 }
 
+bool playing(const View &_v);
+
+// Whether the top bar shows the scale's weight: on every screen but the brew
+// screen and calibrating, where the weight is the screen. Something put on
+// the scale shows wherever you are, and t zeroes it, without a brew.
+bool weightInTitle(const View &_v)
+{
+    if (!_v.connected || !_v.hasReading)
+    {
+        return false;
+    }
+    if (playing(_v))
+    {
+        return true; // the game has the body, brew screen or not
+    }
+    if (_v.overlay == Overlay::Calibrate)
+    {
+        return false;
+    }
+    return _v.overlay != Overlay::None || _v.choosingMode || _v.choosingSize || !_v.card.empty();
+}
+
 std::string titleRow(const View &_v)
 {
     // The right side (profile, count, streak) is the game and always shows;
@@ -2965,6 +2987,17 @@ std::string titleRow(const View &_v)
         left.add(std::string(CELLS, ' ')); // its place, kept
     }
     left.add(" ");
+    if (weightInTitle(_v))
+    {
+        // Right-aligned in a place of its own: nothing moves as it changes.
+        constexpr int FIELD = 10; // " -1234.5 g"
+        std::string w = gramsText(_v.net) + " g";
+        w.insert(0, static_cast<std::size_t>(std::max(0, FIELD - textkit::displayWidth(w))), ' ');
+        if (left.w + textkit::displayWidth(w) + rightW <= _v.cols)
+        {
+            left.add(w, TEXT);
+        }
+    }
     if (!_v.connected && !_v.link.empty())
     {
         const std::string status = " " + _v.link;
@@ -3131,8 +3164,16 @@ std::string footerRow(const View &_v)
         r.add("Space", KEY);
         r.add(_v.choosingSize && !_v.wife ? " brew" : " next", TEXT);
         r.add("   ");
+        const std::string esc = _v.firstScreen ? " sleep" : " back";
+        constexpr int T_TARE = 9; // "t tare   "
+        constexpr int HELP = 7;   // "h help "
+        if (_v.choosingSize && r.w + T_TARE + 3 + textkit::displayWidth(esc) + HELP < _v.cols)
+        {
+            r.add("t", KEY); // the weight is in the top bar
+            r.add(" tare   ", TEXT);
+        }
         r.add("Esc", KEY);
-        r.add(_v.firstScreen ? " sleep" : " back", TEXT);
+        r.add(esc, TEXT);
         r.pad(_v.cols - 7);
         r.add("h", KEY);
         r.add(" help ", DIM);

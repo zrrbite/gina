@@ -82,7 +82,7 @@ where bullet-ble is.
 |---|---|
 | Space | the next thing. Before a brew: the coffee is in. It locks as the dose, or, if it went on before the scale was zeroed, the scale zeroes again and the brew goes on without one. With `auto-start` off it then starts the clock. In a brew: a profile step is done, or a free brew has drained and the clock stops (not in a brew's first 10 seconds, so a double press can't end it). |
 | Enter | the same as Space |
-| `t` | tare (not while the clock runs) |
+| `t` | tare (not while the clock runs). Off the brew screen, the scale's weight is in the title row, beside the battery, so the scale can be tried and zeroed without starting a brew |
 | `p` / `c` | profiles, a rolling list (↑ ↓ and Enter pick one, or its number) / config (the settings) |
 | `k` / `d` / `i` | from any screen: calibrate the scale against a known weight / choose the scale from the ones in range / telemetry (link, battery, counts per kg, readings a second) |
 | `b`, held | the battery: the figure and a bar across the whole screen, for as long as the key is down. The title row has only a small bar |
