@@ -3171,6 +3171,100 @@ static void testTheScreensaverAtNewYear()
     CHECK(plain != ny);
 }
 
+// At New Year the lists' big lettering is gilded: the chosen one gold,
+// lighter at the top of its glyphs than at the bottom, the others silver.
+static void testTheSizesAreGildedAtNewYear()
+{
+    static const std::string FULL = "\xE2\x96\x88"; // █
+    View v = choosing();
+    v.mode = textkit::Mode::ANSI256;
+    v.sizeIndex = 1;
+    const auto plain = gina::render(v);
+    const auto ny = gina::render(newYear(v, 60.0));
+    std::vector<int> golds;
+    std::vector<int> silvers;
+    for (std::size_t r = 1; r + 1 < plain.size(); ++r)
+    {
+        const auto a = colouredCells(plain[r]);
+        const auto b = colouredCells(ny[r]);
+        for (std::size_t c = 0; c < a.size() && c < b.size(); ++c)
+        {
+            if (a[c].first != FULL || b[c].first != FULL)
+            {
+                continue;
+            }
+            auto &into = a[c].second == 252 ? golds : silvers; // TEXT: the chosen one
+            CHECK(a[c].second == 252 || a[c].second == 244);   // or DIM
+            CHECK(b[c].second != a[c].second);
+            if (std::find(into.begin(), into.end(), b[c].second) == into.end())
+            {
+                into.push_back(b[c].second);
+            }
+        }
+    }
+    CHECK(golds.size() >= 3 && silvers.size() >= 2);
+    for (int g : golds)
+    {
+        CHECK(std::find(silvers.begin(), silvers.end(), g) == silvers.end());
+    }
+    // Not at Christmas.
+    View xmas = v;
+    xmas.season = gina::Season::Christmas;
+    xmas.animT = 60.0;
+    const auto snowy = gina::render(xmas);
+    for (std::size_t r = 1; r + 1 < plain.size(); ++r)
+    {
+        const auto a = colouredCells(plain[r]);
+        const auto b = colouredCells(snowy[r]);
+        for (std::size_t c = 0; c < a.size() && c < b.size(); ++c)
+        {
+            if (a[c].first == FULL && b[c].first == FULL)
+            {
+                CHECK(b[c].second == a[c].second);
+            }
+        }
+    }
+}
+
+// And glitter twinkles on top of the lettering: a sparkle here and there,
+// right over the top of a glyph, never the same ones for long.
+static void testGlitterTwinklesOnTheLetteringAtNewYear()
+{
+    View v = choosing();
+    v.mode = textkit::Mode::ANSI256;
+    v.sizeIndex = 1;
+    auto sparkles = [](const View &_v)
+    {
+        View plain = _v;
+        plain.season = gina::Season::None;
+        const auto own = gina::render(plain);
+        const auto with = gina::render(_v);
+        std::vector<int> at;
+        for (std::size_t r = 1; r + 2 < own.size(); ++r)
+        {
+            const auto below = cellsOf(own[r + 1]);
+            const auto cells = colouredCells(with[r]);
+            const auto was = cellsOf(own[r]);
+            for (std::size_t c = 0; c < cells.size() && c < below.size(); ++c)
+            {
+                const bool top = below[c] == "\xE2\x96\x88" || below[c] == "\xE2\x96\x80";
+                if (top && was[c] == " " && (cells[c].first == "*" || cells[c].first == "+"))
+                {
+                    at.push_back(static_cast<int>(r * 1000 + c));
+                }
+            }
+        }
+        return at;
+    };
+    const auto now = sparkles(newYear(v, 60.0));
+    const auto later = sparkles(newYear(v, 61.3));
+    CHECK(now.size() >= 3 && later.size() >= 3);
+    CHECK(now != later);
+    View brew = newYear(quiet(), 60.0);
+    brew.mode = textkit::Mode::ANSI256;
+    CHECK(sparkles(brew).empty()); // the lists only
+}
+
 int main()
 {
     testTheClockTowerStandsOnEveryScreen();
@@ -3178,6 +3272,8 @@ int main()
     testGodtNytaarInTheSky();
     testTheKingsGuardOnTheSquare();
     testTheScreensaverAtNewYear();
+    testTheSizesAreGildedAtNewYear();
+    testGlitterTwinklesOnTheLetteringAtNewYear();
     testSnowSettlesOnTheSizesWhileTheyStandStill();
     testTheSnowFallsOffWhenTheSizeChanges();
     testTheDayOfDecemberHangsOnAPine();

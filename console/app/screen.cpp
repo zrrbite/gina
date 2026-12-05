@@ -887,6 +887,22 @@ struct RollItem
     std::string label; // under it
 };
 
+// The colour of glyph row _y of _h of an entry in a list: bright for the
+// chosen one, dim for the rest. At New Year they are gilded: the chosen
+// one gold, pale at the top of its glyphs and deep at the bottom, the rest
+// silver.
+int letteringColour(const View &_v, bool _chosen, int _y, int _h)
+{
+    if (_v.season != Season::NewYear)
+    {
+        return _chosen ? TEXT : DIM;
+    }
+    static const int GOLD[] = {230, 229, 228, 221, 220, 214};
+    static const int SILVER[] = {251, 249, 247, 245, 243};
+    const double f = _h > 1 ? static_cast<double>(_y) / (_h - 1) : 0.0;
+    return _chosen ? GOLD[std::lround(f * 5.0)] : SILVER[std::lround(f * 4.0)];
+}
+
 std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
                                      const std::vector<RollItem> &_items, int _index,
                                      double _scroll, const std::string &_headline,
@@ -965,7 +981,7 @@ std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
                 p.glyphs = scale > 0;
                 p.text = glyphs[static_cast<std::size_t>(i)];
                 p.width = w;
-                p.colour = chosen ? TEXT : DIM;
+                p.colour = letteringColour(_v, chosen, i, h);
                 p.glyphRow = i;
                 p.glyphRows = h;
             }
@@ -2483,16 +2499,20 @@ struct Lying
     int stage;
 };
 
-std::vector<Lying> lyingOn(const std::vector<std::string> &_still, double _stoodS)
+// The tops of a screen's big glyphs, drawn still: each cell of a glyph's
+// top (█ or ▀) with nothing over it, on a row with no glyph on the row above.
+struct GlyphTop
+{
+    int row; // the glyph's; what lies on it goes on the row above
+    int col;
+};
+
+std::vector<GlyphTop> glyphTops(const std::vector<std::string> &_still)
 {
     static const std::string FULL = "\xE2\x96\x88";  // █
     static const std::string UPPER = "\xE2\x96\x80"; // ▀
     static const std::string LOWER = "\xE2\x96\x84"; // ▄
-    std::vector<Lying> out;
-    if (_stoodS <= 0.0)
-    {
-        return out;
-    }
+    std::vector<GlyphTop> out;
     std::vector<std::vector<Cell>> rows;
     for (const std::string &r : _still)
     {
@@ -2511,24 +2531,33 @@ std::vector<Lying> lyingOn(const std::vector<std::string> &_still, double _stood
         for (std::size_t c = 0; c < rows[r].size() && c < above.size(); ++c)
         {
             const std::string &g = rows[r][c].glyph;
-            if ((g != FULL && g != UPPER) || above[c].glyph != " ")
+            if ((g == FULL || g == UPPER) && above[c].glyph == " ")
             {
-                continue;
+                out.push_back({static_cast<int>(r), static_cast<int>(c)});
             }
-            const unsigned h = scramble(static_cast<unsigned>(r * 1000 + c) + 31u);
-            const double flake = 2.0 + static_cast<double>(h % 120) / 10.0;
-            const double layer = flake + 6.0 + static_cast<double>((h >> 8) % 200) / 10.0;
-            const double drift = (h >> 16) % 3 == 0
-                                     ? layer + 25.0 + static_cast<double>((h >> 18) % 600) / 10.0
-                                     : 1e9;
-            const int stage = _stoodS >= drift   ? 3
-                              : _stoodS >= layer ? 2
-                              : _stoodS >= flake ? 1
-                                                 : 0;
-            if (stage > 0)
-            {
-                out.push_back({static_cast<int>(r) - 1, static_cast<int>(c), stage});
-            }
+        }
+    }
+    return out;
+}
+
+std::vector<Lying> lyingOn(const std::vector<std::string> &_still, double _stoodS)
+{
+    std::vector<Lying> out;
+    if (_stoodS <= 0.0)
+    {
+        return out;
+    }
+    for (const GlyphTop &top : glyphTops(_still))
+    {
+        const unsigned h = scramble(static_cast<unsigned>(top.row * 1000 + top.col) + 31u);
+        const double flake = 2.0 + static_cast<double>(h % 120) / 10.0;
+        const double layer = flake + 6.0 + static_cast<double>((h >> 8) % 200) / 10.0;
+        const double drift =
+            (h >> 16) % 3 == 0 ? layer + 25.0 + static_cast<double>((h >> 18) % 600) / 10.0 : 1e9;
+        const int stage = _stoodS >= drift ? 3 : _stoodS >= layer ? 2 : _stoodS >= flake ? 1 : 0;
+        if (stage > 0)
+        {
+            out.push_back({top.row - 1, top.col, stage});
         }
     }
     return out;
@@ -3087,6 +3116,27 @@ int placeBox(Scene &_s, int _ground, double _want, int _inward, Columns _not)
     return want;
 }
 
+// Glitter on the lists' lettering at _t: over the top of each glyph a
+// sparkle now and then, on a timer of its own, so a few twinkle at a time.
+void addGlitter(Scene &_s, const std::vector<std::string> &_still, double _t)
+{
+    for (const GlyphTop &top : glyphTops(_still))
+    {
+        const unsigned h = scramble(static_cast<unsigned>(top.row * 1000 + top.col) + 97u);
+        const double period = 1.2 + static_cast<double>(h % 25) / 10.0;
+        const double phase = static_cast<double>((h >> 8) % 1000) / 1000.0;
+        const double at = std::fmod(std::max(0.0, _t) / period + phase, 1.0);
+        if (at < 0.1)
+        {
+            _s.put(top.row - 1, top.col, '*', SNOW);
+        }
+        else if (at < 0.2)
+        {
+            _s.put(top.row - 1, top.col, '+', 220);
+        }
+    }
+}
+
 // The tower where it fits whole, the tall one first, and away from the
 // middle where the guard halts. False: nowhere.
 bool placeTower(const Scene &_s, int _ground, double _minutes, Tower &_tower, int &_col)
@@ -3154,6 +3204,10 @@ void addNewYearScene(std::vector<std::string> &_out, int _first,
                 addRinging(s, tower, towerCol, b.stroke);
             }
         }
+    }
+    if (onSizes(_v) || (_v.choosingMode && _v.overlay == Overlay::None))
+    {
+        addGlitter(s, _still, _v.dayS);
     }
     const int sky = room ? band : s.rows();
     for (const Spark &sp : rockets(_v.dayS, s.cols(), sky))

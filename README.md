@@ -198,7 +198,10 @@ digits, bouncing around the screen.
 **New Year** (27 December to New Year's Day) is Copenhagen on New Year's
 Eve, behind every screen and on the screensaver, by the same rules as
 Christmas. The banner wears a streamer, its party colours running along it
-with a sparkle here and there. Along the bottom is the square at Amalienborg, with a sentry box
+with a sparkle here and there. On the sizes (and the other lists in big
+letters) the lettering is gilded: the chosen one gold, pale at the top of
+its glyphs and deep at the bottom, the rest silver, with glitter twinkling
+on top of it. Along the bottom is the square at Amalienborg, with a sentry box
 at either end. Out of it a sentry of the King's Guard walks his post, in
 the red gala tunic and black bearskin, rifle shouldered: out, a turn, back.
 Where there is room the City Hall's clock tower stands, and its hands creep
