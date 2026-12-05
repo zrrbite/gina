@@ -155,6 +155,9 @@ struct View
     int shakenIndex = -1;      // where it stood before an arrow moved it; -1: nowhere
     double shakenStoodS = 0.0; // how long it had stood there
     double shakenAgoS = 0.0;   // seconds since that arrow
+    // At New Year an arrow that moves a list sets off fireworks over it.
+    double pickedAgoS = 1e9; // seconds since an arrow last moved the sizes or who's brewing
+    int picks = 0;           // how many it has, so each move is a show of its own
 
     // First of all: who is brewing. "Barista" is the numbers; "Wife" is the
     // guide, which says what to do at every step.

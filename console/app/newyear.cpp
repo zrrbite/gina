@@ -275,4 +275,33 @@ std::vector<Spark> rockets(double _dayS, int _cols, int _rows)
     return out;
 }
 
+std::vector<Spark> pickShow(double _agoS, int _picks, int _cols, int _rows)
+{
+    std::vector<Spark> out;
+    if (_agoS < 0.0 || _agoS >= NY_PICK_SHOW_S || _cols <= 0 || _rows <= 0)
+    {
+        return out;
+    }
+    constexpr double APART_S = 0.25;
+    // Left of the list, right of it, over it.
+    constexpr double WHERE[][2] = {{0.15, 0.35}, {0.85, 0.35}, {0.5, 0.12}};
+    for (int i = 0; i < 3; ++i)
+    {
+        const unsigned h = scramble(static_cast<unsigned>(_picks) * 3u + static_cast<unsigned>(i));
+        const double x = _cols * (WHERE[i][0] + 0.1 * (unit(h) - 0.5));
+        const double y = _rows * (WHERE[i][1] + 0.1 * unit(scramble(h)));
+        const int colour = COLOURS[scramble(h + 7u) % std::size(COLOURS)];
+        const double age = _agoS - i * APART_S - ROCKET_TRAIL_S;
+        if (age < 0.0 && age >= -ROCKET_TRAIL_S)
+        {
+            addTrail(out, _cols, _rows, x, y, -age);
+        }
+        else if (age >= 0.0 && age < ROCKET_BURST_S)
+        {
+            addBurst(out, _cols, _rows, x, y, age, colour);
+        }
+    }
+    return out;
+}
+
 } // namespace gina

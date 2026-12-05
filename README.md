@@ -201,7 +201,8 @@ Christmas. The banner wears a streamer, its party colours running along it
 with a sparkle here and there. On the sizes (and the other lists in big
 letters) the lettering is gilded: the chosen one gold, pale at the top of
 its glyphs and deep at the bottom, the rest silver, with glitter twinkling
-on top of it. Along the bottom is the square at Amalienborg, with a sentry box
+on top of it, and moving the list up or down sets off three rockets, beside
+it on either side and over it. Along the bottom is the square at Amalienborg, with a sentry box
 at either end. Out of it a sentry of the King's Guard walks his post, in
 the red gala tunic and black bearskin, rifle shouldered: out, a turn, back.
 Where there is room the City Hall's clock tower stands, and its hands creep

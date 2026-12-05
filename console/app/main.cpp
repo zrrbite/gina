@@ -606,7 +606,12 @@ public:
                             arrow == textkit::ArrowKey::LEFT || arrow == textkit::ArrowKey::UP;
                         if (choosingMode_)
                         {
+                            const int was = modeIndex_;
                             modeIndex_ = back ? 0 : 1;
+                            if (modeIndex_ != was)
+                            {
+                                picked(_now);
+                            }
                         }
                         else if (choosing_)
                         {
@@ -622,6 +627,7 @@ public:
                             if (sizeIndex_ != was)
                             {
                                 sizeStillSince_ = -1.0;
+                                picked(_now);
                             }
                         }
                     }
@@ -931,6 +937,13 @@ public:
                 : std::string("Started by the pour (the coffee wasn't weighed)."));
     }
 
+    // An arrow moved the sizes or who's brewing: at New Year, fireworks.
+    void picked(double _now)
+    {
+        pickedAt_ = _now;
+        ++picks_;
+    }
+
     // The clock started by itself on what settled short of a pour: more
     // coffee, or a hand on the dripper. The session waits for the water again.
     void moreCoffee(double _now)
@@ -1025,6 +1038,8 @@ public:
         v.shakenIndex = shakenIndex_;
         v.shakenStoodS = shakenStoodS_;
         v.shakenAgoS = _now - shakenAt_;
+        v.pickedAgoS = picks_ > 0 ? _now - pickedAt_ : 1e9;
+        v.picks = picks_;
         static const char *const BLURBS[SIZES] = {"one big mug", "a mug and a half",
                                                   "two big mugs"};
         for (int i = 0; i < SIZES; ++i)
@@ -2026,6 +2041,8 @@ private:
     int shakenIndex_ = -1;         // where it stood when an arrow last moved it
     double shakenStoodS_ = 0.0;    // and for how long
     double shakenAt_ = 0.0;
+    double pickedAt_ = 0.0; // an arrow last moved the sizes or who's brewing
+    int picks_ = 0;
     double lastPollT_ = -1.0; // for the swirl's speed
     double lastWater_ = 0.0;
     double flow_ = 0.0; // grams a second, smoothed

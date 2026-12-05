@@ -3205,11 +3205,16 @@ void addNewYearScene(std::vector<std::string> &_out, int _first,
             }
         }
     }
+    const int sky = room ? band : s.rows();
     if (onSizes(_v) || (_v.choosingMode && _v.overlay == Overlay::None))
     {
         addGlitter(s, _still, _v.dayS);
+        // An arrow moved the list: a short show over it.
+        for (const Spark &sp : pickShow(_v.pickedAgoS, _v.picks, s.cols(), sky))
+        {
+            s.flake(sp.row, sp.col, sp.glyph, sp.colour);
+        }
     }
-    const int sky = room ? band : s.rows();
     for (const Spark &sp : rockets(_v.dayS, s.cols(), sky))
     {
         s.flake(sp.row, sp.col, sp.glyph, sp.colour);

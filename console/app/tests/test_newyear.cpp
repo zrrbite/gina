@@ -266,6 +266,39 @@ static void testTheSameTimeIsTheSameSky()
     CHECK(across > 0);
 }
 
+// An arrow that moves a list sets off a short show: rockets beside it and
+// over it, a little different each time, gone by NY_PICK_SHOW_S.
+static void testAMoveSetsOffAShow()
+{
+    using gina::pickShow;
+    CHECK(pickShow(-0.1, 1, COLS, 20).empty());
+    CHECK(pickShow(gina::NY_PICK_SHOW_S, 1, COLS, 20).empty());
+    std::size_t most = 0;
+    bool left = false;
+    bool right = false;
+    for (double t = 0.0; t < gina::NY_PICK_SHOW_S; t += 0.1)
+    {
+        const auto sparks = pickShow(t, 1, COLS, 20);
+        most = std::max(most, sparks.size());
+        for (const gina::Spark &sp : sparks)
+        {
+            CHECK(sp.col >= 0 && sp.col < COLS && sp.row >= 0 && sp.row < 20);
+            left = left || sp.col < COLS / 4;
+            right = right || sp.col > COLS * 3 / 4;
+        }
+    }
+    CHECK(most >= 30);
+    CHECK(left && right);
+    const auto a = pickShow(1.0, 1, COLS, 20);
+    const auto b = pickShow(1.0, 2, COLS, 20);
+    bool differ = a.size() != b.size();
+    for (std::size_t i = 0; !differ && i < a.size(); ++i)
+    {
+        differ = a[i].col != b[i].col || a[i].row != b[i].row || a[i].colour != b[i].colour;
+    }
+    CHECK(differ);
+}
+
 int main()
 {
     testTheClockStrikesTwelveAtMidnight();
@@ -280,5 +313,6 @@ int main()
     testMoreRocketsAsMidnightNears();
     testRocketsStayInTheSky();
     testTheSameTimeIsTheSameSky();
+    testAMoveSetsOffAShow();
     return ginatest::summary("newyear");
 }

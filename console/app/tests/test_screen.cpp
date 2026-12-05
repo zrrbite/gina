@@ -3265,6 +3265,48 @@ static void testGlitterTwinklesOnTheLetteringAtNewYear()
     CHECK(sparkles(brew).empty()); // the lists only
 }
 
+// At New Year, moving a list up or down sets off fireworks over it: a short
+// show, a different one each time, gone in a few seconds.
+static void testFireworksGoOffAsTheListMoves()
+{
+    View v = newYear(choosing(), 60.0);
+    v.sizeIndex = 1;
+    auto sparksAgainst = [](const View &_with, const View &_without)
+    {
+        const auto a = gina::render(_with);
+        const auto b = gina::render(_without);
+        int n = 0;
+        for (std::size_t r = 1; r + 1 < a.size(); ++r)
+        {
+            const auto x = cellsOf(a[r]);
+            const auto y = cellsOf(b[r]);
+            for (std::size_t c = 0; c < x.size() && c < y.size(); ++c)
+            {
+                const bool spark = x[c] == "*" || x[c] == "+" || x[c] == "." || x[c] == "@";
+                n += spark && x[c] != y[c] ? 1 : 0;
+            }
+        }
+        return n;
+    };
+    View still = v; // no arrow for a long while
+    View moved = v;
+    moved.pickedAgoS = 0.8;
+    moved.picks = 3;
+    CHECK(sparksAgainst(moved, still) >= 8);
+    View another = moved;
+    another.picks = 4;
+    CHECK(gina::render(another) != gina::render(moved));
+    View over = moved;
+    over.pickedAgoS = 10.0;
+    CHECK(sparksAgainst(over, still) == 0);
+    // Not at Christmas, which shakes snow off instead.
+    View xmas = moved;
+    xmas.season = gina::Season::Christmas;
+    View xmasStill = still;
+    xmasStill.season = gina::Season::Christmas;
+    CHECK(sparksAgainst(xmas, xmasStill) == 0);
+}
+
 int main()
 {
     testTheClockTowerStandsOnEveryScreen();
@@ -3274,6 +3316,7 @@ int main()
     testTheScreensaverAtNewYear();
     testTheSizesAreGildedAtNewYear();
     testGlitterTwinklesOnTheLetteringAtNewYear();
+    testFireworksGoOffAsTheListMoves();
     testSnowSettlesOnTheSizesWhileTheyStandStill();
     testTheSnowFallsOffWhenTheSizeChanges();
     testTheDayOfDecemberHangsOnAPine();

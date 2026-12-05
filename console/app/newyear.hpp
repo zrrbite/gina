@@ -86,4 +86,11 @@ double rocketsPerS(double _s);
 // bottom row and bursts, never outside it.
 std::vector<Spark> rockets(double _dayS, int _cols, int _rows);
 
+// The show an arrow sets off when it moves a list, _agoS after it, in a
+// _cols x _rows sky: three rockets, beside the list on either side and over
+// it, a moment apart, a little different for each move (_picks). Over in
+// NY_PICK_SHOW_S.
+constexpr double NY_PICK_SHOW_S = 2.5;
+std::vector<Spark> pickShow(double _agoS, int _picks, int _cols, int _rows);
+
 } // namespace gina
