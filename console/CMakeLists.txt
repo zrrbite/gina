@@ -75,6 +75,7 @@ add_library(gina_screen STATIC
     app/catchgame.cpp
     app/huge.cpp
     app/fireworks.cpp
+    app/newyear.cpp
     app/saver.cpp
     app/mouse.cpp
     app/backlight.cpp
@@ -97,7 +98,7 @@ target_compile_options(gina-test-adv PRIVATE -Wall -Wextra)
 target_link_libraries(gina-test-adv PRIVATE gina_att)
 add_test(NAME app_adv COMMAND gina-test-adv)
 
-foreach(suite screen mouse backlight huge fireworks saver catchgame)
+foreach(suite screen mouse backlight huge fireworks saver catchgame newyear)
     add_executable(gina-test-${suite} app/tests/test_${suite}.cpp)
     target_compile_options(gina-test-${suite} PRIVATE -Wall -Wextra)
     target_link_libraries(gina-test-${suite} PRIVATE gina_screen)
