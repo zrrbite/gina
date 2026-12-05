@@ -1097,9 +1097,14 @@ public:
         v.saverConnected = linkActive_;
         {
             // The season is for the brew screen too: at Christmas it snows.
-            const std::time_t t = std::time(nullptr);
+            const auto wall = std::chrono::system_clock::now();
+            const std::time_t t = std::chrono::system_clock::to_time_t(wall);
             std::tm tm{};
             localtime_r(&t, &tm);
+            const double fraction =
+                std::chrono::duration<double>(wall - std::chrono::system_clock::from_time_t(t))
+                    .count();
+            v.dayS = tm.tm_hour * 3600.0 + tm.tm_min * 60.0 + tm.tm_sec + fraction;
             char hm[8];
             std::strftime(hm, sizeof hm, "%H:%M", &tm);
             v.saverClock = hm;

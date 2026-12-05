@@ -8,6 +8,7 @@
 
 #include "../../core/tests/check.hpp"
 #include "huge.hpp"
+#include "newyear.hpp"
 #include "screen.hpp"
 
 #include <algorithm>
@@ -1554,12 +1555,12 @@ static std::vector<std::string> cellsOf(const std::string &_row)
 // still there, and nothing of Christmas is within two columns of one on its
 // row, nor in a gap with one on both sides within twelve. _v is drawn
 // still (no swirl), so all it shows is its own.
-static bool christmasKeepsClear(View _v)
+static bool keepsClear(View _v, gina::Season _season)
 {
     _v.animate = false;
     _v.season = gina::Season::None;
     const auto own = gina::render(_v);
-    _v.season = gina::Season::Christmas;
+    _v.season = _season;
     const auto xmas = gina::render(_v);
     bool ok = own.size() == xmas.size() && own.back() == xmas.back();
     for (std::size_t r = 1; ok && r + 1 < own.size(); ++r) // the title has its garland
@@ -1672,12 +1673,23 @@ static void testChristmasNeverCoversAWord()
                 v.cols = c;
                 v.rows = r;
                 v.animT = t;
-                CHECK(christmasKeepsClear(v));
+                CHECK(keepsClear(v, gina::Season::Christmas));
+                ++checked;
+            }
+            // New Year: quiet, the guard marching in, the strike, the
+            // relief, the sky full.
+            for (double t : {60.0, 110.0, 3.2, 7.0, 21.0})
+            {
+                View v = screen;
+                v.cols = c;
+                v.rows = r;
+                v.dayS = 12 * 3600.0 + t;
+                CHECK(keepsClear(v, gina::Season::NewYear));
                 ++checked;
             }
         }
     }
-    CHECK(checked > 300);
+    CHECK(checked > 600);
 }
 
 // The brew screen moves while the clock runs: the scene goes over the swirl,
@@ -2536,7 +2548,7 @@ static void testAToyComesOutOfEveryPresent()
         for (double t = landed + 4.5; t < landed + 6.5; t += 0.1)
         {
             screen.animT = t;
-            CHECK(christmasKeepsClear(screen));
+            CHECK(keepsClear(screen, gina::Season::Christmas));
         }
     }
     // A different toy every time, the ones lying there all different, and
@@ -2794,7 +2806,7 @@ static void testSantaGoesThroughWormholesPastWords()
             const auto mouths = mouthsOn(painted, sky);
             View plain = v;
             plain.mode = textkit::Mode::NONE;
-            CHECK(christmasKeepsClear(plain));
+            CHECK(keepsClear(plain, gina::Season::Christmas));
             if (mouths.size() < 2)
             {
                 continue;
@@ -2950,8 +2962,182 @@ static void testTheTopBarShowsTheWeightOffTheBrewScreen()
     CHECK(top(w).find("scanning for a Gina") != std::string::npos);
 }
 
+// New Year, _s seconds into its story, by the clock from noon.
+static View newYear(View _v, double _s)
+{
+    _v.season = gina::Season::NewYear;
+    _v.dayS = 12 * 3600.0 + _s;
+    return _v;
+}
+
+// The middle of the clock tower's face, where its hands turn, as
+// {row, column}; {-1, -1} when there is no tower. The top of the face is
+// .-"""-., and its middle the 'o' under that.
+static std::pair<int, int> faceMiddle(const std::vector<std::string> &_rows)
+{
+    const std::vector<std::string> rim = {".", "-", "\"", "\"", "\"", "-", "."};
+    for (std::size_t r = 0; r < _rows.size(); ++r)
+    {
+        const auto cells = cellsOf(_rows[r]);
+        for (std::size_t c = 0; c + rim.size() <= cells.size(); ++c)
+        {
+            if (!std::equal(rim.begin(), rim.end(), cells.begin() + static_cast<long>(c)))
+            {
+                continue;
+            }
+            const std::size_t middle = c + 3;
+            for (std::size_t below = r + 1; below < _rows.size() && below <= r + 4; ++below)
+            {
+                const auto b = cellsOf(_rows[below]);
+                if (middle < b.size() && b[middle] == "o")
+                {
+                    return {static_cast<int>(below), static_cast<int>(middle)};
+                }
+            }
+        }
+    }
+    return {-1, -1};
+}
+
+static std::string cellAt(const std::vector<std::string> &_rows, int _row, int _col)
+{
+    if (_row < 0 || _row >= static_cast<int>(_rows.size()))
+    {
+        return "";
+    }
+    const auto cells = cellsOf(_rows[static_cast<std::size_t>(_row)]);
+    return _col >= 0 && _col < static_cast<int>(cells.size())
+               ? cells[static_cast<std::size_t>(_col)]
+               : "";
+}
+
+// The City Hall's clock tower stands where there is room for it, on the
+// brew screen and beside the sizes, its hands creeping up to twelve, and
+// at twelve they point straight up.
+static void testTheClockTowerStandsOnEveryScreen()
+{
+    for (const View &screen : {quiet(), choosing()})
+    {
+        const auto quietly = gina::render(newYear(screen, 60.0));
+        const auto [row, col] = faceMiddle(quietly);
+        CHECK(row > 0);
+        // Ten to twelve: the minute hand up and to the left; the hour hand
+        // almost straight up, and short.
+        bool tenTo = false;
+        for (int c = col - 5; c < col; ++c)
+        {
+            tenTo = tenTo || cellAt(quietly, row - 1, c) == "\\";
+        }
+        CHECK(tenTo);
+        CHECK(cellAt(quietly, row - 2, col) == " ");
+        // Twelve: both straight up.
+        const auto twelve = gina::render(newYear(screen, 0.2));
+        const auto [r12, c12] = faceMiddle(twelve);
+        CHECK(r12 == row && c12 == col);
+        CHECK(cellAt(twelve, r12 - 1, c12) == "|" && cellAt(twelve, r12 - 2, c12) == "|");
+    }
+    // Not the rest of the year, nor at Christmas.
+    CHECK(faceMiddle(gina::render(quiet())).first < 0);
+    View xmas = quiet();
+    xmas.season = gina::Season::Christmas;
+    CHECK(faceMiddle(gina::render(xmas)).first < 0);
+}
+
+// Twelve strokes of the bell: each rings out either side of the face, its
+// number beside the spire.
+static void testTheBellStrikesTwelve()
+{
+    const double third = 2 * gina::NY_STROKE_EVERY_S + 0.2;
+    const auto ringing = gina::render(newYear(quiet(), third));
+    const auto [row, col] = faceMiddle(ringing);
+    CHECK(row > 0);
+    CHECK(cellAt(ringing, row, col + 9) == ")");
+    CHECK(cellAt(ringing, row - 4, col + 3) == "3");
+    const auto between = gina::render(newYear(quiet(), third + 0.6));
+    CHECK(cellAt(between, row, col + 9) != ")");
+    const auto twelfth = gina::render(newYear(quiet(), 11 * gina::NY_STROKE_EVERY_S + 0.2));
+    CHECK(cellAt(twelfth, row - 4, col + 3) == "1" && cellAt(twelfth, row - 4, col + 4) == "2");
+    const auto after = gina::render(newYear(quiet(), 60.0));
+    CHECK(cellAt(after, row, col + 9) != ")");
+}
+
+static bool anyRowHas(const std::vector<std::string> &_rows, const std::string &_text)
+{
+    return std::any_of(_rows.begin(), _rows.end(),
+                       [&](const std::string &_r) { return _r.find(_text) != std::string::npos; });
+}
+
+// After the twelfth stroke, while the sky is full of rockets.
+static void testGodtNytaarInTheSky()
+{
+    CHECK(anyRowHas(gina::render(newYear(quiet(), 21.0)), "GODT NYT\xC3\x85R!"));
+    CHECK(!anyRowHas(gina::render(newYear(quiet(), 60.0)), "GODT NYT"));
+    CHECK(!anyRowHas(gina::render(newYear(quiet(), 5.0)), "GODT NYT"));
+}
+
+// The King's Guard on the square along the bottom: two sentries between
+// the vagtskifter, the new guard marching in, halting and relieving them,
+// and the old guard marching off.
+static void testTheKingsGuardOnTheSquare()
+{
+    // Bearskins on the row they are on, more than the screen has of its own.
+    auto bearskins = [](const View &_v)
+    {
+        View plain = _v;
+        plain.season = gina::Season::None;
+        const auto with = gina::render(_v);
+        const auto without = gina::render(plain);
+        const int row = _v.rows - 3 - 4; // the cobbles' row, less a guardsman's height
+        int n = 0;
+        const auto a = cellsOf(with[static_cast<std::size_t>(row)]);
+        const auto b = cellsOf(without[static_cast<std::size_t>(row)]);
+        for (std::size_t c = 0; c < a.size() && c < b.size(); ++c)
+        {
+            n += a[c] == "\xE2\x96\x88" && b[c] != "\xE2\x96\x88" ? 1 : 0; // █
+        }
+        return n;
+    };
+    CHECK(bearskins(newYear(quiet(), 60.0)) == 2);
+    CHECK(bearskins(newYear(quiet(), 110.0)) > 4);
+    CHECK(bearskins(newYear(quiet(), 1.0)) >= 8);
+    CHECK(bearskins(newYear(quiet(), gina::NY_MARCH_OFF_S + gina::NY_MARCH_S + 1.0)) == 2);
+    // The cobbles under them.
+    const auto rows = gina::render(newYear(quiet(), 60.0));
+    CHECK(rows[static_cast<std::size_t>(30 - 3)].find("____________") != std::string::npos);
+}
+
+// The screensaver is the square, the tower and the sky, with what wakes it
+// up top; no bouncing clock.
+static void testTheScreensaverAtNewYear()
+{
+    View v = quiet();
+    v.saver = true;
+    v.saverClock = "23:58";
+    v.brews = 21;
+    const auto plain = gina::render(v);
+    const auto ny = gina::render(newYear(v, 60.0));
+    CHECK(faceMiddle(ny).first > 0);
+    int boxes = 0;
+    for (const std::string &r : ny)
+    {
+        for (auto at = r.find("/^^^^^^^\\"); at != std::string::npos;
+             at = r.find("/^^^^^^^\\", at + 1))
+        {
+            ++boxes;
+        }
+    }
+    CHECK(boxes == 2);
+    CHECK(ny[1].find("put a cup on") != std::string::npos);
+    CHECK(plain != ny);
+}
+
 int main()
 {
+    testTheClockTowerStandsOnEveryScreen();
+    testTheBellStrikesTwelve();
+    testGodtNytaarInTheSky();
+    testTheKingsGuardOnTheSquare();
+    testTheScreensaverAtNewYear();
     testSnowSettlesOnTheSizesWhileTheyStandStill();
     testTheSnowFallsOffWhenTheSizeChanges();
     testTheDayOfDecemberHangsOnAPine();

@@ -195,6 +195,23 @@ to the open space: never on a word or a digit, never in the gap between two
 words, and a tree, a reindeer or a present whole or not at all. The rest of the year it is the time of day in big
 digits, bouncing around the screen.
 
+**New Year** (27 December to New Year's Day) is Copenhagen on New Year's
+Eve, behind every screen and on the screensaver, by the same rules as
+Christmas. Along the bottom is the square at Amalienborg, with a sentry box
+at either end. Out of it a sentry of the King's Guard walks his post, in
+the red gala tunic and black bearskin, rifle shouldered: out, a turn, back.
+Where there is room the City Hall's clock tower stands, and its hands creep
+up to twelve. Stars twinkle, and now and then a rocket goes up, more and
+more as midnight nears. Every two minutes the new guard marches in from
+the left, two drummers and the Dannebrog first, and halts as the clock
+strikes twelve: twelve strokes, each ringing out either side of the face
+with its number beside the spire. The vagtskifte: two of the new guard
+march to the posts, and the sentries take their places. Then the sky fills
+with rockets, GODT NYTÅR! goes up over them, the old guard marches off to
+the right, and the hands go back to twelve minutes to. The strikes fall on
+every second minute of the clock, so on New Year's Eve one is midnight
+itself.
+
 **The theme.** `theme` says what the screens dress for: `seasonal` (the
 default) goes by the calendar, Christmas from 25 November to 26 December
 and New Year from 27 December to New Year's Day; `christmas` or

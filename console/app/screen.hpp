@@ -124,6 +124,7 @@ struct View
     std::string saverClock;         // the time of day for it, "14:05"
     Season season = Season::None;   // what the screensaver wears
     int decemberDay = 0;            // the day of the month in December, 1-31; 0 otherwise
+    double dayS = 0.0;              // the time of day, seconds since midnight: New Year's story
     CatchView catchGame;            // the catching game, at Christmas
     bool saverConnected = true;     // still connected: a cup wakes it
     bool abandoned = false;         // the last brew was ended for lack of anyone
