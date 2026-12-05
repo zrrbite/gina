@@ -1461,6 +1461,46 @@ static void testTheBannerWearsAGarlandAtChristmas()
     checkSize(v);
 }
 
+static std::vector<std::pair<std::string, int>> colouredCells(const std::string &_row);
+
+// At New Year the banner's empty middle is a streamer instead: party
+// colours running along it, a sparkle here and there, and no baubles.
+static void testTheBannerWearsAStreamerAtNewYear()
+{
+    View v = quiet();
+    v.mode = textkit::Mode::ANSI256;
+    const std::string plain = gina::render(v)[0];
+    v.season = gina::Season::NewYear;
+    const std::string ny = gina::render(v)[0];
+    CHECK(ny != plain);
+    CHECK(textkit::displayWidth(ny) == v.cols);
+    CHECK(count(ny, "~") >= 20);
+    std::vector<int> colours;
+    for (const auto &[glyph, colour] : colouredCells(ny))
+    {
+        if (glyph == "~" && std::find(colours.begin(), colours.end(), colour) == colours.end())
+        {
+            colours.push_back(colour);
+        }
+    }
+    CHECK(colours.size() >= 4);
+    View xmas = v;
+    xmas.season = gina::Season::Christmas;
+    CHECK(ny != gina::render(xmas)[0]);
+    CHECK(count(ny, "o") == count(plain, "o")); // no baubles
+    auto column = [](const std::string &_row, const std::string &_what)
+    { return textkit::displayWidth(_row.substr(0, _row.find(_what))); };
+    CHECK(column(ny, "GINA1379") == column(plain, "GINA1379"));
+    CHECK(column(ny, "free brew") == column(plain, "free brew"));
+    // It runs along.
+    v.animT = 1.0;
+    CHECK(gina::render(v)[0] != ny);
+    // No room, no streamer.
+    v.cols = 50;
+    CHECK(count(gina::render(v)[0], "~") == 0);
+    checkSize(v);
+}
+
 static int flakes(const std::vector<std::string> &_rows, std::size_t _from, std::size_t _to)
 {
     int n = 0;
@@ -3158,6 +3198,7 @@ int main()
     testTheSceneNeedsRoom();
     testItSnowsOnEveryScreenAtChristmas();
     testTheBannerWearsAGarlandAtChristmas();
+    testTheBannerWearsAStreamerAtNewYear();
     testWhatIsLeftIsBigUnderTheBand();
     testTheBigFiguresKeepOneSizeThroughABrew();
     testTheBigFiguresMoveWithTheScreen();

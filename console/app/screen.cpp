@@ -3400,6 +3400,42 @@ void addGarland(Row &_r, const View &_v, int _to)
     _r.add(run, runColour);
 }
 
+// At New Year, the banner's empty middle up to column _to: a streamer, in
+// runs of party colours that move along it, two columns a second, and a
+// sparkle now and then.
+void addStreamer(Row &_r, const View &_v, int _to)
+{
+    constexpr int MARGIN = 3;
+    constexpr int RUN = 3; // columns of one colour
+    const int from = _r.w + MARGIN;
+    const int n = _to - MARGIN - from;
+    if (n < 20)
+    {
+        return; // no room to be a streamer
+    }
+    static const int COLOURS[] = {RED, YELLOW, GREEN, 51, 201, 208};
+    const int shift = static_cast<int>(std::floor(std::max(0.0, _v.animT) * 2.0));
+    _r.pad(from);
+    std::string run;
+    int runColour = -1;
+    for (int i = 0; i < n; ++i)
+    {
+        const int band = static_cast<int>(std::floor(static_cast<double>(i - shift) / RUN));
+        const int colour = COLOURS[(band % 6 + 6) % 6];
+        const unsigned h = scramble(static_cast<unsigned>(i) * 31u + static_cast<unsigned>(shift));
+        const bool sparkle = h % 23 == 0;
+        const int c = sparkle ? SNOW : colour;
+        if (c != runColour && !run.empty())
+        {
+            _r.add(run, runColour);
+            run.clear();
+        }
+        runColour = c;
+        run += sparkle ? "*" : "~";
+    }
+    _r.add(run, runColour);
+}
+
 bool playing(const View &_v);
 
 // Whether the top bar shows the scale's weight: on every screen but the brew
@@ -3488,6 +3524,10 @@ std::string titleRow(const View &_v)
     if (_v.season == Season::Christmas)
     {
         addGarland(left, _v, _v.cols - rightW);
+    }
+    else if (_v.season == Season::NewYear)
+    {
+        addStreamer(left, _v, _v.cols - rightW);
     }
     left.pad(_v.cols - rightW);
     left.add(right, TITLE);
