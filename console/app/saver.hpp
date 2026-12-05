@@ -11,12 +11,14 @@
 namespace gina
 {
 
-// The screensaver dresses for the season. Christmas: from the last week of
-// November (Advent) to Boxing Day.
+// Every screen dresses for the season. Christmas: from the last week of
+// November (Advent) to Boxing Day. New Year: from 27 December to New Year's
+// Day, the days Danes may set off fireworks.
 enum class Season
 {
     None,
-    Christmas
+    Christmas,
+    NewYear
 };
 
 // _month 1-12, _day 1-31.

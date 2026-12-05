@@ -116,7 +116,11 @@ Season seasonFor(int _month, int _day)
 {
     const bool advent = _month == 11 && _day >= 25;
     const bool december = _month == 12 && _day <= 26;
-    return advent || december ? Season::Christmas : Season::None;
+    if (advent || december)
+    {
+        return Season::Christmas;
+    }
+    return _month == 12 || (_month == 1 && _day == 1) ? Season::NewYear : Season::None;
 }
 
 std::vector<Flake> snow(double _t, int _cols, int _rows)

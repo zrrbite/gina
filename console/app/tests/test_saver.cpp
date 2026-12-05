@@ -60,8 +60,19 @@ static void testChristmasRunsFromAdventToBoxingDay()
     CHECK(seasonFor(12, 1) == Season::Christmas);
     CHECK(seasonFor(12, 24) == Season::Christmas);
     CHECK(seasonFor(12, 26) == Season::Christmas);
-    CHECK(seasonFor(12, 27) == Season::None);
     CHECK(seasonFor(6, 15) == Season::None);
+}
+
+// Then New Year, for as long as Danes may set off fireworks: from 27
+// December to New Year's Day.
+static void testNewYearRunsFromTheTwentySeventhToNewYearsDay()
+{
+    using gina::Season;
+    using gina::seasonFor;
+    CHECK(seasonFor(12, 27) == Season::NewYear);
+    CHECK(seasonFor(12, 31) == Season::NewYear);
+    CHECK(seasonFor(1, 1) == Season::NewYear);
+    CHECK(seasonFor(1, 2) == Season::None);
 }
 
 static void testSnowFallsAndStaysOnTheScreen()
@@ -202,6 +213,7 @@ int main()
 {
     testTheReindeerWalkAndGraze();
     testChristmasRunsFromAdventToBoxingDay();
+    testNewYearRunsFromTheTwentySeventhToNewYearsDay();
     testSnowFallsAndStaysOnTheScreen();
     testNowAndThenABlizzard();
     testInABlizzardTheSnowBlowsAbout();
