@@ -200,17 +200,57 @@ static void testTheGuideIsOffUntilAskedFor()
     CHECK(std::find(keys.begin(), keys.end(), "guide") != keys.end());
 }
 
-// The screensaver follows the season unless it is told to stay the clock.
-static void testTheScreensaverCanStayTheClock()
+// Every screen dresses for the season the calendar says, or for the one
+// chosen, or for none: then the screensaver is the clock all year.
+static void testTheThemeFollowsTheCalendarOrIsChosen()
 {
+    using gina::Theme;
     Settings s;
-    CHECK(s.saverSeasonal && gina::settingValue(s, "saver") == "seasonal");
+    CHECK(s.theme == Theme::Seasonal && gina::settingValue(s, "theme") == "seasonal");
     std::string err;
-    CHECK(gina::setSetting(s, "saver", "clock", err));
-    CHECK(!s.saverSeasonal && gina::settingValue(s, "saver") == "clock");
-    CHECK(gina::setSetting(s, "saver", "seasonal", err));
-    CHECK(s.saverSeasonal);
-    CHECK(!gina::setSetting(s, "saver", "fish", err));
+    CHECK(gina::setSetting(s, "theme", "new-year", err));
+    CHECK(s.theme == Theme::NewYear && gina::settingValue(s, "theme") == "new-year");
+    CHECK(gina::setSetting(s, "theme", "Christmas", err));
+    CHECK(s.theme == Theme::Christmas && gina::settingValue(s, "theme") == "christmas");
+    CHECK(gina::setSetting(s, "theme", "none", err));
+    CHECK(s.theme == Theme::None && gina::settingValue(s, "theme") == "none");
+    CHECK(!gina::setSetting(s, "theme", "easter", err));
+    CHECK(s.theme == Theme::None);
+    const auto &keys = gina::settingKeys();
+    CHECK(std::find(keys.begin(), keys.end(), "theme") != keys.end());
+}
+
+// The settings screen steps through the themes with the arrows, round and
+// round.
+static void testTheThemesGoRound()
+{
+    using gina::Theme;
+    Theme t = Theme::Seasonal;
+    std::vector<Theme> seen;
+    for (int i = 0; i < 4; ++i)
+    {
+        t = gina::nextTheme(t, 1);
+        seen.push_back(t);
+    }
+    CHECK((seen ==
+           std::vector<Theme>{Theme::Christmas, Theme::NewYear, Theme::None, Theme::Seasonal}));
+    CHECK(gina::nextTheme(Theme::Seasonal, -1) == Theme::None);
+    CHECK(gina::nextTheme(Theme::NewYear, -1) == Theme::Christmas);
+}
+
+// A file from before the theme says saver = seasonal or saver = clock; it
+// reads as the theme, and is saved as one.
+static void testAnOldSaverLineIsTheTheme()
+{
+    std::vector<std::string> errors;
+    CHECK(gina::parseSettings("saver = clock\n", &errors).theme == gina::Theme::None);
+    CHECK(gina::parseSettings("saver = seasonal\n", &errors).theme == gina::Theme::Seasonal);
+    CHECK(errors.empty());
+    const std::string text = gina::formatSettings(gina::parseSettings("saver = clock\n"));
+    CHECK(text.find("theme = none") != std::string::npos);
+    CHECK(text.find("saver =") == std::string::npos);
+    const auto &keys = gina::settingKeys();
+    CHECK(std::find(keys.begin(), keys.end(), "saver") == keys.end());
 }
 
 // Which scale to connect to: none until one is picked on the "which scale?"
@@ -236,7 +276,9 @@ static void testTheChosenScaleIsASetting()
 int main()
 {
     testTheChosenScaleIsASetting();
-    testTheScreensaverCanStayTheClock();
+    testTheThemeFollowsTheCalendarOrIsChosen();
+    testTheThemesGoRound();
+    testAnOldSaverLineIsTheTheme();
     testTheGuideIsOffUntilAskedFor();
     testDefaultsAreTheOneRecipe();
     testTheFileRoundTrips();

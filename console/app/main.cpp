@@ -583,6 +583,15 @@ public:
                         deviceCursor_ =
                             std::clamp(deviceCursor_ + (up ? -1 : 1), 0, std::max(0, last));
                     }
+                    else if (live && overlay_ == Overlay::Settings)
+                    {
+                        // The theme, round and round, and kept.
+                        const bool back =
+                            arrow == textkit::ArrowKey::LEFT || arrow == textkit::ArrowKey::UP;
+                        settings_.theme = nextTheme(settings_.theme, back ? -1 : 1);
+                        save();
+                        say("theme " + settingValue(settings_, "theme"));
+                    }
                     else if (live && overlay_ == Overlay::Profiles)
                     {
                         const bool up =
@@ -1120,9 +1129,16 @@ private:
     // The season, by today's date (Christmas from 25 November to 26 December).
     Season seasonNow() const
     {
-        if (!settings_.saverSeasonal)
+        switch (settings_.theme)
         {
+        case Theme::Christmas:
+            return Season::Christmas;
+        case Theme::NewYear:
+            return Season::NewYear;
+        case Theme::None:
             return Season::None;
+        case Theme::Seasonal:
+            break;
         }
         const std::time_t t = std::time(nullptr);
         std::tm tm{};

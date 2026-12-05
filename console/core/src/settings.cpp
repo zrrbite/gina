@@ -7,13 +7,24 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <iterator>
 #include <sstream>
+#include <utility>
 
 namespace gina
 {
 
 namespace
 {
+
+// The themes in the order the settings screen's arrows go through them, as
+// the file spells them.
+constexpr std::pair<Theme, const char *> THEMES[] = {
+    {Theme::Seasonal, "seasonal"},
+    {Theme::Christmas, "christmas"},
+    {Theme::NewYear, "new-year"},
+    {Theme::None, "none"},
+};
 
 std::string trim(const std::string &_s)
 {
@@ -108,11 +119,25 @@ bool setOne(Settings &_s, const std::string &_key, const std::string &_value, st
         return true;
     }
 
-    if (_key == "saver")
+    if (_key == "theme")
+    {
+        for (const auto &[t, name] : THEMES)
+        {
+            if (lv == name)
+            {
+                _s.theme = t;
+                return true;
+            }
+        }
+        _error = "theme is seasonal, christmas, new-year or none";
+        return false;
+    }
+
+    if (_key == "saver") // before the theme: seasonal, or always the clock
     {
         if (lv == "seasonal" || lv == "clock")
         {
-            _s.saverSeasonal = lv == "seasonal";
+            _s.theme = lv == "seasonal" ? Theme::Seasonal : Theme::None;
             return true;
         }
         _error = "saver is seasonal or clock";
@@ -301,13 +326,24 @@ bool doseOrderOk(const Settings &_s, std::string &_error)
 
 } // namespace
 
+Theme nextTheme(Theme _t, int _step)
+{
+    constexpr int N = static_cast<int>(std::size(THEMES));
+    int i = 0;
+    while (i < N && THEMES[i].first != _t)
+    {
+        ++i;
+    }
+    return THEMES[((i + _step) % N + N) % N].first;
+}
+
 const std::vector<std::string> &settingKeys()
 {
     static const std::vector<std::string> keys = {
         "auto-start",  "start-threshold", "dose-min",  "dose-max",    "water",
         "tolerance",   "calibration",     "profile",   "saver-after", "saver-disconnect",
         "sleep-after", "backlight",       "pour-goal", "pour-margin", "finish-goal",
-        "guide",       "saver",           "scale",     "scale-name",
+        "guide",       "theme",           "scale",     "scale-name",
     };
     return keys;
 }
@@ -366,9 +402,15 @@ std::string settingValue(const Settings &_s, const std::string &_key)
     {
         return _s.scaleName.empty() ? "none" : _s.scaleName;
     }
-    if (_key == "saver")
+    if (_key == "theme")
     {
-        return _s.saverSeasonal ? "seasonal" : "clock";
+        for (const auto &[t, name] : THEMES)
+        {
+            if (t == _s.theme)
+            {
+                return name;
+            }
+        }
     }
     if (_key == "sleep-after")
     {

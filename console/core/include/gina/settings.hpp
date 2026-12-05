@@ -16,9 +16,12 @@
  *   saver-disconnect on | off      let go of the Gina in the screensaver too
  *                                  (saves her battery; then only a tap wakes it)
  *   sleep-after      minutes       screen off after this long unused; 0 never
- *   saver            seasonal | clock  the screensaver: a scene for the season
- *                                  (Christmas: reindeer and snow) and the
- *                                  bouncing clock otherwise, or always the clock
+ *   theme            seasonal | christmas | new-year | none   what every
+ *                                  screen dresses for: the season the
+ *                                  calendar says (Christmas, then New Year),
+ *                                  one chosen, or none (the screensaver is
+ *                                  the clock all year). An old file's
+ *                                  saver = seasonal | clock reads as it
  *   guide            on | off      ask "Barista or Wife" before each brew, and
  *                                  guide the Wife through it (off: straight to
  *                                  the sizes)
@@ -40,6 +43,19 @@
 namespace gina
 {
 
+// What the screens dress for (the theme key).
+enum class Theme
+{
+    Seasonal, // what the calendar says
+    Christmas,
+    NewYear,
+    None
+};
+
+// The theme _step along from _t, round and round: the settings screen's
+// arrows.
+Theme nextTheme(Theme _t, int _step);
+
 struct Settings
 {
     bool autoStart = true;
@@ -52,8 +68,8 @@ struct Settings
     std::string profile;      // empty: a free brew
     double saverAfterMin = 2.0;
     bool saverDisconnect = true;
-    bool guide = false;        // the Barista-or-Wife first screen and its guide
-    bool saverSeasonal = true; // the screensaver dresses for the season; false: always the clock
+    bool guide = false; // the Barista-or-Wife first screen and its guide
+    Theme theme = Theme::Seasonal;
     double sleepAfterMin = 5.0;
     std::string backlight = "auto";
     double pourGoalS = 105.0; // 1:45; 0 is off

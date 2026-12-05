@@ -193,8 +193,15 @@ a flake at a time, then a layer, then drifts, and an arrow shakes it off:
 it flies off the sides and falls. It all keeps
 to the open space: never on a word or a digit, never in the gap between two
 words, and a tree, a reindeer or a present whole or not at all. The rest of the year it is the time of day in big
-digits, bouncing around the screen; `/set saver clock` keeps it that all
-year, `/set saver seasonal` is the default.
+digits, bouncing around the screen.
+
+**The theme.** `theme` says what the screens dress for: `seasonal` (the
+default) goes by the calendar, Christmas from 25 November to 26 December
+and New Year from 27 December to New Year's Day; `christmas` or
+`new-year` keeps one all year, and `none` keeps the clock. On the settings
+screen (`c`) ← and → go through them, and the choice is saved. A settings
+file from before the theme says `saver = seasonal` or `saver = clock`;
+it still reads, as `seasonal` or `none`.
 
 **Catch the presents.** At Christmas, before a brew, ← or → brings a
 reindeer out onto the snow, and the screen gives way to a game: Santa comes

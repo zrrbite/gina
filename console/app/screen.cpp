@@ -1200,7 +1200,7 @@ std::vector<Line> settingsLines(const View &_v)
         {"pour-margin", "seconds either side of the goal that count"},
         {"finish-goal", "the window to finish the brew in; off"},
         {"guide", "ask Barista or Wife first, and guide the Wife; off: the sizes"},
-        {"saver", "seasonal: reindeer and snow at Christmas; clock: always the clock"},
+        {"theme", "seasonal: Christmas, then New Year; or one of them; none"},
         {"scale", "the scale to connect to; d picks one"},
         {"scale-name", "what that scale calls itself"},
     };
@@ -1227,6 +1227,7 @@ std::vector<Line> settingsLines(const View &_v)
                           .add(about(keys[i]), DIM));
     }
     out.emplace_back();
+    out.push_back(Line().add("Left Right", KEY).add(" change the theme", DIM));
     out.push_back(Line().add("/set <key> <value> changes one. Saved to " + _v.settingsPath, DIM));
     Line hot;
     for (const auto &[k, what] :
