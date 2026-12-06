@@ -1,11 +1,12 @@
 #pragma once
 
 /*
- * New Year is Christmas with fireworks. From 27 December, when Danes may set
- * them off, rockets go up over the Christmas scene: a trickle by day, more in
- * the evenings. On New Year's Eve more and more through the evening until
- * midnight fills the sky, then fewer and fewer through New Year's Day. And
- * at New Year an arrow that moves a list sets off a show of its own.
+ * New Year is Christmas with fireworks. From the 20th a rocket goes up over
+ * the Christmas scene now and then, a few more each day; from 27 December,
+ * when Danes may set them off, a trickle by day, more in the evenings. On
+ * New Year's Eve more and more through the evening until midnight fills the
+ * sky, then fewer and fewer through New Year's Day. And at New Year an arrow
+ * that moves a list sets off a show of its own.
  *
  * Pure functions of the time, so they can be tested and every screen agrees.
  */

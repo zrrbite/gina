@@ -11,9 +11,12 @@ namespace
 {
 
 constexpr double HOUR_S = 3600.0;
-constexpr double TRICKLE_PER_S = 0.2;          // by day, from the 27th
-constexpr double EVENINGS_PER_S = 0.5;         // and in the evenings
-constexpr double FULL_PER_S = 4.0;             // a sky full, at midnight
+constexpr int FIRST_DAYS = 7;           // before New Year, from the 20th, a rocket now and then
+constexpr double FIRST_EVERY_S = 120.0; // on the 20th, one about this often
+constexpr double LAST_EVERY_S = 15.0;   // and on the 26th
+constexpr double TRICKLE_PER_S = 0.2;   // by day, from the 27th
+constexpr double EVENINGS_PER_S = 0.5;  // and in the evenings
+constexpr double FULL_PER_S = 4.0;      // a sky full, at midnight
 constexpr double NEW_YEARS_NIGHT_PER_S = 0.1;  // as New Year's Day ends
 constexpr double EVENING_FROM_S = 16 * HOUR_S; // more from four
 constexpr double EVENING_S = 2 * HOUR_S;       // to as many as there will be by six
@@ -68,6 +71,14 @@ bool isNewYear(double _s)
 
 double rocketsPerS(double _s)
 {
+    if (_s < -5 * NY_DAY_S && _s >= -(5 + FIRST_DAYS) * NY_DAY_S)
+    {
+        // 20 to 26 December: Christmas, and a rocket now and then, a few
+        // more each day.
+        const double day = std::floor(_s / NY_DAY_S) + 5 + FIRST_DAYS; // 0 to 6
+        const double f = day / (FIRST_DAYS - 1);
+        return 1.0 / (FIRST_EVERY_S * std::pow(LAST_EVERY_S / FIRST_EVERY_S, f));
+    }
     if (!isNewYear(_s))
     {
         return 0.0;

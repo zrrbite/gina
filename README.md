@@ -195,6 +195,10 @@ to the open space: never on a word or a digit, never in the gap between two
 words, and a tree, a reindeer or a present whole or not at all. The rest of the year it is the time of day in big
 digits, bouncing around the screen.
 
+It doesn't change overnight: from 20 December Christmas sees a rocket go up
+now and then, one every two minutes or so on the 20th and a few more each
+day, one every fifteen seconds or so by the 26th.
+
 **New Year** (27 December, when Danes may set off fireworks, to New Year's
 Day) is Christmas with fireworks: the same scene on every screen and on
 the screensaver, and rockets going up over it, a trail rising and a ring
@@ -208,7 +212,8 @@ rest of Christmas, go up behind the trees, and the snow falls around them.
 
 **The theme.** `theme` says what the screens dress for: `seasonal` (the
 default) goes by the calendar, Christmas from 25 November to New Year's
-Day with New Year's fireworks from 27 December; `christmas` keeps Christmas
+Day with a rocket now and then from the 20th and New Year's fireworks from
+27 December; `christmas` keeps Christmas
 all year without them, `new-year` keeps it with as many rockets as late on
 New Year's Eve, and `none` keeps the clock. On the settings
 screen (`c`) ← and → go through them, and the choice is saved. A settings

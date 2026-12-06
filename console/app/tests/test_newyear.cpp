@@ -77,11 +77,28 @@ static void testNewYearIsTheTwentySeventhToNewYearsDay()
     CHECK(!gina::isNewYear(gina::fromNewYearS(7, 1, 0.0)));
 }
 
-static void testNoRocketsBeforeNewYearNorAfter()
+static void testNoRocketsBeforeTheTwentiethNorAfterNewYear()
 {
     CHECK(rocketsPerS(dec(1, 12.0)) == 0.0);
-    CHECK(rocketsPerS(dec(26, 20.0)) == 0.0);
+    CHECK(rocketsPerS(dec(19, 23.99)) == 0.0);
     CHECK(rocketsPerS(jan(2, 0.5)) == 0.0);
+}
+
+// Christmas sees a rocket now and then from the 20th, one every two minutes
+// or so, a few more each day: by the 26th one every fifteen seconds or so,
+// still fewer than New Year's trickle.
+static void testARocketNowAndThenFromTheTwentieth()
+{
+    CHECK(near(1.0 / rocketsPerS(dec(20, 0.0)), 120.0, 5.0));
+    CHECK(rocketsPerS(dec(20, 23.0)) == rocketsPerS(dec(20, 8.0)));
+    for (int d = 21; d <= 26; ++d)
+    {
+        CHECK(rocketsPerS(dec(d, 12.0)) > rocketsPerS(dec(d - 1, 12.0)));
+        CHECK(rocketsPerS(dec(d, 12.0)) < 1.6 * rocketsPerS(dec(d - 1, 12.0)));
+    }
+    CHECK(near(1.0 / rocketsPerS(dec(26, 12.0)), 15.0, 2.0));
+    CHECK(rocketsPerS(dec(26, 23.99)) < rocketsPerS(dec(27, 10.0)));
+    CHECK(!gina::isNewYear(dec(24, 18.0))); // still only Christmas
 }
 
 // From the 27th a trickle by day, more in the evenings.
@@ -190,7 +207,8 @@ int main()
 {
     testTheTimeCountsFromNewYearsMidnight();
     testNewYearIsTheTwentySeventhToNewYearsDay();
-    testNoRocketsBeforeNewYearNorAfter();
+    testNoRocketsBeforeTheTwentiethNorAfterNewYear();
+    testARocketNowAndThenFromTheTwentieth();
     testATrickleByDayMoreInTheEvenings();
     testASkyFullAtMidnight();
     testAsManyRocketsAsTheRateSays();
