@@ -27,7 +27,8 @@ more. Two of the four custom characteristics are still unexplained.
 - [docs/app-notes.md](docs/app-notes.md): running notes on the app: what it's
   for, tare, calibration done in the app
 - [docs/scales.md](docs/scales.md): other Bluetooth scales that could stand in
-  for the Gina, and which of them have a known protocol
+  for the Gina: how each one talks, how well it fits the console, and which
+  to buy first
 - [docs/brew-profiles.md](docs/brew-profiles.md): draft brew profiles for the
   app (pour-over, immersion and hybrids using the Gina's valve) and their format
 - [captures/](captures): raw data the notebook refers to

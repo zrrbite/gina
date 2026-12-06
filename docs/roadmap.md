@@ -27,7 +27,9 @@ yet; each gets its own design before it's built.
   in `console/core/src/scales.cpp`, and there are rows for the Decent Scale
   and for Bluetooth's standard weight service, written from their
   documents. Neither has met a real scale; the first one that does will
-  say what the documents left out. More rows: [scales.md](scales.md).
+  say what the documents left out. [scales.md](scales.md) ranks the
+  candidates (buy a Half Decent Scale first), lists the four link changes
+  most new rows need, and the Decent row's gaps.
 - **A filter rinse isn't a brew.** A pour starts a brew by itself, so
   rinsing the filter on the scale starts one too.
 - **A physical button** wired to the Pi's GPIO, or a replacement touch
