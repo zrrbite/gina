@@ -30,6 +30,7 @@
 #include "gina/tap.hpp"
 #include "mouse.hpp"
 #include "newyear.hpp"
+#include "saver.hpp"
 #include "screen.hpp"
 #include "source.hpp"
 #include "termio/term.hpp"
@@ -100,6 +101,7 @@ struct Options
     double exitAfter = -1;  // seconds; < 0 runs until quit
     int cols = 0, rows = 0; // forced size, for frames printed off a terminal
     std::vector<std::pair<double, std::string>> presses; // scripted keys, for testing
+    std::string date; // a day (and time) to pretend it is, to see a season before it comes
 };
 
 void usage()
@@ -107,6 +109,7 @@ void usage()
     std::printf("usage: gina-console [--demo | --replay <capture.csv>] [--speed N]\n"
                 "                    [--settings <path>] [--exit-after S] [--size COLSxROWS]\n"
                 "                    [--log <capture.csv>] [--press S=KEYS]...\n"
+                "                    [--date YYYY-MM-DD[THH:MM]]\n"
                 "                    [--touch [--touch-device <path>]]\n"
                 "\n"
                 "  (no source)      connect to the first Gina in range over Bluetooth\n"
@@ -126,7 +129,10 @@ void usage()
                 "  --exit-after S   quit after S seconds; off a terminal, print the last frame\n"
                 "  --size CxR       the frame size off a terminal (default 100x30)\n"
                 "  --press S=KEYS   type KEYS at S seconds on the source's clock: enter,\n"
-                "                   space, esc, a /command, or literal keys\n");
+                "                   space, esc, a /command, or literal keys\n"
+                "  --date D         pretend it is day D (and time, 2026-12-31T23:58), the\n"
+                "                   clock running on from there: the season and its\n"
+                "                   fireworks, before they come\n");
 }
 
 bool parseArgs(int _argc, char **_argv, Options &_o)
@@ -256,6 +262,15 @@ bool parseArgs(int _argc, char **_argv, Options &_o)
             }
             _o.presses.emplace_back(std::atof(v.substr(0, eq).c_str()), keys);
         }
+        else if (a == "--date")
+        {
+            std::tm probe{};
+            if (!next(_o.date) || !parseDate(_o.date, probe))
+            {
+                std::fprintf(stderr, "gina-console: --date is YYYY-MM-DD or YYYY-MM-DDTHH:MM\n");
+                return false;
+            }
+        }
         else if (a == "-h" || a == "--help")
         {
             usage();
@@ -378,6 +393,17 @@ class Console
 public:
     Console(const Options &_o, Source &_source) : opts_(_o), source_(_source)
     {
+        if (!opts_.date.empty())
+        {
+            // The clock runs on from the day it pretends it is.
+            const std::time_t now = std::time(nullptr);
+            std::tm tm{};
+            localtime_r(&now, &tm);
+            if (parseDate(opts_.date, tm))
+            {
+                clockShiftS_ = std::difftime(std::mktime(&tm), now);
+            }
+        }
         std::string text;
         if (readFile(opts_.settingsPath, text))
         {
@@ -1113,7 +1139,7 @@ public:
         v.saverConnected = linkActive_;
         {
             // The season is for the brew screen too: at Christmas it snows.
-            const auto wall = std::chrono::system_clock::now();
+            const auto wall = wallNow();
             const std::time_t t = std::chrono::system_clock::to_time_t(wall);
             std::tm tm{};
             localtime_r(&t, &tm);
@@ -1160,6 +1186,14 @@ private:
         }
     }
 
+    // The time, for the season and the time of day: now, or as --date has it.
+    std::chrono::system_clock::time_point wallNow() const
+    {
+        using namespace std::chrono;
+        return system_clock::now() +
+               duration_cast<system_clock::duration>(duration<double>(clockShiftS_));
+    }
+
     // The season, by today's date (Christmas from 25 November to New Year's Day).
     Season seasonNow() const
     {
@@ -1173,7 +1207,7 @@ private:
         case Theme::Seasonal:
             break;
         }
-        const std::time_t t = std::time(nullptr);
+        const std::time_t t = std::chrono::system_clock::to_time_t(wallNow());
         std::tm tm{};
         localtime_r(&t, &tm);
         return seasonFor(tm.tm_mon + 1, tm.tm_mday);
@@ -2010,6 +2044,7 @@ private:
     }
 
     Options opts_;
+    double clockShiftS_ = 0.0; // --date: how far the wall clock is from it
     Source &source_;
     Settings settings_;
     Session session_;

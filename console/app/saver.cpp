@@ -1,7 +1,9 @@
 #include "saver.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
+#include <cstdio>
 
 namespace gina
 {
@@ -117,6 +119,47 @@ Season seasonFor(int _month, int _day)
     const bool advent = _month == 11 && _day >= 25;
     const bool newYearsDay = _month == 1 && _day == 1;
     return advent || _month == 12 || newYearsDay ? Season::Christmas : Season::None;
+}
+
+bool parseDate(const std::string &_text, std::tm &_io)
+{
+    int year = 0;
+    int month = 0;
+    int day = 0;
+    int used = 0;
+    if (std::sscanf(_text.c_str(), "%4d-%2d-%2d%n", &year, &month, &day, &used) != 3 || used != 10)
+    {
+        return false;
+    }
+    const std::string time = _text.substr(10);
+    auto digit = [&](std::size_t _i) { return std::isdigit(static_cast<unsigned char>(time[_i])); };
+    int hour = -1;
+    int minute = -1;
+    if (!time.empty())
+    {
+        if (time.size() != 6 || (time[0] != 'T' && time[0] != ' ') || time[3] != ':' || !digit(1) ||
+            !digit(2) || !digit(4) || !digit(5))
+        {
+            return false;
+        }
+        hour = std::stoi(time.substr(1, 2));
+        minute = std::stoi(time.substr(4, 2));
+    }
+    if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59)
+    {
+        return false;
+    }
+    _io.tm_year = year - 1900;
+    _io.tm_mon = month - 1;
+    _io.tm_mday = day;
+    if (hour >= 0)
+    {
+        _io.tm_hour = hour;
+        _io.tm_min = minute;
+        _io.tm_sec = 0;
+    }
+    _io.tm_isdst = -1; // as it is on that day
+    return true;
 }
 
 std::vector<Flake> snow(double _t, int _cols, int _rows)

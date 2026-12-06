@@ -48,6 +48,7 @@ build/console/gina-console              # live: asks which scale, the first time
 build/console/gina-console --demo       # a pour-over brew, no Gina needed
 build/console/gina-console --replay captures/2026-11-28-handson.csv --speed 4
 build/console/gina-console --log captures/<name>.csv   # record the raw stream too
+build/console/gina-console --demo --date 2026-12-31T23:58  # New Year's Eve, now
 ```
 
 **On Linux** (the office Pi runs it) the build needs the kernel's Bluetooth
@@ -218,7 +219,8 @@ all year without them, `new-year` keeps it with as many rockets as late on
 New Year's Eve, and `none` keeps the clock. On the settings
 screen (`c`) ← and → go through them, and the choice is saved. A settings
 file from before the theme says `saver = seasonal` or `saver = clock`;
-it still reads, as `seasonal` or `none`.
+it still reads, as `seasonal` or `none`. To see a day before it comes,
+`--date 2026-12-20` (or `2026-12-31T23:58`) starts the clock there.
 
 **Catch the presents.** At Christmas, before a brew, ← or → brings a
 reindeer out onto the snow, and the screen gives way to a game: Santa comes

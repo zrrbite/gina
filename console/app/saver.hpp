@@ -6,6 +6,8 @@
  * tested and needs no state.
  */
 
+#include <ctime>
+#include <string>
 #include <vector>
 
 namespace gina
@@ -22,6 +24,12 @@ enum class Season
 
 // _month 1-12, _day 1-31.
 Season seasonFor(int _month, int _day);
+
+// A day to pretend it is, to see a season before it comes (--date):
+// "YYYY-MM-DD", and maybe a time, "THH:MM" or " HH:MM". Into _io, a local
+// time: the date, and the time if there is one, the seconds 0; without
+// one the time of day stays. False, and _io as it was, if it isn't one.
+bool parseDate(const std::string &_text, std::tm &_io);
 
 // Snow: where the flakes are _t seconds in, on a _cols x _rows screen. A pure
 // function of time: each flake falls at its own speed, sways a little, and

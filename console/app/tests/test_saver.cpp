@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <ctime>
 #include <vector>
 
 using gina::bounce;
@@ -67,6 +68,31 @@ static void testChristmasRunsFromAdventToNewYearsDay()
     CHECK(seasonFor(1, 1) == Season::Christmas);
     CHECK(seasonFor(1, 2) == Season::None);
     CHECK(seasonFor(6, 15) == Season::None);
+}
+
+// --date: a day, and a time if one is given, to pretend it is (to see a
+// season before it comes). Without a time, the time of day stays.
+static void testADateToPretendItIs()
+{
+    std::tm tm{};
+    tm.tm_hour = 9;
+    tm.tm_min = 30;
+    tm.tm_sec = 12;
+    CHECK(gina::parseDate("2026-12-20", tm));
+    CHECK(tm.tm_year == 126 && tm.tm_mon == 11 && tm.tm_mday == 20);
+    CHECK(tm.tm_hour == 9 && tm.tm_min == 30 && tm.tm_sec == 12);
+    CHECK(gina::parseDate("2026-12-31T23:58", tm));
+    CHECK(tm.tm_mday == 31 && tm.tm_hour == 23 && tm.tm_min == 58 && tm.tm_sec == 0);
+    CHECK(gina::parseDate("2027-01-01 00:05", tm));
+    CHECK(tm.tm_year == 127 && tm.tm_mon == 0 && tm.tm_mday == 1 && tm.tm_hour == 0 &&
+          tm.tm_min == 5);
+    for (const char *bad : {"", "tomorrow", "31-12-2026", "2026-13-01", "2026-12-32",
+                            "2026-12-31T24:00", "2026-12-31T23:60", "2026-12-31T23", "2026-12-31x"})
+    {
+        std::tm untouched = tm;
+        CHECK(!gina::parseDate(bad, untouched));
+        CHECK(untouched.tm_mday == tm.tm_mday && untouched.tm_hour == tm.tm_hour);
+    }
 }
 
 static void testSnowFallsAndStaysOnTheScreen()
@@ -207,6 +233,7 @@ int main()
 {
     testTheReindeerWalkAndGraze();
     testChristmasRunsFromAdventToNewYearsDay();
+    testADateToPretendItIs();
     testSnowFallsAndStaysOnTheScreen();
     testNowAndThenABlizzard();
     testInABlizzardTheSnowBlowsAbout();
