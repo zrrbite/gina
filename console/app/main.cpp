@@ -29,6 +29,7 @@
 #include "gina/sleep.hpp"
 #include "gina/tap.hpp"
 #include "mouse.hpp"
+#include "newyear.hpp"
 #include "screen.hpp"
 #include "source.hpp"
 #include "termio/term.hpp"
@@ -937,7 +938,7 @@ public:
                 : std::string("Started by the pour (the coffee wasn't weighed)."));
     }
 
-    // An arrow moved the sizes or who's brewing: at New Year, fireworks.
+    // An arrow moved the sizes or who's brewing: at New Year, rockets.
     void picked(double _now)
     {
         pickedAt_ = _now;
@@ -1119,12 +1120,25 @@ public:
             const double fraction =
                 std::chrono::duration<double>(wall - std::chrono::system_clock::from_time_t(t))
                     .count();
-            v.dayS = tm.tm_hour * 3600.0 + tm.tm_min * 60.0 + tm.tm_sec + fraction;
+            const double dayS = tm.tm_hour * 3600.0 + tm.tm_min * 60.0 + tm.tm_sec + fraction;
             char hm[8];
             std::strftime(hm, sizeof hm, "%H:%M", &tm);
             v.saverClock = hm;
             v.season = seasonNow();
             v.decemberDay = tm.tm_mon == 11 ? tm.tm_mday : 0;
+            // New Year is Christmas with fireworks, as many as the time says,
+            // or as many as late on New Year's Eve when the theme says so.
+            const double fromNewYear = fromNewYearS(tm.tm_mon + 1, tm.tm_mday, dayS);
+            if (settings_.theme == Theme::Seasonal)
+            {
+                v.rocketsPerS = rocketsPerS(fromNewYear);
+                v.newYear = isNewYear(fromNewYear);
+            }
+            else if (settings_.theme == Theme::NewYear)
+            {
+                v.rocketsPerS = NY_EVENING_PER_S;
+                v.newYear = true;
+            }
         }
         v.abandoned = session_.abandoned();
         v.hint = hint();
@@ -1146,15 +1160,14 @@ private:
         }
     }
 
-    // The season, by today's date (Christmas from 25 November to 26 December).
+    // The season, by today's date (Christmas from 25 November to New Year's Day).
     Season seasonNow() const
     {
         switch (settings_.theme)
         {
         case Theme::Christmas:
+        case Theme::NewYear: // Christmas, with fireworks
             return Season::Christmas;
-        case Theme::NewYear:
-            return Season::NewYear;
         case Theme::None:
             return Season::None;
         case Theme::Seasonal:

@@ -18,8 +18,9 @@
  *   sleep-after      minutes       screen off after this long unused; 0 never
  *   theme            seasonal | christmas | new-year | none   what every
  *                                  screen dresses for: the season the
- *                                  calendar says (Christmas, then New Year),
- *                                  one chosen, or none (the screensaver is
+ *                                  calendar says (Christmas, and at New Year
+ *                                  Christmas with fireworks), one chosen,
+ *                                  or none (the screensaver is
  *                                  the clock all year). An old file's
  *                                  saver = seasonal | clock reads as it
  *   guide            on | off      ask "Barista or Wife" before each brew, and

@@ -50,7 +50,9 @@ static void testABoxAsBigAsTheScreenStaysPut()
     CHECK(bigger.col == 0 && bigger.row == 0);
 }
 
-static void testChristmasRunsFromAdventToBoxingDay()
+// Christmas, from the last week of November (Advent) to New Year's Day: New
+// Year is Christmas with fireworks (newyear.hpp).
+static void testChristmasRunsFromAdventToNewYearsDay()
 {
     using gina::Season;
     using gina::seasonFor;
@@ -60,19 +62,11 @@ static void testChristmasRunsFromAdventToBoxingDay()
     CHECK(seasonFor(12, 1) == Season::Christmas);
     CHECK(seasonFor(12, 24) == Season::Christmas);
     CHECK(seasonFor(12, 26) == Season::Christmas);
-    CHECK(seasonFor(6, 15) == Season::None);
-}
-
-// Then New Year, for as long as Danes may set off fireworks: from 27
-// December to New Year's Day.
-static void testNewYearRunsFromTheTwentySeventhToNewYearsDay()
-{
-    using gina::Season;
-    using gina::seasonFor;
-    CHECK(seasonFor(12, 27) == Season::NewYear);
-    CHECK(seasonFor(12, 31) == Season::NewYear);
-    CHECK(seasonFor(1, 1) == Season::NewYear);
+    CHECK(seasonFor(12, 27) == Season::Christmas);
+    CHECK(seasonFor(12, 31) == Season::Christmas);
+    CHECK(seasonFor(1, 1) == Season::Christmas);
     CHECK(seasonFor(1, 2) == Season::None);
+    CHECK(seasonFor(6, 15) == Season::None);
 }
 
 static void testSnowFallsAndStaysOnTheScreen()
@@ -212,8 +206,7 @@ static void testInABlizzardTheSnowBlowsAbout()
 int main()
 {
     testTheReindeerWalkAndGraze();
-    testChristmasRunsFromAdventToBoxingDay();
-    testNewYearRunsFromTheTwentySeventhToNewYearsDay();
+    testChristmasRunsFromAdventToNewYearsDay();
     testSnowFallsAndStaysOnTheScreen();
     testNowAndThenABlizzard();
     testInABlizzardTheSnowBlowsAbout();

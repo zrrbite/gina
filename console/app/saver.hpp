@@ -12,13 +12,12 @@ namespace gina
 {
 
 // Every screen dresses for the season. Christmas: from the last week of
-// November (Advent) to Boxing Day. New Year: from 27 December to New Year's
-// Day, the days Danes may set off fireworks.
+// November (Advent) to New Year's Day; from 27 December it is New Year too,
+// and Christmas has fireworks (newyear.hpp).
 enum class Season
 {
     None,
-    Christmas,
-    NewYear
+    Christmas
 };
 
 // _month 1-12, _day 1-31.

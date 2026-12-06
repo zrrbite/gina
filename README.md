@@ -165,7 +165,7 @@ on-time streak. A finished brew also shows the best run and the pour
 closest to the goal.
 
 **The screensaver** (after `saver-after` minutes, 2) follows the season.
-From 25 November to 26 December it is a Christmas scene: the snowy
+From 25 November to New Year's Day it is a Christmas scene: the snowy
 forest every screen has then, with three reindeer walking across in front
 of it, each stopping now and then to graze, and Santa's sleigh over it all
 every 45 seconds. Then the banner wears a garland too, its baubles
@@ -195,32 +195,22 @@ to the open space: never on a word or a digit, never in the gap between two
 words, and a tree, a reindeer or a present whole or not at all. The rest of the year it is the time of day in big
 digits, bouncing around the screen.
 
-**New Year** (27 December to New Year's Day) is Copenhagen on New Year's
-Eve, behind every screen and on the screensaver, by the same rules as
-Christmas. The banner wears a streamer, its party colours running along it
-with a sparkle here and there. On the sizes (and the other lists in big
-letters) the lettering is gilded: the chosen one gold, pale at the top of
-its glyphs and deep at the bottom, the rest silver, with glitter twinkling
-on top of it, and moving the list up or down sets off three rockets, beside
-it on either side and over it. Along the bottom is the square at Amalienborg, with a sentry box
-at either end. Out of it a sentry of the King's Guard walks his post, in
-the red gala tunic and black bearskin, rifle shouldered: out, a turn, back.
-Where there is room the City Hall's clock tower stands, and its hands creep
-up to twelve. Stars twinkle, and now and then a rocket goes up, more and
-more as midnight nears. Every two minutes the new guard marches in from
-the left, two drummers and the Dannebrog first, and halts as the clock
-strikes twelve: twelve strokes, each ringing out either side of the face
-with its number beside the spire. The vagtskifte: two of the new guard
-march to the posts, and the sentries take their places. Then the sky fills
-with rockets, GODT NYTÅR! goes up over them, the old guard marches off to
-the right, and the hands go back to twelve minutes to. The strikes fall on
-every second minute of the clock, so on New Year's Eve one is midnight
-itself.
+**New Year** (27 December, when Danes may set off fireworks, to New Year's
+Day) is Christmas with fireworks: the same scene on every screen and on
+the screensaver, and rockets going up over it, a trail rising and a ring
+of sparks bursting in red, yellow, green, cyan, magenta or orange. A
+trickle by day, more in the evenings; on New Year's Eve more and more
+through the evening until the sky is full from two minutes to midnight to
+a quarter past, then fewer and fewer through New Year's Day. Moving the
+sizes, or who's brewing, up or down sets off three rockets, beside the
+list on either side and over it. Rockets keep to the open space like the
+rest of Christmas, go up behind the trees, and the snow falls around them.
 
 **The theme.** `theme` says what the screens dress for: `seasonal` (the
-default) goes by the calendar, Christmas from 25 November to 26 December
-and New Year from 27 December to New Year's Day; `christmas` or
-`new-year` keeps one all year, and `none` keeps the clock. On the settings
+default) goes by the calendar, Christmas from 25 November to New Year's
+Day with New Year's fireworks from 27 December; `christmas` keeps Christmas
+all year without them, `new-year` keeps it with as many rockets as late on
+New Year's Eve, and `none` keeps the clock. On the settings
 screen (`c`) ← and → go through them, and the choice is saved. A settings
 file from before the theme says `saver = seasonal` or `saver = clock`;
 it still reads, as `seasonal` or `none`.

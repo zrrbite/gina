@@ -13,7 +13,6 @@
 #include <cctype>
 #include <cmath>
 #include <cstdio>
-#include <functional>
 #include <iterator>
 
 namespace gina
@@ -887,22 +886,6 @@ struct RollItem
     std::string label; // under it
 };
 
-// The colour of glyph row _y of _h of an entry in a list: bright for the
-// chosen one, dim for the rest. At New Year they are gilded: the chosen
-// one gold, pale at the top of its glyphs and deep at the bottom, the rest
-// silver.
-int letteringColour(const View &_v, bool _chosen, int _y, int _h)
-{
-    if (_v.season != Season::NewYear)
-    {
-        return _chosen ? TEXT : DIM;
-    }
-    static const int GOLD[] = {230, 229, 228, 221, 220, 214};
-    static const int SILVER[] = {251, 249, 247, 245, 243};
-    const double f = _h > 1 ? static_cast<double>(_y) / (_h - 1) : 0.0;
-    return _chosen ? GOLD[std::lround(f * 5.0)] : SILVER[std::lround(f * 4.0)];
-}
-
 std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
                                      const std::vector<RollItem> &_items, int _index,
                                      double _scroll, const std::string &_headline,
@@ -981,7 +964,7 @@ std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
                 p.glyphs = scale > 0;
                 p.text = glyphs[static_cast<std::size_t>(i)];
                 p.width = w;
-                p.colour = letteringColour(_v, chosen, i, h);
+                p.colour = chosen ? TEXT : DIM;
                 p.glyphRow = i;
                 p.glyphRows = h;
             }
@@ -1218,7 +1201,7 @@ std::vector<Line> settingsLines(const View &_v)
         {"pour-margin", "seconds either side of the goal that count"},
         {"finish-goal", "the window to finish the brew in; off"},
         {"guide", "ask Barista or Wife first, and guide the Wife; off: the sizes"},
-        {"theme", "seasonal: Christmas, then New Year; or one of them; none"},
+        {"theme", "seasonal: Christmas, with fireworks at New Year; or one; none"},
         {"scale", "the scale to connect to; d picks one"},
         {"scale-name", "what that scale calls itself"},
     };
@@ -1521,10 +1504,10 @@ std::vector<std::string> batteryScreen(const View &_v, int _cols, int _rows)
 
 // --- Christmas, on every screen ---------------------------------------------
 //
-// From 25 November to 26 December (saver = seasonal), behind whatever the
+// From 25 November to New Year's Day (theme = seasonal), behind whatever the
 // screen shows: a forest of snow-covered pines along the bottom, stars in the
 // sky above it, Santa's sleigh across the sky every 45 seconds dropping a
-// present with a toy in it, and snow falling. It goes only
+// present with a toy in it, and snow falling; at New Year, rockets too. It goes only
 // where the screen, drawn without its animation, has nothing: CLEAR columns
 // either side of anything it has, never in a gap between two words, and a
 // tree, a reindeer, a present or a toy whole or not at all, so every word and digit stays
@@ -1696,15 +1679,13 @@ public:
         return !(left && right);
     }
 
-    // One stroke of a picture: a glyph in a colour at a place. _wide: a glyph
-    // of more than one byte ("\xE2\x96\x88", █), in place of glyph.
+    // One stroke of a picture: a glyph in a colour at a place.
     struct Stroke
     {
         int row;
         int col;
         char glyph;
         int colour;
-        const char *wide = nullptr;
     };
 
     // Whether a picture would be drawn: every stroke of it that is on the
@@ -1733,14 +1714,7 @@ public:
         {
             if (onScreen(st.row, st.col))
             {
-                if (st.wide != nullptr)
-                {
-                    set(st.row, st.col, std::string(st.wide), st.colour);
-                }
-                else
-                {
-                    set(st.row, st.col, st.glyph, st.colour);
-                }
+                set(st.row, st.col, st.glyph, st.colour);
             }
         }
     }
@@ -1758,6 +1732,17 @@ public:
     void put(int _row, int _col, char _glyph, int _colour)
     {
         put(_row, _col, std::string(1, _glyph), _colour);
+    }
+
+    // A spark of a rocket where it is open: clear of the screen's own, over
+    // the swirl, and behind what the scene has drawn (up behind the trees).
+    void spark(int _row, int _col, char _glyph, int _colour)
+    {
+        if (onScreen(_row, _col) && open(_row, _col) &&
+            !mine_[static_cast<std::size_t>(_row)][static_cast<std::size_t>(_col)])
+        {
+            set(_row, _col, _glyph, _colour);
+        }
     }
 
     // A flake falls where it is open sky: clear of the scene as well.
@@ -2439,13 +2424,12 @@ void addPresents(Scene &_s, int _top, double _t, Columns _clear = {}, bool _fall
 // of its own in most patches of it, each twinkling on a timer of its own: out,
 // a '+' as it lights, then a '.' while it shines. A blizzard hides them, one
 // after another as it comes on.
-// Stars over the top _sky rows; _hidden of them (0 to 1) behind the weather.
-void addStars(Scene &_s, double _t, int _sky, double _hidden)
+void addSky(Scene &_s, double _t)
 {
     constexpr int PATCH_W = 12;
     constexpr int PATCH_H = 4;
-    const int sky = _sky;
-    const double hidden = _hidden;
+    const int sky = skyRows(_s);
+    const double hidden = blizzard(_t);
     for (int top = 0; top < sky; top += PATCH_H)
     {
         for (int left = 0; left < _s.cols(); left += PATCH_W)
@@ -2474,11 +2458,6 @@ void addStars(Scene &_s, double _t, int _sky, double _hidden)
     }
 }
 
-void addSky(Scene &_s, double _t)
-{
-    addStars(_s, _t, skyRows(_s), blizzard(_t));
-}
-
 // Whether _v is the size screen with the sizes on it: a round of the catching
 // game hides them.
 bool onSizes(const View &_v)
@@ -2499,20 +2478,16 @@ struct Lying
     int stage;
 };
 
-// The tops of a screen's big glyphs, drawn still: each cell of a glyph's
-// top (█ or ▀) with nothing over it, on a row with no glyph on the row above.
-struct GlyphTop
-{
-    int row; // the glyph's; what lies on it goes on the row above
-    int col;
-};
-
-std::vector<GlyphTop> glyphTops(const std::vector<std::string> &_still)
+std::vector<Lying> lyingOn(const std::vector<std::string> &_still, double _stoodS)
 {
     static const std::string FULL = "\xE2\x96\x88";  // █
     static const std::string UPPER = "\xE2\x96\x80"; // ▀
     static const std::string LOWER = "\xE2\x96\x84"; // ▄
-    std::vector<GlyphTop> out;
+    std::vector<Lying> out;
+    if (_stoodS <= 0.0)
+    {
+        return out;
+    }
     std::vector<std::vector<Cell>> rows;
     for (const std::string &r : _still)
     {
@@ -2531,33 +2506,24 @@ std::vector<GlyphTop> glyphTops(const std::vector<std::string> &_still)
         for (std::size_t c = 0; c < rows[r].size() && c < above.size(); ++c)
         {
             const std::string &g = rows[r][c].glyph;
-            if ((g == FULL || g == UPPER) && above[c].glyph == " ")
+            if ((g != FULL && g != UPPER) || above[c].glyph != " ")
             {
-                out.push_back({static_cast<int>(r), static_cast<int>(c)});
+                continue;
             }
-        }
-    }
-    return out;
-}
-
-std::vector<Lying> lyingOn(const std::vector<std::string> &_still, double _stoodS)
-{
-    std::vector<Lying> out;
-    if (_stoodS <= 0.0)
-    {
-        return out;
-    }
-    for (const GlyphTop &top : glyphTops(_still))
-    {
-        const unsigned h = scramble(static_cast<unsigned>(top.row * 1000 + top.col) + 31u);
-        const double flake = 2.0 + static_cast<double>(h % 120) / 10.0;
-        const double layer = flake + 6.0 + static_cast<double>((h >> 8) % 200) / 10.0;
-        const double drift =
-            (h >> 16) % 3 == 0 ? layer + 25.0 + static_cast<double>((h >> 18) % 600) / 10.0 : 1e9;
-        const int stage = _stoodS >= drift ? 3 : _stoodS >= layer ? 2 : _stoodS >= flake ? 1 : 0;
-        if (stage > 0)
-        {
-            out.push_back({top.row - 1, top.col, stage});
+            const unsigned h = scramble(static_cast<unsigned>(r * 1000 + c) + 31u);
+            const double flake = 2.0 + static_cast<double>(h % 120) / 10.0;
+            const double layer = flake + 6.0 + static_cast<double>((h >> 8) % 200) / 10.0;
+            const double drift = (h >> 16) % 3 == 0
+                                     ? layer + 25.0 + static_cast<double>((h >> 18) % 600) / 10.0
+                                     : 1e9;
+            const int stage = _stoodS >= drift   ? 3
+                              : _stoodS >= layer ? 2
+                              : _stoodS >= flake ? 1
+                                                 : 0;
+            if (stage > 0)
+            {
+                out.push_back({static_cast<int>(r) - 1, static_cast<int>(c), stage});
+            }
         }
     }
     return out;
@@ -2613,6 +2579,24 @@ void addSnow(Scene &_s, double _t)
     for (const Flake &f : snow(_t, _s.cols(), _s.rows()))
     {
         _s.flake(f.row, f.col, f.glyph, f.glyph == '*' ? TEXT : DIM);
+    }
+}
+
+// New Year's rockets over the Christmas sky, _t seconds in, as many as _v
+// says go up; and at New Year the show an arrow sets off over a list. Before
+// the snow, which keeps clear of them.
+void addRockets(Scene &_s, const View &_v, double _t)
+{
+    for (const Spark &sp : rockets(_t, _v.rocketsPerS, _s.cols(), _s.rows()))
+    {
+        _s.spark(sp.row, sp.col, sp.glyph, sp.colour);
+    }
+    if (_v.newYear && (onSizes(_v) || (_v.choosingMode && _v.overlay == Overlay::None)))
+    {
+        for (const Spark &sp : pickShow(_v.pickedAgoS, _v.picks, _s.cols(), _s.rows()))
+        {
+            _s.spark(sp.row, sp.col, sp.glyph, sp.colour);
+        }
     }
 }
 
@@ -2751,487 +2735,11 @@ void addChristmasScene(std::vector<std::string> &_out, int _first,
             addSleigh(s, 0, _v.animT);
         }
     }
+    addRockets(s, _v, _v.animT);
     addSnow(s, _v.animT);
     if (room)
     {
         addSky(s, _v.animT);
-    }
-    s.paintInto(_out, _v.mode);
-}
-
-// --- New Year, on every screen ----------------------------------------------
-//
-// From 27 December to New Year's Day (or theme = new-year), behind whatever
-// the screen shows and by the rules Christmas keeps (the open space only, a
-// figure whole or not at all): the square at Amalienborg along the bottom,
-// a sentry box at either end with a sentry of the King's Guard walking his
-// post, the City Hall's clock tower where there is room for it, stars, and
-// rockets. Every two minutes the vagtskifte and the strike of twelve, as
-// newyear.hpp tells it.
-
-constexpr int BEARSKIN = 240; // the Pi's dark grey: black fur on a black screen
-constexpr int TUNIC = RED;    // the red gala uniform, for the night
-constexpr int BELTS = 231;
-constexpr int TROUSERS = KEY; // light blue
-constexpr int FACE = TITLE;
-constexpr int BRICK = 131;    // the City Hall's red brick
-constexpr int COPPER = 30;    // its spire, gone green
-constexpr int STONE = 250;    // the sentry boxes
-constexpr int GUARD_ROWS = 4; // a guardsman, bearskin to boots
-constexpr int BOX_ROWS = GUARD_ROWS + 1;
-constexpr double POST_A = 0.12; // the sentry boxes, as parts of the width
-constexpr double POST_B = 0.88;
-constexpr double HALT = 0.6; // the new guard's middle when it halts
-
-// The glyphs of more than one byte the New Year pictures use, kept where a
-// Stroke can point at them.
-const char *wideGlyph(const std::string &_g)
-{
-    static const char *const WIDE[] = {"\xE2\x96\x88", "\xE2\x96\x84", "\xE2\x96\x80",
-                                       "\xC3\x85"}; // █ ▄ ▀ Å
-    for (const char *w : WIDE)
-    {
-        if (_g == w)
-        {
-            return w;
-        }
-    }
-    return nullptr;
-}
-
-// A picture from rows of text and a colour key for each cell (a space in the
-// text is see-through), its top left at (_top, _left).
-std::vector<Scene::Stroke> drawn(const std::vector<std::string> &_rows,
-                                 const std::vector<std::string> &_keys, int _top, int _left,
-                                 const std::function<int(char)> &_colour)
-{
-    std::vector<Scene::Stroke> out;
-    for (std::size_t r = 0; r < _rows.size(); ++r)
-    {
-        const auto cells = paintedCells(_rows[r]);
-        const std::string &key = _keys[r];
-        for (std::size_t c = 0; c < cells.size(); ++c)
-        {
-            const std::string &g = cells[c].glyph;
-            if (g == " ")
-            {
-                continue;
-            }
-            const int colour = _colour(c < key.size() ? key[c] : ' ');
-            const int row = _top + static_cast<int>(r);
-            const int col = _left + static_cast<int>(c);
-            if (g.size() == 1)
-            {
-                out.push_back({row, col, g[0], colour});
-            }
-            else
-            {
-                out.push_back({row, col, '?', colour, wideGlyph(g)});
-            }
-        }
-    }
-    return out;
-}
-
-int guardColour(char _k)
-{
-    switch (_k)
-    {
-    case 'B':
-        return BEARSKIN;
-    case 'F':
-        return FACE;
-    case 'T':
-        return TUNIC;
-    case 'W':
-        return BELTS;
-    case 'L':
-        return TROUSERS;
-    case 'R':
-        return DIM; // the rifle
-    case 'G':
-        return YELLOW; // brass: the drum's rim, the flagpole
-    case 'D':
-        return RED; // the flag
-    default:
-        return TEXT;
-    }
-}
-
-// One of the guard, his boots on the row above _ground.
-std::vector<Scene::Stroke> guardsmanAt(const Guardsman &_g, int _ground)
-{
-    const int c = static_cast<int>(std::lround(_g.col));
-    const int top = _ground - GUARD_ROWS;
-    const bool walking = _g.facing != 0;
-    const char *legs = !walking ? "| |" : _g.step ? "/ \\" : " | ";
-    std::vector<std::string> rows = {" \xE2\x96\x88 ", " o ", "[X]", legs};
-    std::vector<std::string> keys = {" B ", " F ", "TWT", "LLL"};
-    if (_g.kind == Guardsman::Drum)
-    {
-        rows[2] = "(=)";
-        keys[2] = "GWG";
-    }
-    std::vector<Scene::Stroke> out = drawn(rows, keys, top, c - 1, guardColour);
-    // The rifle, shouldered on the side he walks towards, or at his side.
-    const int side = _g.facing < 0 ? -2 : 2;
-    if (_g.kind == Guardsman::Rifle)
-    {
-        for (int r = walking ? 0 : 1; r <= (walking ? 2 : 3); ++r)
-        {
-            out.push_back({top + r, c + side, '|', guardColour('R')});
-        }
-    }
-    else if (_g.kind == Guardsman::Flag)
-    {
-        // The Dannebrog on its pole, flying back over the heads behind him;
-        // the cross is the dark between the red, the console having no
-        // white behind a glyph.
-        const int pole = c + (_g.facing < 0 ? -2 : 2);
-        for (int r = -2; r <= GUARD_ROWS - 2; ++r)
-        {
-            out.push_back({top + r, pole, '|', guardColour('G')});
-        }
-        const int dir = _g.facing < 0 ? 1 : -1; // away from where he goes
-        for (int i = 1; i <= 6; ++i)
-        {
-            if (i == 3)
-            {
-                continue; // the cross, near the pole
-            }
-            for (int r = -2; r <= -1; ++r)
-            {
-                out.push_back({top + r, pole + dir * i, '?', guardColour('D'), "\xE2\x96\x80"});
-            }
-        }
-    }
-    return out;
-}
-
-// A sentry box, standing on the row above _ground with its middle at _col,
-// room in it for the sentry and his rifle.
-constexpr int BOX_HALF = 4;
-std::vector<Scene::Stroke> sentryBox(int _col, int _ground)
-{
-    std::vector<Scene::Stroke> out;
-    const int top = _ground - BOX_ROWS;
-    out.push_back({top, _col - BOX_HALF, '/', STONE});
-    for (int c = _col - BOX_HALF + 1; c < _col + BOX_HALF; ++c)
-    {
-        out.push_back({top, c, '^', STONE});
-    }
-    out.push_back({top, _col + BOX_HALF, '\\', STONE});
-    for (int r = top + 1; r < _ground; ++r)
-    {
-        out.push_back({r, _col - BOX_HALF, '|', STONE});
-        out.push_back({r, _col + BOX_HALF, '|', STONE});
-    }
-    return out;
-}
-
-// The City Hall's clock tower, standing on the row above _ground with its
-// middle at _col, the hands at _minutes on the dial: _tall, the spire, a
-// face seven rows tall and the tower under it, or a smaller face on a
-// stump. Its face is solid, so the hands read against the dark.
-struct Tower
-{
-    std::vector<Scene::Stroke> strokes;
-    int faceRow = 0; // the middle of the face, where the hands turn
-    int top = 0;
-    int halfWidth = 0;
-    int spireRow = 0; // beside it, the bell's stroke
-};
-
-Tower clockTower(int _col, int _ground, bool _tall, double _minutes)
-{
-    const std::vector<std::string> tall = {
-        "       |       ",    //
-        "      /^\\      ",   //
-        "    .-\"\"\"-.    ", //
-        "  .'       '.  ",    //
-        " /           \\ ",   //
-        "|             |",    //
-        " \\           / ",   //
-        "  '.       .'  ",    //
-        "    '-...-'    ",    //
-        "   |#|___|#|   ",    //
-    };
-    const std::vector<std::string> tallKeys = {
-        "       G       ", //
-        "      CCC      ", //
-        "    FFFFFFF    ", //
-        "  FF       FF  ", //
-        " F           F ", //
-        "F             F", //
-        " F           F ", //
-        "  FF       FF  ", //
-        "    FFFFFFF    ", //
-        "   BBBBBBBBB   ", //
-    };
-    const std::vector<std::string> small = {
-        "     |     ",    //
-        "  .-\"\"\"-.  ", //
-        " /       \\ ",   //
-        "|         |",    //
-        " \\       / ",   //
-        "  '-...-'  ",    //
-        "  |#|_|#|  ",    //
-    };
-    const std::vector<std::string> smallKeys = {
-        "     G     ", //
-        "  FFFFFFF  ", //
-        " F       F ", //
-        "F         F", //
-        " F       F ", //
-        "  FFFFFFF  ", //
-        "  BBBBBBB  ", //
-    };
-    const auto &rows = _tall ? tall : small;
-    const auto &keys = _tall ? tallKeys : smallKeys;
-    Tower t;
-    t.halfWidth = static_cast<int>(rows.front().size()) / 2;
-    t.top = _ground - static_cast<int>(rows.size());
-    t.faceRow = t.top + (_tall ? 5 : 3);
-    t.spireRow = t.top + (_tall ? 1 : 0);
-    auto colour = [](char _k)
-    {
-        switch (_k)
-        {
-        case 'G':
-            return YELLOW;
-        case 'C':
-            return COPPER;
-        case 'B':
-            return BRICK;
-        default:
-            return TEXT; // the face's rim
-        }
-    };
-    t.strokes = drawn(rows, keys, t.top, _col - t.halfWidth, colour);
-    // Inside the rim, the dark of the dial.
-    for (std::size_t r = 0; r < rows.size(); ++r)
-    {
-        const std::string &row = rows[r];
-        const auto first = row.find_first_of("|/\\.'");
-        const auto last = row.find_last_of("|/\\.'");
-        const bool face = (_tall ? r >= 3 && r <= 7 : r >= 2 && r <= 4);
-        if (!face || first == std::string::npos)
-        {
-            continue;
-        }
-        for (std::size_t c = first + 1; c < last; ++c)
-        {
-            if (row[c] == ' ')
-            {
-                t.strokes.push_back({t.top + static_cast<int>(r),
-                                     _col - t.halfWidth + static_cast<int>(c), ' ', -1});
-            }
-        }
-    }
-    // The hands: the hour's short, the minute's long. Cells are about twice
-    // as tall as wide.
-    const double pi = 3.14159265358979323846;
-    auto hand = [&](double _turns, double _length, int _colour)
-    {
-        const double a = 2.0 * pi * _turns;
-        const double dx = std::sin(a);
-        const double dy = -std::cos(a);
-        const char glyph = std::fabs(dx) * 2.2 < std::fabs(dy) * 0.6   ? '|'
-                           : std::fabs(dy) < std::fabs(dx) * 2.2 * 0.3 ? '-'
-                           : (dx > 0) == (dy < 0)                      ? '/'
-                                                                       : '\\';
-        for (double d = 0.6; d <= _length + 0.01; d += 0.35)
-        {
-            t.strokes.push_back({t.faceRow + static_cast<int>(std::lround(dy * d)),
-                                 _col + static_cast<int>(std::lround(dx * d * 2.2)), glyph,
-                                 _colour});
-        }
-    };
-    const double reach = _tall ? 2.0 : 1.4;
-    hand(std::fmod(_minutes, 60.0) / 60.0, reach, SNOW);
-    hand(_minutes / 720.0, reach * 0.55, YELLOW);
-    t.strokes.push_back({t.faceRow, _col, 'o', YELLOW});
-    return t;
-}
-
-// The bell ringing out at stroke _stroke: rings either side of the face,
-// each side where it fits, and the stroke's number beside the spire.
-void addRinging(Scene &_s, const Tower &_t, int _col, int _stroke)
-{
-    for (int side : {-1, 1})
-    {
-        const char ring = side < 0 ? '(' : ')';
-        const int near = _col + side * (_t.halfWidth + 2);
-        _s.picture({{_t.faceRow - 1, near, ring, YELLOW},
-                    {_t.faceRow, near, ring, YELLOW},
-                    {_t.faceRow + 1, near, ring, YELLOW},
-                    {_t.faceRow, near + side * 2, ring, YELLOW}});
-    }
-    const std::string n = std::to_string(_stroke);
-    addLabel(_s, _t.spireRow, _col + 3 + static_cast<int>(n.size()) / 2, n, SNOW);
-}
-
-// Text whole or not at all, with glyphs of more than one byte ("Å"). True
-// when it was drawn.
-bool addWideLabel(Scene &_s, int _row, int _middle, const std::string &_text, int _colour)
-{
-    const auto cells = paintedCells(_text);
-    const int width = static_cast<int>(cells.size());
-    const int left = std::clamp(_middle - width / 2, 0, std::max(0, _s.cols() - width));
-    const auto strokes =
-        drawn({_text}, {std::string(cells.size(), 'x')}, _row, left, [&](char) { return _colour; });
-    if (!_s.fits(strokes))
-    {
-        return false;
-    }
-    _s.picture(strokes);
-    return true;
-}
-
-// A sentry box as near _want as it fits whole and clear of _not (the
-// tower), looking _inward (1 or -1) first, then out; drawn, and its post
-// returned. Where none fits the sentry keeps his post at _want, boxless.
-int placeBox(Scene &_s, int _ground, double _want, int _inward, Columns _not)
-{
-    const int want = static_cast<int>(std::lround(_want));
-    const int reach = _s.cols() / 8;
-    for (int d = 0; d <= reach; ++d)
-    {
-        for (int dir : {_inward, -_inward})
-        {
-            const int col = want + dir * d;
-            if (col - BOX_HALF < 0 || col + BOX_HALF >= _s.cols() ||
-                (col + BOX_HALF >= _not.first && col - BOX_HALF <= _not.last))
-            {
-                continue;
-            }
-            const auto box = sentryBox(col, _ground);
-            if (_s.fits(box))
-            {
-                _s.picture(box);
-                return col;
-            }
-        }
-    }
-    return want;
-}
-
-// Glitter on the lists' lettering at _t: over the top of each glyph a
-// sparkle now and then, on a timer of its own, so a few twinkle at a time.
-void addGlitter(Scene &_s, const std::vector<std::string> &_still, double _t)
-{
-    for (const GlyphTop &top : glyphTops(_still))
-    {
-        const unsigned h = scramble(static_cast<unsigned>(top.row * 1000 + top.col) + 97u);
-        const double period = 1.2 + static_cast<double>(h % 25) / 10.0;
-        const double phase = static_cast<double>((h >> 8) % 1000) / 1000.0;
-        const double at = std::fmod(std::max(0.0, _t) / period + phase, 1.0);
-        if (at < 0.1)
-        {
-            _s.put(top.row - 1, top.col, '*', SNOW);
-        }
-        else if (at < 0.2)
-        {
-            _s.put(top.row - 1, top.col, '+', 220);
-        }
-    }
-}
-
-// The tower where it fits whole, the tall one first, and away from the
-// middle where the guard halts. False: nowhere.
-bool placeTower(const Scene &_s, int _ground, double _minutes, Tower &_tower, int &_col)
-{
-    for (bool tall : {true, false})
-    {
-        for (double f : {0.3, 0.2, 0.8, 0.4})
-        {
-            const int c = static_cast<int>(std::lround(_s.cols() * f));
-            Tower t = clockTower(c, _ground, tall, _minutes);
-            if (_s.fits(t.strokes))
-            {
-                _tower = t;
-                _col = c;
-                return true;
-            }
-        }
-    }
-    return false;
-}
-
-void addNewYearScene(std::vector<std::string> &_out, int _first,
-                     const std::vector<std::string> &_still, const View &_v)
-{
-    Scene s(_out, _first, _still);
-    const bool room = s.rows() >= 12 && s.cols() >= 40;
-    const double story = storyTime(_v.dayS);
-    const int ground = s.rows() - 1;
-    const int band = ground - BOX_ROWS; // the square's top: the sky is above it
-    if (room)
-    {
-        // The square stands against the dark, the swirl cleared from it.
-        for (int row = band; row < ground; ++row)
-        {
-            for (int c = 0; c < s.cols(); ++c)
-            {
-                s.put(row, c, ' ', -1);
-            }
-        }
-        for (int c = 0; c < s.cols(); ++c)
-        {
-            s.put(ground, c, '_', DIM); // the cobbles
-        }
-        // Where the tower stands, before anything is drawn; it is drawn last,
-        // in front, so the guard marches behind its solid face.
-        Tower tower;
-        int towerCol = 0;
-        const bool stood = placeTower(s, ground, clockMinutes(story), tower, towerCol);
-        const Columns standing =
-            stood ? Columns{towerCol - tower.halfWidth - 1, towerCol + tower.halfWidth + 1}
-                  : Columns{};
-        const int postA = placeBox(s, ground, s.cols() * POST_A, 1, standing);
-        const int postB = placeBox(s, ground, s.cols() * POST_B, -1, standing);
-        const int halt = static_cast<int>(std::lround(s.cols() * HALT));
-        for (const Guardsman &g : kingsGuard(story, s.cols(), postA, postB, halt))
-        {
-            s.picture(guardsmanAt(g, ground));
-        }
-        if (stood)
-        {
-            s.picture(tower.strokes);
-            const Bell b = bell(story);
-            if (b.ringing)
-            {
-                addRinging(s, tower, towerCol, b.stroke);
-            }
-        }
-    }
-    const int sky = room ? band : s.rows();
-    if (onSizes(_v) || (_v.choosingMode && _v.overlay == Overlay::None))
-    {
-        addGlitter(s, _still, _v.dayS);
-        // An arrow moved the list: a short show over it.
-        for (const Spark &sp : pickShow(_v.pickedAgoS, _v.picks, s.cols(), sky))
-        {
-            s.flake(sp.row, sp.col, sp.glyph, sp.colour);
-        }
-    }
-    for (const Spark &sp : rockets(_v.dayS, s.cols(), sky))
-    {
-        s.flake(sp.row, sp.col, sp.glyph, sp.colour);
-    }
-    if (room && greeting(story))
-    {
-        for (int row = 0; row < band - 2; ++row)
-        {
-            if (addWideLabel(s, row, s.cols() / 2, "GODT NYT\xC3\x85R!", YELLOW))
-            {
-                break; // as high in the sky as it fits
-            }
-        }
-    }
-    if (room)
-    {
-        addStars(s, _v.dayS, band - 1, 0.0);
     }
     s.paintInto(_out, _v.mode);
 }
@@ -3361,6 +2869,7 @@ std::vector<std::string> saverScreen(const View &_v, int _cols, int _rows)
             addPresents(world, 3, _v.saverT, bauble);
             addSleigh(world, 3, _v.saverT);
         }
+        addRockets(world, _v, _v.saverT);
         addSnow(world, _v.saverT);
         if (room)
         {
@@ -3371,19 +2880,6 @@ std::vector<std::string> saverScreen(const View &_v, int _cols, int _rows)
         {
             addReindeer(scene, _v, _cols, _rows);
         }
-        return scene;
-    }
-    // At New Year the square, the tower and the sky have the screen.
-    if (_v.season == Season::NewYear)
-    {
-        std::vector<std::string> scene(static_cast<std::size_t>(_rows),
-                                       textkit::emptyRow(_cols, _v.mode));
-        if (_rows > 2)
-        {
-            scene[1] = centredRow(_v, _cols, info, DIM);
-        }
-        const std::vector<std::string> still = scene; // what must stay readable
-        addNewYearScene(scene, 0, still, _v);
         return scene;
     }
     const Bounce b = bounce(_v.saverT, _cols, _rows, boxW, boxH);
@@ -3455,42 +2951,6 @@ void addGarland(Row &_r, const View &_v, int _to)
         {
             put("o", BAUBLES[(k + shift) % 4]);
         }
-    }
-    _r.add(run, runColour);
-}
-
-// At New Year, the banner's empty middle up to column _to: a streamer, in
-// runs of party colours that move along it, two columns a second, and a
-// sparkle now and then.
-void addStreamer(Row &_r, const View &_v, int _to)
-{
-    constexpr int MARGIN = 3;
-    constexpr int RUN = 3; // columns of one colour
-    const int from = _r.w + MARGIN;
-    const int n = _to - MARGIN - from;
-    if (n < 20)
-    {
-        return; // no room to be a streamer
-    }
-    static const int COLOURS[] = {RED, YELLOW, GREEN, 51, 201, 208};
-    const int shift = static_cast<int>(std::floor(std::max(0.0, _v.animT) * 2.0));
-    _r.pad(from);
-    std::string run;
-    int runColour = -1;
-    for (int i = 0; i < n; ++i)
-    {
-        const int band = static_cast<int>(std::floor(static_cast<double>(i - shift) / RUN));
-        const int colour = COLOURS[(band % 6 + 6) % 6];
-        const unsigned h = scramble(static_cast<unsigned>(i) * 31u + static_cast<unsigned>(shift));
-        const bool sparkle = h % 23 == 0;
-        const int c = sparkle ? SNOW : colour;
-        if (c != runColour && !run.empty())
-        {
-            _r.add(run, runColour);
-            run.clear();
-        }
-        runColour = c;
-        run += sparkle ? "*" : "~";
     }
     _r.add(run, runColour);
 }
@@ -3583,10 +3043,6 @@ std::string titleRow(const View &_v)
     if (_v.season == Season::Christmas)
     {
         addGarland(left, _v, _v.cols - rightW);
-    }
-    else if (_v.season == Season::NewYear)
-    {
-        addStreamer(left, _v, _v.cols - rightW);
     }
     left.pad(_v.cols - rightW);
     left.add(right, TITLE);
@@ -3853,17 +3309,10 @@ std::vector<std::string> render(const View &_v)
     if (_v.batteryScreen)
     {
         std::vector<std::string> out = batteryScreen(_v, cols, rows);
-        if (rows > 1)
+        if (_v.season == Season::Christmas && rows > 1)
         {
             const std::vector<std::string> still(out.begin(), out.end() - 1);
-            if (_v.season == Season::Christmas)
-            {
-                addChristmasScene(out, 0, still, _v);
-            }
-            else if (_v.season == Season::NewYear)
-            {
-                addNewYearScene(out, 0, still, _v);
-            }
+            addChristmasScene(out, 0, still, _v);
         }
         return out;
     }
@@ -3912,12 +3361,6 @@ std::vector<std::string> render(const View &_v)
             shaken = lyingOn(bodyFor(stood, cols, bodyRows), _v.shakenStoodS);
         }
         addChristmasScene(out, 1, game ? body : bodyFor(still, cols, bodyRows), _v, shaken);
-    }
-    else if (rows >= 4 && _v.season == Season::NewYear)
-    {
-        View still = _v;
-        still.animate = false;
-        addNewYearScene(out, 1, bodyFor(still, cols, bodyRows), _v);
     }
     // Fireworks over everything, for all the water in on time.
     for (const Spark &sp : fireworks(cols, rows, _v.fireworksT, 1379, _v.fireworksSmall))
