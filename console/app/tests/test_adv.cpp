@@ -124,6 +124,34 @@ static void testTheScanCommands()
           (std::vector<uint8_t>{0x01, 0x0C, 0x20, 0x02, 0x00, 0x00}));
 }
 
+// Manufacturer-specific data (AD type 0xFF) is kept whole, company ID first:
+// AirPods say their battery in Apple's (0x004C).
+static void testManufacturerDataIsKept()
+{
+    const std::vector<uint8_t> airpods = {0x02, 0x01, 0x1A, 0x0A, 0xFF, 0x4C, 0x00,
+                                          0x07, 0x19, 0x01, 0x27, 0x20, 0x75, 0xAA};
+    const auto e = event({report(0x01, airpods, -62)});
+    const auto r = parseReports(e.data(), e.size());
+    CHECK(r.size() == 1);
+    if (r.size() == 1)
+    {
+        CHECK(r[0].manufacturer ==
+              (std::vector<uint8_t>{0x4C, 0x00, 0x07, 0x19, 0x01, 0x27, 0x20, 0x75, 0xAA}));
+        CHECK(r[0].name.empty() && r[0].services.empty());
+    }
+    const auto g = event({report(0x01, GINA_DATA, -60)});
+    CHECK(parseReports(g.data(), g.size())[0].manufacturer.empty());
+}
+
+// Listening in the background: passive, so nothing is sent to anyone, and a
+// 30 ms window every 300 ms, so the scale's link keeps most of the radio.
+static void testAPassiveScanListensLess()
+{
+    CHECK(gina::adv::setScanParameters(false) ==
+          (std::vector<uint8_t>{0x01, 0x0B, 0x20, 0x07, 0x00, 0xE0, 0x01, 0x30, 0x00, 0x00, 0x00}));
+    CHECK(gina::adv::setScanParameters(true) == gina::adv::setScanParameters());
+}
+
 int main()
 {
     testAReportIsReadWhole();
@@ -131,5 +159,7 @@ int main()
     testSeveralReportsInOneEvent();
     testBrokenEventsDoNoHarm();
     testTheScanCommands();
+    testManufacturerDataIsKept();
+    testAPassiveScanListensLess();
     return ginatest::summary("adv");
 }

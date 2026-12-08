@@ -17,6 +17,7 @@ constexpr uint8_t AD_UUID128_SOME = 0x06;
 constexpr uint8_t AD_UUID128_ALL = 0x07;
 constexpr uint8_t AD_NAME_SHORT = 0x08;
 constexpr uint8_t AD_NAME = 0x09;
+constexpr uint8_t AD_MANUFACTURER = 0xFF;
 
 std::string hex(const uint8_t *_bytes, std::size_t _n, const char *_dashesAfter = "")
 {
@@ -73,6 +74,9 @@ void readData(const uint8_t *_data, std::size_t _n, Report &_r)
                 _r.services.push_back(hex(value + i, 16, "\x04\x06\x08\x0a"));
             }
             break;
+        case AD_MANUFACTURER:
+            _r.manufacturer.assign(value, value + size);
+            break;
         default:
             break;
         }
@@ -118,11 +122,18 @@ std::vector<Report> parseReports(const uint8_t *_data, std::size_t _n)
     return out;
 }
 
-std::vector<uint8_t> setScanParameters()
+std::vector<uint8_t> setScanParameters(bool _active)
 {
-    // Command packet, opcode 0x200B, 7 bytes: active scan, interval 0x0060
-    // and window 0x0030 (units of 0.625 ms), own address public, no filter.
-    return {0x01, 0x0B, 0x20, 0x07, 0x01, 0x60, 0x00, 0x30, 0x00, 0x00, 0x00};
+    // Command packet, opcode 0x200B, 7 bytes: scan type, interval and window
+    // (units of 0.625 ms, little-endian), own address public, no filter.
+    // Active: interval 0x0060, window 0x0030, half the radio's time, to find
+    // scales quickly. Passive: nothing sent, a window of 0x0030 every 0x01E0
+    // (30 ms in 300), so a connected scale keeps most of the radio.
+    if (_active)
+    {
+        return {0x01, 0x0B, 0x20, 0x07, 0x01, 0x60, 0x00, 0x30, 0x00, 0x00, 0x00};
+    }
+    return {0x01, 0x0B, 0x20, 0x07, 0x00, 0xE0, 0x01, 0x30, 0x00, 0x00, 0x00};
 }
 
 std::vector<uint8_t> setScanEnable(bool _on)
