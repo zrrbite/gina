@@ -29,8 +29,10 @@ struct Event
         Calibration, // value: counts per kg from 0x91341523
         Battery,     // value: percent; text: "read" for the read on connecting,
                      // empty for a level the Gina notified
-        Found        // while scanning: a compatible scale advertised. text: its
+        Found,       // while scanning: a compatible scale advertised. text: its
                      // name, id: what choose() takes to connect to it
+        Heard        // while listening: AirPods said their battery. bytes:
+                     // Apple's manufacturer data after the company ID
     };
     Event() = default;
     Event(Kind _kind, uint32_t _value, std::string _text, double _t = 0.0, std::string _id = {})
@@ -41,8 +43,9 @@ struct Event
     Kind kind = Kind::Status;
     uint32_t value = 0;
     std::string text;
-    double t = 0.0; // when it happened, on the source's clock
-    std::string id; // Found: the scale's address, or the Mac's identifier for it
+    double t = 0.0;             // when it happened, on the source's clock
+    std::string id;             // Found: the scale's address, or the Mac's identifier for it
+    std::vector<uint8_t> bytes; // Heard: what was heard, for gina::decodePods()
 };
 
 class Source
@@ -73,6 +76,14 @@ public:
     virtual void setScanning(bool _scanning)
     {
         (void)_scanning;
+    }
+
+    // Listen for AirPods saying their battery, reporting each as a Heard
+    // event, in the background: around the scale's link, never in the way of
+    // connecting to it. Only listening: nothing is sent to anything heard.
+    virtual void setListening(bool _listening)
+    {
+        (void)_listening;
     }
 
     // The scale to connect to from now on, by a Found event's id. Empty: none.

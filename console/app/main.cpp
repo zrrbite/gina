@@ -20,6 +20,7 @@
 #include "gina/history.hpp"
 #include "gina/hold.hpp"
 #include "gina/idle.hpp"
+#include "gina/nearby.hpp"
 #include "gina/pourgoal.hpp"
 #include "gina/profile.hpp"
 #include "gina/recipe.hpp"
@@ -507,6 +508,13 @@ public:
                 trace(e.t, "battery " + std::to_string(e.value) + " % (" +
                                (e.text == "read" ? "read" : "notified") + "), showing " +
                                std::to_string(battery_.percent(e.t)) + " %");
+                break;
+            case Event::Kind::Heard:
+                // Not traced: what is heard stays in memory, for ten minutes.
+                if (const auto p = decodePods(e.bytes.data(), e.bytes.size()))
+                {
+                    nearby_.heard(*p, e.t);
+                }
                 break;
             case Event::Kind::Found:
             {
@@ -1110,6 +1118,8 @@ public:
         v.deviceProblem = source_.scanProblem();
         v.calibrate = cal_;
         v.batteryScreen = batteryKey_.held(_now);
+        v.heard = nearby_.recent(_now);
+        v.heardNow = _now;
         v.profileScroll = profileScroll_;
         v.settings = settings_;
         v.settingsPath = opts_.settingsPath;
@@ -1672,6 +1682,14 @@ private:
             scanning_ = scan;
             source_.setScanning(scan);
         }
+        // AirPods only say their battery for half a minute after their case
+        // opens, so the listening goes on whatever is on the screen.
+        const bool listen = !sleep_.asleep();
+        if (listen != listening_)
+        {
+            listening_ = listen;
+            source_.setListening(listen);
+        }
         if (wantedScale() != chosenScale_)
         {
             chosenScale_ = wantedScale();
@@ -2052,6 +2070,7 @@ private:
     ProfileRunner runner_;
     std::string link_ = "starting";
     BatteryLevel battery_;
+    Nearby nearby_;                  // AirPods heard lately
     std::deque<double> weightTimes_; // when the last second's readings came
     HeldKey batteryKey_;             // b: the battery screen while it is held
     View::Calibrate cal_;            // the calibration screen's step and what was typed
@@ -2069,6 +2088,7 @@ private:
     int deviceCursor_ = 0; // that screen's marker
     double deviceScroll_ = 0.0;
     bool scanning_ = false;      // what the source was last told
+    bool listening_ = false;     // the same, for listening for AirPods
     std::string chosenScale_;    // the scale the source was last told to use
     int profileCursor_ = 0;      // the profiles menu's marker
     double profileScroll_ = 0.0; // where its list has rolled to

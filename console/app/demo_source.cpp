@@ -74,6 +74,20 @@ public:
             out.push_back({Event::Kind::Connected, 0, "demo Gina", _now});
             out.push_back({Event::Kind::Calibration, DEFAULT_COUNTS_PER_KG, "", _now});
             out.push_back({Event::Kind::Battery, 88, "", _now});
+            startedAt_ = _now;
+            nextPods_ = _now + 2.0;
+        }
+        // AirPods nearby: the owner's, in their case and charging, heard
+        // every half minute; and someone's AirPods 4, heard once.
+        if (_now >= nextPods_)
+        {
+            nextPods_ = _now + 30.0;
+            out.push_back(heard(OWNERS_AIRPODS, _now));
+        }
+        if (!othersHeard_ && _now >= startedAt_ + 3.0)
+        {
+            othersHeard_ = true;
+            out.push_back(heard(SOMEONES_AIRPODS_4, _now));
         }
         // Scanning: two made-up scales, the second a little later, each
         // advertising about once a second.
@@ -111,6 +125,24 @@ public:
     }
 
 private:
+    // Captured from the owner's AirPods Pro 3, 2026-12-08: pods 100 % and
+    // charging, the case 40 %. And a made-up AirPods 4: 60 % and 70 %, out of
+    // their case.
+    static constexpr uint8_t OWNERS_AIRPODS[] = {
+        0x07, 0x19, 0x01, 0x27, 0x20, 0x75, 0xaa, 0xb4, 0x39, 0x00, 0x08, 0x58, 0xe4, 0xe4,
+        0x31, 0x6c, 0x3d, 0x8e, 0xba, 0x40, 0x17, 0x62, 0x11, 0x25, 0x5e, 0x04, 0x6d};
+    static constexpr uint8_t SOMEONES_AIRPODS_4[] = {
+        0x07, 0x19, 0x01, 0x19, 0x20, 0x75, 0x76, 0x0f, 0x39, 0x00, 0x08, 0x58, 0xe4, 0xe4,
+        0x31, 0x6c, 0x3d, 0x8e, 0xba, 0x40, 0x17, 0x62, 0x11, 0x25, 0x5e, 0x04, 0x6d};
+
+    template <std::size_t N>
+    static Event heard(const uint8_t (&_bytes)[N], double _t)
+    {
+        Event e{Event::Kind::Heard, 0, "", _t};
+        e.bytes.assign(_bytes, _bytes + N);
+        return e;
+    }
+
     uint32_t sample(double _t) const
     {
         // A one-sample glitch about every 27 s, alternating high and low.
@@ -128,6 +160,9 @@ private:
     double nextSample_ = 0.0;
     long n_ = 0;
     bool scanning_ = false;
+    double startedAt_ = 0.0;
+    double nextPods_ = 0.0;
+    bool othersHeard_ = false;
     double scanFrom_ = -1.0;
     double nextAdvert_ = 0.0;
 };
