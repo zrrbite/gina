@@ -87,7 +87,7 @@ where bullet-ble is.
 | `t` | tare (not while the clock runs). Off the brew screen, the scale's weight is in the title row, beside the battery, so the scale can be tried and zeroed without starting a brew |
 | `p` / `c` | profiles, a rolling list (↑ ↓ and Enter pick one, or its number) / config (the settings) |
 | `k` / `d` / `i` | from any screen: calibrate the scale against a known weight / choose the scale from the ones in range / telemetry (link, battery, counts per kg, readings a second) |
-| `b`, held | the battery: the figure and a bar across the whole screen, for as long as the key is down. The title row has only a small bar |
+| `b`, held | batteries, for as long as the key is down: the scale's, and any AirPods heard nearby in the last 10 minutes (left, right and the case, and whether they're charging). AirPods say their battery to everyone while their case is open, so the console only listens, and keeps nothing. With none heard, the scale's figure and a bar across the whole screen. The title row has only a small bar. [Design](docs/superpowers/specs/2026-12-08-battery-monitor-design.md) |
 | `h` (or `?`) | help: every key and command |
 | `v` | verbose: every word on the brew screen, or back to just the numbers |
 | ↑ ↓ | choose, on the first two screens: who is brewing, then the size |

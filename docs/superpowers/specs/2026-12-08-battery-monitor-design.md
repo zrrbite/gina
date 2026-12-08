@@ -1,6 +1,11 @@
 # Battery monitor on the `b` screen: design
 
-Draft, 2026-12-08. Holding `b` today shows the connected scale's battery and
+Draft, 2026-12-08; built the same day on branch `battery-monitor` (plan:
+[../plans/2026-12-08-battery-monitor.md](../plans/2026-12-08-battery-monitor.md)).
+Not yet tried on the Pi with AirPods: whether a passive scan hears them, and
+the scale's readings per second while listening, are still to check.
+
+Holding `b` today shows the connected scale's battery and
 nothing else. This makes it, in the owner's words, "a monitor for when
 people's devices need charging": the scale's battery, and the battery of any
 AirPods heard nearby.
