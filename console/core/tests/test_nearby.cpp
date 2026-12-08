@@ -135,6 +135,60 @@ static void testModelNames()
     CHECK(gina::podsName(0x2099) == "AirPods");
 }
 
+// What was heard: one row per pair, the latest it said, for ten minutes.
+static Pods pods(uint16_t _model, int _left, int _right, int _box)
+{
+    Pods p;
+    p.model = _model;
+    p.left = _left;
+    p.right = _right;
+    p.box = _box;
+    return p;
+}
+
+// Both pods speak, each with its own address, and the addresses change: the
+// model is what makes a row.
+static void testOnePairIsOneRow()
+{
+    gina::Nearby n;
+    for (int i = 0; i < 5; ++i)
+    {
+        n.heard(pods(0x2027, 100, 90 - i * 10, 40), 10.0 + i);
+    }
+    const auto rows = n.recent(15.0);
+    CHECK(rows.size() == 1);
+    if (rows.size() == 1)
+    {
+        CHECK(rows[0].pods.model == 0x2027);
+        CHECK(rows[0].pods.right == 50);
+        CHECK(rows[0].t == 14.0);
+    }
+}
+
+static void testTwoModelsAreTwoRowsNewestFirst()
+{
+    gina::Nearby n;
+    n.heard(pods(0x2027, 100, 100, 40), 10.0);
+    n.heard(pods(0x2019, 60, 70, -1), 20.0);
+    n.heard(pods(0x2027, 100, 100, 40), 30.0);
+    const auto rows = n.recent(31.0);
+    CHECK(rows.size() == 2);
+    if (rows.size() == 2)
+    {
+        CHECK(rows[0].pods.model == 0x2027 && rows[0].t == 30.0);
+        CHECK(rows[1].pods.model == 0x2019 && rows[1].t == 20.0);
+    }
+}
+
+static void testARowGoesAfterTenMinutes()
+{
+    gina::Nearby n;
+    n.heard(pods(0x2027, 100, 100, 40), 100.0);
+    CHECK(n.recent(100.0 + gina::NEARBY_FOR_S - 1.0).size() == 1);
+    CHECK(n.recent(100.0 + gina::NEARBY_FOR_S).empty());
+    CHECK(gina::NEARBY_FOR_S == 600.0);
+}
+
 int main()
 {
     testTheOwnersAirPodsInTheirCase();
@@ -145,5 +199,8 @@ int main()
     testASingleBatteryModel();
     testNotProximityPairing();
     testModelNames();
+    testOnePairIsOneRow();
+    testTwoModelsAreTwoRowsNewestFirst();
+    testARowGoesAfterTenMinutes();
     return ginatest::summary("nearby");
 }

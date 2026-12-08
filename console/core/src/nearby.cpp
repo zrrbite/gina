@@ -1,5 +1,7 @@
 #include "gina/nearby.hpp"
 
+#include <algorithm>
+
 namespace gina
 {
 
@@ -127,6 +129,27 @@ std::string podsName(uint16_t _model)
     default:
         return "AirPods"; // 0x2002, the first AirPods, and any not known here
     }
+}
+
+void Nearby::heard(const Pods &_p, double _t)
+{
+    rows_.erase(std::remove_if(rows_.begin(), rows_.end(), [&](const HeardPods &_r)
+                               { return _r.pods.model == _p.model || _t - _r.t >= NEARBY_FOR_S; }),
+                rows_.end());
+    rows_.insert(rows_.begin(), HeardPods{_p, _t}); // newest first
+}
+
+std::vector<HeardPods> Nearby::recent(double _now) const
+{
+    std::vector<HeardPods> out;
+    for (const HeardPods &r : rows_)
+    {
+        if (_now - r.t < NEARBY_FOR_S)
+        {
+            out.push_back(r);
+        }
+    }
+    return out;
 }
 
 } // namespace gina

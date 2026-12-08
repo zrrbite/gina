@@ -53,4 +53,28 @@ std::optional<Pods> decodePods(const uint8_t *_data, std::size_t _n);
 // "AirPods Pro 3"; a model not known here is "AirPods".
 std::string podsName(uint16_t _model);
 
+// Rows go this long after a pair was last heard.
+constexpr double NEARBY_FOR_S = 600.0;
+
+struct HeardPods
+{
+    Pods pods;
+    double t = 0.0; // when last heard
+};
+
+// What has been heard lately: one row per model, the latest it said. Both
+// pods of a pair speak, each from its own address, and the addresses change,
+// so the model is what makes a row; two pairs of one model share it.
+class Nearby
+{
+public:
+    void heard(const Pods &_p, double _t);
+
+    // Newest first, heard less than NEARBY_FOR_S before _now.
+    std::vector<HeardPods> recent(double _now) const;
+
+private:
+    std::vector<HeardPods> rows_;
+};
+
 } // namespace gina
