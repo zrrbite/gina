@@ -133,7 +133,7 @@ bool isUuid(CBUUID *_uuid, const char *_text)
 // connects to the scale alongside it.
 - (void)listen
 {
-    if (listening_ && active_ && central_.state == CBManagerStatePoweredOn)
+    if (listening_ && central_.state == CBManagerStatePoweredOn)
     {
         [central_
             scanForPeripheralsWithServices:nil
@@ -201,6 +201,8 @@ bool isUuid(CBUUID *_uuid, const char *_text)
 // scale, or say that none is chosen.
 - (void)seek
 {
+    // Listening goes on while the console sleeps: the scale is let go then.
+    [self listen];
     if (!active_ || central_.state != CBManagerStatePoweredOn)
     {
         return;
@@ -225,7 +227,6 @@ bool isUuid(CBUUID *_uuid, const char *_text)
                                    options:@{CBCentralManagerScanOptionAllowDuplicatesKey : @YES}];
         return;
     }
-    [self listen];
     if (peripheral_ != nil)
     {
         return; // connected, or waiting for it to advertise

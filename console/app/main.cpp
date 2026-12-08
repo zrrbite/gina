@@ -1683,8 +1683,9 @@ private:
             source_.setScanning(scan);
         }
         // AirPods only say their battery for half a minute after their case
-        // opens, so the listening goes on whatever is on the screen.
-        const bool listen = !sleep_.asleep();
+        // opens, so the listening goes on whatever is on the screen, and while
+        // it sleeps: the scale is let go then, so the radio is free.
+        const bool listen = true;
         if (listen != listening_)
         {
             listening_ = listen;

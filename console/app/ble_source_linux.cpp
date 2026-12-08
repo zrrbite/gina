@@ -195,10 +195,11 @@ private:
     }
 
     // Whether to listen for AirPods: whenever nothing is being connected to,
-    // and while the link is up.
+    // and while the link is up. Asleep too: the scale is let go then, so
+    // the radio is free.
     bool listenScan() const
     {
-        return active_ && listening_ && (!connecting_ || held_);
+        return listening_ && (!connecting_ || held_);
     }
 
     bool scanAllowed() const
