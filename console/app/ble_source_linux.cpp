@@ -18,6 +18,14 @@
  * (console/pi/README.md); without it the "which scale?" screen says so, and
  * a scale named with --address still works.
  *
+ * Listening for AirPods (setListening) is the same socket, scanning
+ * passively, and only when it can't get in the way of the scale: while her
+ * link is up, and between attempts to connect to her, never during one. The
+ * worker says it is about to connect (connecting_) and then waits for any
+ * scan to end (scanOn_); the scanner says it is about to scan and then checks
+ * that nobody is connecting. Each sets its flag before reading the other's,
+ * so they never both go ahead.
+ *
  * Like the Mac link it never writes to a Gina, only the notification-enable
  * flag on the weight's (and battery's) Client Characteristic Configuration.
  * A scale that stays silent until spoken to is sent its model's one start
@@ -31,6 +39,7 @@
 #include "adv.hpp"
 #include "att.hpp"
 #include "gina/decode.hpp"
+#include "gina/nearby.hpp"
 #include "gina/scales.hpp"
 #include "source.hpp"
 
@@ -120,6 +129,11 @@ public:
         scanning_ = _scanning;
     }
 
+    void setListening(bool _listening) override
+    {
+        listening_ = _listening;
+    }
+
     void choose(const std::string &_id) override
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -172,12 +186,24 @@ private:
         return running_ && active_ && !rechosen_;
     }
 
-    // Whether the scanner may scan now: the worker is either holding a link
-    // or parked. Never while it is connecting, when a scan started behind
-    // the kernel's back could get in the way.
+    // Whether to scan for the "which scale?" list: the worker is either
+    // holding a link or parked. Never while it is connecting, when a scan
+    // started behind the kernel's back could get in the way.
+    bool listScan() const
+    {
+        return active_ && scanning_ && (held_ || parked_);
+    }
+
+    // Whether to listen for AirPods: whenever nothing is being connected to,
+    // and while the link is up.
+    bool listenScan() const
+    {
+        return active_ && listening_ && (!connecting_ || held_);
+    }
+
     bool scanAllowed() const
     {
-        return running_ && active_ && scanning_ && (held_ || parked_);
+        return running_ && (listScan() || listenScan());
     }
 
     void runScanner()
@@ -240,7 +266,15 @@ private:
                 continue;
             }
             said.clear();
+            // Any listening stops before connecting, and none starts until
+            // the link is up or the attempt is over.
+            connecting_ = true;
+            for (int waited = 0; scanOn_ && waited < 2000; waited += 20)
+            {
+                std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            }
             const bool hadLink = session(*addr);
+            connecting_ = false;
             if (hadLink)
             {
                 queue_.push({Event::Kind::Disconnected, 0, "", 0.0});
@@ -258,14 +292,33 @@ private:
         scanProblem_ = _text;
     }
 
-    // Scans until the console stops asking, reporting every compatible scale
-    // each time it advertises.
+    // Scans until the console stops asking, or a scan of the other kind is
+    // wanted: actively for the list, reporting every compatible scale each
+    // time it advertises, or passively to listen, reporting AirPods saying
+    // their battery.
     void scan()
     {
+        // Said before asking whether to scan, so a worker about to connect
+        // either sees it and waits, or has already said so and is seen.
+        scanOn_ = true;
+        struct Clear
+        {
+            std::atomic<bool> &flag;
+            ~Clear()
+            {
+                flag = false;
+            }
+        } clear{scanOn_};
+        if (!scanAllowed())
+        {
+            return;
+        }
+        const bool forList = listScan();
         const int fd = ::socket(AF_BLUETOOTH, SOCK_RAW | SOCK_CLOEXEC, BTPROTO_HCI);
         if (fd < 0)
         {
             setScanProblem(std::string("Can't scan for scales: ") + std::strerror(errno));
+            scanOn_ = false; // not scanning: don't hold up a connection meanwhile
             pause(1000);
             return;
         }
@@ -277,7 +330,7 @@ private:
         hci_filter filter{};
         filter.type_mask = 1u << HCI_EVENT_PKT;
         filter.event_mask[EVT_LE_META_EVENT / 32] = 1u << (EVT_LE_META_EVENT % 32);
-        const auto params = adv::setScanParameters();
+        const auto params = adv::setScanParameters(forList);
         const auto on = adv::setScanEnable(true);
         const auto off = adv::setScanEnable(false);
         auto put = [&](const std::vector<uint8_t> &_cmd)
@@ -293,11 +346,12 @@ private:
                                  "console/pi/README.md, \"Choosing a scale\""
                                : std::string("Can't scan for scales: ") + std::strerror(errno));
             ::close(fd);
+            scanOn_ = false;
             pause(1000);
             return;
         }
         setScanProblem("");
-        if (!held_)
+        if (forList && !held_)
         {
             status("looking for scales");
         }
@@ -312,7 +366,7 @@ private:
         };
         std::map<std::string, Seen> seen;
         uint8_t buf[512];
-        while (scanAllowed())
+        while (scanAllowed() && listScan() == forList)
         {
             pollfd p{fd, POLLIN, 0};
             if (::poll(&p, 1, 200) <= 0)
@@ -327,6 +381,11 @@ private:
             }
             for (const adv::Report &r : adv::parseReports(buf + 3, static_cast<std::size_t>(n) - 3))
             {
+                heard(r);
+                if (!forList)
+                {
+                    continue; // listening can go on for hours: nothing kept
+                }
                 Seen &s = seen[r.address];
                 if (!r.name.empty())
                 {
@@ -347,6 +406,21 @@ private:
         }
         put(off);
         ::close(fd);
+    }
+
+    // AirPods saying their battery, in Apple's manufacturer data (company
+    // 0x004C, little-endian), become a Heard event.
+    void heard(const adv::Report &_r)
+    {
+        const std::vector<uint8_t> &m = _r.manufacturer;
+        if (!listening_ || m.size() <= 2 || m[0] != 0x4C || m[1] != 0x00 ||
+            !decodePods(m.data() + 2, m.size() - 2))
+        {
+            return;
+        }
+        Event e{Event::Kind::Heard, 0, "", 0.0};
+        e.bytes.assign(m.begin() + 2, m.end());
+        queue_.push(e);
     }
 
     // A socket connected to _addr as _type, or -1 with errno set.
@@ -740,7 +814,10 @@ private:
     std::string scanProblem_;
     std::atomic<bool> rechosen_{false};
     std::atomic<bool> scanning_{false};
-    std::string address_; // worker thread only: the one it is on
+    std::atomic<bool> listening_{false};
+    std::atomic<bool> connecting_{false}; // the worker is connecting, or about to
+    std::atomic<bool> scanOn_{false};     // the scanner is scanning, or about to
+    std::string address_;                 // worker thread only: the one it is on
     uint8_t preferredType_ = BDADDR_LE_RANDOM;
     std::atomic<bool> running_{true};
     std::atomic<bool> active_{true}; // false while the screen sleeps
