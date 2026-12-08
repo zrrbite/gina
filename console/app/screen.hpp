@@ -7,6 +7,7 @@
  */
 
 #include "catchgame.hpp"
+#include "gina/nearby.hpp"
 #include "gina/profile.hpp"
 #include "gina/session.hpp"
 #include "gina/settings.hpp"
@@ -101,6 +102,10 @@ struct View
     Calibrate calibrate;
     // b is held: the battery has the whole screen, over whatever was on it.
     bool batteryScreen = false;
+    // AirPods heard nearby lately, newest first, and the time their ages are
+    // counted to: on the battery screen, under the scale's battery.
+    std::vector<HeardPods> heard;
+    double heardNow = 0.0;
     int profileCursor = -1;      // the profiles menu's marker: 0 the free brew, then
                                  // the profiles in order; -1: on the one in use
     double profileScroll = -1.0; // where that list has rolled to; < 0: at the marker

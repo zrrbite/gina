@@ -1125,6 +1125,124 @@ static void testTheBatteryScreenStaysOffTheDarkScreen()
     CHECK(!contains(gina::render(v), "BATTERY"));
 }
 
+// The row that has _s in it, or nothing.
+static std::string rowWith(const std::vector<std::string> &_rows, const std::string &_s)
+{
+    for (const std::string &r : _rows)
+    {
+        if (r.find(_s) != std::string::npos)
+        {
+            return r;
+        }
+    }
+    return std::string();
+}
+
+static gina::HeardPods heard(uint16_t _model, int _left, int _right, int _box, bool _charging,
+                             double _t)
+{
+    gina::HeardPods h;
+    h.pods.model = _model;
+    h.pods.left = _left;
+    h.pods.right = _right;
+    h.pods.box = _box;
+    h.pods.leftCharging = h.pods.rightCharging = _charging;
+    h.t = _t;
+    return h;
+}
+
+// The battery screen, with AirPods heard: the scale's battery on one row,
+// then a row for each pair, newest first.
+static View batteriesHeard()
+{
+    View v = quiet();
+    v.cols = 80;
+    v.rows = 24;
+    v.battery = 82;
+    v.batteryScreen = true;
+    v.heardNow = 1000.0;
+    v.heard = {heard(0x2027, 100, 100, 40, true, 995.0), heard(0x2019, 60, 70, -1, false, 750.0)};
+    return v;
+}
+
+static void testTheBatteryScreenListsTheAirPodsHeard()
+{
+    const View v = batteriesHeard();
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, "BATTERIES"));
+    const std::string scale = rowWith(rows, "GINA1379");
+    CHECK(scale.find("82 %") != std::string::npos);
+    CHECK(scale.find("\xE2\x96\x88") != std::string::npos); // a bar
+    const std::string pro = rowWith(rows, "AirPods Pro 3");
+    CHECK(pro.find("left 100 %") != std::string::npos);
+    CHECK(pro.find("right 100 %") != std::string::npos);
+    CHECK(pro.find("case  40 %") != std::string::npos);
+    CHECK(pro.find("charging") != std::string::npos);
+    CHECK(pro.find("just now") != std::string::npos);
+    const std::string four = rowWith(rows, "AirPods 4");
+    CHECK(four.find("left  60 %") != std::string::npos);
+    CHECK(four.find("right  70 %") != std::string::npos);
+    CHECK(four.find("case") == std::string::npos); // no case known
+    CHECK(four.find("charging") == std::string::npos);
+    CHECK(four.find("4 min ago") != std::string::npos);
+    // Newest first, under the scale.
+    std::size_t at[3] = {0, 0, 0};
+    for (std::size_t i = 0; i < rows.size(); ++i)
+    {
+        at[0] = rows[i].find("GINA1379") != std::string::npos ? i : at[0];
+        at[1] = rows[i].find("AirPods Pro 3") != std::string::npos ? i : at[1];
+        at[2] = rows[i].find("AirPods 4") != std::string::npos ? i : at[2];
+    }
+    CHECK(at[0] < at[1] && at[1] < at[2]);
+    // The colours aren't in a plain render; the figures are.
+    checkSize(v);
+    for (int cols : {20, 47, 80, 100})
+    {
+        for (int rws : {1, 3, 8, 24})
+        {
+            View small = v;
+            small.cols = cols;
+            small.rows = rws;
+            checkSize(small);
+        }
+    }
+}
+
+static void testASingleBatteryRow()
+{
+    View v = batteriesHeard();
+    v.heard = {heard(0x200A, 80, -1, -1, true, 990.0)};
+    v.heard[0].pods.single = true;
+    const std::string max = rowWith(gina::render(v), "AirPods Max");
+    CHECK(max.find(" 80 %") != std::string::npos);
+    CHECK(max.find("left") == std::string::npos);
+    CHECK(max.find("charging") != std::string::npos);
+}
+
+// Nothing heard: the scale's battery as before, and how to hear some.
+static void testNothingHeardSaysHowToHearSome()
+{
+    View v = quiet();
+    v.battery = 72;
+    v.batteryScreen = true;
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, "No AirPods heard in the last 10 minutes: open a case nearby."));
+    CHECK(!contains(rows, "BATTERIES"));
+    CHECK(!contains(rows, "72 %")); // still the figure in big letters
+    v.battery = -1;
+    CHECK(contains(gina::render(v), "No AirPods heard"));
+}
+
+static void testANameUnknownSaysScale()
+{
+    View v = batteriesHeard();
+    v.scaleName.clear();
+    v.battery = -1;
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, "The scale hasn't said yet"));
+    CHECK(contains(rows, "AirPods Pro 3"));
+}
+
 static View calibrating(int _step)
 {
     View v = quiet();
@@ -1235,7 +1353,7 @@ static void testSettingsAndHelpSayHowToCalibrateAndSeeTheBattery()
     CHECK(contains(gina::render(v), "k calibrate"));
     CHECK(contains(gina::render(v), "i telemetry"));
     v.overlay = Overlay::Help;
-    CHECK(contains(gina::render(v), "hold: the battery"));
+    CHECK(contains(gina::render(v), "hold: batteries: the scale's, and AirPods nearby"));
     CHECK(contains(gina::render(v), "calibrate: the scale against a known weight"));
     CHECK(contains(gina::render(v), "telemetry"));
 }
@@ -3127,6 +3245,10 @@ int main()
     testTheBatteryScreenIsABarAcrossTheScreen();
     testTheBatteryScreenSaysWhenNothingIsKnown();
     testTheBatteryScreenStaysOffTheDarkScreen();
+    testTheBatteryScreenListsTheAirPodsHeard();
+    testASingleBatteryRow();
+    testNothingHeardSaysHowToHearSome();
+    testANameUnknownSaysScale();
     testCalibratingStartsWithAnEmptyScale();
     testCalibratingShowsTheKnownWeightAgainstTheReading();
     testCalibratingSaysWhatChanged();

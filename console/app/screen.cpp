@@ -1161,7 +1161,7 @@ std::vector<Line> helpLines()
     key("k", "calibrate: the scale against a known weight");
     key("d", "devices: choose the scale, from the ones in range");
     key("i", "info: telemetry, the figures about the scale and its link");
-    key("b", "hold: the battery, on the whole screen");
+    key("b", "hold: batteries: the scale's, and AirPods nearby");
     key("v", "verbose: every word on the brew screen, or just the numbers");
     key("Left Right", "at Christmas, before a brew: catch the presents Santa throws");
     key("h", "this help (? too)");
@@ -1461,10 +1461,113 @@ std::vector<std::string> calibrateBody(const View &_v, int _cols, int _rows)
     return out;
 }
 
-// b, held: the battery and nothing else. The figure as big as it goes, and a
-// bar across the screen in the colour of how much is left.
+// b, held: the batteries. The scale's, and, under it, any AirPods heard
+// nearby in the last ten minutes, newest first, one row a pair.
+
+// " 60 %" for a level, padded to the width of "100 %".
+std::string levelText(int _percent)
+{
+    char text[16];
+    std::snprintf(text, sizeof text, "%3d %%", _percent);
+    return text;
+}
+
+// "just now", or "4 min ago".
+std::string heardAgo(double _s)
+{
+    if (_s < 60.0)
+    {
+        return "just now";
+    }
+    return std::to_string(static_cast<int>(_s / 60.0)) + " min ago";
+}
+
+// With AirPods heard: the scale's battery on one row with a bar, and a row
+// for each pair under it. Columns from the left edge of a block 76 wide,
+// centred: the name, then left, right and the case, whether any of it is
+// charging, and how long ago it was heard. A part not known is left blank.
+std::vector<std::string> batteriesScreen(const View &_v, int _cols, int _rows)
+{
+    constexpr int BLOCK_W = 76;
+    constexpr int NAME_W = 16;
+    const int at = std::max(1, (_cols - BLOCK_W) / 2);
+    std::vector<std::string> out;
+    out.push_back(centredRow(_v, _cols, "BATTERIES", TITLE));
+    out.push_back(textkit::emptyRow(_cols, _v.mode));
+    {
+        Row r(_v.mode);
+        r.pad(at);
+        r.add(_v.scaleName.empty() ? "the scale" : _v.scaleName, TEXT);
+        r.pad(at + NAME_W);
+        if (_v.battery < 0)
+        {
+            r.add("The scale hasn't said yet.", DIM);
+        }
+        else
+        {
+            const int colour = batteryColour(_v.battery);
+            const int barW = std::max(0, std::min(BLOCK_W, _cols - at) - NAME_W - 8);
+            const int lit = batteryCells(_v.battery, barW);
+            r.add(repeated(FULL, lit), colour);
+            r.add(repeated(SHADE, barW - lit), TRACK);
+            r.add("   ");
+            r.add(levelText(_v.battery), colour);
+        }
+        out.push_back(r.finish(_cols));
+    }
+    out.push_back(textkit::emptyRow(_cols, _v.mode));
+    for (const HeardPods &h : _v.heard)
+    {
+        const Pods &p = h.pods;
+        Row r(_v.mode);
+        r.pad(at);
+        r.add(podsName(p.model), TEXT);
+        // A part: its label, then its level, coloured by how much is left.
+        auto part = [&](int _col, const char *_label, int _percent)
+        {
+            if (_percent < 0)
+            {
+                return;
+            }
+            r.pad(at + _col);
+            if (*_label != 0)
+            {
+                r.add(_label, DIM);
+                r.add(" ");
+            }
+            r.add(levelText(_percent), batteryColour(_percent));
+        };
+        if (p.single)
+        {
+            part(NAME_W, "", p.left);
+        }
+        else
+        {
+            part(NAME_W, "left", p.left);
+            part(NAME_W + 13, "right", p.right);
+            part(NAME_W + 27, "case", p.box);
+        }
+        if (p.leftCharging || p.rightCharging || p.boxCharging)
+        {
+            r.pad(at + NAME_W + 40);
+            r.add("charging", TEXT);
+        }
+        r.pad(at + NAME_W + 51);
+        r.add(heardAgo(_v.heardNow - h.t), DIM);
+        out.push_back(r.finish(_cols));
+    }
+    centre(out, _v, _cols, _rows);
+    return out;
+}
+
+// Nothing heard: the scale's figure as big as it goes, a bar across the
+// screen in the colour of how much is left, and how to hear some AirPods.
 std::vector<std::string> batteryScreen(const View &_v, int _cols, int _rows)
 {
+    if (!_v.heard.empty())
+    {
+        return batteriesScreen(_v, _cols, _rows);
+    }
     std::vector<std::string> out;
     out.push_back(centredRow(_v, _cols, "BATTERY", TITLE));
     out.push_back(textkit::emptyRow(_cols, _v.mode));
@@ -1477,7 +1580,7 @@ std::vector<std::string> batteryScreen(const View &_v, int _cols, int _rows)
         const int colour = batteryColour(_v.battery);
         const std::string figure = std::to_string(_v.battery);
         const int barRows = std::clamp(_rows / 6, 1, 5);
-        const int scale = std::min(3, hugeScaleFor("100%", _cols - 8, _rows - barRows - 5));
+        const int scale = std::min(3, hugeScaleFor("100%", _cols - 8, _rows - barRows - 7));
         if (scale > 0)
         {
             addBig(out, _v, _cols, figure + "%", "", scale, colour);
@@ -1498,6 +1601,9 @@ std::vector<std::string> batteryScreen(const View &_v, int _cols, int _rows)
             out.push_back(r.finish(_cols));
         }
     }
+    out.push_back(textkit::emptyRow(_cols, _v.mode));
+    out.push_back(
+        centredRow(_v, _cols, "No AirPods heard in the last 10 minutes: open a case nearby.", DIM));
     centre(out, _v, _cols, _rows);
     return out;
 }
