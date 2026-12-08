@@ -26,11 +26,12 @@ add_library(gina_core STATIC
     core/src/recipe.cpp
     core/src/calibration.cpp
     core/src/hold.cpp
+    core/src/nearby.cpp
 )
 target_include_directories(gina_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/core/include)
 target_compile_options(gina_core PRIVATE -Wall -Wextra)
 
-foreach(suite battery scales decode deglitch session zone profile settings command capture idle sleep tap history pourgoal pourstart guide recipe calibration hold)
+foreach(suite battery scales decode deglitch session zone profile settings command capture idle sleep tap history pourgoal pourstart guide recipe calibration hold nearby)
     add_executable(gina-test-${suite} core/tests/test_${suite}.cpp)
     target_compile_options(gina-test-${suite} PRIVATE -Wall -Wextra)
     target_link_libraries(gina-test-${suite} PRIVATE gina_core)
