@@ -11,6 +11,10 @@
  * the console's thread; every callback turns into an Event on a mutex-guarded
  * queue that the console drains once a frame.
  *
+ * While listening it also hears AirPods saying their battery (gina/nearby.hpp),
+ * from the same scan, alongside the scale's connection; it never connects to
+ * them.
+ *
  * It never writes to a Gina, only the notification-enable flag Core Bluetooth
  * sets for setNotifyValue. A scale that stays silent until spoken to (the
  * Decent Scale) is sent its model's one start command, and nothing else.
@@ -20,6 +24,7 @@
  */
 
 #include "gina/decode.hpp"
+#include "gina/nearby.hpp"
 #include "gina/scales.hpp"
 #include "source.hpp"
 
@@ -45,6 +50,8 @@ bool isUuid(CBUUID *_uuid, const char *_text)
 - (void)setActive:(BOOL)_active;
 // Look for compatible scales and report each (YES), or go back to the chosen one.
 - (void)setScanning:(BOOL)_scanning;
+// Listen for AirPods saying their battery (YES), alongside everything else.
+- (void)setListening:(BOOL)_listening;
 // The scale to connect to: the identifier this Mac gave it. Empty: none.
 - (void)choose:(NSString *)_identifier;
 @end
@@ -59,6 +66,7 @@ bool isUuid(CBUUID *_uuid, const char *_text)
     BOOL active_;                   // NO while the console's screen sleeps
     BOOL connected_;                // peripheral_ is connected, not just being waited for
     BOOL scanning_;                 // the "which scale?" screen is up: report, don't connect
+    BOOL listening_;                // hear AirPods: keep a scan going whatever else happens
     BOOL batteryRead_;              // the first battery value after connecting is the read
     NSString *chosen_;              // the chosen scale's identifier; nil: none chosen
     const gina::ScaleModel *model_; // what the connected scale turned out to be
@@ -106,6 +114,31 @@ bool isUuid(CBUUID *_uuid, const char *_text)
       // the list, which is of the others.
       [self seek];
     });
+}
+
+- (void)setListening:(BOOL)_listening
+{
+    dispatch_async(dispatch_, ^{
+      self->listening_ = _listening;
+      if (!_listening && !self->scanning_)
+      {
+          [self->central_ stopScan];
+      }
+      [self seek];
+    });
+}
+
+// Keeps a scan going while listening: everything in range, duplicates on,
+// since AirPods repeat themselves as their levels change. Core Bluetooth
+// connects to the scale alongside it.
+- (void)listen
+{
+    if (listening_ && active_ && central_.state == CBManagerStatePoweredOn)
+    {
+        [central_
+            scanForPeripheralsWithServices:nil
+                                   options:@{CBCentralManagerScanOptionAllowDuplicatesKey : @YES}];
+    }
 }
 
 - (void)choose:(NSString *)_identifier
@@ -192,6 +225,7 @@ bool isUuid(CBUUID *_uuid, const char *_text)
                                    options:@{CBCentralManagerScanOptionAllowDuplicatesKey : @YES}];
         return;
     }
+    [self listen];
     if (peripheral_ != nil)
     {
         return; // connected, or waiting for it to advertise
@@ -226,7 +260,10 @@ bool isUuid(CBUUID *_uuid, const char *_text)
 
 - (void)connect:(CBPeripheral *)_p name:(NSString *)_name
 {
-    [central_ stopScan];
+    if (!listening_)
+    {
+        [central_ stopScan];
+    }
     peripheral_ = _p;
     peripheral_.delegate = self;
     name_ = _name.length > 0 ? _name : @"the scale";
@@ -263,6 +300,19 @@ bool isUuid(CBUUID *_uuid, const char *_text)
         advertisementData:(NSDictionary<NSString *, id> *)_adv
                      RSSI:(NSNumber *)_rssi
 {
+    NSData *maker = _adv[CBAdvertisementDataManufacturerDataKey];
+    if (listening_ && maker.length > 2)
+    {
+        // Apple's company ID, 0x004C little-endian, then the message.
+        const auto *b = static_cast<const uint8_t *>(maker.bytes);
+        const std::size_t n = maker.length;
+        if (b[0] == 0x4C && b[1] == 0x00 && gina::decodePods(b + 2, n - 2))
+        {
+            gina::Event e{gina::Event::Kind::Heard, 0, ""};
+            e.bytes.assign(b + 2, b + n);
+            queue_->push(e);
+        }
+    }
     if (!scanning_)
     {
         return;
@@ -489,6 +539,11 @@ public:
     void setScanning(bool _scanning) override
     {
         [central_ setScanning:_scanning ? YES : NO];
+    }
+
+    void setListening(bool _listening) override
+    {
+        [central_ setListening:_listening ? YES : NO];
     }
 
     void choose(const std::string &_id) override
