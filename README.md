@@ -176,13 +176,17 @@ own behind it: snow falling, a forest of snow-covered pines along the
 bottom, about half of them with a star on top blinking on a timer of its
 own and, in December, the day of the month in a red bauble on one of the
 tall ones, the next one along each day like an advent calendar; stars twinkling all over the sky above, and every 45 seconds Santa's
-sleigh across the sky, three reindeer and Rudolph out in front: the first
-time left to right along the top, then each time its own way and at a
-height of its own. Where words are in his way he goes through a wormhole:
+sleigh across the sky, Santa in his red hat with his sack of presents behind
+him, three reindeer and Rudolph out in front on red traces hung with gold
+bells. The reindeer gallop, legs reaching forward, swinging under and
+pushing back, each a step behind the one in front, so a wave runs down the
+team from Rudolph. The first
+time it goes left to right along the top, then each time its own way
+and at a height of its own. Where words are in his way he goes through a wormhole:
 in at a swirling mouth on one side of them and out of the one on the other,
 a reindeer at a time, so for a moment the team is on both sides. Each time
-he goes over he drops a present, which falls from under the sleigh and
-lands on the snow in front of the trees, wrapped differently each time and
+he goes over he drops a present from his sack, which falls from under the
+sleigh and lands on the snow in front of the trees, wrapped differently each time and
 never in front of the day's bauble. Five seconds after one lands it opens, and a
 toy jumps out and sits in the box: a squishy cat, a rubber duck, a mouse,
 a robot, a teddy, a squishy fish, a frog or a bunny, a different one each

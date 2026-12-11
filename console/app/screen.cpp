@@ -2026,61 +2026,101 @@ Columns addForest(Scene &_s, double _t, int _day)
 }
 
 // Santa in his sleigh, three reindeer and Rudolph out in front, facing
-// right, three rows tall. Each row's text and a key for each character's
-// colour: W white, R red, Y gold, B brown, N Rudolph's nose; a space is
-// see-through.
+// right, four rows tall: Santa's hat; his sack of presents and him, the
+// sleigh's back curling up behind; the sleigh, its front curled; its gold
+// runner. Each reindeer has antlers, a white eye, a body and four legs, and
+// red traces with a gold bell on them to the one in front. Each row's text
+// and a key for each character's colour: W white, R red, Y gold, B brown,
+// N Rudolph's nose, G green, C cyan; a space is see-through.
+//
+//         *^            \Y/         \Y/         \Y/         \Y/
+// |\ #&%  (")\    _______/'>  _______/'>  _______/'>  _______/'@
+// | \__________)-(_______)-o-(_______)-o-(_______)-o-(_______)
+//  \=========='    //   \\     ||   ||     \\   //     ||   ||
 struct Sprite
 {
     std::vector<std::string> rows;
     std::vector<std::string> keys;
 };
 
-constexpr std::size_t TEAM_SLEIGH_W = 10; // the sleigh's columns, then each reindeer's
+constexpr std::size_t TEAM_SLEIGH_W = 14; // the sleigh's columns, then each reindeer's
 constexpr std::size_t TEAM_STRIDE = 12;
+constexpr int TEAM_ROWS = 4;
+constexpr int TEAM_DEER = 4;
+constexpr int SACK_COL = 4; // the middle of Santa's sack, in the sleigh: presents come from it
+constexpr int CYAN = 51;
 
-const Sprite &sleighTeam()
+// The reindeer gallop: each one's legs, the hind pair then the fore pair,
+// through a stride: reaching back and forward, swinging under, gathered,
+// and out again, one leg of a pair a step ahead of the other. Each one is
+// LAG steps behind the one in front, so a wave runs down the team from
+// Rudolph back.
+constexpr int GALLOP_STEPS = 8;
+constexpr double GALLOP_STEPS_PER_S = 12.0;
+constexpr int LAG = 2;
+constexpr const char *GALLOP[GALLOP_STEPS][2] = {
+    {"//", "\\\\"}, {"/|", "|\\"}, {"||", "||"}, {"\\|", "|/"},
+    {"\\\\", "//"}, {"|\\", "/|"}, {"||", "||"}, {"|/", "\\|"},
+};
+
+// The team at step _step of the gallop.
+const Sprite &sleighTeam(int _step)
 {
-    static const Sprite team = []
+    static const std::array<Sprite, GALLOP_STEPS> teams = []
     {
-        Sprite t;
-        t.rows = {" *^", "_(\")__", "\\____/=--'"};
-        t.keys = {" WR", "YRWRYY", "RRRRRRYBBB"};
-        constexpr int DEER = 4;
-        constexpr int STRIDE = static_cast<int>(TEAM_STRIDE);
-        auto at = [&](std::size_t _row, int _col, const std::string &_text, const std::string &_key)
+        std::array<Sprite, GALLOP_STEPS> out;
+        for (int step = 0; step < GALLOP_STEPS; ++step)
         {
-            std::string &r = t.rows[_row];
-            std::string &k = t.keys[_row];
-            const auto end = static_cast<std::size_t>(_col) + _text.size();
-            if (r.size() < end)
+            Sprite &t = out[static_cast<std::size_t>(step)];
+            t.rows = {"        *^    ", "|\\ #&%  (\")\\ ", "| \\__________)", " \\=========='"};
+            t.keys = {"        WR    ", "RR GYC  RWRR ", "R RRRRRRRRRRRY", " YYYYYYYYYYYY"};
+            auto at =
+                [&](std::size_t _row, int _col, const std::string &_text, const std::string &_key)
             {
-                r.resize(end, ' ');
-                k.resize(end, ' ');
-            }
-            r.replace(static_cast<std::size_t>(_col), _text.size(), _text);
-            k.replace(static_cast<std::size_t>(_col), _key.size(), _key);
-        };
-        for (int d = 0; d < DEER; ++d)
-        {
-            const int b = static_cast<int>(TEAM_SLEIGH_W) + STRIDE * d;
-            const bool rudolph = d == DEER - 1;
-            at(0, b + 6, "Y", "B"); // antlers
-            at(1, b, rudolph ? ",____/'@" : ",____/'>", rudolph ? "BBBBBBBN" : "BBBBBBBB");
-            at(2, b + 1, "/\\  /\\", "BB  BB");
-            if (!rudolph)
+                std::string &r = t.rows[_row];
+                std::string &k = t.keys[_row];
+                const auto end = static_cast<std::size_t>(_col) + _text.size();
+                if (r.size() < end)
+                {
+                    r.resize(end, ' ');
+                    k.resize(end, ' ');
+                }
+                r.replace(static_cast<std::size_t>(_col), _text.size(), _text);
+                k.replace(static_cast<std::size_t>(_col), _key.size(), _key);
+            };
+            for (int d = 0; d < TEAM_DEER; ++d)
             {
-                at(2, b + 9, "--'", "BBB"); // the reins to the one in front
+                const int b = static_cast<int>(TEAM_SLEIGH_W) + static_cast<int>(TEAM_STRIDE) * d;
+                const bool rudolph = d == TEAM_DEER - 1;
+                const int behind = TEAM_DEER - 1 - d; // how far back from Rudolph
+                const auto &legs =
+                    GALLOP[(step + GALLOP_STEPS * TEAM_DEER - LAG * behind) % GALLOP_STEPS];
+                at(0, b + 9, "\\Y/", "BBB"); // antlers
+                at(1, b + 2, rudolph ? "_______/'@" : "_______/'>",
+                   rudolph ? "BBBBBBBBWN" : "BBBBBBBBWB");
+                at(2, b, "-(_______)", "RBBBBBBBBB"); // the traces from the one behind
+                if (!rudolph)
+                {
+                    at(2, b + 10, "-o", "RY"); // on to the one in front, with a bell
+                }
+                at(3, b + 3, std::string(legs[0]) + "   " + legs[1], "BB   BB");
             }
         }
-        return t;
+        return out;
     }();
-    return team;
+    return teams[static_cast<std::size_t>(((_step % GALLOP_STEPS) + GALLOP_STEPS) % GALLOP_STEPS)];
+}
+
+// The step of the gallop _t seconds in.
+int gallopStep(double _t)
+{
+    return static_cast<int>(std::floor(std::max(0.0, _t) * GALLOP_STEPS_PER_S)) % GALLOP_STEPS;
 }
 
 int teamWidth()
 {
     int width = 0;
-    for (const std::string &r : sleighTeam().rows)
+    for (const std::string &r : sleighTeam(0).rows)
     {
         width = std::max(width, static_cast<int>(r.size()));
     }
@@ -2093,7 +2133,6 @@ int skyRows(const Scene &_s)
     return _s.rows() - 1 - FOREST_TIERS - 1;
 }
 
-constexpr int TEAM_ROWS = 3;
 constexpr int MOUTH_A = 201; // a wormhole's swirl: magenta
 constexpr int MOUTH_B = 51;  // and bright cyan
 
@@ -2214,7 +2253,7 @@ Flight flightOf(long _k, const Scene &_s, int _highest)
     int top = _highest;
     if (_k != 0)
     {
-        const int lowest = std::max(_highest, skyRows(_s) - 4);
+        const int lowest = std::max(_highest, skyRows(_s) - TEAM_ROWS - 1);
         const unsigned h = scramble(static_cast<unsigned>(_k) + 777u);
         top = _highest + static_cast<int>(h % static_cast<unsigned>(lowest - _highest + 1));
     }
@@ -2249,12 +2288,13 @@ char mirrored(char _c)
 }
 
 // Santa's sleigh and team with its top on _top and its left edge at _left
-// on the track through _holes, facing the way it goes. Going left, the team
-// is seen from the other side, Rudolph still in front.
-void addTeam(Scene &_s, int _top, int _left, bool _goingLeft,
+// on the track through _holes, facing the way it goes, galloping _t seconds
+// in. Going left, the team is seen from the other side, Rudolph still in
+// front.
+void addTeam(Scene &_s, int _top, int _left, bool _goingLeft, double _t,
              const std::vector<Wormhole> &_holes = {})
 {
-    const Sprite &team = sleighTeam();
+    const Sprite &team = sleighTeam(gallopStep(_t));
     const int width = teamWidth();
     const bool goingLeft = _goingLeft;
     const int left = _left;
@@ -2273,6 +2313,8 @@ void addTeam(Scene &_s, int _top, int _left, bool _goingLeft,
                                    : k == 'R' ? RED
                                    : k == 'N' ? RED
                                    : k == 'Y' ? YELLOW
+                                   : k == 'G' ? GREEN
+                                   : k == 'C' ? CYAN
                                               : COFFEE;
                 if (k != ' ')
                 {
@@ -2338,7 +2380,7 @@ void addSleigh(Scene &_s, int _top, double _t)
     const int across = static_cast<int>(std::lround((track + width) * p / SLEIGH_CROSSING_S));
     const int left = goingLeft ? track - across : -width + across;
     addMouths(_s, f.top, left, f.holes, _t);
-    addTeam(_s, f.top, left, goingLeft, f.holes);
+    addTeam(_s, f.top, left, goingLeft, t, f.holes);
 }
 
 // What comes out of a present, for the kids: a picture two rows high and
@@ -2435,9 +2477,9 @@ void addPresents(Scene &_s, int _top, double _t, Columns _clear = {}, bool _fall
         int from;     // its top row, under the sleigh's
         double fallS; // down to the snow
     };
-    // The k-th crossing's: somewhere on its stretch, when the sleigh (the
-    // team's left edge going right, its right edge going left) is over it,
-    // on its way along the track through any wormholes.
+    // The k-th crossing's: somewhere on its stretch, when Santa's sack is
+    // over the middle of it, on his way along the track through any
+    // wormholes.
     auto drop = [&](long _k)
     {
         const unsigned h = scramble(static_cast<unsigned>(_k) + 101u);
@@ -2455,7 +2497,9 @@ void addPresents(Scene &_s, int _top, double _t, Columns _clear = {}, bool _fall
         const Flight f = flightOf(_k, _s, _top);
         const int track = trackLength(_s, f.holes);
         const int on = onTrack(col, f.holes);
-        const int across = leftward(_k) ? track - on - PRESENT_W + width : on + width;
+        const int middle = on + PRESENT_W / 2;
+        const int across =
+            leftward(_k) ? track - middle + width - 1 - SACK_COL : middle - SACK_COL + width;
         const double p = across * SLEIGH_CROSSING_S / (track + width);
         const int from = f.top + TEAM_ROWS;
         return Drop{col, static_cast<double>(_k) * SLEIGH_EVERY_S + p, from,
@@ -2762,15 +2806,14 @@ void addCatchGame(Scene &_s, const CatchView &_g)
 {
     constexpr double MISSED_FALL_S = 0.35; // on from its back's height to the snow
     const int ground = _s.rows() - 1;
-    const int back = ground - 3; // where a present lands on its back
-    const int thrown = 3;        // under the sleigh, as for addPresents
+    const int back = ground - 3;  // where a present lands on its back
+    const int thrown = TEAM_ROWS; // under the sleigh, as for addPresents
     const RoundSleigh sleigh = roundSleigh(_g.t, _g.cols);
     if (sleigh.flying)
     {
-        const int middle = static_cast<int>(TEAM_SLEIGH_W) / 2;
         const int x = static_cast<int>(std::lround(sleigh.x));
-        addTeam(_s, 0, sleigh.goingLeft ? x - (teamWidth() - 1 - middle) : x - middle,
-                sleigh.goingLeft);
+        addTeam(_s, 0, sleigh.goingLeft ? x - (teamWidth() - 1 - SACK_COL) : x - SACK_COL,
+                sleigh.goingLeft, _g.t);
     }
     addCatcher(_s, _g.deerCol, _g.deerLeft, ground);
     const auto gifts = roundGifts(_g.cols, _g.seed);

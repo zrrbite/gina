@@ -19,8 +19,8 @@ constexpr int GIFT_W = 3;              // "[+]"
 constexpr int CATCHER_W = 14;
 constexpr int DEER_STEP = 3; // columns one arrow moves it
 
-// Santa in a round, _tau seconds into it: the column under the middle of his
-// sleigh (presents are thrown from there) and the way he flies. Not flying
+// Santa in a round, _tau seconds into it: the column under his sack of
+// presents (they are thrown from there) and the way he flies. Not flying
 // between passes.
 struct RoundSleigh
 {

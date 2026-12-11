@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -1845,13 +1846,16 @@ static void testAForestOfSnowyPinesAlongTheBottom()
     CHECK(count(xmas[ground - 1], "/") >= 6);
     CHECK(count(xmas[ground - 2], "/^") >= 3); // some taller
     CHECK(!contains(plain, "/^\\"));
-    // It stands still while the snow falls.
-    v.animT = 61.0;
+    // It stands still while the snow falls: here with Santa away and his
+    // present lying still in front of it, its toy out.
+    v.animT = 35.0;
+    const auto still = gina::render(v);
+    v.animT = 36.0;
     const auto later = gina::render(v);
     for (std::size_t r = ground - 3; r <= ground; ++r)
     {
-        CHECK(cellsOf(later[r]).size() == cellsOf(xmas[r]).size());
-        CHECK(count(later[r], "^") == count(xmas[r], "^"));
+        CHECK(cellsOf(later[r]).size() == cellsOf(still[r]).size());
+        CHECK(count(later[r], "^") == count(still[r], "^"));
     }
     // Green, with snow on it, on brown trunks.
     v.mode = textkit::Mode::ANSI256;
@@ -1885,6 +1889,23 @@ static int santaAt(const std::vector<std::string> &_rows)
         if (at != std::string::npos)
         {
             return textkit::displayWidth(r.substr(0, at));
+        }
+    }
+    return -1;
+}
+
+// The middle of Santa's sack of presents in the sleigh, or -1.
+static int sackAt(const std::vector<std::string> &_rows)
+{
+    for (const std::string &r : _rows)
+    {
+        for (const char *sack : {"#&%", "%&#"})
+        {
+            const auto at = r.find(sack);
+            if (at != std::string::npos)
+            {
+                return textkit::displayWidth(r.substr(0, at)) + 1;
+            }
         }
     }
     return -1;
@@ -2225,7 +2246,6 @@ static void testSantaDropsAPresentAsHeGoesOver()
     CHECK(presentsOn(gina::render(v)).empty()); // not yet
     std::vector<int> fell;
     int col = -1;
-    int santa = -1;
     for (double t = 1.0; t < 30.0; t += 0.05)
     {
         v.animT = t;
@@ -2239,7 +2259,6 @@ static void testSantaDropsAPresentAsHeGoesOver()
         if (col < 0)
         {
             col = p.front() % 1000;
-            santa = santaAt(rows);
         }
         CHECK(p.front() % 1000 == col); // straight down
         if (fell.empty() || fell.back() != p.front() / 1000)
@@ -2249,9 +2268,10 @@ static void testSantaDropsAPresentAsHeGoesOver()
     }
     CHECK(fell.size() >= 4); // seen falling
     CHECK(std::is_sorted(fell.begin(), fell.end()));
-    CHECK(!fell.empty() && fell.back() == ground);       // on the snow
-    CHECK(santa >= 0 && std::abs(santa - 1 - col) <= 2); // from under the sleigh
-    v.animT = 40.0;                                      // before the next crossing
+    CHECK(!fell.empty() && fell.back() == ground); // on the snow
+    // (From his sack: testSantaComesADifferentWayEachTime, in an open sky. Here
+    // the screen's own words can hide it for its first rows down.)
+    v.animT = 40.0; // before the next crossing
     CHECK(presentsOn(gina::render(v)) == std::vector<int>{ground * 1000 + col});
     // Every time he comes over there's another, beside the one before.
     for (double t : {3 * gina::SANTA_EVERY_S + 30.0, 10 * gina::SANTA_EVERY_S + 30.0})
@@ -2324,18 +2344,18 @@ static void testSantaComesADifferentWayEachTime()
         const std::size_t r = static_cast<std::size_t>(rowOf(rows, right ? "/'@" : "@'\\"));
         const int nose = textkit::displayWidth(rows[r].substr(0, rows[r].find('@')));
         CHECK(right ? nose > at : nose < at);
-        // The present comes from under the sleigh, whichever way it goes.
+        // The present comes from his sack, under the sleigh's runner, whichever
+        // way it goes.
         for (double t = k * gina::SANTA_EVERY_S; t < k * gina::SANTA_EVERY_S + 14.0; t += 0.05)
         {
             v.saverT = t;
             const auto now = gina::render(v);
             const auto p = presentsOn(now);
-            if (std::any_of(p.begin(), p.end(), [&](int _p) { return _p / 1000 == row + 3; }))
+            if (std::any_of(p.begin(), p.end(), [&](int _p) { return _p / 1000 == row + 4; }))
             {
-                const int santa = santaAt(now);
                 const auto first =
-                    std::find_if(p.begin(), p.end(), [&](int _p) { return _p / 1000 == row + 3; });
-                CHECK(std::abs(*first % 1000 - santa) <= 3);
+                    std::find_if(p.begin(), p.end(), [&](int _p) { return _p / 1000 == row + 4; });
+                CHECK(std::abs(*first % 1000 + 3 - sackAt(now)) <= 2);
                 break;
             }
         }
@@ -2964,6 +2984,63 @@ static void testSantaGoesThroughWormholesPastWords()
     }
 }
 
+// Each reindeer's legs in a row of the team, left to right: the hind pair,
+// three columns, the fore pair ("//   \\").
+static std::vector<std::string> legsOn(const std::string &_row)
+{
+    auto leg = [](char _c) { return _c == '/' || _c == '\\' || _c == '|'; };
+    std::vector<std::string> out;
+    for (std::size_t i = 0; i + 7 <= _row.size(); ++i)
+    {
+        const std::string s = _row.substr(i, 7);
+        if (leg(s[0]) && leg(s[1]) && s.compare(2, 3, "   ") == 0 && leg(s[5]) && leg(s[6]))
+        {
+            out.push_back(s);
+            i += 6;
+        }
+    }
+    return out;
+}
+
+// Santa's reindeer gallop across the sky: their legs reach forward, swing
+// under and push back as they go, and not all in step: a wave runs down the
+// team from Rudolph back.
+static void testTheReindeerGallopAcrossTheSky()
+{
+    View v = quiet();
+    v.season = gina::Season::Christmas;
+    std::set<std::string> strides; // the poses of the one nearest the sleigh
+    int frames = 0;
+    int inStep = 0;
+    for (double t = 6.0; t < 7.0; t += 0.05)
+    {
+        v.animT = t;
+        const auto rows = gina::render(v);
+        const int santa = rowOf(rows, "(\")");
+        CHECK(santa > 0);
+        const auto legs = legsOn(rows[static_cast<std::size_t>(santa + 2)]);
+        CHECK(legs.size() == 4); // under every one of them, the sleigh's row but one below
+        if (legs.size() != 4)
+        {
+            continue;
+        }
+        ++frames;
+        strides.insert(legs.front());
+        inStep += std::set<std::string>(legs.begin(), legs.end()).size() == 1 ? 1 : 0;
+    }
+    CHECK(frames > 0);
+    CHECK(strides.size() >= 4); // the legs move
+    CHECK(inStep == 0);         // never all at once
+    // Over the screensaver too.
+    v.saver = true;
+    v.saverT = 6.0;
+    auto rows = gina::render(v);
+    const auto before = legsOn(rows[static_cast<std::size_t>(rowOf(rows, "(\")") + 2)]);
+    v.saverT = 6.2;
+    rows = gina::render(v);
+    CHECK(legsOn(rows[static_cast<std::size_t>(rowOf(rows, "(\")") + 2)]) != before);
+}
+
 // Presents don't pile up under the trees: each lies there PRESENT_LIES_S
 // after it lands, toy and all, then goes in a sparkle, so there are never
 // more than two.
@@ -3241,6 +3318,7 @@ int main()
     testChristmasGoesOverTheSwirlNotTheNumbers();
     testAForestOfSnowyPinesAlongTheBottom();
     testSantaFliesOverOnceInAWhile();
+    testTheReindeerGallopAcrossTheSky();
     testSantaFliesOverTheScreensaver();
     testTheSceneNeedsRoom();
     testItSnowsOnEveryScreenAtChristmas();
