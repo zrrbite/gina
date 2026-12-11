@@ -195,7 +195,19 @@ never in front of the day's bauble. Five seconds after one lands it opens, and a
 toy jumps out and sits in the box: a squishy cat, a rubber duck, a mouse,
 a robot, a teddy, a squishy fish, a frog or a bunny, a different one each
 time. A minute after it lands it goes, toy and all, in a sparkle, so no
-more than two lie there at once. Once in every
+more than two lie there at once. A sixth of the way across the sky shines
+the star the three wise men follow, over a stable on the snow with an empty
+manger in it. It grows brighter every day of December, each day one of its
+rays a cell longer or four more slanting ones, from a small `-*-` on the
+first to its brightest on Christmas Eve, rays nine cells either side, a
+long tail and white tips. The wise men, crowned in gold and robed in red,
+green and purple, ride toward it from the east on their camels, setting out
+from the right on the first of December and a little further along each
+day, plodding as they go. On Christmas Eve they are there, beside the
+stable, and the baby Jesus lies in the manger in a gold halo, in a beam of
+the star's light. From then on, every half minute, the star bursts: it
+flares and spins, rings of light sweep out from it across the sky, and a
+shower of gold falls down its beam onto the manger. Once in every
 three minutes a blizzard blows up for most of a minute: three times the snow,
 falling faster and blown sideways in gusts, and the stars gone behind it.
 On the size screen snow settles on the numbers while the list stands still,

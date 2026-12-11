@@ -2450,6 +2450,304 @@ static void testTheDayOfDecemberHangsOnAPine()
     CHECK(seen);
 }
 
+// Plain rows as cells, a glyph each, so a column is a column.
+static std::vector<std::vector<std::string>> gridOf(const std::vector<std::string> &_rows)
+{
+    std::vector<std::vector<std::string>> out;
+    for (const std::string &row : _rows)
+    {
+        std::vector<std::string> cells;
+        for (std::size_t i = 0; i < row.size();)
+        {
+            const auto ch = static_cast<unsigned char>(row[i]);
+            const std::size_t n = ch < 0x80 ? 1 : ch < 0xE0 ? 2 : ch < 0xF0 ? 3 : 4;
+            cells.push_back(row.substr(i, n));
+            i += n;
+        }
+        out.push_back(cells);
+    }
+    return out;
+}
+
+static std::string cellAt(const std::vector<std::vector<std::string>> &_g, int _row, int _col)
+{
+    if (_row < 0 || _row >= static_cast<int>(_g.size()) || _col < 0 ||
+        _col >= static_cast<int>(_g[static_cast<std::size_t>(_row)].size()))
+    {
+        return "";
+    }
+    return _g[static_cast<std::size_t>(_row)][static_cast<std::size_t>(_col)];
+}
+
+// The Christmas star's middle: a '*' with a '-' either side. {-1, -1}: none.
+static std::pair<int, int> starAt(const std::vector<std::vector<std::string>> &_g)
+{
+    for (int r = 0; r < static_cast<int>(_g.size()); ++r)
+    {
+        for (int c = 1; c + 1 < static_cast<int>(_g[static_cast<std::size_t>(r)].size()); ++c)
+        {
+            if (cellAt(_g, r, c) == "*" && cellAt(_g, r, c - 1) == "-" &&
+                cellAt(_g, r, c + 1) == "-")
+            {
+                return {r, c};
+            }
+        }
+    }
+    return {-1, -1};
+}
+
+// How much of the star shines: the cells of its rays, out from the middle.
+static int starLight(const std::vector<std::vector<std::string>> &_g, std::pair<int, int> _at)
+{
+    const int r = _at.first;
+    const int c = _at.second;
+    int n = 0;
+    auto ray = [&](int _dr, int _dc, const char *_glyph)
+    {
+        for (int d = 1; cellAt(_g, r + _dr * d, c + _dc * d) == _glyph; ++d)
+        {
+            ++n;
+        }
+    };
+    ray(0, -1, "-");
+    ray(0, 1, "-");
+    ray(-1, 0, "|");
+    ray(1, 0, "|");
+    ray(-1, -1, "\\");
+    ray(1, 1, "\\");
+    ray(-1, 1, "/");
+    ray(1, -1, "/");
+    return n;
+}
+
+// The screensaver at Christmas on _day of December, Santa away.
+static View christmasNight(int _day)
+{
+    View v = quiet();
+    v.season = gina::Season::Christmas;
+    v.saver = true;
+    v.saverT = 60.0;
+    v.decemberDay = _day;
+    return v;
+}
+
+// Over the Christmas sky a star shines, the one the wise men follow. It grows
+// brighter every day of December, its rays longer and more of them, and
+// shines its brightest from Christmas Eve, the tips of its rays white.
+static void testTheStarShinesBrighterEveryDayToChristmasEve()
+{
+    int before = 0;
+    std::pair<int, int> first{-1, -1};
+    for (int day = 1; day <= 31; ++day)
+    {
+        const auto g = gridOf(gina::render(christmasNight(day)));
+        const auto at = starAt(g);
+        CHECK(at.first >= 0);
+        if (at.first < 0)
+        {
+            continue;
+        }
+        const int light = starLight(g, at);
+        CHECK(day <= 24 ? light > before : light == before);
+        before = std::max(before, light);
+        if (day == 1)
+        {
+            first = at;
+        }
+        CHECK(at == first); // it stays where it is, and grows
+    }
+    // Before December, and on New Year's Day, it shines as on the first.
+    const auto g0 = gridOf(gina::render(christmasNight(0)));
+    const auto g1 = gridOf(gina::render(christmasNight(1)));
+    CHECK(starAt(g0) == starAt(g1));
+    CHECK(starLight(g0, starAt(g0)) == starLight(g1, starAt(g1)));
+    // Gold early on; on Christmas Eve white at the tips.
+    View v = christmasNight(2);
+    v.mode = textkit::Mode::ANSI256;
+    CHECK(!contains(gina::render(v), colour(231) + "-"));
+    v.decemberDay = 24;
+    CHECK(contains(gina::render(v), colour(231) + "-"));
+    CHECK(contains(gina::render(v), colour(226) + "*"));
+    // Every screen has it, behind what it shows.
+    View brew = quiet();
+    brew.season = gina::Season::Christmas;
+    brew.animT = 60.0;
+    brew.decemberDay = 24;
+    CHECK(starAt(gridOf(gina::render(brew))).first >= 0);
+    View sizes = choosing();
+    sizes.season = gina::Season::Christmas;
+    sizes.animT = 60.0;
+    sizes.decemberDay = 24;
+    CHECK(starAt(gridOf(gina::render(sizes))).first >= 0);
+}
+
+// The columns of the wise men's crowns, gold 'w's, on _row.
+static std::vector<int> crownsOn(const std::vector<std::vector<std::string>> &_g, int _row)
+{
+    std::vector<int> out;
+    for (int c = 0; c < static_cast<int>(_g[static_cast<std::size_t>(_row)].size()); ++c)
+    {
+        if (cellAt(_g, _row, c) == "w")
+        {
+            out.push_back(c);
+        }
+    }
+    return out;
+}
+
+// Three wise men on camels ride along the snow toward the star, from the
+// east, on the right, setting out on the first of December and a little
+// further each day, to stand at the stable under it on Christmas Eve.
+static void testThreeWiseMenRideToTheStar()
+{
+    std::vector<int> leads;
+    for (int day = 1; day <= 31; ++day)
+    {
+        // A toy jumping out of a present in front of them may hide a crown
+        // for a moment: the most seen in three seconds.
+        View v = christmasNight(day);
+        std::vector<int> crowns;
+        std::vector<std::vector<std::string>> g;
+        for (double t : {60.0, 61.0, 62.0})
+        {
+            v.saverT = t;
+            const auto now = gridOf(gina::render(v));
+            const auto seen = crownsOn(now, v.rows - 5); // the ground is the bottom row
+            if (seen.size() > crowns.size())
+            {
+                crowns = seen;
+                g = now;
+            }
+        }
+        CHECK(crowns.size() == 3);
+        if (crowns.empty())
+        {
+            continue;
+        }
+        if (!leads.empty())
+        {
+            CHECK(crowns.front() <= leads.back()); // never back the way they came
+        }
+        leads.push_back(crowns.front());
+        if (day >= 24)
+        {
+            const int star = starAt(g).second; // at the stable under it
+            CHECK(crowns.front() > star + 3 && crowns.front() - star <= 16);
+        }
+    }
+    CHECK(leads.size() == 31 && leads.front() - leads[22] >= 20); // the way is long
+    CHECK(leads.size() == 31 && leads[11] < leads.front() && leads[11] > leads[23]);
+    // Not before December.
+    const View november = christmasNight(0);
+    CHECK(crownsOn(gridOf(gina::render(november)), november.rows - 5).empty());
+    // On the way the camels walk; arrived, they stand.
+    View v = quiet();
+    v.season = gina::Season::Christmas;
+    auto legs = [&](double _t)
+    {
+        v.animT = _t;
+        const auto g = gridOf(gina::render(v));
+        const auto crowns = crownsOn(g, v.rows - 7); // the ground is above the key line
+        std::string out;
+        for (int c : crowns)
+        {
+            for (int d = -3; d <= 2; ++d)
+            {
+                out += cellAt(g, v.rows - 3, c + d);
+            }
+        }
+        return out;
+    };
+    v.decemberDay = 10;
+    CHECK(!legs(60.0).empty());
+    CHECK(legs(60.0) != legs(60.4));
+    v.decemberDay = 24;
+    CHECK(!legs(60.0).empty());
+    CHECK(legs(60.0) == legs(60.4));
+    // Santa's catching game has the ground to itself.
+    v.decemberDay = 10;
+    v.catchGame.on = true;
+    CHECK(legs(60.0).empty());
+}
+
+// On Christmas Eve, and after, a beam of light falls from the star onto the
+// wise men under it: gold ':'s down to over the first one's crown.
+static void testOnChristmasEveTheStarShinesOnThem()
+{
+    auto beam = [](int _day)
+    {
+        View v = christmasNight(_day);
+        v.mode = textkit::Mode::NONE;
+        const auto g = gridOf(gina::render(v));
+        const auto at = starAt(g);
+        int n = 0;
+        for (int r = at.first + 1; at.first >= 0 && r < v.rows - 5; ++r)
+        {
+            n += cellAt(g, r, at.second) == ":" ? 1 : 0;
+        }
+        return n;
+    };
+    CHECK(beam(23) == 0);
+    CHECK(beam(24) >= 3);
+    CHECK(beam(31) >= 3);
+}
+
+// Under the star a stable stands all December, its manger empty, and on
+// Christmas Eve the baby Jesus lies in it, in a gold halo.
+static void testOnChristmasEveTheBabyLiesInTheManger()
+{
+    auto stable = [](int _day)
+    {
+        View v = quiet(); // the screensaver's reindeer walk in front of it
+        v.season = gina::Season::Christmas;
+        v.animT = 60.0;
+        v.decemberDay = _day;
+        const auto g = gridOf(gina::render(v));
+        const int star = starAt(g).second;
+        const int ground = v.rows - 3; // above the key line
+        std::string out;
+        for (int r = ground - 4; r <= ground - 1; ++r)
+        {
+            for (int c = star - 3; c <= star + 3; ++c)
+            {
+                out += cellAt(g, r, c);
+            }
+            out += '\n';
+        }
+        return out;
+    };
+    for (int day : {1, 12, 23})
+    {
+        CHECK(stable(day) == "  /^\\  \n /   \\ \n/_____\\\n|     |\n");
+    }
+    for (int day : {24, 25, 31})
+    {
+        CHECK(stable(day) == "  /^\\  \n /   \\ \n/_____\\\n| .o. |\n");
+    }
+    CHECK(stable(0).find("/_____\\") == std::string::npos); // not before December
+}
+
+// From Christmas Eve, every half minute, the star bursts: rings of light go
+// out across the sky from it.
+static void testFromChristmasEveTheStarBursts()
+{
+    auto sparks = [](int _day, double _t)
+    {
+        View v = christmasNight(_day);
+        v.saverT = _t;
+        int n = 0;
+        for (const std::string &row : gina::render(v))
+        {
+            n += static_cast<int>(std::count(row.begin(), row.end(), '+'));
+        }
+        return n;
+    };
+    CHECK(sparks(24, 82.0) >= sparks(24, 60.0) + 30);  // twenty-two seconds into a half minute
+    CHECK(sparks(24, 112.0) >= sparks(24, 90.0) + 30); // and the next
+    CHECK(sparks(31, 82.0) >= sparks(31, 60.0) + 30);
+    CHECK(sparks(23, 82.0) < sparks(23, 60.0) + 15); // not before
+}
+
 // The cells of a painted row with their colours (-1: none), for telling the
 // snow that lies (bright white) from the snow that falls (grey).
 static std::vector<std::pair<std::string, int>> colouredCells(const std::string &_row)
@@ -3100,9 +3398,11 @@ static void testStardustTrailsTheSleigh()
     View v = quiet();
     v.saver = true; // an open sky
     v.season = gina::Season::Christmas;
-    // The gold sparks, as row * 1000 + column, on rows _from to _to.
+    // The gold sparks, as row * 1000 + column, on rows _from to _to: not the
+    // middle of the Christmas star.
     auto gold = [&](int _from, int _to)
     {
+        const auto star = starAt(gridOf(gina::render(v)));
         v.mode = textkit::Mode::ANSI256;
         const auto painted = gina::render(v);
         v.mode = textkit::Mode::NONE;
@@ -3112,7 +3412,8 @@ static void testStardustTrailsTheSleigh()
             const auto cells = colouredCells(painted[static_cast<std::size_t>(r)]);
             for (std::size_t c = 0; c < cells.size(); ++c)
             {
-                if (cells[c].first == "*" && cells[c].second == 226)
+                if (cells[c].first == "*" && cells[c].second == 226 &&
+                    std::pair{r, static_cast<int>(c)} != star)
                 {
                     out.push_back(r * 1000 + static_cast<int>(c));
                 }
@@ -3404,6 +3705,11 @@ int main()
     testSnowSettlesOnTheSizesWhileTheyStandStill();
     testTheSnowFallsOffWhenTheSizeChanges();
     testTheDayOfDecemberHangsOnAPine();
+    testTheStarShinesBrighterEveryDayToChristmasEve();
+    testThreeWiseMenRideToTheStar();
+    testOnChristmasEveTheStarShinesOnThem();
+    testOnChristmasEveTheBabyLiesInTheManger();
+    testFromChristmasEveTheStarBursts();
     testSantaComesADifferentWayEachTime();
     testSantaGoesThroughWormholesPastWords();
     testTheSkyIsFullOfTwinklingStars();

@@ -16,6 +16,7 @@
 #include <cstdio>
 #include <iterator>
 #include <optional>
+#include <string_view>
 
 namespace gina
 {
@@ -1925,9 +1926,10 @@ struct Columns
 // the snow falls. The swirl is cleared from its rows, so the trees stand
 // against the dark. _t: seconds, for the stars. _day: the day of December,
 // hung in a bauble on one of the tallest pines that can be seen, the next
-// one along each day; 0: none. Returns the columns the bauble is in, for
-// the presents to keep out of.
-Columns addForest(Scene &_s, double _t, int _day)
+// one along each day, and not one behind any of _keepOut (the stable and
+// the wise men) if there is another; 0: none. Returns the columns the bauble
+// is in, for the presents to keep out of.
+Columns addForest(Scene &_s, double _t, int _day, const std::vector<Columns> &_keepOut = {})
 {
     const int ground = _s.rows() - 1;
     for (int row = ground - FOREST_TIERS; row < ground; ++row)
@@ -1987,13 +1989,26 @@ Columns addForest(Scene &_s, double _t, int _day)
     Columns bauble;
     if (_day > 0)
     {
-        std::vector<std::size_t> tall; // the tallest that can be seen
+        std::vector<std::size_t> tall;  // the tallest that can be seen
+        std::vector<std::size_t> clear; // and of them, those not behind _keepOut
         for (std::size_t i = 0; i < pines.size(); ++i)
         {
             if (pines[i].tiers == FOREST_TIERS && _s.fits(trees[i]))
             {
                 tall.push_back(i);
+                const int half = FOREST_TIERS;
+                const bool behind = std::any_of(
+                    _keepOut.begin(), _keepOut.end(), [&](const Columns &_k)
+                    { return pines[i].col + half >= _k.first && pines[i].col - half <= _k.last; });
+                if (!behind)
+                {
+                    clear.push_back(i);
+                }
             }
+        }
+        if (!clear.empty())
+        {
+            tall = clear;
         }
         if (!tall.empty())
         {
@@ -2694,6 +2709,383 @@ void addSky(Scene &_s, double _t)
     }
 }
 
+// --- The star, the wise men, and Christmas Eve -------------------------------
+//
+// Over the Christmas sky the star the wise men follow, a sixth of the way
+// across, and under it on the snow a stable, its manger empty. The star grows
+// brighter every day of December, each day a ray of it longer or four more
+// slanting ones, to its brightest on Christmas Eve, when the tips of its rays
+// shine white. Three wise men on camels ride toward it from the east, on the
+// right: setting out on the first of December, a little further each day. On
+// Christmas Eve they are there, at the stable, and the baby Jesus lies in the
+// manger in a halo, in a beam of the star's light. And from then on, every
+// half minute, the star bursts: it flares and spins, rings of light go out
+// from it across the sky, and a shower of gold falls down its beam onto the
+// manger.
+
+constexpr int STAR_DAYS = 24; // it grows until Christmas Eve
+// What it gains on each day after the first: a, its rays either side a cell
+// longer; u, its ray up; d, its ray down; x, its four slanting ones.
+constexpr std::string_view STAR_GROWS = "dadauxdadauxdadauxdadau";
+static_assert(STAR_GROWS.size() == STAR_DAYS - 1, "a day's growth for each day to Christmas Eve");
+constexpr int STAR_UP = 4; // its ray up at the longest: its middle is this far down the sky
+
+// The burst, from Christmas Eve: BURST_AT_S into every BURST_EVERY_S, for
+// BURST_S. The star flares for FLARE_S, spinning a turn every SPIN_S; RINGS
+// rings of light go out from it, RING_GAP_S apart, at RING_COLS_PER_S for
+// RING_S each; and from SHOWER_FROM_S, SHOWER sparks of gold fall down its
+// beam at SHOWER_ROWS_PER_S.
+constexpr double BURST_EVERY_S = 30.0;
+constexpr double BURST_AT_S = 20.0;
+constexpr double BURST_S = 6.0;
+constexpr double FLARE_S = 1.5;
+constexpr double SPIN_S = 0.12;
+constexpr int RINGS = 3;
+constexpr double RING_GAP_S = 0.45;
+constexpr double RING_COLS_PER_S = 16.0;
+constexpr double RING_S = 2.4;
+constexpr double SHOWER_FROM_S = 1.2;
+constexpr int SHOWER = 40;
+constexpr double SHOWER_ROWS_PER_S = 7.0;
+
+struct StarRays
+{
+    int side = 1; // either side
+    int up = 0;
+    int down = 0;
+    int slant = 0;
+    int white = 0; // cells at the end of each ray that shine white
+};
+
+// The star on _day of December: as on the first before then, and as on
+// Christmas Eve after it.
+StarRays starRays(int _day)
+{
+    StarRays r;
+    const int day = std::clamp(_day, 1, STAR_DAYS);
+    for (int d = 2; d <= day; ++d)
+    {
+        switch (STAR_GROWS[static_cast<std::size_t>(d - 2)])
+        {
+        case 'a':
+            ++r.side;
+            break;
+        case 'u':
+            ++r.up;
+            break;
+        case 'd':
+            ++r.down;
+            break;
+        default:
+            ++r.slant;
+            break;
+        }
+    }
+    r.white = day >= STAR_DAYS ? 3 : day >= 16 ? 1 : 0;
+    return r;
+}
+
+// Seconds into the star's burst _t seconds in on _day of December; -1: none.
+double burstAt(double _t, int _day)
+{
+    if (_day < STAR_DAYS)
+    {
+        return -1.0;
+    }
+    const double u = std::fmod(std::max(0.0, _t), BURST_EVERY_S) - BURST_AT_S;
+    return u >= 0.0 && u < BURST_S ? u : -1.0;
+}
+
+// The star with its middle at (_row, _col): a gold '*' with its rays round
+// it, gold, the last of each white as _r says.
+std::vector<Scene::Stroke> starStrokes(int _row, int _col, const StarRays &_r)
+{
+    std::vector<Scene::Stroke> out{{_row, _col, '*', YELLOW}};
+    auto ray = [&](int _dr, int _dc, int _n, char _glyph)
+    {
+        for (int d = 1; d <= _n; ++d)
+        {
+            out.push_back(
+                {_row + _dr * d, _col + _dc * d, _glyph, d > _n - _r.white ? SNOW : YELLOW});
+        }
+    };
+    ray(0, -1, _r.side, '-');
+    ray(0, 1, _r.side, '-');
+    ray(-1, 0, _r.up, '|');
+    ray(1, 0, _r.down, '|');
+    ray(-1, -1, _r.slant, '\\');
+    ray(1, 1, _r.slant, '\\');
+    ray(-1, 1, _r.slant, '/');
+    ray(1, -1, _r.slant, '/');
+    return out;
+}
+
+// _r flaring _u seconds into a burst: longer, and every other SPIN_S turned
+// an eighth, its slanting rays long and its straight ones short.
+StarRays flared(StarRays _r, double _u)
+{
+    const int more = static_cast<int>(std::lround(4.0 * std::sin(M_PI * _u / FLARE_S)));
+    StarRays r = _r;
+    r.side += 2 * more;
+    r.up += more / 2;
+    r.down += more / 2;
+    r.slant += more;
+    r.white = std::max(r.white, 1 + more);
+    if (static_cast<int>(_u / SPIN_S) % 2 == 1)
+    {
+        StarRays turned = r;
+        turned.slant = std::max(r.up, r.side / 2);
+        turned.side = 2 * r.slant + 1;
+        turned.up = r.slant;
+        turned.down = r.slant;
+        return turned;
+    }
+    return r;
+}
+
+// The star's column.
+int starCol(const Scene &_s)
+{
+    return _s.cols() / 6;
+}
+
+// Where the star shone: its middle, and the row under its lowest ray (-1:
+// it didn't).
+struct StarPlace
+{
+    int row = 0;
+    int col = 0;
+    int under = -1;
+};
+
+// The star over the sky, _top its first row, _t seconds in: the day's, or
+// where that would come near the screen's own or down among the trees, the
+// brightest of the days before it that doesn't, as high as it goes if it
+// must.
+StarPlace addStar(Scene &_s, int _top, int _day, double _t)
+{
+    const int col = starCol(_s);
+    const double u = burstAt(_t, _day);
+    for (int d = std::clamp(_day, 1, STAR_DAYS); d >= 1; --d)
+    {
+        const StarRays day = starRays(d);
+        std::vector<StarRays> tries;
+        if (d == _day || (_day > STAR_DAYS && d == STAR_DAYS))
+        {
+            if (u >= 0.0 && u < FLARE_S)
+            {
+                tries.push_back(flared(day, u));
+            }
+        }
+        tries.push_back(day);
+        for (const StarRays &r : tries)
+        {
+            for (int row : {_top + STAR_UP, _top + r.up})
+            {
+                const int under = row + std::max(r.down, r.slant) + 1;
+                const std::vector<Scene::Stroke> star = starStrokes(row, col, r);
+                if (under <= skyRows(_s) && _s.fits(star))
+                {
+                    _s.picture(star);
+                    return {row, col, under};
+                }
+            }
+        }
+    }
+    return {};
+}
+
+// The stable under the star: its roof, gold at the peak where the light
+// falls, its walls, and the manger, empty, or from Christmas Eve with the
+// baby Jesus in it, in a halo, gold, or bright in the burst. Keys as the
+// sleigh's.
+//
+//   /^\
+//  /   \
+// /_____\
+// | .o. |
+// | \_/ |
+constexpr int STABLE_ROWS = 5;
+constexpr int STABLE_HALF = 3; // either side of its middle
+
+std::vector<Scene::Stroke> stable(int _top, int _middle, bool _baby, bool _glowing)
+{
+    const std::string rows[STABLE_ROWS] = {"  /^\\  ", " /   \\ ", "/_____\\",
+                                           _baby ? (_glowing ? "| *o* |" : "| .o. |") : "|     |",
+                                           "| \\_/ |"};
+    const std::string keys[STABLE_ROWS] = {"  BYB  ", " B   B ", "BBBBBBB", "B YWY B", "B BYB B"};
+    std::vector<Scene::Stroke> out;
+    for (int r = 0; r < STABLE_ROWS; ++r)
+    {
+        // Solid, roof and all, so no tree shows through or pokes in.
+        for (std::size_t c = 0; c < rows[r].size(); ++c)
+        {
+            const char k = keys[r][c];
+            const int colour = rows[r][c] == ' ' ? -1
+                               : k == 'Y'        ? YELLOW
+                               : k == 'W'        ? SNOW
+                                                 : COFFEE;
+            out.push_back(
+                {_top + r, _middle - STABLE_HALF + static_cast<int>(c), rows[r][c], colour});
+        }
+    }
+    return out;
+}
+
+// A wise man on his camel, facing left: his crown and his face, his robe on
+// the camel's hump, the camel's head and long neck in front, its body and
+// tail, and its legs, the fore pair and the hind pair. Keys as the sleigh's,
+// and K his robe.
+//
+//         w
+//   _     o
+//  (')\ _/#\__
+//      \(_____)~
+//       /|   |\        (a step of its walk)
+constexpr int KINGS = 3;
+constexpr int CAMEL_ROWS = 5;
+constexpr int CAMEL_W = 14;
+constexpr int CAMEL_STRIDE = 17; // from one to the next
+constexpr int MAGENTA = 201;
+constexpr int ROBES[KINGS] = {RED, GREEN, MAGENTA};
+constexpr int WALK_STEPS = 4;
+constexpr double WALK_STEPS_PER_S = 3.0;
+constexpr const char *WALK[WALK_STEPS][2] = {
+    {"/|", "|\\"}, {"||", "||"}, {"|\\", "/|"}, {"||", "||"}};
+
+// A camel and its rider, its top-left at (_top, _left), at _step of its walk
+// (-1: standing), in _robe.
+std::vector<Scene::Stroke> camel(int _top, int _left, int _step, int _robe)
+{
+    const auto &legs = _step < 0 ? WALK[1] : WALK[_step % WALK_STEPS];
+    const std::string rows[CAMEL_ROWS] = {"        w", "  _     o", " (')\\ _/#\\__",
+                                          "     \\(_____)~",
+                                          "      " + std::string(legs[0]) + "   " + legs[1]};
+    const std::string keys[CAMEL_ROWS] = {"        Y", "  B     W", " BWBB BKKKBB",
+                                          "     BBBBBBBBB", "      BB   BB"};
+    std::vector<Scene::Stroke> out;
+    for (int r = 0; r < CAMEL_ROWS; ++r)
+    {
+        const std::size_t from = rows[r].find_first_not_of(' ');
+        const std::size_t to = rows[r].find_last_not_of(' ');
+        for (std::size_t c = 0; c < rows[r].size(); ++c)
+        {
+            if (rows[r][c] == ' ')
+            {
+                // Solid between its outlines, so the trees don't show through;
+                // but the snow shows between its legs, and the sky round the crown.
+                if (r > 0 && r < CAMEL_ROWS - 1 && c > from && c < to)
+                {
+                    out.push_back({_top + r, _left + static_cast<int>(c), ' ', -1});
+                }
+                continue;
+            }
+            const char k = keys[r][c];
+            const int colour = k == 'Y' ? YELLOW : k == 'W' ? SNOW : k == 'K' ? _robe : COFFEE;
+            out.push_back({_top + r, _left + static_cast<int>(c), rows[r][c], colour});
+        }
+    }
+    return out;
+}
+
+// The left of the first wise man's camel on _day. On the first of December
+// the last one has just come on from the right; on Christmas Eve the first
+// one is at the stable.
+int caravanLeft(const Scene &_s, int _day)
+{
+    const int width = CAMEL_W + CAMEL_STRIDE * (KINGS - 1);
+    const int start = _s.cols() - width;
+    const int goal = starCol(_s) + STABLE_HALF + 2;
+    const int day = std::clamp(_day, 1, STAR_DAYS);
+    return start <= goal ? goal : start - (start - goal) * (day - 1) / (STAR_DAYS - 1);
+}
+
+// The columns of the stable and of the wise men on _day, for the trees to
+// keep the day's bauble out from behind.
+std::vector<Columns> nativityAt(const Scene &_s, int _day)
+{
+    const int left = caravanLeft(_s, _day);
+    return {{starCol(_s) - STABLE_HALF, starCol(_s) + STABLE_HALF},
+            {left, left + CAMEL_W + CAMEL_STRIDE * (KINGS - 1) - 1}};
+}
+
+// The stable and the wise men on _day of December (0: not yet), _t seconds
+// in, on the ground in front of the trees: the wise men walking, each a step
+// apart, or from Christmas Eve standing there.
+void addNativity(Scene &_s, double _t, int _day)
+{
+    if (_day <= 0)
+    {
+        return;
+    }
+    const bool eve = _day >= STAR_DAYS;
+    _s.picture(
+        stable(_s.rows() - STABLE_ROWS, starCol(_s), eve, burstAt(_t, _day) >= SHOWER_FROM_S));
+    const int top = _s.rows() - CAMEL_ROWS;
+    const int left = caravanLeft(_s, _day);
+    const int step = static_cast<int>(std::floor(std::max(0.0, _t) * WALK_STEPS_PER_S));
+    for (int k = 0; k < KINGS; ++k)
+    {
+        _s.picture(camel(top, left + CAMEL_STRIDE * k, eve ? -1 : step + k, ROBES[k]));
+    }
+}
+
+// From Christmas Eve, the star's light, behind the rest: its beam down onto
+// the stable, and in a burst, its rings of light going out across the sky
+// and gold falling down the beam.
+void addStarlight(Scene &_s, const StarPlace &_star, int _day, double _t)
+{
+    if (_day < STAR_DAYS || _star.under < 0)
+    {
+        return;
+    }
+    const int roof = _s.rows() - STABLE_ROWS;
+    for (int r = _star.under; r < roof; ++r)
+    {
+        _s.behind(r, _star.col, ':', YELLOW);
+    }
+    const double u = burstAt(_t, _day);
+    if (u < 0.0)
+    {
+        return;
+    }
+    for (int k = 0; k < RINGS; ++k)
+    {
+        const double age = u - 0.3 - RING_GAP_S * k;
+        if (age < 0.0 || age > RING_S)
+        {
+            continue;
+        }
+        const double radius = 2.0 + age * RING_COLS_PER_S;
+        const char glyph = age < 0.7 ? '*' : age < 1.6 ? '+' : '.';
+        const int colour = k % 2 == 0 ? YELLOW : SNOW;
+        const int n = static_cast<int>(radius * 6.0);
+        for (int i = 0; i < n; ++i)
+        {
+            const double a = 2.0 * M_PI * i / n;
+            const int row = _star.row + static_cast<int>(std::lround(radius * std::sin(a) / 2.0));
+            const int col = _star.col + static_cast<int>(std::lround(radius * std::cos(a)));
+            if (row < roof)
+            {
+                _s.spark(row, col, glyph, colour);
+            }
+        }
+    }
+    for (int i = 0; i < SHOWER; ++i)
+    {
+        const double born = SHOWER_FROM_S + i * (BURST_S - SHOWER_FROM_S - 1.5) / SHOWER;
+        const double age = u - born;
+        const int row = _star.under + static_cast<int>(age * SHOWER_ROWS_PER_S);
+        if (age < 0.0 || row >= roof)
+        {
+            continue; // not yet, or come down on the stable
+        }
+        const double spread = std::sin(i * 2.4) * (row - _star.under) * 0.3;
+        _s.spark(row, _star.col + static_cast<int>(std::lround(spread)), i % 3 == 0 ? '*' : '.',
+                 i % 2 == 0 ? YELLOW : SNOW);
+    }
+}
+
 // Whether _v is the size screen with the sizes on it: a round of the catching
 // game hides them.
 bool onSizes(const View &_v)
@@ -2948,10 +3340,19 @@ void addChristmasScene(std::vector<std::string> &_out, int _first,
 {
     Scene s(_out, _first, _still);
     const bool room = s.rows() >= 12 && s.cols() >= 40;
+    // The wise men, but not in the catching game: the deer has the ground.
+    const bool wiseMen = room && _v.decemberDay > 0 && !_v.catchGame.on;
     Columns bauble;
+    StarPlace starlight;
     if (room)
     {
-        bauble = addForest(s, _v.animT, _v.decemberDay);
+        bauble = addForest(s, _v.animT, _v.decemberDay,
+                           wiseMen ? nativityAt(s, _v.decemberDay) : std::vector<Columns>{});
+        starlight = addStar(s, 0, _v.decemberDay, _v.animT);
+        if (wiseMen)
+        {
+            addNativity(s, _v.animT, _v.decemberDay);
+        }
     }
     if (onSizes(_v))
     {
@@ -2974,6 +3375,10 @@ void addChristmasScene(std::vector<std::string> &_out, int _first,
     addSnow(s, _v.animT);
     if (room)
     {
+        if (wiseMen)
+        {
+            addStarlight(s, starlight, _v.decemberDay, _v.animT);
+        }
         addSky(s, _v.animT);
     }
     s.paintInto(_out, _v.mode);
@@ -3098,9 +3503,14 @@ std::vector<std::string> saverScreen(const View &_v, int _cols, int _rows)
         const std::vector<std::string> still = scene; // what must stay readable
         Scene world(scene, 0, still);
         const bool room = _rows >= 12 && _cols >= 40;
+        StarPlace starlight;
         if (room)
         {
-            const Columns bauble = addForest(world, _v.saverT, _v.decemberDay);
+            const Columns bauble = addForest(world, _v.saverT, _v.decemberDay,
+                                             _v.decemberDay > 0 ? nativityAt(world, _v.decemberDay)
+                                                                : std::vector<Columns>{});
+            starlight = addStar(world, 3, _v.decemberDay, _v.saverT);
+            addNativity(world, _v.saverT, _v.decemberDay);
             addPresents(world, 3, _v.saverT, bauble);
             addSleigh(world, 3, _v.saverT);
         }
@@ -3108,6 +3518,7 @@ std::vector<std::string> saverScreen(const View &_v, int _cols, int _rows)
         addSnow(world, _v.saverT);
         if (room)
         {
+            addStarlight(world, starlight, _v.decemberDay, _v.saverT);
             addSky(world, _v.saverT);
         }
         world.paintInto(scene, _v.mode);
