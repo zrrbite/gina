@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-11-size-is-water-design.md`
 
+> **Overridden while building:** the Wife exception below (`sizeCount()`, "the guide offers only the three amounts") was dropped: the guide is off (Martin: "I thought we ditched barista/wife mode for now?"), so RATIO shows for everyone, as the spec now says. And the size above RATIO on screen is 500 g's (30-32 g), not 250 g's.
+
 ## Global Constraints
 
 - Ratio fixed at 7.5 g coffee to 125 g water, water to whole grams.

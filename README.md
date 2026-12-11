@@ -129,7 +129,7 @@ to 50 g, wait until 0:45, pour on to the target, stop. The wording is in
 **Then the size.** Before every brew the screen offers four sizes
 as a rolling list: the `water` setting (250 g), half as much again (375 g)
 and twice it (500 g), each with the coffee it takes (15-16 g, 22.5-24 g,
-30-32 g), and RATIO. The chosen one sits in the middle in big digits and the list
+30-32 g), and RATIO. The chosen one sits in the middle, big, and the list
 rolls to it. The arrows choose, Space or Enter confirms, and the brew screen follows with those targets. After a finished
 brew, Space or Enter brings the choice back for the next one, and so do the
 screensaver and the screen timeout. If the water just goes in, the brew
