@@ -3,6 +3,7 @@
 #include "fireworks.hpp"
 #include "gina/battery.hpp"
 #include "gina/calibration.hpp"
+#include "gina/recipe.hpp"
 #include "huge.hpp"
 #include "newyear.hpp"
 #include "saver.hpp"
@@ -1046,12 +1047,18 @@ std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
 
 // Before each brew: the sizes. For the barista the numbers and the coffee
 // each takes; in the guide a question on top, a big g after each number and
-// what the size amounts to.
+// what the size amounts to. RATIO is a word, with the ratio under it.
 std::vector<std::string> sizeBody(const View &_v, int _cols, int _rows)
 {
     std::vector<RollItem> items;
     for (const View::Size &sz : _v.sizes)
     {
+        if (sz.byRatio)
+        {
+            items.push_back({"RATIO", printf1("%g", RATIO_COFFEE_G) + " g to " +
+                                          printf1("%g", RATIO_WATER_G) + " g"});
+            continue;
+        }
         const std::string coffee =
             printf1("%g", sz.doseMinG) + "-" + printf1("%g", sz.doseMaxG) + " g";
         if (_v.wife)

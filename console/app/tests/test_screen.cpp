@@ -1431,6 +1431,25 @@ static bool containsBig(const std::vector<std::string> &_rows, const std::string
     return true;
 }
 
+// After the three amounts of water, the fourth size is RATIO, in big letters
+// like them, and under it what it means: the water follows the coffee.
+static void testRatioIsTheFourthSize()
+{
+    View v = choosing();
+    v.sizes.push_back({250.0, 15.0, 16.0, "", true});
+    v.sizeIndex = 3;
+    const auto rows = gina::render(v);
+    bool big = false;
+    for (int scale = 1; scale <= 3; ++scale)
+    {
+        big = big || containsBig(rows, "RATIO", scale);
+    }
+    CHECK(big);
+    CHECK(contains(rows, "7.5 g to 125 g"));
+    CHECK(contains(rows, "30-32 g"));  // the size before it, above it
+    CHECK(!contains(rows, "15-16 g")); // its own coffee isn't a size's
+}
+
 // Under the band, big: the clock on the left and what's left to go on the
 // right, each with a line under it.
 static void testWhatIsLeftIsBigUnderTheBand()
@@ -3473,6 +3492,7 @@ int main()
     testItSnowsOnTheBrewAtChristmas();
     testTheAnimatedScreenIsExactlyTheTerminalsSize();
     testTheSizeScreenOffersBothSizes();
+    testRatioIsTheFourthSize();
     testTheChosenSizeStandsOut();
     testTheChosenSizeRollsToTheMiddle();
     testTheSizeScreenMovesToo();

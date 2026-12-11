@@ -1,17 +1,29 @@
 #include "gina/recipe.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 namespace gina
 {
 
-double waterFor(double _waterG, double _doseMinG, double _doseMaxG, std::optional<double> _doseG)
+BrewSize brewSize(int _index, double _waterG, double _doseMinG, double _doseMaxG)
 {
-    if (!_doseG || _doseMinG <= 0.0 || _doseMaxG < _doseMinG)
+    const int i = std::clamp(_index, 0, BREW_SIZES - 1);
+    if (i >= WATER_SIZES)
     {
-        return _waterG;
+        return {_waterG, _doseMinG, _doseMaxG, true};
     }
-    return std::round(_waterG * *_doseG / _doseMinG);
+    const double f = 1.0 + 0.5 * i;
+    return {_waterG * f, _doseMinG * f, _doseMaxG * f, false};
+}
+
+double brewWater(const BrewSize &_size, std::optional<double> _doseG)
+{
+    if (!_size.byRatio || !_doseG)
+    {
+        return _size.waterG;
+    }
+    return std::round(*_doseG * RATIO_WATER_G / RATIO_COFFEE_G);
 }
 
 } // namespace gina

@@ -148,7 +148,8 @@ struct View
         double waterG;
         double doseMinG;
         double doseMaxG;
-        std::string blurb; // in the guide: what it amounts to, "one big mug"
+        std::string blurb;    // in the guide: what it amounts to, "one big mug"
+        bool byRatio = false; // RATIO: the water follows the coffee (gina/recipe.hpp)
     };
     bool choosingSize = false;
     bool firstScreen = false; // nothing comes before this screen: Esc has nowhere to go

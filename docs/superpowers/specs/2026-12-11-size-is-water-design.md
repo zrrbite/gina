@@ -61,4 +61,5 @@ profile.
   that locks by itself) is the first size's; any other dose locks by hand
   or when the water starts, as today.
 - The size screen shows it as RATIO in big letters, "7.5 g to 125 g" under
-  it. The guide for the Wife leaves it out: hers is the no-thinking path.
+  it, for everyone: the Barista/Wife guide is off (Martin: "I thought we
+  ditched barista/wife mode for now?"), so it gets no exception.

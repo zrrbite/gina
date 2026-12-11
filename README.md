@@ -126,20 +126,23 @@ says in a sentence what to do at each moment: add the coffee, pour gently
 to 50 g, wait until 0:45, pour on to the target, stop. The wording is in
 `console/core/src/guide.cpp`.
 
-**Then the size.** Before every brew the screen offers three sizes
+**Then the size.** Before every brew the screen offers four sizes
 as a rolling list: the `water` setting (250 g), half as much again (375 g)
 and twice it (500 g), each with the coffee it takes (15-16 g, 22.5-24 g,
-30-32 g). The chosen one sits in the middle in big digits and the list
+30-32 g), and RATIO. The chosen one sits in the middle in big digits and the list
 rolls to it. The arrows choose, Space or Enter confirms, and the brew screen follows with those targets. After a finished
 brew, Space or Enter brings the choice back for the next one, and so do the
 screensaver and the screen timeout. If the water just goes in, the brew
 starts anyway, at the size last chosen, and the brew screen comes up over
-whatever else was open (help, the settings). The size shows the recipe, which is
-a ratio: 250 g of water to 15 g of coffee (16.67 to 1). The water then
-follows the coffee that actually went in, by that ratio, whatever size
-was chosen: 15 g asks for 250 g, 15.4 g for 257 g, 18 g for 300 g. The
-time goals follow the water. The size scales a free brew; a
-profile brings its own amounts.
+whatever else was open (help, the settings). A size is that much water,
+whatever the coffee weighs: on 250 g the target is 250 g with 15 g of
+coffee, 18 g (an updose) or 16 g in a wet filter that weighs 20 g. More
+coffee makes the brew stronger, not bigger. RATIO is the other way round:
+the water follows the coffee weighed, 125 g for every 7.5 g (15 g asks for
+250 g, 16 g for 267 g, 20 g for 333 g); until the coffee is weighed it
+shows 250 g, and its coffee guidance is the first size's 15-16 g. The time
+goals follow the water. The size sets a free brew's amounts; a profile
+brings its own. [Design](docs/superpowers/specs/2026-12-11-size-is-water-design.md)
 
 A brew goes like this. Tare, add the coffee, and it locks once the scale has
 been steady for 2 s, with a tick if it is 15–16 g. The clock then starts by

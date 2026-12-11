@@ -651,7 +651,8 @@ public:
                         else if (choosing_)
                         {
                             const int was = sizeIndex_;
-                            sizeIndex_ = std::clamp(sizeIndex_ + (back ? -1 : 1), 0, SIZES - 1);
+                            sizeIndex_ =
+                                std::clamp(sizeIndex_ + (back ? -1 : 1), 0, BREW_SIZES - 1);
                             if (sizeIndex_ != was && sizeStillSince_ >= 0.0)
                             {
                                 // Moving the list shakes off the snow settled on it.
@@ -887,28 +888,26 @@ public:
 
     std::vector<std::string> cards() const
     {
-        return prepCards(settings_.doseMinG * sizeFactor(), settings_.doseMaxG * sizeFactor());
+        return prepCards(size().doseMinG, size().doseMaxG);
     }
 
-    // The sizes: the water setting, and up from it in halves (250, 375, 500).
-    static constexpr int SIZES = 3;
-    static double sizeFactorOf(int _index)
+    // The sizes (gina/recipe.hpp): the water setting and up from it in halves
+    // (250, 375, 500), then RATIO.
+    BrewSize sizeAt(int _index) const
     {
-        return 1.0 + 0.5 * _index;
+        return brewSize(_index, settings_.waterG, settings_.doseMinG, settings_.doseMaxG);
     }
 
-    double sizeFactor() const
+    BrewSize size() const
     {
-        return sizeFactorOf(sizeIndex_);
+        return sizeAt(sizeIndex_);
     }
 
-    // A free brew's water: the size's, adjusted to the coffee that actually
-    // went in once it is locked (18 g where 15-16 was asked gets more water).
+    // A free brew's water: the size's, whatever the coffee weighs; RATIO's
+    // follows the coffee once it is locked.
     double freeWater() const
     {
-        const double f = sizeFactor();
-        return waterFor(settings_.waterG * f, settings_.doseMinG * f, settings_.doseMaxG * f,
-                        session_.dose());
+        return brewWater(size(), session_.dose());
     }
 
     // The time goals are set for the smallest size; a free brew with more
@@ -1075,13 +1074,13 @@ public:
         v.shakenAgoS = _now - shakenAt_;
         v.pickedAgoS = picks_ > 0 ? _now - pickedAt_ : 1e9;
         v.picks = picks_;
-        static const char *const BLURBS[SIZES] = {"one big mug", "a mug and a half",
-                                                  "two big mugs"};
-        for (int i = 0; i < SIZES; ++i)
+        static const char *const BLURBS[WATER_SIZES] = {"one big mug", "a mug and a half",
+                                                        "two big mugs"};
+        for (int i = 0; i < BREW_SIZES; ++i)
         {
-            const double f = sizeFactorOf(i);
+            const BrewSize s = sizeAt(i);
             v.sizes.push_back(
-                {settings_.waterG * f, settings_.doseMinG * f, settings_.doseMaxG * f, BLURBS[i]});
+                {s.waterG, s.doseMinG, s.doseMaxG, i < WATER_SIZES ? BLURBS[i] : "", s.byRatio});
         }
         v.choosingMode = choosingMode_;
         v.firstScreen = choosingMode_ || (choosing_ && !settings_.guide);
@@ -1253,8 +1252,8 @@ private:
         const Profile *p = runner_.profile();
         // The size scales a free brew's coffee with its water; a profile
         // brings its own amounts.
-        c.doseMinG = p != nullptr ? p->doseMinG : settings_.doseMinG * sizeFactor();
-        c.doseMaxG = p != nullptr ? p->doseMaxG : settings_.doseMaxG * sizeFactor();
+        c.doseMinG = p != nullptr ? p->doseMinG : size().doseMinG;
+        c.doseMaxG = p != nullptr ? p->doseMaxG : size().doseMaxG;
         c.autoStart = settings_.autoStart;
         c.startThresholdG = settings_.startThresholdG;
         session_.setConfig(c);
@@ -2104,7 +2103,7 @@ private:
     std::string catchBestPath_;
     int termCols_ = 100; // the terminal, as the last frame had it
     int termRows_ = 30;
-    int sizeIndex_ = 0;            // which size: see sizeFactorOf
+    int sizeIndex_ = 0;            // which size: see sizeAt
     double sizeScroll_ = 0.0;      // where the size list has rolled to
     double sizeStillSince_ = -1.0; // when it came to rest; < 0: moving, or not up
     int shakenIndex_ = -1;         // where it stood when an arrow last moved it
