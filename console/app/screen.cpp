@@ -2287,6 +2287,10 @@ char mirrored(char _c)
     }
 }
 
+// Rudolph's nose glows: a red light that comes and goes in the cell in
+// front of it, once every GLOW_S.
+constexpr double GLOW_S = 1.2;
+
 // Santa's sleigh and team with its top on _top and its left edge at _left
 // on the track through _holes, facing the way it goes, galloping _t seconds
 // in. Going left, the team is seen from the other side, Rudolph still in
@@ -2328,6 +2332,13 @@ void addTeam(Scene &_s, int _top, int _left, bool _goingLeft, double _t,
         }
         _s.picture(piece);
         from = to;
+    }
+    // The glow, behind anything the scene has there.
+    const double glow = std::fmod(std::max(0.0, _t), GLOW_S) / GLOW_S;
+    if (glow >= 0.35)
+    {
+        const char light = glow < 0.5 ? '.' : glow < 0.8 ? '*' : '.';
+        _s.spark(_top + 1, onScreen(goingLeft ? left - 1 : left + width, _holes), light, RED);
     }
 }
 

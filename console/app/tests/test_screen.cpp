@@ -3041,6 +3041,39 @@ static void testTheReindeerGallopAcrossTheSky()
     CHECK(legsOn(rows[static_cast<std::size_t>(rowOf(rows, "(\")") + 2)]) != before);
 }
 
+// Rudolph's nose glows: a red light comes and goes just in front of it.
+static void testRudolphsNoseGlows()
+{
+    View v = quiet();
+    v.season = gina::Season::Christmas;
+    int lit = 0;
+    int dark = 0;
+    for (double t = 6.0; t < 8.0; t += 0.05)
+    {
+        v.animT = t;
+        v.mode = textkit::Mode::NONE;
+        const int r = rowOf(gina::render(v), "/'@");
+        CHECK(r >= 0);
+        if (r < 0)
+        {
+            continue;
+        }
+        v.mode = textkit::Mode::ANSI256;
+        const auto cells = colouredCells(gina::render(v)[static_cast<std::size_t>(r)]);
+        for (std::size_t c = 0; c + 1 < cells.size(); ++c)
+        {
+            if (cells[c].first == "@" && cells[c].second == 196)
+            {
+                lit += cells[c + 1].first != " " && cells[c + 1].second == 196 ? 1 : 0;
+                dark += cells[c + 1].first == " " ? 1 : 0;
+                break;
+            }
+        }
+    }
+    CHECK(lit > 0);
+    CHECK(dark > 0);
+}
+
 // Presents don't pile up under the trees: each lies there PRESENT_LIES_S
 // after it lands, toy and all, then goes in a sparkle, so there are never
 // more than two.
@@ -3319,6 +3352,7 @@ int main()
     testAForestOfSnowyPinesAlongTheBottom();
     testSantaFliesOverOnceInAWhile();
     testTheReindeerGallopAcrossTheSky();
+    testRudolphsNoseGlows();
     testSantaFliesOverTheScreensaver();
     testTheSceneNeedsRoom();
     testItSnowsOnEveryScreenAtChristmas();
