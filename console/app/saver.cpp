@@ -32,22 +32,23 @@ int reflect(double _distance, int _range, int &_bounces)
 
 // A blizzard: one in each BLIZZARD_EVERY_S, BLIZZARD_S long, coming on and
 // dying down over BLIZZARD_RAMP_S at either end.
-constexpr double BLIZZARD_EVERY_S = 600.0;
+constexpr double BLIZZARD_EVERY_S = 180.0;
 constexpr double BLIZZARD_S = 45.0;
 constexpr double BLIZZARD_RAMP_S = 8.0;
 constexpr double WIND_COLS_PER_S = 12.0; // sideways, at its height
 constexpr double BLIZZARD_FALL = 1.0;    // and this much faster down
 
-// Seconds into the k-th ten minutes its blizzard starts: somewhere between
-// the first minute and two minutes from the end, the same every time.
+// Seconds into the k-th three minutes its blizzard starts: somewhere between
+// half a minute in and over by half a minute from the end, so a minute or more
+// of calm comes between two of them, and the same every time.
 double blizzardStart(long _k)
 {
     unsigned h = static_cast<unsigned>(_k) * 2654435761u + 0x9E3779B9u;
     h ^= h >> 15;
     h *= 2246822519u;
     h ^= h >> 13;
-    const double room = BLIZZARD_EVERY_S - BLIZZARD_S - 180.0;
-    return 60.0 + static_cast<double>(h % 1000) / 1000.0 * room;
+    const double room = BLIZZARD_EVERY_S - BLIZZARD_S - 60.0;
+    return 30.0 + static_cast<double>(h % 1000) / 1000.0 * room;
 }
 
 // How hard it blows _u seconds after a blizzard starts.
@@ -175,7 +176,7 @@ std::vector<Flake> snow(double _t, int _cols, int _rows)
     // the top), with a flurry on top.
     const double b = blizzard(t);
     const double blown = blownSoFar(t);
-    const int calm = std::clamp(_cols / 3, 1, 60);
+    const int calm = std::clamp(_cols * 2 / 3, 1, 120);
     const int count = calm + static_cast<int>(std::lround(2.0 * calm * b));
     for (int i = 0; i < count; ++i)
     {

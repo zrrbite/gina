@@ -188,7 +188,7 @@ toy jumps out and sits in the box: a squishy cat, a rubber duck, a mouse,
 a robot, a teddy, a squishy fish, a frog or a bunny, a different one each
 time. A minute after it lands it goes, toy and all, in a sparkle, so no
 more than two lie there at once. Once in every
-ten minutes a blizzard blows up for most of a minute: three times the snow,
+three minutes a blizzard blows up for most of a minute: three times the snow,
 falling faster and blown sideways in gusts, and the stars gone behind it.
 On the size screen snow settles on the numbers while the list stands still,
 a flake at a time, then a layer, then drifts, and an arrow shakes it off:

@@ -1864,9 +1864,15 @@ static void testAForestOfSnowyPinesAlongTheBottom()
     CHECK(forest.find(colour(64)) != std::string::npos);
     CHECK(forest.find(colour(231)) != std::string::npos);
     CHECK(forest.find(colour(101)) != std::string::npos);
-    // The numbers above it are untouched.
+    // The numbers above it are untouched: their strokes, that is. Snow may
+    // fall in the blank end of one of their rows, as anywhere that's open.
     v.mode = textkit::Mode::NONE;
-    CHECK(containsBig(xmas, "30g", 1));
+    for (std::string g : gina::hugeNumber("30g", 1))
+    {
+        g.erase(0, g.find_first_not_of(' '));
+        g.erase(g.find_last_not_of(' ') + 1);
+        CHECK(contains(xmas, g));
+    }
     CHECK(contains(xmas, "15.4 g coffee"));
 }
 
@@ -2151,6 +2157,10 @@ static void testTheSkyIsFullOfTwinklingStars()
     v.mode = textkit::Mode::ANSI256;
     v.saver = true;
     v.saverT = 60.0;
+    while (gina::blizzard(v.saverT) > 0.0)
+    {
+        v.saverT += 0.5; // a calm moment
+    }
     CHECK(skyOn(gina::render(v)).size() >= 5);
     // A blizzard hides them.
     double height = 60.0;

@@ -98,8 +98,8 @@ static void testADateToPretendItIs()
 static void testSnowFallsAndStaysOnTheScreen()
 {
     const auto a = gina::snow(0.0, 100, 30);
-    CHECK(a.size() >= 20); // enough to read as snow
-    CHECK(a.size() <= 60); // and not a blizzard
+    CHECK(a.size() >= 60);  // snowing properly
+    CHECK(a.size() <= 100); // and not a blizzard
     for (double t : {0.0, 3.3, 47.0, 900.0})
     {
         for (const auto &f : gina::snow(t, 100, 30))
@@ -156,7 +156,7 @@ static void testTheReindeerWalkAndGraze()
     CHECK(gina::herd(5.0, 0).empty());
 }
 
-// Now and then a blizzard: calm most of the time, then one in every ten
+// Now and then a blizzard: calm most of the time, then one in every three
 // minutes, coming on and dying down rather than all at once.
 static void testNowAndThenABlizzard()
 {
@@ -165,7 +165,7 @@ static void testNowAndThenABlizzard()
     int between = 0;
     int samples = 0;
     double before = 0.0;
-    std::vector<double> strongest(6, 0.0);
+    std::vector<double> strongest(20, 0.0);
     for (double t = 0.0; t < 3600.0; t += 0.25)
     {
         const double b = gina::blizzard(t);
@@ -175,14 +175,14 @@ static void testNowAndThenABlizzard()
         ++samples;
         calm += b == 0.0 ? 1 : 0;
         between += b > 0.0 && b < 1.0 ? 1 : 0;
-        double &top = strongest[static_cast<std::size_t>(t / 600.0)];
+        double &top = strongest[static_cast<std::size_t>(t / 180.0)];
         top = std::max(top, b);
     }
-    CHECK(calm * 10 > samples * 8);
+    CHECK(calm * 10 > samples * 7);
     CHECK(between > 0);
     for (double top : strongest)
     {
-        CHECK(top == 1.0); // one in every ten minutes
+        CHECK(top == 1.0); // one in every three minutes
     }
 }
 
