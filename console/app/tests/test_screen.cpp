@@ -3074,6 +3074,53 @@ static void testRudolphsNoseGlows()
     CHECK(dark > 0);
 }
 
+// Stardust trails the sleigh: gold sparks where it has just been, fading to
+// white as they fall away behind it, never out in front; gone when he is.
+static void testStardustTrailsTheSleigh()
+{
+    View v = quiet();
+    v.saver = true; // an open sky
+    v.season = gina::Season::Christmas;
+    // The gold sparks, as row * 1000 + column, on rows _from to _to.
+    auto gold = [&](int _from, int _to)
+    {
+        v.mode = textkit::Mode::ANSI256;
+        const auto painted = gina::render(v);
+        v.mode = textkit::Mode::NONE;
+        std::vector<int> out;
+        for (int r = std::max(1, _from); r <= _to && r < static_cast<int>(painted.size()); ++r)
+        {
+            const auto cells = colouredCells(painted[static_cast<std::size_t>(r)]);
+            for (std::size_t c = 0; c < cells.size(); ++c)
+            {
+                if (cells[c].first == "*" && cells[c].second == 226)
+                {
+                    out.push_back(r * 1000 + static_cast<int>(c));
+                }
+            }
+        }
+        return out;
+    };
+    for (int k = 0; k < 8; ++k)
+    {
+        v.saverT = k * gina::SANTA_EVERY_S + 7.0; // halfway across
+        const auto rows = gina::render(v);
+        const int row = rowOf(rows, "(\")");
+        const int santa = santaAt(rows);
+        v.saverT += 0.5;
+        const bool right = santaAt(gina::render(v)) > santa;
+        v.saverT -= 0.5;
+        const auto dust = gold(row - 1, row + 3); // its rows, and the one under it
+        CHECK(!dust.empty());
+        for (int d : dust)
+        {
+            CHECK(right ? d % 1000 < santa : d % 1000 > santa); // behind him
+        }
+    }
+    v.saverT = 30.0; // he's away
+    CHECK(gold(1, v.rows - 8).empty());
+}
+
 // Presents don't pile up under the trees: each lies there PRESENT_LIES_S
 // after it lands, toy and all, then goes in a sparkle, so there are never
 // more than two.
@@ -3353,6 +3400,7 @@ int main()
     testSantaFliesOverOnceInAWhile();
     testTheReindeerGallopAcrossTheSky();
     testRudolphsNoseGlows();
+    testStardustTrailsTheSleigh();
     testSantaFliesOverTheScreensaver();
     testTheSceneNeedsRoom();
     testItSnowsOnEveryScreenAtChristmas();

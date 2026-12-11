@@ -180,7 +180,8 @@ sleigh across the sky, Santa in his red hat with his sack of presents behind
 him, three reindeer and Rudolph out in front on red traces hung with gold
 bells. The reindeer gallop, legs reaching forward, swinging under and
 pushing back, each a step behind the one in front, so a wave runs down the
-team from Rudolph. A red light glows on and off in front of Rudolph's nose. The
+team from Rudolph. A red light glows on and off in front of Rudolph's nose,
+and gold stardust trails the sleigh, fading to white as it falls away. The
 first time it goes left to right along the top, then each time its own way
 and at a height of its own. Where words are in his way he goes through a wormhole:
 in at a swirling mouth on one side of them and out of the one on the other,

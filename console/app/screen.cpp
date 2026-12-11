@@ -14,6 +14,7 @@
 #include <cmath>
 #include <cstdio>
 #include <iterator>
+#include <optional>
 
 namespace gina
 {
@@ -2342,6 +2343,54 @@ void addTeam(Scene &_s, int _top, int _left, bool _goingLeft, double _t,
     }
 }
 
+// Stardust from the back of the sleigh: a spark DUST_PER_S times a second
+// where the sleigh was then, a column or two behind it on one of its rows,
+// that falls away slowly and fades over DUST_S, gold, then white, then a
+// speck, twinkling as it goes. Behind anything the scene has there.
+constexpr double DUST_PER_S = 9.0;
+constexpr double DUST_S = 1.4;
+constexpr double DUST_FALL = 0.8; // rows a second
+
+// Where the sleigh's back was: the column on the track just behind it, and
+// which way is further behind (-1 going right, 1 going left).
+struct Rear
+{
+    int col;
+    int away;
+};
+
+// _rearAt(seconds): where the back was then, or nothing when it wasn't
+// flying. _top: the team's top row.
+template <typename RearAt>
+void addStardust(Scene &_s, int _top, double _t, RearAt _rearAt,
+                 const std::vector<Wormhole> &_holes = {})
+{
+    const double t = std::max(0.0, _t);
+    const long first = static_cast<long>(std::ceil((t - DUST_S) * DUST_PER_S));
+    const long last = static_cast<long>(std::floor(t * DUST_PER_S));
+    const int frame = static_cast<int>(t * 10.0);
+    for (long i = std::max(0L, first); i <= last; ++i)
+    {
+        const double born = static_cast<double>(i) / DUST_PER_S;
+        const std::optional<Rear> rear = _rearAt(born);
+        const double age = (t - born) / DUST_S;
+        if (!rear || age < 0.0 || age >= 1.0)
+        {
+            continue;
+        }
+        const unsigned h = scramble(static_cast<unsigned>(i) * 31u + 5u);
+        if (age > 0.3 && scramble(h + static_cast<unsigned>(frame)) % 4 == 0)
+        {
+            continue; // a twinkle
+        }
+        const int col = rear->col + rear->away * static_cast<int>(h % 3);
+        const int row =
+            _top + 1 + static_cast<int>((h >> 4) % 3) + static_cast<int>(age * DUST_S * DUST_FALL);
+        const char glyph = age < 0.35 ? '*' : age < 0.7 ? '+' : '.';
+        _s.spark(row, onScreen(col, _holes), glyph, age < 0.35 ? YELLOW : SNOW);
+    }
+}
+
 // The wormholes' mouths while the team on the track at _left is near one: a
 // ring a row taller than the team either way, swirling.
 void addMouths(Scene &_s, int _top, int _left, const std::vector<Wormhole> &_holes, double _t)
@@ -2381,15 +2430,34 @@ void addSleigh(Scene &_s, int _top, double _t)
     const double p = std::fmod(t, SLEIGH_EVERY_S);
     if (p >= SLEIGH_CROSSING_S)
     {
-        return;
+        return; // the team, and its dust, gone off the edge
     }
     const long k = static_cast<long>(t / SLEIGH_EVERY_S);
     const bool goingLeft = leftward(k);
     const Flight f = flightOf(k, _s, _top);
     const int width = teamWidth();
     const int track = trackLength(_s, f.holes);
-    const int across = static_cast<int>(std::lround((track + width) * p / SLEIGH_CROSSING_S));
-    const int left = goingLeft ? track - across : -width + across;
+    // The team's left edge on the track, _p seconds into the crossing.
+    auto leftAt = [&](double _p)
+    {
+        const int across = static_cast<int>(std::lround((track + width) * _p / SLEIGH_CROSSING_S));
+        return goingLeft ? track - across : -width + across;
+    };
+    const double start = static_cast<double>(k) * SLEIGH_EVERY_S;
+    addStardust(
+        _s, f.top, t,
+        [&](double _born) -> std::optional<Rear>
+        {
+            const double q = _born - start;
+            if (q < 0.0 || q >= SLEIGH_CROSSING_S)
+            {
+                return std::nullopt;
+            }
+            const int left = leftAt(q);
+            return goingLeft ? Rear{left + width, 1} : Rear{left - 1, -1};
+        },
+        f.holes);
+    const int left = leftAt(p);
     addMouths(_s, f.top, left, f.holes, _t);
     addTeam(_s, f.top, left, goingLeft, t, f.holes);
 }
