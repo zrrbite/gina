@@ -209,7 +209,12 @@ them in a gold halo, in a beam of the star's light, the wise men there
 beside the stable. From then on, every half minute, the star bursts: it
 flares and spins, rings of light sweep out from it across the sky, and a
 shower of gold falls down its beam onto the manger. Santa's presents
-land clear of the stable, and the reindeer graze behind it. Once in every
+land clear of the stable, and the reindeer graze behind it. From the
+12th to the 23rd, every four minutes, a family comes for their Christmas
+tree: a father with an axe, a mother and two children walk in from the
+right to one of the pines. He chops it down, the snow shaking off it at
+each blow, the children cheer as it falls, and they carry it off home
+between them, leaving a stump. Once in every
 three minutes a blizzard blows up for most of a minute: three times the snow,
 falling faster and blown sideways in gusts, and the stars gone behind it.
 On the size screen snow settles on the numbers while the list stands still,

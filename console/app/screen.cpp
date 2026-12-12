@@ -1919,6 +1919,260 @@ struct Columns
     int last = -1;
 };
 
+// --- A family fells their Christmas tree ---------------------------------
+//
+// From the 12th of December to the 23rd, every four minutes, a family comes
+// for their tree: a father with an axe, a mother and two children walk in
+// from the right to one of the pines. He chops six times, the tree
+// shaking its snow off at each, and it leans and falls; the children cheer;
+// the mother and father lift it between them and carry it off home to the
+// right, the children running ahead, and the stump stays till the four
+// minutes are up.
+//
+//    o7  o               o          o
+//   /|/ /|\ o o          /|\<<<<<<<-/|\ o o
+//   / \ / \ A A          / \        / \ A A
+constexpr int FELLING_FROM = 12; // the day of December they start coming
+constexpr int FELLING_TO = 23;   // and the last, before the trees are in
+constexpr double FELL_EVERY_S = 240.0;
+constexpr double FELL_AT_S = 100.0; // seconds into the four minutes they come
+constexpr double FAMILY_WALK = 6.0; // columns a second
+constexpr double FAMILY_STEP_S = 0.25;
+constexpr int CHOPS = 6;
+constexpr double CHOP_S = 0.8;
+constexpr double CHOP_UP_S = 0.5; // the axe up, then down into the trunk
+constexpr double FALL_S = 0.6;
+constexpr int FALL_LEAN = 6; // columns its top leans as it goes
+constexpr double CHEER_S = 2.0;
+constexpr double CHEER_HOP_S = 0.3;
+constexpr double GATHER_S = 2.5;           // to either end of it
+constexpr double CARRY = 4.0;              // columns a second
+constexpr int FELLING_TIERS = 2;           // the smallest pine they take
+constexpr int MUM_COAT = 213;              // pink
+constexpr int KID_COATS[2] = {YELLOW, 51}; // and cyan
+
+enum class Pose
+{
+    Step,   // walking, legs apart
+    Stride, // walking, legs together
+    AxeUp,  // the father, the axe over his shoulder
+    AxeDown // and in the trunk
+};
+
+// The length of a felled pine of _tiers, lying: a tier's two columns each
+// and its trunk, "<<<<<<<-" for the tallest, its top on the left.
+int felledW(int _tiers)
+{
+    return 2 * _tiers + 2;
+}
+
+// Where the family is and what they are doing: each one's left column and
+// pose, and the tree's.
+struct Family
+{
+    bool about = false; // on the screen, or coming on
+    int dad = 0;
+    int mum = 0;
+    int kids[2] = {0, 0};
+    Pose dadPose = Pose::Step;
+    Pose walk = Pose::Step; // the others'
+    bool cheer = false;     // the children's arms up
+    int lean = 0;           // columns the pine's top leans left: 1, it shakes
+    bool cut = false;       // a stump where it stood
+    bool down = false;      // and the tree no longer standing over it
+    int felled = -1;        // the felled tree's left column: lying, or carried
+    bool carried = false;
+};
+
+// The family _u seconds into their visit to the pine of _tiers at _col, on
+// a _cols wide screen.
+Family familyAt(double _u, int _col, int _tiers, int _cols)
+{
+    const int felledLen = felledW(_tiers);
+    Family f;
+    if (_u < 0.0)
+    {
+        return f; // not yet
+    }
+    const Pose legs = static_cast<long>(_u / FAMILY_STEP_S) % 2 == 0 ? Pose::Step : Pose::Stride;
+    auto place = [&](int _dad, int _mum, int _kid0, int _kid1)
+    {
+        f.dad = _dad;
+        f.mum = _mum;
+        f.kids[0] = _kid0;
+        f.kids[1] = _kid1;
+    };
+    f.about = true;
+    // By the tree: he on its right, a column clear of its lowest boughs.
+    const int at = _col + _tiers + 1;
+    double u = _u;
+    const double in = std::max(0, _cols - at) / FAMILY_WALK;
+    if (u < in)
+    {
+        const int x = _cols - static_cast<int>(u * FAMILY_WALK);
+        place(x, x + 4, x + 8, x + 12);
+        f.dadPose = f.walk = legs;
+        return f;
+    }
+    u -= in;
+    place(at, at + 4, at + 8, at + 12);
+    f.dadPose = Pose::Step;
+    f.walk = Pose::Step;
+    if (u < CHOPS * CHOP_S)
+    {
+        const bool down = std::fmod(u, CHOP_S) >= CHOP_UP_S;
+        f.dadPose = down ? Pose::AxeDown : Pose::AxeUp;
+        f.lean = down ? 1 : 0;
+        return f;
+    }
+    u -= CHOPS * CHOP_S;
+    f.cut = true;
+    if (u < FALL_S)
+    {
+        f.lean = 1 + static_cast<int>(u / FALL_S * FALL_LEAN);
+        return f;
+    }
+    u -= FALL_S;
+    f.down = true;
+    f.felled = _col - felledLen; // lying where it fell, its foot by the stump
+    if (u < CHEER_S)
+    {
+        f.cheer = static_cast<long>(u / CHEER_HOP_S) % 2 == 0;
+        return f;
+    }
+    u -= CHEER_S;
+    // Lifting it: he at its top, she at its foot, the children ahead.
+    const int lift = f.felled - 3;
+    if (u < GATHER_S)
+    {
+        const double g = u / GATHER_S;
+        auto toward = [&](int _from, int _to)
+        { return _from + static_cast<int>(std::lround((_to - _from) * g)); };
+        place(toward(at, lift), toward(at + 4, lift + felledLen + 3),
+              toward(at + 8, lift + felledLen + 7), toward(at + 12, lift + felledLen + 9));
+        f.dadPose = f.walk = legs;
+        return f;
+    }
+    u -= GATHER_S;
+    const int a = lift + static_cast<int>(u * CARRY);
+    if (a >= _cols)
+    {
+        f.about = false; // home
+        f.felled = -1;
+        return f;
+    }
+    f.carried = true;
+    f.felled = a + 3;
+    place(a, a + felledLen + 3, a + felledLen + 7, a + felledLen + 9);
+    f.dadPose = f.walk = legs;
+    return f;
+}
+
+// The pine the family comes for _t seconds in on _day, and how far into
+// their visit: col -1, none.
+struct Felling
+{
+    int col = -1;
+    int tiers = 0;
+    double u = -1.0;
+};
+
+// What the forest drew: the bauble, and its columns, for the presents to
+// keep out of, and the family's pine.
+struct Forest
+{
+    Columns bauble;
+    std::vector<Scene::Stroke> baubleStrokes;
+    Felling felling;
+};
+
+// A person, three rows tall, their left at (_top, _left), in _coat: the
+// father's axe, as _pose has it, and its blade in the trunk to his left.
+std::vector<Scene::Stroke> person(int _top, int _left, Pose _pose, int _coat)
+{
+    const std::string rows[3] = {_pose == Pose::AxeUp ? " o7" : " o",
+                                 _pose == Pose::AxeUp ? "/|/" : "/|\\",
+                                 _pose == Pose::Stride ? " |" : "/ \\"};
+    std::vector<Scene::Stroke> out;
+    for (int r = 0; r < 3; ++r)
+    {
+        for (std::size_t c = 0; c < rows[r].size(); ++c)
+        {
+            const char g = rows[r][c];
+            if (g == ' ')
+            {
+                continue;
+            }
+            const int colour = g == 'o' || g == '7'                       ? SNOW
+                               : r == 1 && c == 2 && _pose == Pose::AxeUp ? COFFEE
+                                                                          : _coat;
+            out.push_back({_top + r, _left + static_cast<int>(c), g, colour});
+        }
+    }
+    if (_pose == Pose::AxeDown)
+    {
+        out.push_back({_top + 2, _left - 3, '<', SNOW});
+        out.push_back({_top + 2, _left - 2, '-', COFFEE});
+        out.push_back({_top + 2, _left - 1, '-', COFFEE});
+    }
+    return out;
+}
+
+// A child, two rows tall, at _col, arms up when _cheer.
+std::vector<Scene::Stroke> child(int _top, int _col, bool _cheer, int _coat)
+{
+    std::vector<Scene::Stroke> out{{_top, _col, 'o', SNOW}, {_top + 1, _col, 'A', _coat}};
+    if (_cheer)
+    {
+        out.push_back({_top, _col - 1, '\\', _coat});
+        out.push_back({_top, _col + 1, '/', _coat});
+    }
+    return out;
+}
+
+// The family on the ground in front of the forest, as _forest has them,
+// and the felled tree, lying or carried between them; the day's bauble on
+// top, so it can be read as they go by.
+void addFamily(Scene &_s, const Forest &_forest)
+{
+    const Felling &felling = _forest.felling;
+    if (felling.col < 0)
+    {
+        return;
+    }
+    const Family f = familyAt(felling.u, felling.col, felling.tiers, _s.cols());
+    const int felledLen = felledW(felling.tiers);
+    const int ground = _s.rows() - 1;
+    if (f.felled >= 0 || f.about)
+    {
+        if (f.felled >= 0)
+        {
+            const int row = f.carried ? ground - 1 : ground;
+            std::vector<Scene::Stroke> tree;
+            for (int c = 0; c < felledLen; ++c)
+            {
+                const int col = f.felled + c;
+                const bool snowy = c == 0 || (col * 7 + row * 3) % 5 == 0;
+                tree.push_back({row, col, c == felledLen - 1 ? '-' : '<',
+                                c == felledLen - 1 ? COFFEE
+                                : snowy            ? SNOW
+                                                   : PINE});
+            }
+            _s.picture(tree);
+        }
+        if (f.about)
+        {
+            _s.picture(person(ground - 2, f.dad, f.dadPose, RED));
+            _s.picture(person(ground - 2, f.mum, f.walk, MUM_COAT));
+            for (int k = 0; k < 2; ++k)
+            {
+                _s.picture(child(ground - 1, f.kids[k] + 1, f.cheer, KID_COATS[k]));
+            }
+        }
+        _s.picture(_forest.baubleStrokes);
+    }
+}
+
 // Snow-covered pines standing on snow, along the bottom row up: one row of
 // them, one to three tiers tall, side by side with a gap of up to two, each
 // on a trunk, and about half with a star on top that blinks on a timer of
@@ -1927,9 +2181,12 @@ struct Columns
 // against the dark. _t: seconds, for the stars. _day: the day of December,
 // hung in a bauble on one of the tallest pines that can be seen, the next
 // one along each day, and not one behind any of _keepOut (the stable and
-// the wise men) if there is another; 0: none. Returns the columns the bauble
-// is in, for the presents to keep out of.
-Columns addForest(Scene &_s, double _t, int _day, const std::vector<Columns> &_keepOut = {})
+// the wise men) if there is another; 0: none. With _felling, from the 12th
+// to the 23rd, a family fells one of the other pines every four minutes
+// (see addFamily), clear of _stable. Returns the bauble and the family's
+// pine.
+Forest addForest(Scene &_s, double _t, int _day, const std::vector<Columns> &_keepOut = {},
+                 bool _felling = false, Columns _stable = {})
 {
     const int ground = _s.rows() - 1;
     for (int row = ground - FOREST_TIERS; row < ground; ++row)
@@ -1986,26 +2243,28 @@ Columns addForest(Scene &_s, double _t, int _day, const std::vector<Columns> &_k
         tree.push_back({ground, p.col, '|', COFFEE});
         trees.push_back(tree);
     }
-    Columns bauble;
-    if (_day > 0)
+    Forest out;
+    Columns &bauble = out.bauble;
+    std::vector<std::size_t> tall;  // the tallest that can be seen
+    std::vector<std::size_t> clear; // and of them, those not behind _keepOut
+    for (std::size_t i = 0; i < pines.size(); ++i)
     {
-        std::vector<std::size_t> tall;  // the tallest that can be seen
-        std::vector<std::size_t> clear; // and of them, those not behind _keepOut
-        for (std::size_t i = 0; i < pines.size(); ++i)
+        if (pines[i].tiers == FOREST_TIERS && _s.fits(trees[i]))
         {
-            if (pines[i].tiers == FOREST_TIERS && _s.fits(trees[i]))
+            tall.push_back(i);
+            const int half = FOREST_TIERS;
+            const bool behind = std::any_of(
+                _keepOut.begin(), _keepOut.end(), [&](const Columns &_k)
+                { return pines[i].col + half >= _k.first && pines[i].col - half <= _k.last; });
+            if (!behind)
             {
-                tall.push_back(i);
-                const int half = FOREST_TIERS;
-                const bool behind = std::any_of(
-                    _keepOut.begin(), _keepOut.end(), [&](const Columns &_k)
-                    { return pines[i].col + half >= _k.first && pines[i].col - half <= _k.last; });
-                if (!behind)
-                {
-                    clear.push_back(i);
-                }
+                clear.push_back(i);
             }
         }
+    }
+    std::size_t hung = pines.size(); // the bauble's
+    if (_day > 0)
+    {
         if (!clear.empty())
         {
             tall = clear;
@@ -2014,21 +2273,100 @@ Columns addForest(Scene &_s, double _t, int _day, const std::vector<Columns> &_k
         {
             // On the lowest boughs: "(7)" in the middle, "(24)" a column on.
             const std::size_t i = tall[static_cast<std::size_t>(_day - 1) % tall.size()];
+            hung = i;
             const std::string day = std::to_string(_day);
             const int row = ground - 1;
             int c = pines[i].col - 1;
-            trees[i].push_back({row, c++, '(', RED});
+            auto &b = out.baubleStrokes;
+            b.push_back({row, c++, '(', RED});
             for (char d : day)
             {
-                trees[i].push_back({row, c++, d, YELLOW});
+                b.push_back({row, c++, d, YELLOW});
             }
-            trees[i].push_back({row, c, ')', RED});
+            b.push_back({row, c, ')', RED});
+            trees[i].insert(trees[i].end(), b.begin(), b.end());
             bauble = {pines[i].col - 1, c};
+        }
+    }
+    // The family's: one of the others of two tiers or more that can be
+    // seen, with room to its left for it to fall and for him to lift it,
+    // and to its right for them to stand, all of it clear of the stable,
+    // and of the rest of _keepOut too if one is; a different one each time
+    // they come.
+    std::size_t felled = pines.size();
+    Family family;
+    if (_felling && _day >= FELLING_FROM && _day <= FELLING_TO)
+    {
+        std::vector<std::size_t> can;
+        std::vector<std::size_t> clearOfAll;
+        for (std::size_t i = 0; i < pines.size(); ++i)
+        {
+            const Pine &p = pines[i];
+            const int lo = p.col - felledW(p.tiers) - 3;
+            const int hi = p.col + p.tiers + 1 + 15;
+            auto inTheWay = [&](const Columns &_k) { return hi >= _k.first && lo <= _k.last; };
+            if (i != hung && p.tiers >= FELLING_TIERS && !inTheWay(_stable) && _s.fits(trees[i]) &&
+                lo >= 0 && hi <= _s.cols())
+            {
+                can.push_back(i);
+                if (std::none_of(_keepOut.begin(), _keepOut.end(), inTheWay))
+                {
+                    clearOfAll.push_back(i);
+                }
+            }
+        }
+        if (!clearOfAll.empty())
+        {
+            can = clearOfAll;
+        }
+        if (!can.empty())
+        {
+            const double t = std::max(0.0, _t);
+            const auto visit = static_cast<std::size_t>(t / FELL_EVERY_S);
+            felled = can[visit % can.size()];
+            out.felling = {pines[felled].col, pines[felled].tiers,
+                           std::fmod(t, FELL_EVERY_S) - FELL_AT_S};
+            family = familyAt(out.felling.u, out.felling.col, out.felling.tiers, _s.cols());
         }
     }
     for (std::size_t i = 0; i < pines.size(); ++i)
     {
         const Pine &p = pines[i];
+        if (i == felled && (family.lean > 0 || family.cut))
+        {
+            // Shaking as the axe goes in, leaning as it falls, its top the
+            // furthest; then gone, the stump left.
+            std::vector<Scene::Stroke> tree;
+            if (!family.down)
+            {
+                for (Scene::Stroke st : trees[i])
+                {
+                    if (st.row < ground)
+                    {
+                        const int up = ground - st.row; // 1 at the lowest boughs
+                        st.col -= family.lean * up / p.tiers;
+                        tree.push_back(st);
+                    }
+                }
+                if (!family.cut)
+                {
+                    tree.push_back({ground, p.col, '|', COFFEE});
+                }
+                _s.picture(tree);
+            }
+            if (family.cut)
+            {
+                _s.put(ground, p.col, "▄", COFFEE);
+            }
+            if (!family.cut)
+            {
+                // The snow shaken off.
+                _s.spark(ground - p.tiers - 1, p.col - 2, '.', SNOW);
+                _s.spark(ground - p.tiers, p.col + 2, '.', SNOW);
+                _s.spark(ground - p.tiers - 1, p.col + 1, '\'', SNOW);
+            }
+            continue;
+        }
         _s.picture(trees[i]);
         // The star's timer, from where the tree stands, so it is the same
         // every time: lit for 55 to 85 % of a period of 0.7 to 2.6 s.
@@ -2045,7 +2383,7 @@ Columns addForest(Scene &_s, double _t, int _day, const std::vector<Columns> &_k
             _s.picture({{ground - p.tiers - 1, p.col, '*', YELLOW}});
         }
     }
-    return bauble;
+    return out;
 }
 
 // Santa in his sleigh, three reindeer and Rudolph out in front, facing
@@ -3399,11 +3737,14 @@ void addChristmasScene(std::vector<std::string> &_out, int _first,
     // The wise men, but not in the catching game: the deer has the ground.
     const bool wiseMen = room && _v.decemberDay > 0 && !_v.catchGame.on;
     Columns bauble;
+    Forest forest;
     StarPlace starlight;
     if (room)
     {
-        bauble = addForest(s, _v.animT, _v.decemberDay,
-                           wiseMen ? nativityAt(s, _v.decemberDay) : std::vector<Columns>{});
+        forest = addForest(s, _v.animT, _v.decemberDay,
+                           wiseMen ? nativityAt(s, _v.decemberDay) : std::vector<Columns>{},
+                           !_v.catchGame.on, wiseMen ? stableAt(s) : Columns{});
+        bauble = forest.bauble;
         starlight = addStar(s, 0, _v.decemberDay, _v.animT);
         if (wiseMen)
         {
@@ -3422,6 +3763,7 @@ void addChristmasScene(std::vector<std::string> &_out, int _first,
         {
             clear.push_back(stableAt(s));
         }
+        addFamily(s, forest); // behind the presents, nearer
         addPresents(s, 0, _v.animT, clear, !_v.catchGame.on);
         if (_v.catchGame.on)
         {
@@ -3565,11 +3907,14 @@ std::vector<std::string> saverScreen(const View &_v, int _cols, int _rows)
         Scene world(scene, 0, still);
         const bool room = _rows >= 12 && _cols >= 40;
         StarPlace starlight;
+        Forest forest;
         if (room)
         {
-            const Columns bauble = addForest(world, _v.saverT, _v.decemberDay,
-                                             _v.decemberDay > 0 ? nativityAt(world, _v.decemberDay)
-                                                                : std::vector<Columns>{});
+            forest = addForest(world, _v.saverT, _v.decemberDay,
+                               _v.decemberDay > 0 ? nativityAt(world, _v.decemberDay)
+                                                  : std::vector<Columns>{},
+                               true, _v.decemberDay > 0 ? stableAt(world) : Columns{});
+            const Columns bauble = forest.bauble;
             starlight = addStar(world, 3, _v.decemberDay, _v.saverT);
             addNativity(world, _v.saverT, _v.decemberDay);
             std::vector<Columns> clear{bauble};
@@ -3577,6 +3922,7 @@ std::vector<std::string> saverScreen(const View &_v, int _cols, int _rows)
             {
                 clear.push_back(stableAt(world));
             }
+            addFamily(world, forest); // behind the presents, nearer
             addPresents(world, 3, _v.saverT, clear);
             addSleigh(world, 3, _v.saverT);
         }
@@ -3593,9 +3939,11 @@ std::vector<std::string> saverScreen(const View &_v, int _cols, int _rows)
             addReindeer(scene, _v, _cols, _rows);
             if (room)
             {
-                // They graze behind the stable, not in front of the family.
+                // They graze behind the stable, not in front of the holy
+                // family, and behind the family out for their tree.
                 Scene front(scene, 0, still);
                 addStable(front, _v.saverT, _v.decemberDay);
+                addFamily(front, forest);
                 front.paintInto(scene, _v.mode);
             }
         }

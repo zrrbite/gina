@@ -2784,6 +2784,118 @@ static void testOnChristmasEveTheBabyLiesInTheManger()
     CHECK(!contains(gina::render(before), colour(33) + "A"));
 }
 
+// The cells of _g's _row from _first to _last.
+static std::string cellsOn(const std::vector<std::vector<std::string>> &_g, int _row, int _first,
+                           int _last)
+{
+    std::string out;
+    for (int c = _first; c <= _last; ++c)
+    {
+        out += cellAt(_g, _row, c);
+    }
+    return out;
+}
+
+// From the 12th of December to the 23rd, every four minutes, a family comes
+// for their Christmas tree: a father with an axe, a mother and two children
+// walk in from the right to one of the pines, he chops it down, the
+// children cheer, and they carry it off home, leaving a stump.
+static void testAFamilyFellsAChristmasTree()
+{
+    struct Seen
+    {
+        bool chop = false;    // the axe up: "o7"
+        bool cheer = false;   // "\o/"
+        bool carried = false; // the tree between them, off the ground
+        int stump = -1;       // its column
+        bool gone = false;    // the tree gone from over the stump
+    };
+    auto watch = [](int _day, double _from, double _to)
+    {
+        Seen s;
+        View v = christmasNight(_day);
+        for (double t = _from; t < _to; t += 0.25)
+        {
+            v.saverT = t;
+            const auto rows = gina::render(v);
+            const auto g = gridOf(rows);
+            for (const std::string &r : rows)
+            {
+                s.chop = s.chop || r.find("o7") != std::string::npos;
+                s.cheer = s.cheer || r.find("\\o/") != std::string::npos;
+            }
+            s.carried = s.carried || rows[static_cast<std::size_t>(v.rows - 2)].find("<<<<<-") !=
+                                         std::string::npos;
+            for (int c = 0; c < v.cols && s.stump < 0; ++c)
+            {
+                if (cellAt(g, v.rows - 1, c) == "▄")
+                {
+                    s.stump = c;
+                }
+            }
+            if (s.stump >= 0 && !s.gone)
+            {
+                s.gone =
+                    cellsOn(g, v.rows - 2, s.stump - 3, s.stump + 3).find('^') == std::string::npos;
+            }
+        }
+        return s;
+    };
+    for (int day : {12, 18, 23})
+    {
+        const Seen s = watch(day, 0.0, 240.0);
+        CHECK(s.chop);
+        CHECK(s.cheer);
+        CHECK(s.carried);
+        CHECK(s.stump >= 0);
+        CHECK(s.gone);
+        // Where a pine stood before they came: its boughs, on its trunk,
+        // when no reindeer grazes in front of it.
+        bool stood = false;
+        View v = christmasNight(day);
+        for (double t = 0.0; t < 100.0 && !stood; t += 1.0)
+        {
+            v.saverT = t;
+            const auto g = gridOf(gina::render(v));
+            stood = cellAt(g, v.rows - 2, s.stump) == "^" && cellAt(g, v.rows - 1, s.stump) == "|";
+        }
+        CHECK(stood);
+        // Home, it stays gone till the four minutes are up: the stump alone.
+        bool stump = false;
+        for (double t = 200.0; t < 240.0; t += 1.0)
+        {
+            v.saverT = t;
+            const auto g = gridOf(gina::render(v));
+            if (cellAt(g, v.rows - 1, s.stump) == "▄")
+            {
+                stump = true;
+                CHECK(cellAt(g, v.rows - 2, s.stump) != "^");
+            }
+        }
+        CHECK(stump);
+    }
+    // Not before the 12th, nor from Christmas Eve, when the trees are in.
+    for (int day : {0, 11, 24})
+    {
+        const Seen s = watch(day, 0.0, 240.0);
+        CHECK(!s.chop && !s.cheer && !s.carried && s.stump < 0);
+    }
+    // The first minute and a half of every four the forest stands whole.
+    const Seen later = watch(12, 240.0, 330.0);
+    CHECK(!later.chop && later.stump < 0);
+    // On the brewing screen too.
+    View brew = quiet();
+    brew.season = gina::Season::Christmas;
+    brew.decemberDay = 12;
+    bool chop = false;
+    for (double t = 100.0; t < 140.0 && !chop; t += 0.25)
+    {
+        brew.animT = t;
+        chop = contains(gina::render(brew), "o7");
+    }
+    CHECK(chop);
+}
+
 // From Christmas Eve, every half minute, the star bursts: rings of light go
 // out across the sky from it.
 static void testFromChristmasEveTheStarBursts()
@@ -3767,6 +3879,7 @@ int main()
     testOnChristmasEveTheStarShinesOnThem();
     testOnChristmasEveTheBabyLiesInTheManger();
     testFromChristmasEveTheStarBursts();
+    testAFamilyFellsAChristmasTree();
     testSantaComesADifferentWayEachTime();
     testSantaGoesThroughWormholesPastWords();
     testTheSkyIsFullOfTwinklingStars();
