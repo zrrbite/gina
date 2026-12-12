@@ -2596,11 +2596,13 @@ static std::vector<int> crownsOn(const std::vector<std::vector<std::string>> &_g
 }
 
 // Three wise men on camels ride along the snow toward the star, from the
-// east, on the right, setting out on the first of December and a little
-// further each day, to stand at the stable under it on Christmas Eve.
+// east, on the right. They come into sight on the 20th of December, the
+// first one's head and crown in from the edge, the others after him, and
+// come nearer each day, to stand by the stable under it on Christmas Eve.
 static void testThreeWiseMenRideToTheStar()
 {
     std::vector<int> leads;
+    std::size_t before = 0;
     for (int day = 1; day <= 31; ++day)
     {
         // A toy jumping out of a present in front of them may hide a crown
@@ -2619,10 +2621,25 @@ static void testThreeWiseMenRideToTheStar()
                 g = now;
             }
         }
-        CHECK(crowns.size() == 3);
+        if (day < 20)
+        {
+            CHECK(crowns.empty()); // not in sight yet
+            continue;
+        }
+        CHECK(!crowns.empty());
         if (crowns.empty())
         {
             continue;
+        }
+        CHECK(crowns.size() >= before); // one after another into sight
+        before = crowns.size();
+        if (day == 20)
+        {
+            CHECK(crowns.size() == 1 && crowns.front() >= v.cols - 4); // just come on
+        }
+        if (day >= 22)
+        {
+            CHECK(crowns.size() == 3);
         }
         if (!leads.empty())
         {
@@ -2631,12 +2648,12 @@ static void testThreeWiseMenRideToTheStar()
         leads.push_back(crowns.front());
         if (day >= 24)
         {
-            const int star = starAt(g).second; // at the stable under it
-            CHECK(crowns.front() > star + 3 && crowns.front() - star <= 16);
+            const int star = starAt(g).second; // by the stable under it
+            CHECK(crowns.front() > star + 5 && crowns.front() - star <= 16);
         }
     }
-    CHECK(leads.size() == 31 && leads.front() - leads[22] >= 20); // the way is long
-    CHECK(leads.size() == 31 && leads[11] < leads.front() && leads[11] > leads[23]);
+    CHECK(leads.size() == 12 && leads.front() - leads[4] >= 40); // the way is long
+    CHECK(leads.size() == 12 && leads[2] < leads.front() && leads[2] > leads[4]);
     // Not before December.
     const View november = christmasNight(0);
     CHECK(crownsOn(gridOf(gina::render(november)), november.rows - 5).empty());
@@ -2658,14 +2675,14 @@ static void testThreeWiseMenRideToTheStar()
         }
         return out;
     };
-    v.decemberDay = 10;
+    v.decemberDay = 23;
     CHECK(!legs(60.0).empty());
     CHECK(legs(60.0) != legs(60.4));
     v.decemberDay = 24;
     CHECK(!legs(60.0).empty());
     CHECK(legs(60.0) == legs(60.4));
     // Santa's catching game has the ground to itself.
-    v.decemberDay = 10;
+    v.decemberDay = 23;
     v.catchGame.on = true;
     CHECK(legs(60.0).empty());
 }
@@ -2692,23 +2709,29 @@ static void testOnChristmasEveTheStarShinesOnThem()
     CHECK(beam(31) >= 3);
 }
 
-// Under the star a stable stands all December, its manger empty, and on
-// Christmas Eve the baby Jesus lies in it, in a gold halo.
+// Under the star a stable stands all December, its manger empty. On the
+// 23rd Mary and Joseph come to it, Mary in blue, and on Christmas Eve the
+// baby Jesus lies in the manger between them in a gold halo.
 static void testOnChristmasEveTheBabyLiesInTheManger()
 {
-    auto stable = [](int _day)
+    auto at = [](int _day, double _t = 60.0)
     {
         View v = quiet(); // the screensaver's reindeer walk in front of it
         v.season = gina::Season::Christmas;
-        v.animT = 60.0;
+        v.animT = _t;
         v.decemberDay = _day;
+        return v;
+    };
+    auto stable = [&](int _day, double _t = 60.0)
+    {
+        const View v = at(_day, _t);
         const auto g = gridOf(gina::render(v));
-        const int star = starAt(g).second;
-        const int ground = v.rows - 3; // above the key line
+        const int star = starAt(gridOf(gina::render(at(_day)))).second; // Santa away
+        const int ground = v.rows - 3;                                  // above the key line
         std::string out;
-        for (int r = ground - 4; r <= ground - 1; ++r)
+        for (int r = ground - 4; r <= ground; ++r)
         {
-            for (int c = star - 3; c <= star + 3; ++c)
+            for (int c = star - 5; c <= star + 5; ++c)
             {
                 out += cellAt(g, r, c);
             }
@@ -2716,15 +2739,49 @@ static void testOnChristmasEveTheBabyLiesInTheManger()
         }
         return out;
     };
-    for (int day : {1, 12, 23})
+    const std::string roof = "    /^\\    \n  /     \\  \n/_________\\\n";
+    for (int day : {1, 12, 22})
     {
-        CHECK(stable(day) == "  /^\\  \n /   \\ \n/_____\\\n|     |\n");
+        CHECK(stable(day) == roof + "|         |\n|   \\_/   |\n");
     }
+    CHECK(stable(23) == roof + "| o     o |\n| A \\_/ A |\n");
     for (int day : {24, 25, 31})
     {
-        CHECK(stable(day) == "  /^\\  \n /   \\ \n/_____\\\n| .o. |\n");
+        CHECK(stable(day) == roof + "| o .o. o |\n| A \\_/ A |\n");
     }
-    CHECK(stable(0).find("/_____\\") == std::string::npos); // not before December
+    CHECK(stable(0).find("/_________\\") == std::string::npos); // not before December
+    // No present Santa drops lies in front of them, toy and all.
+    for (double t = 0.0; t < 900.0; t += 3.0)
+    {
+        const std::string now = stable(24, t);
+        CHECK(now == roof + "| o .o. o |\n| A \\_/ A |\n" ||
+              now == roof + "| o *o* o |\n| A \\_/ A |\n");
+    }
+    // On the screensaver the reindeer graze behind it, not in front of them.
+    const int col = starAt(gridOf(gina::render(christmasNight(24)))).second; // Santa away
+    for (double t = 0.0; t < 600.0; t += 2.0)
+    {
+        View v = christmasNight(24);
+        v.saverT = t;
+        const auto g = gridOf(gina::render(v));
+        std::string now;
+        for (int r = v.rows - 5; r < v.rows; ++r)
+        {
+            for (int c = col - 5; c <= col + 5; ++c)
+            {
+                now += cellAt(g, r, c);
+            }
+            now += '\n';
+        }
+        CHECK(now == roof + "| o .o. o |\n| A \\_/ A |\n" ||
+              now == roof + "| o *o* o |\n| A \\_/ A |\n");
+    }
+    View eve = at(24);
+    eve.mode = textkit::Mode::ANSI256;
+    CHECK(contains(gina::render(eve), colour(33) + "A"));
+    View before = at(22);
+    before.mode = textkit::Mode::ANSI256;
+    CHECK(!contains(gina::render(before), colour(33) + "A"));
 }
 
 // From Christmas Eve, every half minute, the star bursts: rings of light go

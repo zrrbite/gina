@@ -200,14 +200,16 @@ the star the three wise men follow, over a stable on the snow with an empty
 manger in it. It grows brighter every day of December, each day one of its
 rays a cell longer or four more slanting ones, from a small `-*-` on the
 first to its brightest on Christmas Eve, rays nine cells either side, a
-long tail and white tips. The wise men, crowned in gold and robed in red,
-green and purple, ride toward it from the east on their camels, setting out
-from the right on the first of December and a little further along each
-day, plodding as they go. On Christmas Eve they are there, beside the
-stable, and the baby Jesus lies in the manger in a gold halo, in a beam of
-the star's light. From then on, every half minute, the star bursts: it
+long tail and white tips. On the 20th the wise men, crowned in gold and
+robed in red, green and purple, come into sight from the east on their
+camels, one after another in from the right, and ride a little nearer each
+day, plodding as they go. On the 23rd Mary and Joseph come to the stable,
+Mary in blue, and on Christmas Eve the baby Jesus lies in the manger between
+them in a gold halo, in a beam of the star's light, the wise men there
+beside the stable. From then on, every half minute, the star bursts: it
 flares and spins, rings of light sweep out from it across the sky, and a
-shower of gold falls down its beam onto the manger. Once in every
+shower of gold falls down its beam onto the manger. Santa's presents
+land clear of the stable, and the reindeer graze behind it. Once in every
 three minutes a blizzard blows up for most of a minute: three times the snow,
 falling faster and blown sideways in gusts, and the stars gone behind it.
 On the size screen snow settles on the numbers while the list stands still,

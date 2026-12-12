@@ -2557,13 +2557,15 @@ void addPoof(Scene &_s, int _col, int _top, double _since)
 // and it lies there PRESENT_LIES_S (or until the next for its stretch lands,
 // on a narrow screen), then goes in a sparkle: never more than a couple. TOY_AFTER_S after it lands
 // it opens: the lid goes, and a toy jumps out and sits in the box, the next of TOYS each time, so
-// the few lying there all differ. None lies in front of _clear (the day's bauble), toy and all: one
-// that would moves to the other side of it. _top: as for addSleigh. _falling: false shows only the
-// ones down already (during a round of the catching game, when his own crossing waits).
+// the few lying there all differ. None lies in front of _clear (the day's bauble, the stable), toy
+// and all: one that would moves to the other side of it. _top: as for addSleigh. _falling: false
+// shows only the ones down already (during a round of the catching game, when his own crossing
+// waits).
 //    _\/_       /\_/\
 //   |_||_|      (^.^)
 //              |_||_|
-void addPresents(Scene &_s, int _top, double _t, Columns _clear = {}, bool _falling = true)
+void addPresents(Scene &_s, int _top, double _t, const std::vector<Columns> &_clear = {},
+                 bool _falling = true)
 {
     const int ground = _s.rows() - 1;
     const int stretches = std::max(1, _s.cols() / PRESENT_STRETCH);
@@ -2588,12 +2590,32 @@ void addPresents(Scene &_s, int _top, double _t, Columns _clear = {}, bool _fall
         int col =
             stretch * stretchW +
             static_cast<int>(h % static_cast<unsigned>(std::max(1, stretchW - PRESENT_W + 1)));
-        if (_clear.first <= _clear.last && col - 1 <= _clear.last &&
-            col + PRESENT_W >= _clear.first)
+        auto inFront = [&](int _col, const Columns &_c)
+        { return _c.first <= _c.last && _col - 1 <= _c.last && _col + PRESENT_W >= _c.first; };
+        auto clear = [&](int _col)
         {
-            const int right = _clear.last + 2; // a column clear between them
-            col = right + PRESENT_W <= (stretch + 1) * stretchW ? right
-                                                                : _clear.first - 1 - PRESENT_W;
+            return std::none_of(_clear.begin(), _clear.end(),
+                                [&](const Columns &_c) { return inFront(_col, _c); });
+        };
+        for (const Columns &c : _clear)
+        {
+            if (!inFront(col, c))
+            {
+                continue;
+            }
+            // Past it on the right, a column clear between them, while that's
+            // its stretch still; or else on its left.
+            const int right = c.last + 2;
+            const int left = c.first - 1 - PRESENT_W;
+            if (right + PRESENT_W <= (stretch + 1) * stretchW && clear(right))
+            {
+                col = right;
+            }
+            else if (left >= 0 && clear(left))
+            {
+                col = left;
+            }
+            break;
         }
         const Flight f = flightOf(_k, _s, _top);
         const int track = trackLength(_s, f.holes);
@@ -2896,24 +2918,32 @@ StarPlace addStar(Scene &_s, int _top, int _day, double _t)
 }
 
 // The stable under the star: its roof, gold at the peak where the light
-// falls, its walls, and the manger, empty, or from Christmas Eve with the
-// baby Jesus in it, in a halo, gold, or bright in the burst. Keys as the
-// sleigh's.
+// falls, its walls, and the manger, empty; from the 23rd Mary and Joseph
+// in it, come to Bethlehem, Mary in blue on the left and Joseph in grey on
+// the right; and from Christmas Eve the baby Jesus in the manger between
+// them, in a halo, gold, or bright in the burst. Keys as the sleigh's, and
+// M Mary's cloak and J Joseph's.
 //
-//   /^\
-//  /   \
-// /_____\
-// | .o. |
-// | \_/ |
+//     /^\
+//   /     \
+// /_________\
+// | o .o. o |
+// | A \_/ A |
 constexpr int STABLE_ROWS = 5;
-constexpr int STABLE_HALF = 3; // either side of its middle
+constexpr int STABLE_HALF = 5;   // either side of its middle
+constexpr int BETHLEHEM = 23;    // the day Mary and Joseph come to the stable
+constexpr int MARY_BLUE = 33;    // bright blue on the Pi too
+constexpr int JOSEPH_GREY = 252; // the Pi's plain white, under the snow's bright one
 
-std::vector<Scene::Stroke> stable(int _top, int _middle, bool _baby, bool _glowing)
+std::vector<Scene::Stroke> stable(int _top, int _middle, bool _family, bool _baby, bool _glowing)
 {
-    const std::string rows[STABLE_ROWS] = {"  /^\\  ", " /   \\ ", "/_____\\",
-                                           _baby ? (_glowing ? "| *o* |" : "| .o. |") : "|     |",
-                                           "| \\_/ |"};
-    const std::string keys[STABLE_ROWS] = {"  BYB  ", " B   B ", "BBBBBBB", "B YWY B", "B BYB B"};
+    const std::string rows[STABLE_ROWS] = {"    /^\\    ", "  /     \\  ", "/_________\\",
+                                           _baby     ? (_glowing ? "| o *o* o |" : "| o .o. o |")
+                                           : _family ? "| o     o |"
+                                                     : "|         |",
+                                           _family ? "| A \\_/ A |" : "|   \\_/   |"};
+    const std::string keys[STABLE_ROWS] = {"    BYB    ", "  B     B  ", "BBBBBBBBBBB",
+                                           "B W YWY W B", "B M BYB J B"};
     std::vector<Scene::Stroke> out;
     for (int r = 0; r < STABLE_ROWS; ++r)
     {
@@ -2924,6 +2954,8 @@ std::vector<Scene::Stroke> stable(int _top, int _middle, bool _baby, bool _glowi
             const int colour = rows[r][c] == ' ' ? -1
                                : k == 'Y'        ? YELLOW
                                : k == 'W'        ? SNOW
+                               : k == 'M'        ? MARY_BLUE
+                               : k == 'J'        ? JOSEPH_GREY
                                                  : COFFEE;
             out.push_back(
                 {_top + r, _middle - STABLE_HALF + static_cast<int>(c), rows[r][c], colour});
@@ -2950,6 +2982,8 @@ constexpr int MAGENTA = 201;
 constexpr int ROBES[KINGS] = {RED, GREEN, MAGENTA};
 constexpr int WALK_STEPS = 4;
 constexpr double WALK_STEPS_PER_S = 3.0;
+constexpr int WISE_MEN_FROM = 20; // the day they come into sight
+constexpr int WISE_MEN_IN = 10;   // columns of the first camel in then: its head and its rider
 constexpr const char *WALK[WALK_STEPS][2] = {
     {"/|", "|\\"}, {"||", "||"}, {"|\\", "/|"}, {"||", "||"}};
 
@@ -2988,39 +3022,61 @@ std::vector<Scene::Stroke> camel(int _top, int _left, int _step, int _robe)
     return out;
 }
 
-// The left of the first wise man's camel on _day. On the first of December
-// the last one has just come on from the right; on Christmas Eve the first
-// one is at the stable.
+// The left of the first wise man's camel on _day, from the day they come
+// into sight. Then his camel's head and he are in from the right, the
+// others still behind him off the screen; on Christmas Eve he is by the
+// stable.
 int caravanLeft(const Scene &_s, int _day)
 {
-    const int width = CAMEL_W + CAMEL_STRIDE * (KINGS - 1);
-    const int start = _s.cols() - width;
+    const int start = _s.cols() - WISE_MEN_IN;
     const int goal = starCol(_s) + STABLE_HALF + 2;
-    const int day = std::clamp(_day, 1, STAR_DAYS);
-    return start <= goal ? goal : start - (start - goal) * (day - 1) / (STAR_DAYS - 1);
+    const int day = std::clamp(_day, WISE_MEN_FROM, STAR_DAYS);
+    return start <= goal
+               ? goal
+               : start - (start - goal) * (day - WISE_MEN_FROM) / (STAR_DAYS - WISE_MEN_FROM);
 }
 
-// The columns of the stable and of the wise men on _day, for the trees to
-// keep the day's bauble out from behind.
+// The stable's columns.
+Columns stableAt(const Scene &_s)
+{
+    return {starCol(_s) - STABLE_HALF, starCol(_s) + STABLE_HALF};
+}
+
+// The columns of the stable and of the wise men in sight on _day, for the
+// trees to keep the day's bauble out from behind.
 std::vector<Columns> nativityAt(const Scene &_s, int _day)
 {
-    const int left = caravanLeft(_s, _day);
-    return {{starCol(_s) - STABLE_HALF, starCol(_s) + STABLE_HALF},
-            {left, left + CAMEL_W + CAMEL_STRIDE * (KINGS - 1) - 1}};
+    std::vector<Columns> out{stableAt(_s)};
+    if (_day >= WISE_MEN_FROM)
+    {
+        const int left = caravanLeft(_s, _day);
+        out.push_back(
+            {left, std::min(_s.cols() - 1, left + CAMEL_W + CAMEL_STRIDE * (KINGS - 1) - 1)});
+    }
+    return out;
 }
 
-// The stable and the wise men on _day of December (0: not yet), _t seconds
-// in, on the ground in front of the trees: the wise men walking, each a step
-// apart, or from Christmas Eve standing there.
+// The stable on _day of December (0: not yet), _t seconds in, on the ground.
+void addStable(Scene &_s, double _t, int _day)
+{
+    if (_day > 0)
+    {
+        _s.picture(stable(_s.rows() - STABLE_ROWS, starCol(_s), _day >= BETHLEHEM,
+                          _day >= STAR_DAYS, burstAt(_t, _day) >= SHOWER_FROM_S));
+    }
+}
+
+// The stable on _day of December (0: not yet), _t seconds in, on the ground
+// in front of the trees, and from the 20th the wise men: walking, each a
+// step apart, or from Christmas Eve standing by it.
 void addNativity(Scene &_s, double _t, int _day)
 {
-    if (_day <= 0)
+    addStable(_s, _t, _day);
+    const bool eve = _day >= STAR_DAYS;
+    if (_day < WISE_MEN_FROM)
     {
         return;
     }
-    const bool eve = _day >= STAR_DAYS;
-    _s.picture(
-        stable(_s.rows() - STABLE_ROWS, starCol(_s), eve, burstAt(_t, _day) >= SHOWER_FROM_S));
     const int top = _s.rows() - CAMEL_ROWS;
     const int left = caravanLeft(_s, _day);
     const int step = static_cast<int>(std::floor(std::max(0.0, _t) * WALK_STEPS_PER_S));
@@ -3361,7 +3417,12 @@ void addChristmasScene(std::vector<std::string> &_out, int _first,
     }
     if (room)
     {
-        addPresents(s, 0, _v.animT, bauble, !_v.catchGame.on);
+        std::vector<Columns> clear{bauble};
+        if (wiseMen)
+        {
+            clear.push_back(stableAt(s));
+        }
+        addPresents(s, 0, _v.animT, clear, !_v.catchGame.on);
         if (_v.catchGame.on)
         {
             addCatchGame(s, _v.catchGame); // Santa's busy with the game
@@ -3511,7 +3572,12 @@ std::vector<std::string> saverScreen(const View &_v, int _cols, int _rows)
                                                                 : std::vector<Columns>{});
             starlight = addStar(world, 3, _v.decemberDay, _v.saverT);
             addNativity(world, _v.saverT, _v.decemberDay);
-            addPresents(world, 3, _v.saverT, bauble);
+            std::vector<Columns> clear{bauble};
+            if (_v.decemberDay > 0)
+            {
+                clear.push_back(stableAt(world));
+            }
+            addPresents(world, 3, _v.saverT, clear);
             addSleigh(world, 3, _v.saverT);
         }
         addRockets(world, _v, _v.saverT);
@@ -3525,6 +3591,13 @@ std::vector<std::string> saverScreen(const View &_v, int _cols, int _rows)
         if (_rows >= 8)
         {
             addReindeer(scene, _v, _cols, _rows);
+            if (room)
+            {
+                // They graze behind the stable, not in front of the family.
+                Scene front(scene, 0, still);
+                addStable(front, _v.saverT, _v.decemberDay);
+                front.paintInto(scene, _v.mode);
+            }
         }
         return scene;
     }
