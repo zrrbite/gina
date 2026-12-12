@@ -5,8 +5,8 @@ yet; each gets its own design before it's built.
 
 ## The console (the Pi's brew display)
 
-- **The brew size and the profiles.** The size screen is built (250, 375 or
-  500 g with the arrows, the coffee growing with it), but it scales a free
+- **The brew size and the profiles.** The size screen is built (250, 375, 500
+  or 750 g with the arrows, the coffee growing with it), but it scales a free
   brew only. The pour goal and the finish window now grow with the size, in
   proportion (a guess to check against real brews: a bigger bed may not
   drain in proportion). Open: what 500 g means for a profile's steps and

@@ -1,11 +1,11 @@
 #pragma once
 
 /*
- * The sizes a free brew comes in, chosen before each brew. Three are amounts
- * of water: the `water` setting (250 g), half as much again and twice it,
- * each with the coffee it takes. A size's water is what was chosen whatever
+ * The sizes a free brew comes in, chosen before each brew. Four are amounts
+ * of water: the `water` setting (250 g), half as much again, twice it and
+ * three times it, each with the coffee it takes. A size's water is what was chosen whatever
  * the coffee weighs: more coffee (an updose, or 16 g in a wet filter weighing
- * 20 g) makes the brew stronger, not bigger. The fourth is RATIO, the other
+ * 20 g) makes the brew stronger, not bigger. The last is RATIO, the other
  * way round: the water follows the coffee weighed, 125 g for every 7.5 g.
  */
 
@@ -14,8 +14,8 @@
 namespace gina
 {
 
-constexpr int WATER_SIZES = 3; // the amounts of water
-constexpr int BREW_SIZES = 4;  // and RATIO after them
+constexpr int WATER_SIZES = 4; // the amounts of water
+constexpr int BREW_SIZES = 5;  // and RATIO after them
 constexpr double RATIO_COFFEE_G = 7.5;
 constexpr double RATIO_WATER_G = 125.0;
 

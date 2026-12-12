@@ -48,6 +48,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
+#include <iterator>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -891,8 +892,8 @@ public:
         return prepCards(size().doseMinG, size().doseMaxG);
     }
 
-    // The sizes (gina/recipe.hpp): the water setting and up from it in halves
-    // (250, 375, 500), then RATIO.
+    // The sizes (gina/recipe.hpp): the water setting and up from it
+    // (250, 375, 500, 750), then RATIO.
     BrewSize sizeAt(int _index) const
     {
         return brewSize(_index, settings_.waterG, settings_.doseMinG, settings_.doseMaxG);
@@ -1074,8 +1075,9 @@ public:
         v.shakenAgoS = _now - shakenAt_;
         v.pickedAgoS = picks_ > 0 ? _now - pickedAt_ : 1e9;
         v.picks = picks_;
-        static const char *const BLURBS[WATER_SIZES] = {"one big mug", "a mug and a half",
-                                                        "two big mugs"};
+        static const char *const BLURBS[] = {"one big mug", "a mug and a half", "two big mugs",
+                                             "three big mugs"};
+        static_assert(std::size(BLURBS) == WATER_SIZES, "a blurb for every amount of water");
         for (int i = 0; i < BREW_SIZES; ++i)
         {
             const BrewSize s = sizeAt(i);

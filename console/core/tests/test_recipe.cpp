@@ -1,5 +1,5 @@
 /*
- * The sizes a free brew comes in: three amounts of water, and the ratio.
+ * The sizes a free brew comes in: four amounts of water, and the ratio.
  */
 
 #include "check.hpp"
@@ -9,7 +9,7 @@ using gina::brewSize;
 using gina::brewWater;
 
 // A size is that much water, with the coffee it takes, from the settings
-// (250 g, 15-16 g): the water, half as much again, twice it.
+// (250 g, 15-16 g): the water, half as much again, twice it, three times it.
 static void testTheSizesAreAmountsOfWater()
 {
     const auto small = brewSize(0, 250.0, 15.0, 16.0);
@@ -25,8 +25,13 @@ static void testTheSizesAreAmountsOfWater()
     NEAR(large.waterG, 500.0, 1e-9);
     NEAR(large.doseMinG, 30.0, 1e-9);
     NEAR(large.doseMaxG, 32.0, 1e-9);
-    CHECK(gina::WATER_SIZES == 3);
-    CHECK(gina::BREW_SIZES == 4);
+    const auto largest = brewSize(3, 250.0, 15.0, 16.0);
+    NEAR(largest.waterG, 750.0, 1e-9);
+    NEAR(largest.doseMinG, 45.0, 1e-9);
+    NEAR(largest.doseMaxG, 48.0, 1e-9);
+    CHECK(!largest.byRatio);
+    CHECK(gina::WATER_SIZES == 4);
+    CHECK(gina::BREW_SIZES == 5);
 }
 
 // Whatever the coffee weighs, a size's water is the size's: more coffee (an
@@ -39,13 +44,14 @@ static void testTheCoffeeDoesNotMoveASizesWater()
     NEAR(brewWater(small, 20.0), 250.0, 1e-9); // 16 g in a wet filter
     NEAR(brewWater(small, std::nullopt), 250.0, 1e-9);
     NEAR(brewWater(brewSize(2, 250.0, 15.0, 16.0), 18.0), 500.0, 1e-9);
+    NEAR(brewWater(brewSize(3, 250.0, 15.0, 16.0), 50.0), 750.0, 1e-9);
 }
 
-// The fourth, RATIO: the water follows the coffee weighed, 125 g for every
+// The last, RATIO: the water follows the coffee weighed, 125 g for every
 // 7.5 g, to whole grams. Its coffee guidance is the first size's.
 static void testTheRatioFollowsTheCoffee()
 {
-    const auto ratio = brewSize(3, 250.0, 15.0, 16.0);
+    const auto ratio = brewSize(4, 250.0, 15.0, 16.0);
     CHECK(ratio.byRatio);
     NEAR(ratio.doseMinG, 15.0, 1e-9);
     NEAR(ratio.doseMaxG, 16.0, 1e-9);
@@ -54,15 +60,15 @@ static void testTheRatioFollowsTheCoffee()
     NEAR(brewWater(ratio, 16.0), 267.0, 1e-9);
     NEAR(brewWater(ratio, 20.0), 333.0, 1e-9);
     // The ratio is its own: not the water setting's over the coffee's.
-    NEAR(brewWater(brewSize(3, 300.0, 15.0, 16.0), 15.0), 250.0, 1e-9);
+    NEAR(brewWater(brewSize(4, 300.0, 15.0, 16.0), 15.0), 250.0, 1e-9);
 }
 
 // Before any coffee is weighed, or with the scale zeroed with the coffee in,
 // RATIO stands in with the water setting.
 static void testTheRatioWithNoCoffeeWeighedIsTheWaterSetting()
 {
-    NEAR(brewWater(brewSize(3, 250.0, 15.0, 16.0), std::nullopt), 250.0, 1e-9);
-    NEAR(brewSize(3, 250.0, 15.0, 16.0).waterG, 250.0, 1e-9);
+    NEAR(brewWater(brewSize(4, 250.0, 15.0, 16.0), std::nullopt), 250.0, 1e-9);
+    NEAR(brewSize(4, 250.0, 15.0, 16.0).waterG, 250.0, 1e-9);
 }
 
 // An index off either end is the nearest size.

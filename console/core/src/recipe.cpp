@@ -13,7 +13,9 @@ BrewSize brewSize(int _index, double _waterG, double _doseMinG, double _doseMaxG
     {
         return {_waterG, _doseMinG, _doseMaxG, true};
     }
-    const double f = 1.0 + 0.5 * i;
+    // 250, 375, 500 and 750 g from 250 g.
+    static constexpr double FACTORS[WATER_SIZES] = {1.0, 1.5, 2.0, 3.0};
+    const double f = FACTORS[i];
     return {_waterG * f, _doseMinG * f, _doseMaxG * f, false};
 }
 

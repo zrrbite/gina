@@ -126,10 +126,10 @@ says in a sentence what to do at each moment: add the coffee, pour gently
 to 50 g, wait until 0:45, pour on to the target, stop. The wording is in
 `console/core/src/guide.cpp`.
 
-**Then the size.** Before every brew the screen offers four sizes
-as a rolling list: the `water` setting (250 g), half as much again (375 g)
-and twice it (500 g), each with the coffee it takes (15-16 g, 22.5-24 g,
-30-32 g), and RATIO. The chosen one sits in the middle, big, and the list
+**Then the size.** Before every brew the screen offers five sizes
+as a rolling list: the `water` setting (250 g), half as much again (375 g),
+twice it (500 g) and three times it (750 g), each with the coffee it takes
+(15-16 g, 22.5-24 g, 30-32 g, 45-48 g), and RATIO. The chosen one sits in the middle, big, and the list
 rolls to it. The arrows choose, Space or Enter confirms, and the brew screen follows with those targets. After a finished
 brew, Space or Enter brings the choice back for the next one, and so do the
 screensaver and the screen timeout. If the water just goes in, the brew
@@ -164,7 +164,7 @@ Settings live in `~/.config/gina/settings`.
 (5 s), sets off fireworks. Landing on the target at any other time gets a
 short show, two bursts. The goals are for 250 g; a bigger brew gets as
 much more time as it has more water (375 g: 2:38, and 4:30-4:53 to
-finish; 500 g: 3:30, and 6:00-6:30). Every finished brew goes into
+finish; 500 g: 3:30, and 6:00-6:30; 750 g: 5:15, and 9:00-9:45). Every finished brew goes into
 `~/.config/gina/brews.csv`, and the title bar keeps the count and the
 on-time streak. A finished brew also shows the best run and the pour
 closest to the goal.
