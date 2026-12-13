@@ -34,6 +34,18 @@ yet; each gets its own design before it's built.
   rinsing the filter on the scale starts one too.
 - **A physical button** wired to the Pi's GPIO, or a replacement touch
   panel: the current panel's touch is faulty and a keyboard stands in.
+- **A game controller.** An 8BitDo, or any gamepad, could run the console
+  from the bench: the D-pad's up and down choose, A confirms (Space), B goes
+  back (Esc), Y tares (`t`), Start opens the profiles (`p`) and Select the
+  help (`h`). The `/` commands stay on the keyboard. The catch: gina-console
+  has the Pi's Bluetooth to itself (it stops `bluetooth.service` to talk to
+  the scale), so the controller can't pair with the Pi. It needs a USB
+  cable, 8BitDo's USB wireless adapter, or a 2.4 GHz model's receiver. Then
+  there are two ways in. A model with a keyboard mode (the Micro, the Zero 2)
+  can send those keys with no code, if that mode works over the cable or
+  the adapter. Or the console reads the gamepad itself from `/dev/input`
+  (the `pi` user is already in `input`), which works with any model. The
+  second is the pick. Nothing is bought yet.
 - `/check` and `/calibrate` exist; a drift log over time would use them.
 
 ## The protocol
