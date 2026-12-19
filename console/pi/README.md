@@ -36,7 +36,12 @@ sudo udevadm control --reload-rules && sudo udevadm trigger --subsystem-match=ba
   you are attached (tmux 2.8).
 - **After an update**: rebuild, then `sudo systemctl restart gina-console`.
 - **Settings and history** are in `~/.config/gina/`: `settings`,
-  `brews.csv`.
+  `brews.csv`, and the timers (`timers`, `recent-timers`).
+- **The timers on a phone** (`http://raspberrypi.local:8080`): a service of
+  its own, installed once with
+  `sudo cp ~/gina/console/pi/gina-timers.service /etc/systemd/system/ &&
+  sudo systemctl enable --now gina-timers`. After an update:
+  `sudo systemctl restart gina-timers`.
 
 ## Choosing a scale
 

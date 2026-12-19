@@ -1,0 +1,23 @@
+# The kitchen timers on a phone: tools/timer_page.py serves a page with the
+# console's countdowns on port 8080 (http://raspberrypi.local:8080), read
+# from the files gina-console keeps in ~/.config/gina. It only shows them;
+# starting and stopping stay on the console. Anyone on the home Wi-Fi can
+# open it.
+#
+# Install:
+#   sudo cp ~/gina/console/pi/gina-timers.service /etc/systemd/system/
+#   sudo systemctl enable --now gina-timers
+
+[Unit]
+Description=The kitchen timers, as a page for a phone
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pi
+ExecStart=/usr/bin/python3 /home/pi/gina/tools/timer_page.py --dir /home/pi/.config/gina --port 8080
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

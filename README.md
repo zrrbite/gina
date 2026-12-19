@@ -290,6 +290,14 @@ read and post to it, so pick one nobody would guess (`kitchen-timer-` and some
 random letters). The push is sent by `curl` and never holds the screen up;
 a failed one is said on the screen and written to the trace.
 
+**The timers on the phone.** `tools/timer_page.py` serves a page with the
+running timers and the recent ones, counting down, at
+`http://raspberrypi.local:8080` on the home Wi-Fi (in Safari: Share → Add to
+Home Screen, and it opens like an app). It reads the console's files and
+only shows them; starting and stopping stay on the console. On the Pi it
+runs as its own service, `console/pi/gina-timers.service`;
+`python3 tools/timer_page.py --selftest` checks it.
+
 **The screen timeout.** After `sleep-after` minutes unused the backlight goes
 off and the console lets go of the Gina, to save her battery. A key or a tap
 wakes it, and does nothing else.
