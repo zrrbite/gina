@@ -30,6 +30,7 @@
 #include "gina/sleep.hpp"
 #include "gina/tap.hpp"
 #include "kitchen/ntfy.hpp"
+#include "kitchen/sourdough.hpp"
 #include "kitchen/timers.hpp"
 #include "mouse.hpp"
 #include "newyear.hpp"
@@ -469,6 +470,11 @@ public:
         recentsPath_ = (dir / "recent-timers").string();
         watchPath_ = (dir / "stopwatch").string();
         activityPath_ = (dir / "activity").string();
+        bakePath_ = (dir / "sourdough").string();
+        if (readFile(bakePath_, text))
+        {
+            bake_ = kitchen::parseBake(text);
+        }
         if (readFile(timersPath_, text))
         {
             timers_.set(kitchen::parseTimers(text));
@@ -481,11 +487,19 @@ public:
         {
             watch_ = kitchen::parseStopwatch(text);
         }
-        const bool inTimer = readFile(activityPath_, text) && text.rfind("timer", 0) == 0;
+        const std::string activity = readFile(activityPath_, text) ? text : "";
         chooseSize(); // the first screen, by the settings just read
-        if (inTimer)
+        if (activity.rfind("timer", 0) == 0)
         {
             openTimers();
+        }
+        else if (activity.rfind("sourdough", 0) == 0)
+        {
+            openSourdough();
+        }
+        else if (activity.rfind("baking", 0) == 0)
+        {
+            openBaking();
         }
         else if (needsScale())
         {
@@ -698,7 +712,7 @@ public:
                         if (choosingActivity_)
                         {
                             const int was = activityIndex_;
-                            activityIndex_ = back ? 0 : 1;
+                            activityIndex_ = std::clamp(activityIndex_ + (back ? -1 : 1), 0, 2);
                             if (activityIndex_ != was)
                             {
                                 listMoved(was, _now);
@@ -712,6 +726,14 @@ public:
                             {
                                 listMoved(was, _now);
                             }
+                        }
+                        else if (sourdough_)
+                        {
+                            doughArrow(arrow, _now);
+                        }
+                        else if (bakingList_)
+                        {
+                            // One entry: nothing to move to.
                         }
                         else if (choosingMode_)
                         {
@@ -802,8 +824,10 @@ public:
             // from when it comes to rest.
             const bool atRest = choosingActivity_ ? activityScroll_ == activityIndex_
                                 : timerList_      ? timerScroll_ == timerIndex_
+                                : sourdough_      ? doughScroll_ == doughIndex_
+                                : bakingList_     ? true
                                                   : sizeScroll_ == sizeIndex_;
-            if (!choosing_ && !choosingActivity_ && !timerList_)
+            if (!choosing_ && !choosingActivity_ && !timerList_ && !bakingList_ && !sourdough_)
             {
                 sizeStillSince_ = -1.0;
                 shakenIndex_ = -1;
@@ -837,6 +861,11 @@ public:
             {
                 timerScroll_ = timerIndex_;
             }
+            doughScroll_ += (doughIndex_ - doughScroll_) * std::min(1.0, dt * 14.0);
+            if (std::fabs(doughIndex_ - doughScroll_) < 0.02)
+            {
+                doughScroll_ = doughIndex_;
+            }
         }
         lastPollT_ = _now;
         lastWater_ = session_.water();
@@ -847,6 +876,8 @@ public:
             card_ = -1;
             choosingActivity_ = false; // a pour over the timer: coffee it is
             timerList_ = false;
+            bakingList_ = false;
+            sourdough_ = false;
             if (!brewSeen_ && overlay_ != Overlay::Calibrate)
             {
                 overlay_ = Overlay::None; // the brew screen, whatever was open
@@ -949,6 +980,8 @@ public:
     {
         choosingActivity_ = false;
         timerList_ = false;
+        bakingList_ = false;
+        sourdough_ = false;
         choosingMode_ = settings_.guide;
         modeIndex_ = 0;
         modeScroll_ = 0.0;
@@ -1189,7 +1222,13 @@ public:
         v.choosingActivity = choosingActivity_;
         v.activityIndex = activityIndex_;
         v.activityScroll = activityScroll_;
-        v.timerMode = timerList_;
+        v.timerMode = timerList_ || bakingList_ || sourdough_;
+        v.kitchenTitle = timerList_ ? "TIMER" : "BAKING";
+        v.bakingList = bakingList_;
+        v.sourdough = sourdough_;
+        v.doughIndex = doughIndex_;
+        v.doughScroll = doughScroll_;
+        v.bake = bake_;
         v.timerList = timerList_;
         v.timerIndex = timerIndex_;
         v.timerScroll = timerScroll_;
@@ -1351,8 +1390,8 @@ private:
     {
         // Not on the timer list: its left and right set the time.
         const bool between = choosing_ || choosingActivity_ || session_.phase() == Phase::Done;
-        return between && !timerList_ && !doneShowing() && !choosingMode_ &&
-               overlay_ == Overlay::None && !commandActive_ && !sleep_.saving() &&
+        return between && !timerList_ && !bakingList_ && !sourdough_ && !doneShowing() &&
+               !choosingMode_ && overlay_ == Overlay::None && !commandActive_ && !sleep_.saving() &&
                termCols_ >= 40 && termRows_ >= 16 && seasonNow() == Season::Christmas;
     }
 
@@ -1481,7 +1520,7 @@ private:
         commandActive_ = false;
         command_.clear();
         verbose_ = false; // a stray v doesn't keep the words on for good
-        if (!timerList_ && !choosingActivity_)
+        if (!timerList_ && !choosingActivity_ && !bakingList_ && !sourdough_)
         {
             chooseSize(); // whoever comes next picks their own size
         }
@@ -1896,6 +1935,8 @@ private:
         shakenIndex_ = -1;
         choosingActivity_ = true;
         timerList_ = false;
+        bakingList_ = false;
+        sourdough_ = false;
         choosing_ = false;
         choosingMode_ = false;
         card_ = -1;
@@ -1911,10 +1952,108 @@ private:
         choosing_ = false;
         choosingMode_ = false;
         card_ = -1;
+        bakingList_ = false;
+        sourdough_ = false;
         timerList_ = true;
         // On NEW TIMER: the running ones are above, the recents and steps below.
         timerIndex_ = newSlot();
         timerScroll_ = timerIndex_;
+    }
+
+    // Baking's recipes: SOURDOUGH, for now.
+    void openBaking()
+    {
+        sizeStillSince_ = -1.0;
+        shakenIndex_ = -1;
+        choosingActivity_ = false;
+        timerList_ = false;
+        sourdough_ = false;
+        choosing_ = false;
+        choosingMode_ = false;
+        card_ = -1;
+        bakingList_ = true;
+        saveActivity("baking");
+    }
+
+    // SOURDOUGH, with the cursor where the bake is.
+    void openSourdough()
+    {
+        sizeStillSince_ = -1.0;
+        shakenIndex_ = -1;
+        choosingActivity_ = false;
+        timerList_ = false;
+        bakingList_ = false;
+        choosing_ = false;
+        choosingMode_ = false;
+        card_ = -1;
+        sourdough_ = true;
+        doughIndex_ = doughCursor();
+        doughScroll_ = doughIndex_;
+        saveActivity("sourdough");
+    }
+
+    // On the bake's running step; else on the step it waits for; else, with
+    // no bake under way, on FLOUR.
+    int doughCursor() const
+    {
+        const std::optional<std::size_t> running = kitchen::bakeTimer(timers_.all());
+        if (running)
+        {
+            if (const auto step = kitchen::bakeStepOf(timers_.all()[*running].step))
+            {
+                return 2 + static_cast<int>(*step);
+            }
+        }
+        return bake_.next ? 2 + static_cast<int>(*bake_.next) : 0;
+    }
+
+    // Up and down choose; left and right change the flour or the water.
+    void doughArrow(textkit::ArrowKey _arrow, double _now)
+    {
+        const bool sideways =
+            _arrow == textkit::ArrowKey::LEFT || _arrow == textkit::ArrowKey::RIGHT;
+        if (!sideways)
+        {
+            const int was = doughIndex_;
+            doughIndex_ = std::clamp(doughIndex_ + (_arrow == textkit::ArrowKey::UP ? -1 : 1), 0,
+                                     1 + kitchen::BAKE_STEPS);
+            if (doughIndex_ != was)
+            {
+                listMoved(was, _now);
+            }
+            return;
+        }
+        const int dir = _arrow == textkit::ArrowKey::RIGHT ? 1 : -1;
+        if (doughIndex_ == 0)
+        {
+            bake_.flourG = kitchen::adjustFlour(bake_.flourG, dir);
+        }
+        else if (doughIndex_ == 1)
+        {
+            bake_.waterPct = kitchen::adjustWater(bake_.waterPct, dir);
+        }
+        else
+        {
+            return;
+        }
+        saveBake();
+    }
+
+    // Enter, Space or a tap on SOURDOUGH: the line to type the flour or the
+    // water in.
+    void doughGate(double _now)
+    {
+        (void)_now;
+        if (doughIndex_ < 2)
+        {
+            commandActive_ = true;
+            command_ = doughIndex_ == 0 ? "/flour " : "/water ";
+        }
+    }
+
+    void saveBake()
+    {
+        writeText(bakePath_, kitchen::formatBake(bake_));
     }
 
     kitchen::TimerSlot slotNow() const
@@ -1957,6 +2096,10 @@ private:
                 openTimers();
                 saveActivity("timer");
             }
+            else if (activityIndex_ == 2)
+            {
+                openBaking();
+            }
             else
             {
                 chooseSize();
@@ -1966,6 +2109,16 @@ private:
                     openDevices();
                 }
             }
+            return true;
+        }
+        if (bakingList_)
+        {
+            openSourdough();
+            return true;
+        }
+        if (sourdough_)
+        {
+            doughGate(_now);
             return true;
         }
         if (!timerList_)
@@ -2516,6 +2669,14 @@ private:
             {
                 openActivities(1);
             }
+            else if (sourdough_)
+            {
+                openBaking();
+            }
+            else if (bakingList_)
+            {
+                openActivities(2);
+            }
             else if (choosingMode_ || (choosing_ && !settings_.guide))
             {
                 openActivities(0); // coffee's first screen: up to the top
@@ -2679,6 +2840,27 @@ private:
             {
                 startTimer(title, minutes, _now); // the focus, on the list
             }
+            break;
+        }
+        case Cmd::Flour:
+        case Cmd::Water:
+        {
+            // SOURDOUGH's recipe, from any screen.
+            const bool flour = _cmd.cmd == Cmd::Flour;
+            const int lo = flour ? kitchen::FLOUR_MIN_G : kitchen::WATER_MIN_PCT;
+            const int hi = flour ? kitchen::FLOUR_MAX_G : kitchen::WATER_MAX_PCT;
+            const std::optional<int> asked = kitchen::parseAmount(
+                _cmd.args.empty() ? "" : _cmd.args[0], flour ? "g" : "%", lo, hi);
+            if (!asked)
+            {
+                say(std::string(flour ? "the flour is " : "the water is ") + std::to_string(lo) +
+                        " to " + std::to_string(hi) + (flour ? " g" : " %"),
+                    true);
+                break;
+            }
+            (flour ? bake_.flourG : bake_.waterPct) = *asked;
+            saveBake();
+            say(kitchen::amountsLine(bake_.flourG, bake_.waterPct), false, true);
             break;
         }
         case Cmd::Stopwatch:
@@ -2845,12 +3027,19 @@ private:
     CatchGame catch_;       // the catching game, at Christmas
     std::string catchBestPath_;
     // The timer mode (kitchen/timers.hpp).
-    bool choosingActivity_ = false; // WHAT'S ON?: coffee or the timer
-    int activityIndex_ = 0;         // 0 coffee, 1 the timer
+    bool choosingActivity_ = false; // WHAT'S ON?: coffee, the timer or baking
+    int activityIndex_ = 0;         // 0 coffee, 1 the timer, 2 baking
     double activityScroll_ = 0.0;
     bool timerList_ = false; // the timer mode: running, recent, the steps
     int timerIndex_ = 0;
     double timerScroll_ = 0.0;
+    // Baking (kitchen/sourdough.hpp): the steps' timers are timers_'s.
+    bool bakingList_ = false; // WHAT ARE WE BAKING?
+    bool sourdough_ = false;  // the recipe and its steps
+    int doughIndex_ = 0;      // 0 FLOUR, 1 WATER, then 2 + kitchen::BakeStep
+    double doughScroll_ = 0.0;
+    kitchen::Bake bake_;
+    std::string bakePath_;
     int newMinutes_ = 25;          // NEW TIMER's time, as the arrows left it
     kitchen::Timers timers_;
     std::vector<kitchen::RecentTimer> recents_;

@@ -44,7 +44,8 @@ Command parseCommand(const std::string &_line)
         {"stop", Cmd::Stop},           {"check", Cmd::Check},       {"calibrate", Cmd::Calibrate},
         {"help", Cmd::Help},           {"quit", Cmd::Quit},         {"q", Cmd::Quit},
         {"exit", Cmd::Quit},           {"ntfy", Cmd::Ntfy},         {"timer", Cmd::Timer},
-        {"stopwatch", Cmd::Stopwatch}, {"sonos", Cmd::Sonos},
+        {"stopwatch", Cmd::Stopwatch}, {"sonos", Cmd::Sonos},       {"flour", Cmd::Flour},
+        {"water", Cmd::Water},
     };
     c.cmd = Cmd::Unknown;
     for (const Entry &e : TABLE)

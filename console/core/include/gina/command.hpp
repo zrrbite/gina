@@ -25,6 +25,8 @@ enum class Cmd
     Sonos,     // /sonos test: a test chime on the speakers
     Timer,     // /timer <minutes> <title>: a timer of one's own
     Stopwatch, // /stopwatch [name]: one counting up, to time a whole bake
+    Flour,     // /flour <grams>: SOURDOUGH's flour
+    Water,     // /water <percent>: its water
     Help,      // /help
     Quit,      // /quit, /q
     Unknown

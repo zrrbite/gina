@@ -70,12 +70,21 @@ static void testEmptyAndUnknown()
     CHECK(c.word == "/frobnicate");
 }
 
+static void testTheDoughCommands()
+{
+    const auto f = parseCommand("/flour 650");
+    CHECK(f.cmd == Cmd::Flour && f.args.size() == 1 && f.args[0] == "650");
+    const auto w = parseCommand("/water 78");
+    CHECK(w.cmd == Cmd::Water && w.args.size() == 1 && w.args[0] == "78");
+}
+
 int main()
 {
     testTheCommandWords();
     testArgumentsAreSplitOnSpaces();
     testTheCalibrationCommands();
     testTheTimerCommands();
+    testTheDoughCommands();
     testAProfileNameKeepsItsSpaces();
     testTheSlashAndCaseDoNotMatter();
     testEmptyAndUnknown();
