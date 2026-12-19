@@ -53,6 +53,7 @@
 #include <fstream>
 #include <iomanip>
 #include <iterator>
+#include <optional>
 #include <spawn.h>
 #include <sstream>
 #include <string>
@@ -456,6 +457,7 @@ public:
         // settings, so a restart (a deploy's too) loses nothing.
         timersPath_ = (dir / "timers").string();
         recentsPath_ = (dir / "recent-timers").string();
+        watchPath_ = (dir / "stopwatch").string();
         activityPath_ = (dir / "activity").string();
         for (const kitchen::TimerStep &st : kitchen::timerSteps())
         {
@@ -468,6 +470,10 @@ public:
         if (readFile(recentsPath_, text))
         {
             recents_ = kitchen::parseRecents(text);
+        }
+        if (readFile(watchPath_, text))
+        {
+            watch_ = kitchen::parseStopwatch(text);
         }
         const bool inTimer = readFile(activityPath_, text) && text.rfind("timer", 0) == 0;
         chooseSize(); // the first screen, by the settings just read
@@ -1183,6 +1189,8 @@ public:
         v.timerScroll = timerScroll_;
         v.timers = timers_.all();
         v.recents = recents_;
+        v.stopwatch = watch_;
+        v.stopwatchSince = watch_ ? clockAt(watch_->startedAt) : "";
         v.stepMinutes = stepMinutes_;
         v.newMinutes = newMinutes_;
         v.wallNow = unixNow();
@@ -1441,9 +1449,9 @@ private:
         // Short idle: the screensaver, still connected so a cup wakes it.
         // Long idle: off and disconnected.
         // A timer running, or one ended and not yet seen: never off.
-        const IdleStage stage =
-            idleStage(session_.phase(), quiet, settings_.saverAfterMin * 60.0,
-                      settings_.sleepAfterMin * 60.0, timers_.any() || !done_.empty());
+        const IdleStage stage = idleStage(session_.phase(), quiet, settings_.saverAfterMin * 60.0,
+                                          settings_.sleepAfterMin * 60.0,
+                                          timers_.any() || watch_.has_value() || !done_.empty());
         if (stage == IdleStage::Off && !sleep_.asleep())
         {
             trace(_now, "screen off");
@@ -1900,19 +1908,33 @@ private:
         card_ = -1;
         timerList_ = true;
         // On NEW TIMER: the running ones are above, the recents and steps below.
-        timerIndex_ = static_cast<int>(timers_.all().size());
+        timerIndex_ = newSlot();
         timerScroll_ = timerIndex_;
     }
 
     kitchen::TimerSlot slotNow() const
     {
         return kitchen::timerSlot(static_cast<std::size_t>(std::max(0, timerIndex_)),
-                                  timers_.all().size(), recents_.size());
+                                  timers_.all().size(), recents_.size(), watch_.has_value());
     }
 
     int lastTimerIndex() const
     {
-        return static_cast<int>(kitchen::timerListSize(timers_.all().size(), recents_.size())) - 1;
+        return static_cast<int>(kitchen::timerListSize(timers_.all().size(), recents_.size(),
+                                                       watch_.has_value())) -
+               1;
+    }
+
+    // Where NEW TIMER is: under the stopwatch, if one runs, and the timers.
+    int newSlot() const
+    {
+        return (watch_ ? 1 : 0) + static_cast<int>(timers_.all().size());
+    }
+
+    // The first recent one: under NEW TIMER, and STOPWATCH when none runs.
+    int firstRecentSlot() const
+    {
+        return newSlot() + 1 + (watch_ ? 0 : 1);
     }
 
     // Enter, Space or a tap on the top list or the timer list. False when
@@ -1957,6 +1979,17 @@ private:
             removeRunning(at.i, _now);
             return true;
         }
+        if (at.kind == kitchen::TimerSlot::Watch)
+        {
+            stopWatch(_now);
+            return true;
+        }
+        if (at.kind == kitchen::TimerSlot::StartWatch)
+        {
+            commandActive_ = true; // its name, then Enter
+            command_ = "/stopwatch ";
+            return true;
+        }
         if (at.kind == kitchen::TimerSlot::New)
         {
             if (timers_.all().size() >= kitchen::Timers::MAX)
@@ -1977,7 +2010,8 @@ private:
             // The cursor stays on what was started: a recent one is now the
             // newest; a step is where it was, below what was added above it.
             const int running = static_cast<int>(timers_.all().size());
-            timerIndex_ = running + 1 + (recent ? 0 : static_cast<int>(recents_.size() + at.i));
+            timerIndex_ =
+                firstRecentSlot() + (recent ? 0 : static_cast<int>(recents_.size() + at.i));
         }
         return true;
     }
@@ -2028,6 +2062,10 @@ private:
         {
             removeRunning(at.i, _now);
         }
+        else if (at.kind == kitchen::TimerSlot::Watch)
+        {
+            stopWatch(_now);
+        }
         else if (at.kind == kitchen::TimerSlot::Recent)
         {
             const std::string title = recents_[at.i].title;
@@ -2038,6 +2076,58 @@ private:
             say(title + " removed", false, true);
             timerIndex_ = std::min(timerIndex_, lastTimerIndex());
         }
+    }
+
+    void startWatch(const std::string &_name, double _now)
+    {
+        if (watch_)
+        {
+            say("a stopwatch is running: " + watch_->name, true, true);
+            return;
+        }
+        watch_ = kitchen::Stopwatch{_name, unixNow()};
+        saveWatch();
+        trace(_now, "stopwatch started: " + _name);
+        say(_name + " started: counting up", false, true);
+        if (timerList_)
+        {
+            timerIndex_ = newSlot(); // not on it, one Enter from stopping it
+        }
+    }
+
+    // Stopped: its total on the screen and, quietly, on the phone, the
+    // record of the bake. Then it's gone.
+    void stopWatch(double _now)
+    {
+        if (!watch_)
+        {
+            return;
+        }
+        const double now = unixNow();
+        const kitchen::Stopwatch w = *watch_;
+        const int minutes = static_cast<int>(std::max(0.0, now - w.startedAt) / 60.0);
+        watch_.reset();
+        saveWatch();
+        stoppedAt_ = _now;
+        trace(_now, "stopwatch stopped: " + w.name + " after " +
+                        kitchen::formatElapsed(now - w.startedAt));
+        say(w.name + ": " + kitchen::formatLength(minutes) + " (" +
+                kitchen::formatElapsed(now - w.startedAt) + ")",
+            false, true);
+        if (!settings_.ntfy.empty())
+        {
+            sendPush(kitchen::ntfyStopwatch(opts_.ntfyServer, settings_.ntfy, w, now,
+                                            clockAt(w.startedAt)));
+        }
+        if (timerList_)
+        {
+            timerIndex_ = newSlot();
+        }
+    }
+
+    void saveWatch()
+    {
+        writeText(watchPath_, kitchen::formatStopwatch(watch_ ? &*watch_ : nullptr));
     }
 
     bool startTimer(const std::string &_title, int _minutes, double _now)
@@ -2087,9 +2177,9 @@ private:
         const int k = static_cast<int>(ended.size());
         if (was.kind == kitchen::TimerSlot::Running && static_cast<int>(was.i) < k)
         {
-            timerIndex_ = static_cast<int>(timers_.all().size());
+            timerIndex_ = newSlot();
         }
-        else
+        else if (was.kind != kitchen::TimerSlot::Watch) // the stopwatch is above them
         {
             timerIndex_ -= k;
         }
@@ -2113,7 +2203,8 @@ private:
 
     std::string saverTimersLine() const
     {
-        std::string line = kitchen::timerBar(timers_.all(), unixNow(), 60);
+        std::string line =
+            kitchen::timerBar(watch_ ? &*watch_ : nullptr, timers_.all(), unixNow(), 60);
         for (const kitchen::TimerDone &d : done_)
         {
             line += (line.empty() ? "" : " \xC2\xB7 ") + d.step + " done " + clockAt(d.endedAt);
@@ -2352,7 +2443,7 @@ private:
             {
                 // Nothing above it: Esc there is "I'm done". With a timer
                 // running the screen stays on, under the screensaver.
-                if (timers_.any() || !done_.empty())
+                if (timers_.any() || watch_ || !done_.empty())
                 {
                     trace(_now, "screensaver on (Esc, a timer running)");
                     startSaver(_now);
@@ -2523,7 +2614,25 @@ private:
             {
                 // On NEW TIMER, under the running ones: where a timer of
                 // one's own is started, and no Enter away from stopping one.
-                timerIndex_ = static_cast<int>(timers_.all().size());
+                timerIndex_ = newSlot();
+            }
+            break;
+        }
+        case Cmd::Stopwatch:
+        {
+            std::string words;
+            for (std::size_t k = 0; k < _cmd.args.size(); ++k)
+            {
+                words += (k > 0 ? " " : "") + _cmd.args[k];
+            }
+            const std::string name = kitchen::timerTitle(words.empty() ? "stopwatch" : words);
+            if (name.empty())
+            {
+                say("/stopwatch <name>, like /stopwatch dough", true);
+            }
+            else
+            {
+                startWatch(name, _now);
             }
             break;
         }
@@ -2687,6 +2796,8 @@ private:
     bool timersChecked_ = false;          // the first check finds those ended while off
     std::string timersPath_;
     std::string recentsPath_;
+    std::string watchPath_;
+    std::optional<kitchen::Stopwatch> watch_; // counting up, if one runs
     std::string activityPath_;
     std::vector<pid_t> pushes_; // curl, sending a timer's push
     int termCols_ = 100;        // the terminal, as the last frame had it

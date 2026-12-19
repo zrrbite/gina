@@ -189,9 +189,11 @@ struct View
     double timerScroll = -1.0;
     std::vector<kitchen::Timer> timers; // running, soonest first; the top bar's too
     std::vector<kitchen::RecentTimer> recents;
-    std::vector<int> stepMinutes; // each step's time, as the arrows left it
-    int newMinutes = 25;          // NEW TIMER's time, as the arrows left it
-    double wallNow = 0.0;         // Unix seconds, for the countdowns
+    std::optional<kitchen::Stopwatch> stopwatch; // counting up, if one runs
+    std::string stopwatchSince;                  // when it started, "09:12"
+    std::vector<int> stepMinutes;                // each step's time, as the arrows left it
+    int newMinutes = 25;                         // NEW TIMER's time, as the arrows left it
+    double wallNow = 0.0;                        // Unix seconds, for the countdowns
     // A timer that has ended, over everything until a key puts it away.
     bool showDone = false;
     kitchen::TimerDone done;

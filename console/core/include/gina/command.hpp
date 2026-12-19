@@ -23,6 +23,7 @@ enum class Cmd
     Calibrate, // /calibrate <grams>: set a local factor from it
     Ntfy,      // /ntfy test: a test push to the phone
     Timer,     // /timer <minutes> <title>: a timer of one's own
+    Stopwatch, // /stopwatch [name]: one counting up, to time a whole bake
     Help,      // /help
     Quit,      // /quit, /q
     Unknown

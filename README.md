@@ -93,8 +93,8 @@ where bullet-ble is.
 | ↑ ↓ | choose on a list: what's on (coffee or the timer), who is brewing, the size, a timer |
 | ← → | on the timer list, a step's or NEW TIMER's time. At Christmas, before a brew (the size screen, or a finished brew's): the catching game below. Otherwise the same as ↑ ↓ |
 | Esc | back: close what's open, cancel a command, or, before the clock runs, one screen back. On coffee's first screen: up to WHAT'S ON? (coffee or the timer); there, sleep (screen off, the Gina let go), or the screensaver while a timer runs. A size chosen after that starts a new brew: coffee locked before is let go and weighed again |
-| Backspace | on the timer list, remove a running timer or a recent one |
-| `/` | a command: `/tare`, `/start`, `/stop`, `/profile [n\|name]`, `/settings`, `/set <key> <value>`, `/check <g>`, `/calibrate [g]`, `/timer <minutes> <title>`, `/ntfy test`, `/quit` |
+| Backspace | on the timer list, remove a running timer or a recent one, or stop the stopwatch |
+| `/` | a command: `/tare`, `/start`, `/stop`, `/profile [n\|name]`, `/settings`, `/set <key> <value>`, `/check <g>`, `/calibrate [g]`, `/timer <minutes> <title>`, `/stopwatch [name]`, `/ntfy test`, `/quit` |
 | a tap (`--touch`) | the same as Space |
 
 There's no `q` to quit: on the Pi's keyboard a stray one would end a
@@ -270,7 +270,13 @@ up to 10, 5 up to an hour, 15 above), Enter or Space starts it. On NEW
 TIMER, Enter opens the line to type its name (`/timer 25 ` is filled in;
 Enter alone calls it TIMER). A running timer has no pause: Enter or
 Backspace on it removes it; Backspace on a recent one takes it off the
-list. `/timer 40 oven` starts one with a title of your own from anywhere. Up to three run at once, the same step twice if need be, and
+list. `/timer 40 oven` starts one with a title of your own from anywhere.
+STOPWATCH, under NEW TIMER, counts up instead, to time a whole bake: Enter,
+type its name (`dough`), Enter, or `/stopwatch dough` from anywhere. One at
+a time, not one of the three; it sits at the top of the list and first in
+the top bar (`DOUGH +2:14:05`), goes on through a restart and past a day,
+and Enter or Backspace on it stops it, with its total on the screen and,
+quietly, on the phone (`DOUGH: 26 h 14 min`). Up to three run at once, the same step twice if need be, and
 their countdowns are in the top bar on every screen, coffee's too, and on
 the screensaver. The timer needs no scale.
 
@@ -295,7 +301,7 @@ random letters). The push is sent by `curl` and never holds the screen up;
 a failed one is said on the screen and written to the trace.
 
 **The timers on the phone.** `tools/timer_page.py` serves a page with the
-running timers and the recent ones, counting down, at
+stopwatch, the running timers and the recent ones, counting, at
 `http://raspberrypi.local:8080` on the home Wi-Fi (in Safari: Share → Add to
 Home Screen, and it opens like an app). It reads the console's files and
 only shows them; starting and stopping stay on the console. On the Pi it

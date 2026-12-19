@@ -8,6 +8,7 @@
  */
 
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -69,22 +70,25 @@ private:
     std::vector<Timer> timers_;
 };
 
-// The timer list, top to bottom: the running timers, NEW TIMER (a time of
-// your own), the recent ones, then the steps. Which one the _index-th is;
-// past the end, the last step.
+// The timer list, top to bottom: the stopwatch if one runs, the running
+// timers, NEW TIMER (a time of your own), STOPWATCH (to start one, if none
+// runs), the recent ones, then the steps. Which one the _index-th is; past
+// the end, the last step. _watching: a stopwatch runs.
 struct TimerSlot
 {
     enum Kind
     {
+        Watch,
         Running,
         New,
+        StartWatch,
         Recent,
         Step
     } kind = Step;
     std::size_t i = 0;
 };
-std::size_t timerListSize(std::size_t _running, std::size_t _recents);
-TimerSlot timerSlot(std::size_t _index, std::size_t _running, std::size_t _recents);
+std::size_t timerListSize(std::size_t _running, std::size_t _recents, bool _watching);
+TimerSlot timerSlot(std::size_t _index, std::size_t _running, std::size_t _recents, bool _watching);
 
 // Time left, rounded up: "12:30" under an hour, "2:41:00" from it.
 std::string formatLeft(double _s);
@@ -96,6 +100,22 @@ int adjustMinutes(int _minutes, int _dir);
 // The top bar's countdowns, "FOLD 12:30 · BULK 2:41:00", soonest first, as
 // many as fit in _width (counted in characters); empty if none does.
 std::string timerBar(const std::vector<Timer> &_timers, double _now, int _width);
+
+// A stopwatch: one at a time, counting up from when it started, to time a
+// whole bake. Not one of the three timers.
+struct Stopwatch
+{
+    std::string name;
+    double startedAt = 0.0; // Unix seconds
+};
+// Time gone, rounded down: "1:05", "2:14:05", "26:14:05".
+std::string formatElapsed(double _s);
+// The stopwatch first, "DOUGH +2:14:05", then as many countdowns as fit.
+std::string timerBar(const Stopwatch *_watch, const std::vector<Timer> &_timers, double _now,
+                     int _width);
+// Its file: a header, then "<started_at> <name>"; just the header if none.
+std::string formatStopwatch(const Stopwatch *_watch);
+std::optional<Stopwatch> parseStopwatch(const std::string &_text);
 
 // A title of one's own (/timer 40 oven): upper case, letters, digits, - and
 // single spaces, at most 16, so the big font can draw it. Empty if nothing

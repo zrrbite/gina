@@ -66,13 +66,31 @@ void Timers::set(std::vector<Timer> _timers)
     timers_ = std::move(_timers);
 }
 
-std::size_t timerListSize(std::size_t _running, std::size_t _recents)
+// The stopwatch's row is there either way: the running one at the top, or
+// STOPWATCH under NEW TIMER, so the list keeps its length as one starts.
+std::size_t timerListSize(std::size_t _running, std::size_t _recents, bool /*_watching*/)
 {
-    return _running + 1 + _recents + timerSteps().size();
+    return 1 + _running + 1 + _recents + timerSteps().size();
 }
 
-TimerSlot timerSlot(std::size_t _index, std::size_t _running, std::size_t _recents)
+TimerSlot timerSlot(std::size_t _index, std::size_t _running, std::size_t _recents, bool _watching)
 {
+    if (_watching)
+    {
+        if (_index == 0)
+        {
+            return {TimerSlot::Watch, 0};
+        }
+        --_index;
+    }
+    else if (_index == _running + 1)
+    {
+        return {TimerSlot::StartWatch, 0};
+    }
+    else if (_index > _running + 1)
+    {
+        --_index; // past STOPWATCH: the rest as if it weren't there
+    }
     if (_index < _running)
     {
         return {TimerSlot::Running, _index};
@@ -159,6 +177,79 @@ std::string timerBar(const std::vector<Timer> &_timers, double _now, int _width)
         out = next;
     }
     return out;
+}
+
+std::string formatElapsed(double _s)
+{
+    const long s = _s <= 0.0 ? 0 : static_cast<long>(std::floor(_s));
+    char buf[32];
+    if (s >= 3600)
+    {
+        std::snprintf(buf, sizeof buf, "%ld:%02ld:%02ld", s / 3600, (s / 60) % 60, s % 60);
+    }
+    else
+    {
+        std::snprintf(buf, sizeof buf, "%ld:%02ld", s / 60, s % 60);
+    }
+    return buf;
+}
+
+std::string timerBar(const Stopwatch *_watch, const std::vector<Timer> &_timers, double _now,
+                     int _width)
+{
+    if (_watch == nullptr)
+    {
+        return timerBar(_timers, _now, _width);
+    }
+    const std::string first = _watch->name + " +" + formatElapsed(_now - _watch->startedAt);
+    if (width(first) > _width)
+    {
+        return "";
+    }
+    const std::string sep = " \xC2\xB7 ";
+    const std::string rest = timerBar(_timers, _now, _width - width(first) - width(sep));
+    return rest.empty() ? first : first + sep + rest;
+}
+
+std::string formatStopwatch(const Stopwatch *_watch)
+{
+    std::string out = "# stopwatch: started_at name\n";
+    if (_watch != nullptr)
+    {
+        out += std::to_string(std::llround(_watch->startedAt)) + " " + _watch->name + "\n";
+    }
+    return out;
+}
+
+std::optional<Stopwatch> parseStopwatch(const std::string &_text)
+{
+    std::istringstream in(_text);
+    std::string line;
+    while (std::getline(in, line))
+    {
+        if (line.empty() || line[0] == '#')
+        {
+            continue;
+        }
+        std::istringstream ls(line);
+        long long started = 0;
+        if (!(ls >> started) || started <= 0)
+        {
+            continue;
+        }
+        Stopwatch w;
+        w.startedAt = static_cast<double>(started);
+        std::getline(ls >> std::ws, w.name);
+        while (!w.name.empty() && (w.name.back() == '\r' || w.name.back() == ' '))
+        {
+            w.name.pop_back();
+        }
+        if (!w.name.empty())
+        {
+            return w;
+        }
+    }
+    return std::nullopt;
 }
 
 std::string timerTitle(const std::string &_text)

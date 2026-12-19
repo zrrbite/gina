@@ -282,3 +282,13 @@ Martin, using it on his dough the same day:
   run of them.
 - A push when a timer starts (quiet), and a page with the countdowns at
   `http://raspberrypi.local:8080` (`tools/timer_page.py`).
+- "a timer that progresses, so i can time the entire dough process", seen
+  on every screen, the coffee brew's too: a stopwatch. STOPWATCH sits under
+  NEW TIMER; Enter, a name, Enter (or `/stopwatch dough`). One at a time,
+  not one of the three timers. Running, it's at the top of the list and
+  first in the top bar, marked with a + (`DOUGH +2:14:05`), and a countdown
+  gives way before it does; it keeps the screen from going dark like a
+  timer, goes on through a restart (its own file, `stopwatch`) and past a
+  day (`26:14:05`). No pause. Enter or Backspace stops it: its total on the
+  screen and as a quiet push (`DOUGH: 26 h 14 min`, `started 09:12`). A log
+  of bakes can come later if Martin wants one.

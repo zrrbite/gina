@@ -27,6 +27,18 @@ static void testALateOneSaysSo()
 }
 
 // A start is said too, quietly, so the phone shows what runs and till when.
+// Stopping it gives the total, quietly: the record of the bake.
+static void testAStoppedStopwatchSaysItsTotal()
+{
+    const NtfyPush p =
+        kitchen::ntfyStopwatch("https://ntfy.sh", "kitchen-abc", {"DOUGH", 0.0}, 94445.0, "09:12");
+    CHECK(p.url == "https://ntfy.sh/kitchen-abc");
+    CHECK(p.title == "DOUGH: 26 h 14 min");
+    CHECK(p.body == "started 09:12");
+    CHECK(p.priority == "low");
+    CHECK(p.tags == "stopwatch");
+}
+
 static void testAStartIsAQuietPush()
 {
     const NtfyPush p =
@@ -54,6 +66,7 @@ static void testTheServerKeepsOneSlash()
 int main()
 {
     testADoneTimerIsOnePush();
+    testAStoppedStopwatchSaysItsTotal();
     testALateOneSaysSo();
     testAStartIsAQuietPush();
     testATestPush();

@@ -205,29 +205,85 @@ static void testRecentsSurviveTheFile()
     CHECK(kitchen::parseRecents("# x\n0 FOLD\n30\n30 FOLD\n").size() == 1);
 }
 
-// The timer list, top to bottom: what runs, a new one of your own, what ran
-// lately, the steps.
-static void testTheListIsRunningThenNewThenRecentThenSteps()
+// The timer list, top to bottom: what runs, a new one of your own, a
+// stopwatch to start, what ran lately, the steps.
+static void testTheListIsRunningThenNewThenStopwatchThenRecentThenSteps()
 {
     using kitchen::TimerSlot;
-    CHECK(kitchen::timerListSize(2, 1) == 11);
-    const TimerSlot a = kitchen::timerSlot(1, 2, 1);
+    CHECK(kitchen::timerListSize(2, 1, false) == 12);
+    const TimerSlot a = kitchen::timerSlot(1, 2, 1, false);
     CHECK(a.kind == TimerSlot::Running && a.i == 1);
-    CHECK(kitchen::timerSlot(2, 2, 1).kind == TimerSlot::New);
-    const TimerSlot b = kitchen::timerSlot(3, 2, 1);
+    CHECK(kitchen::timerSlot(2, 2, 1, false).kind == TimerSlot::New);
+    CHECK(kitchen::timerSlot(3, 2, 1, false).kind == TimerSlot::StartWatch);
+    const TimerSlot b = kitchen::timerSlot(4, 2, 1, false);
     CHECK(b.kind == TimerSlot::Recent && b.i == 0);
-    const TimerSlot c = kitchen::timerSlot(4, 2, 1);
+    const TimerSlot c = kitchen::timerSlot(5, 2, 1, false);
     CHECK(c.kind == TimerSlot::Step && c.i == 0);
-    const TimerSlot d = kitchen::timerSlot(10, 2, 1);
+    const TimerSlot d = kitchen::timerSlot(11, 2, 1, false);
     CHECK(d.kind == TimerSlot::Step && d.i == 6);
-    CHECK(kitchen::timerSlot(0, 0, 0).kind == TimerSlot::New);
-    const TimerSlot e = kitchen::timerSlot(1, 0, 0);
+    CHECK(kitchen::timerSlot(0, 0, 0, false).kind == TimerSlot::New);
+    CHECK(kitchen::timerSlot(1, 0, 0, false).kind == TimerSlot::StartWatch);
+    const TimerSlot e = kitchen::timerSlot(2, 0, 0, false);
     CHECK(e.kind == TimerSlot::Step && e.i == 0);
+}
+
+// A running stopwatch is at the very top, and there's no STOPWATCH to start
+// a second one: the list keeps its length.
+static void testARunningStopwatchIsAtTheTop()
+{
+    using kitchen::TimerSlot;
+    CHECK(kitchen::timerListSize(2, 1, true) == kitchen::timerListSize(2, 1, false));
+    CHECK(kitchen::timerSlot(0, 2, 1, true).kind == TimerSlot::Watch);
+    const TimerSlot a = kitchen::timerSlot(1, 2, 1, true);
+    CHECK(a.kind == TimerSlot::Running && a.i == 0);
+    CHECK(kitchen::timerSlot(3, 2, 1, true).kind == TimerSlot::New);
+    const TimerSlot b = kitchen::timerSlot(4, 2, 1, true);
+    CHECK(b.kind == TimerSlot::Recent && b.i == 0);
+    const TimerSlot c = kitchen::timerSlot(5, 2, 1, true);
+    CHECK(c.kind == TimerSlot::Step && c.i == 0);
+}
+
+// Martin: "a timer that progresses, so i can time the entire dough process".
+static void testTheStopwatchCountsUp()
+{
+    CHECK(kitchen::formatElapsed(0.0) == "0:00");
+    CHECK(kitchen::formatElapsed(65.9) == "1:05"); // a second once it has gone
+    CHECK(kitchen::formatElapsed(3600.0) == "1:00:00");
+    CHECK(kitchen::formatElapsed(94445.0) == "26:14:05"); // past a day the hours go on
+    CHECK(kitchen::formatElapsed(-5.0) == "0:00");        // a clock set back
+}
+
+// First in the top bar, marked with a + as counting up; a countdown gives
+// way before it does.
+static void testTheStopwatchComesFirstInTheBar()
+{
+    const kitchen::Stopwatch sw{"DOUGH", 0.0};
+    const std::vector<Timer> t = {{"FOLD", 2700, 8795.0}};
+    CHECK(kitchen::timerBar(&sw, t, 8045.0, 80) == "DOUGH +2:14:05 \xC2\xB7 FOLD 12:30");
+    CHECK(kitchen::timerBar(&sw, t, 8045.0, 20) == "DOUGH +2:14:05");
+    CHECK(kitchen::timerBar(&sw, t, 8045.0, 10).empty());
+    CHECK(kitchen::timerBar(nullptr, t, 8045.0, 80) == "FOLD 12:30");
+}
+
+// It goes on through a restart, like the timers.
+static void testTheStopwatchSurvivesTheFile()
+{
+    const kitchen::Stopwatch sw{"PIZZA DOUGH", 1797687000.0};
+    const auto back = kitchen::parseStopwatch(kitchen::formatStopwatch(&sw));
+    CHECK(back.has_value() && back->name == "PIZZA DOUGH" && back->startedAt == 1797687000.0);
+    CHECK(!kitchen::parseStopwatch(kitchen::formatStopwatch(nullptr)).has_value());
+    CHECK(!kitchen::parseStopwatch("").has_value());
+    CHECK(!kitchen::parseStopwatch("x DOUGH\n").has_value());
+    CHECK(!kitchen::parseStopwatch("1797687000\n").has_value()); // no name
 }
 
 int main()
 {
-    testTheListIsRunningThenNewThenRecentThenSteps();
+    testTheListIsRunningThenNewThenStopwatchThenRecentThenSteps();
+    testARunningStopwatchIsAtTheTop();
+    testTheStopwatchCountsUp();
+    testTheStopwatchComesFirstInTheBar();
+    testTheStopwatchSurvivesTheFile();
     testTheStepsOfABake();
     testAStartedTimerCountsDown();
     testTheSameStepCanRunTwice();

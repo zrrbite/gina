@@ -1,5 +1,7 @@
 #include "kitchen/ntfy.hpp"
 
+#include <algorithm>
+
 namespace kitchen
 {
 
@@ -38,6 +40,19 @@ NtfyPush ntfyStarted(const std::string &_server, const std::string &_topic, cons
     p.body = formatLength(_t.lengthS / 60) + ", done at " + _ends;
     p.priority = "low";
     p.tags = "hourglass_flowing_sand";
+    return p;
+}
+
+NtfyPush ntfyStopwatch(const std::string &_server, const std::string &_topic, const Stopwatch &_w,
+                       double _now, const std::string &_started)
+{
+    NtfyPush p;
+    p.url = topicUrl(_server, _topic);
+    const int minutes = static_cast<int>(std::max(0.0, _now - _w.startedAt) / 60.0);
+    p.title = _w.name + ": " + formatLength(minutes);
+    p.body = "started " + _started;
+    p.priority = "low";
+    p.tags = "stopwatch";
     return p;
 }
 

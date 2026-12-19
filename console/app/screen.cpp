@@ -1107,12 +1107,21 @@ std::vector<std::string> timerBody(const View &_v, int _cols, int _rows)
 {
     const std::string dot = " \xC2\xB7 ";
     std::vector<RollItem> items;
+    if (_v.stopwatch)
+    {
+        items.push_back({kitchen::formatElapsed(_v.wallNow - _v.stopwatch->startedAt),
+                         _v.stopwatch->name + dot + "since " + _v.stopwatchSince});
+    }
     for (const kitchen::Timer &t : _v.timers)
     {
         items.push_back({kitchen::formatLeft(t.endsAt - _v.wallNow),
                          t.step + dot + kitchen::formatLength(t.lengthS / 60)});
     }
     items.push_back({"NEW TIMER", kitchen::formatLength(_v.newMinutes)});
+    if (!_v.stopwatch)
+    {
+        items.push_back({"STOPWATCH", "counts up"});
+    }
     for (const kitchen::RecentTimer &r : _v.recents)
     {
         items.push_back({kitchen::formatLeft(r.minutes * 60.0),
@@ -1235,7 +1244,7 @@ std::vector<Line> helpLines()
     key("/set", "<key> <value> change one, e.g. /set auto-start off");
     key("/check", "<grams> weigh a known weight: how far off is the scale?");
     key("/calibrate", "[grams] set the scale from a known weight (kept here, not on it)");
-    key("/timer", "<minutes> <title> start a timer, e.g. /timer 40 oven");
+    key("/timer", "<minutes> <title> a timer, e.g. /timer 40 oven; /stopwatch [name]");
     key("/ntfy test", "a push to the phone; set its topic with /set ntfy, one nobody guesses");
     key("/quit", "leave");
     return out;
@@ -4129,7 +4138,8 @@ bool weightInTitle(const View &_v)
 // many as fit before _end.
 static void addTimerBar(Row &_left, const View &_v, int _end)
 {
-    const std::string bar = kitchen::timerBar(_v.timers, _v.wallNow, _end - _left.w - 2);
+    const kitchen::Stopwatch *watch = _v.stopwatch ? &*_v.stopwatch : nullptr;
+    const std::string bar = kitchen::timerBar(watch, _v.timers, _v.wallNow, _end - _left.w - 2);
     if (!bar.empty())
     {
         _left.add("  ");
@@ -4384,7 +4394,7 @@ std::string footerRow(const View &_v)
         {
             const kitchen::TimerSlot at =
                 kitchen::timerSlot(static_cast<std::size_t>(std::max(0, _v.timerIndex)),
-                                   _v.timers.size(), _v.recents.size());
+                                   _v.timers.size(), _v.recents.size(), _v.stopwatch.has_value());
             using Slot = kitchen::TimerSlot;
             if (at.kind == Slot::Step || at.kind == Slot::New)
             {
@@ -4392,10 +4402,12 @@ std::string footerRow(const View &_v)
                 r.add(" time   ", TEXT);
             }
             // A running timer has no pause: stopping one removes it.
-            r.add(at.kind == Slot::Running ? "Space Backspace" : "Space", KEY);
-            r.add(at.kind == Slot::Running ? " remove   "
-                  : at.kind == Slot::New   ? " name and start   "
-                                           : " start   ",
+            const bool running = at.kind == Slot::Running || at.kind == Slot::Watch;
+            r.add(running ? "Space Backspace" : "Space", KEY);
+            r.add(at.kind == Slot::Watch                                ? " stop   "
+                  : at.kind == Slot::Running                            ? " remove   "
+                  : at.kind == Slot::New || at.kind == Slot::StartWatch ? " name and start   "
+                                                                        : " start   ",
                   TEXT);
             if (at.kind == Slot::Recent)
             {

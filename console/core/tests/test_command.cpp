@@ -25,6 +25,8 @@ static void testTheTimerCommands()
     CHECK(n.cmd == Cmd::Ntfy && n.args.size() == 1 && n.args[0] == "test");
     const auto t = parseCommand("/timer 40 pizza oven");
     CHECK(t.cmd == Cmd::Timer && t.args.size() == 3 && t.args[0] == "40");
+    const auto w = parseCommand("/stopwatch pizza dough");
+    CHECK(w.cmd == Cmd::Stopwatch && w.args.size() == 2 && w.args[0] == "pizza");
 }
 
 static void testTheCalibrationCommands()

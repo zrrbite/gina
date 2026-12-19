@@ -1,8 +1,9 @@
 """The kitchen timers on a phone: a page the Pi serves on the home Wi-Fi.
 
-gina-console keeps its running timers in ~/.config/gina/timers (and the
-recent ones in recent-timers); this reads those files and serves a page
-with the countdowns, laid out like the phone's own timers. It only shows
+gina-console keeps its running timers in ~/.config/gina/timers, the recent
+ones in recent-timers and a stopwatch in stopwatch; this reads those files
+and serves a page with the countdowns, and the stopwatch counting up, laid
+out like the phone's own timers. It only shows
 them: starting and stopping stay on the console. Save the page to the home
 screen and it opens like an app.
 
@@ -57,6 +58,21 @@ def parse_recents(text):
     return out
 
 
+def parse_stopwatch(text):
+    """The stopwatch file: "<started_at> <name>", or just its header if none."""
+    for line in text.splitlines():
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split(None, 1)
+        try:
+            started = int(parts[0])
+        except (ValueError, IndexError):
+            continue
+        if started > 0 and len(parts) == 2 and parts[1].strip():
+            return {"name": parts[1].strip(), "startedAt": started}
+    return None
+
+
 def _read(path):
     try:
         with open(path, encoding="utf-8") as f:
@@ -71,6 +87,7 @@ def state(folder, now):
         "now": now,
         "timers": parse_timers(_read(os.path.join(folder, "timers"))),
         "recents": parse_recents(_read(os.path.join(folder, "recent-timers"))),
+        "stopwatch": parse_stopwatch(_read(os.path.join(folder, "stopwatch"))),
     }
 
 
@@ -97,6 +114,7 @@ PAGE = """<!DOCTYPE html>
   .recent .time { color: #8e8e93; }
   .recent .label { color: #8e8e93; }
   .done .time { color: #ff9f0a; }
+  .stopwatch .time { color: #30d158; }
   .none { color: #8e8e93; font-size: 18px; padding: 14px 0; border-top: 1px solid #333; }
   .stale { color: #ff453a; font-size: 14px; margin-top: 18px; }
 </style>
@@ -108,9 +126,15 @@ PAGE = """<!DOCTYPE html>
 <div id="recents"></div>
 <div id="stale" class="stale"></div>
 <script>
-let data = {now: 0, timers: [], recents: []};
+let data = {now: 0, timers: [], recents: [], stopwatch: null};
 let skew = 0;          // the Pi's clock minus the phone's
 let fetchedAt = 0;
+function gone(s) {  // the stopwatch: rounded down, the hours go on past a day
+  s = Math.max(0, Math.floor(s));
+  const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60;
+  const two = n => String(n).padStart(2, "0");
+  return h > 0 ? h + ":" + two(m) + ":" + two(x) : m + ":" + two(x);
+}
 function left(s) {
   s = Math.max(0, Math.ceil(s));
   const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60;
@@ -138,7 +162,12 @@ function draw() {
   const now = Date.now() / 1000 + skew;
   const running = document.getElementById("running");
   running.replaceChildren();
-  if (data.timers.length === 0) {
+  const w = data.stopwatch;  // counting up, first
+  if (w) {
+    running.append(row("stopwatch", gone(now - w.startedAt),
+                       w.name + " \u00b7 since " + clock(w.startedAt)));
+  }
+  if (data.timers.length === 0 && !w) {
     const n = document.createElement("div"); n.className = "none";
     n.textContent = "No timers running";
     running.append(n);
@@ -222,15 +251,23 @@ def selftest():
     r = parse_recents("# recent\n40 PIZZA OVEN\n0 X\n45 FOLD\n")
     check(r == [{"title": "PIZZA OVEN", "minutes": 40}, {"title": "FOLD", "minutes": 45}],
           "recents are read: %r" % (r,))
+    w = parse_stopwatch("# stopwatch: started_at name\n900 PIZZA DOUGH\n")
+    check(w == {"name": "PIZZA DOUGH", "startedAt": 900}, "the stopwatch is read: %r" % (w,))
+    check(parse_stopwatch("# stopwatch: started_at name\n") is None, "no stopwatch: None")
+    check(parse_stopwatch("x DOUGH\n") is None, "a bad line: None")
     with tempfile.TemporaryDirectory() as d:
         s = state(d, 1000.0)
-        check(s == {"now": 1000.0, "timers": [], "recents": []}, "no files: nothing runs")
+        check(s == {"now": 1000.0, "timers": [], "recents": [], "stopwatch": None},
+              "no files: nothing runs: %r" % (s,))
+        with open(os.path.join(d, "stopwatch"), "w") as f:
+            f.write("900 DOUGH\n")
         with open(os.path.join(d, "timers"), "w") as f:
             f.write("1800 2800 FOLD\n")
         with open(os.path.join(d, "recent-timers"), "w") as f:
             f.write("45 FOLD\n")
         s = state(d, 1000.0)
-        check(len(s["timers"]) == 1 and s["recents"][0]["title"] == "FOLD", "files read: %r" % (s,))
+        check(len(s["timers"]) == 1 and s["recents"][0]["title"] == "FOLD"
+              and s["stopwatch"]["name"] == "DOUGH", "files read: %r" % (s,))
         server = make_server(d, "127.0.0.1", 0)
         port = server.server_address[1]
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -241,6 +278,7 @@ def selftest():
                   "/timers.json: %r" % (got,))
             page = urllib.request.urlopen("http://127.0.0.1:%d/" % port, timeout=5).read().decode()
             check("Timers" in page and "timers.json" in page, "the page fetches the timers")
+            check("stopwatch" in page and "since" in page, "the page shows the stopwatch")
             try:
                 urllib.request.urlopen("http://127.0.0.1:%d/nope" % port, timeout=5)
                 check(False, "an unknown path is a 404")

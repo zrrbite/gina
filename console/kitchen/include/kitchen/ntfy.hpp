@@ -30,6 +30,9 @@ NtfyPush ntfyDone(const std::string &_server, const std::string &_topic, const T
 // phone shows what runs and until when without ringing for it.
 NtfyPush ntfyStarted(const std::string &_server, const std::string &_topic, const Timer &_t,
                      const std::string &_ends);
+// A stopwatch stopped: "DOUGH: 26 h 14 min", "started 09:12", quietly.
+NtfyPush ntfyStopwatch(const std::string &_server, const std::string &_topic, const Stopwatch &_w,
+                       double _now, const std::string &_started);
 // One to try the phone with: /ntfy test.
 NtfyPush ntfyTest(const std::string &_server, const std::string &_topic);
 

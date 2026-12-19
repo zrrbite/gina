@@ -3949,7 +3949,7 @@ static void testTheActivityListComesFirst()
 static void testTheTimerListShowsEachStep()
 {
     View v = timerList();
-    v.timerIndex = 3; // BULK (NEW TIMER is first): FOLD above it, BENCH REST below
+    v.timerIndex = 4; // BULK, after NEW TIMER and STOPWATCH: FOLD above, BENCH REST below
     const auto rows = gina::render(v);
     CHECK(contains(rows, "TIMERS"));
     CHECK(contains(rows, "6 h"));
@@ -3978,10 +3978,37 @@ static void testANewTimerOfYourOwnIsOnTheList()
     CHECK(rows.back().find("Left Right") != std::string::npos);
     CHECK(rows.back().find("name") != std::string::npos);
     CHECK(rows.back().find("Backspace") == std::string::npos); // nothing to remove
-    v.timerIndex = 2;                                          // OVEN, a recent: removable
+    v.timerIndex = 3; // OVEN, under STOPWATCH: a recent, removable
     CHECK(gina::render(v).back().find("Backspace remove") != std::string::npos);
-    v.timerIndex = 3; // AUTOLYSE, a step: always there
+    v.timerIndex = 4; // AUTOLYSE, a step: always there
     CHECK(gina::render(v).back().find("Backspace") == std::string::npos);
+}
+
+// Martin: "a timer that progresses, so i can time the entire dough
+// process", seen on every screen, the coffee brew's too.
+static void testAStopwatchCountsUpEverywhere()
+{
+    View v = timerList();
+    v.timers = {{"FOLD", 2700, 8795.0}};
+    v.wallNow = 8045.0;
+    v.timerIndex = 2; // FOLD, NEW TIMER, then STOPWATCH to start one
+    v.timerScroll = 2;
+    auto rows = gina::render(v);
+    CHECK(contains(rows, "counts up"));
+    CHECK(rows.back().find("name and start") != std::string::npos);
+    v.stopwatch = kitchen::Stopwatch{"DOUGH", 0.0};
+    v.stopwatchSince = "09:12";
+    v.timerIndex = 0; // running: the very top
+    v.timerScroll = 0;
+    rows = gina::render(v);
+    CHECK(rows[0].find("DOUGH +2:14:05") != std::string::npos);
+    CHECK(contains(rows, "DOUGH \xC2\xB7 since 09:12"));
+    CHECK(rows.back().find("stop") != std::string::npos);
+    CHECK(!contains(rows, "counts up")); // one at a time
+    View c = brewing();
+    c.stopwatch = v.stopwatch;
+    c.wallNow = 8045.0;
+    CHECK(gina::render(c)[0].find("DOUGH +2:14:05") != std::string::npos);
 }
 
 static void testARunningTimerCountsDownOnTheList()
@@ -4141,7 +4168,7 @@ static void testCatchThePresentsOnTheActivityList()
 static void testTheTimerListIsCloseAndItsTimesBright()
 {
     View v = timerList();
-    v.timerIndex = 3; // BULK, then BENCH REST under it
+    v.timerIndex = 4; // BULK, then BENCH REST under it
     const auto rows = gina::render(v);
     int chosenLabel = -1;
     int next = -1;
@@ -4178,6 +4205,7 @@ int main()
     testTheActivityListComesFirst();
     testTheTimerListShowsEachStep();
     testANewTimerOfYourOwnIsOnTheList();
+    testAStopwatchCountsUpEverywhere();
     testARunningTimerCountsDownOnTheList();
     testARecentTimerStartsAgain();
     testTheTimerModeHasNoScale();
