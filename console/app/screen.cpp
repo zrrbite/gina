@@ -3529,11 +3529,33 @@ void addStarlight(Scene &_s, const StarPlace &_star, int _day, double _t)
     }
 }
 
-// Whether _v is the size screen with the sizes on it: a round of the catching
-// game hides them.
-bool onSizes(const View &_v)
+// Whether _v shows one of the lists that dress for the season: the sizes,
+// the top list (coffee or the timer) or the timers. A round of the catching
+// game hides them; so does a timer that has ended.
+bool onAList(const View &_v)
 {
-    return _v.overlay == Overlay::None && !_v.choosingMode && _v.choosingSize && !_v.catchGame.on;
+    const bool list = _v.choosingActivity || _v.timerList || (!_v.choosingMode && _v.choosingSize);
+    return list && _v.overlay == Overlay::None && !_v.catchGame.on && !_v.showDone;
+}
+
+// _v as it stood on its _index-th entry, for the snow an arrow shook off it.
+void standAt(View &_v, int _index)
+{
+    if (_v.choosingActivity)
+    {
+        _v.activityIndex = _index;
+        _v.activityScroll = -1.0;
+    }
+    else if (_v.timerList)
+    {
+        _v.timerIndex = _index;
+        _v.timerScroll = -1.0;
+    }
+    else
+    {
+        _v.sizeIndex = _index;
+        _v.sizeScroll = -1.0;
+    }
 }
 
 // Snow lying on a screen's big glyphs once it has stood still _stoodS
@@ -3662,7 +3684,7 @@ void addRockets(Scene &_s, const View &_v, double _t)
     {
         _s.spark(sp.row, sp.col, sp.glyph, sp.colour);
     }
-    if (_v.newYear && (onSizes(_v) || (_v.choosingMode && _v.overlay == Overlay::None)))
+    if (_v.newYear && (onAList(_v) || (_v.choosingMode && _v.overlay == Overlay::None)))
     {
         for (const Spark &sp : pickShow(_v.pickedAgoS, _v.picks, _s.cols(), _s.rows()))
         {
@@ -3800,7 +3822,7 @@ void addChristmasScene(std::vector<std::string> &_out, int _first,
             addNativity(s, _v.animT, _v.decemberDay);
         }
     }
-    if (onSizes(_v))
+    if (onAList(_v))
     {
         addLying(s, lyingOn(_still, _v.sizeStillS));
         addShakenOff(s, _shaken, _v.shakenAgoS);
@@ -4219,8 +4241,8 @@ std::string messageRow(const View &_v)
     {
         r.add(" " + _v.message, _v.messageIsError ? RED : TEXT);
     }
-    else if (_v.choosingSize && _v.season == Season::Christmas && _v.overlay == Overlay::None &&
-             !playing(_v))
+    else if ((_v.choosingSize || _v.choosingActivity) && !_v.timerList && !_v.showDone &&
+             _v.season == Season::Christmas && _v.overlay == Overlay::None && !playing(_v))
     {
         // While the kettle boils: the catching game.
         r.add(" ");
@@ -4553,11 +4575,10 @@ std::vector<std::string> render(const View &_v)
         still.animate = false;
         // The snow an arrow shook off the sizes lay on the list as it stood.
         std::vector<Lying> shaken;
-        if (onSizes(_v) && _v.shakenIndex >= 0 && _v.shakenAgoS < SHAKEN_S)
+        if (onAList(_v) && _v.shakenIndex >= 0 && _v.shakenAgoS < SHAKEN_S)
         {
             View stood = still;
-            stood.sizeIndex = _v.shakenIndex;
-            stood.sizeScroll = -1.0;
+            standAt(stood, _v.shakenIndex);
             shaken = lyingOn(bodyFor(stood, cols, bodyRows), _v.shakenStoodS);
         }
         addChristmasScene(out, 1, game ? body : bodyFor(still, cols, bodyRows), _v, shaken);

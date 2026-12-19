@@ -689,13 +689,17 @@ public:
                             activityIndex_ = back ? 0 : 1;
                             if (activityIndex_ != was)
                             {
-                                picked(_now);
+                                listMoved(was, _now);
                             }
                         }
                         else if (timerList_)
                         {
+                            const int was = timerIndex_;
                             timerArrow(arrow);
-                            picked(_now);
+                            if (timerIndex_ != was)
+                            {
+                                listMoved(was, _now);
+                            }
                         }
                         else if (choosingMode_)
                         {
@@ -782,13 +786,17 @@ public:
             {
                 sizeScroll_ = sizeIndex_;
             }
-            // Snow settles on the sizes from when the list comes to rest.
-            if (!choosing_)
+            // Snow settles on a list (the sizes, the top list, the timers)
+            // from when it comes to rest.
+            const bool atRest = choosingActivity_ ? activityScroll_ == activityIndex_
+                                : timerList_      ? timerScroll_ == timerIndex_
+                                                  : sizeScroll_ == sizeIndex_;
+            if (!choosing_ && !choosingActivity_ && !timerList_)
             {
                 sizeStillSince_ = -1.0;
                 shakenIndex_ = -1;
             }
-            else if (sizeScroll_ == sizeIndex_ && sizeStillSince_ < 0.0)
+            else if (atRest && sizeStillSince_ < 0.0)
             {
                 sizeStillSince_ = _now;
             }
@@ -1853,9 +1861,25 @@ private:
         return !done_.empty() && p != Phase::Ready && p != Phase::Brewing;
     }
 
+    // An arrow moved the list from _was: the snow on it is shaken off, and
+    // at New Year a rocket goes up.
+    void listMoved(int _was, double _now)
+    {
+        if (sizeStillSince_ >= 0.0)
+        {
+            shakenIndex_ = _was;
+            shakenStoodS_ = _now - sizeStillSince_;
+            shakenAt_ = _now;
+        }
+        sizeStillSince_ = -1.0;
+        picked(_now);
+    }
+
     // The top: coffee or the timer.
     void openActivities(int _index)
     {
+        sizeStillSince_ = -1.0; // another list: no snow on it yet
+        shakenIndex_ = -1;
         choosingActivity_ = true;
         timerList_ = false;
         choosing_ = false;
@@ -1867,6 +1891,8 @@ private:
 
     void openTimers()
     {
+        sizeStillSince_ = -1.0;
+        shakenIndex_ = -1;
         choosingActivity_ = false;
         choosing_ = false;
         choosingMode_ = false;

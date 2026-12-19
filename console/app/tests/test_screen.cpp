@@ -1840,6 +1840,30 @@ static void testChristmasNeverCoversAWord()
     mode.choosingSize = false;
     mode.choosingMode = true;
     screens.push_back(mode);
+    // The timer's screens (the plan's Task 5; the final review ran these).
+    View what = activities();
+    screens.push_back(what);
+    what.activityIndex = 1;
+    what.activityScroll = 1;
+    screens.push_back(what);
+    what.sizeStillS = 300.0; // snow
+    screens.push_back(what);
+    for (const int i : {0, 1, 3, 6})
+    {
+        View t = timerList();
+        t.timers = {{"FOLD", 1800, 750.0}, {"BULK", 10800, 9660.0}};
+        t.recents = {{"OVEN", 40}};
+        t.timerIndex = i;
+        t.timerScroll = i;
+        screens.push_back(t);
+        t.sizeStillS = 300.0;
+        screens.push_back(t);
+    }
+    screens.push_back(doneScreen());
+    View late = doneScreen();
+    late.done.late = true;
+    late.done.step = "COLD RETARD";
+    screens.push_back(late);
     int checked = 0;
     for (const View &screen : screens)
     {
@@ -4038,8 +4062,59 @@ static void testTheSaverShowsTheCountdowns()
     CHECK(contains(gina::render(v), "FOLD 12:30"));
 }
 
+// Every season on the timer's lists too: snow settles on them while they
+// stand still, an arrow sets off New Year's rockets, and the catching game
+// is offered on the top list (the timer list's left and right set the time).
+static void testSnowSettlesOnTheTimerList()
+{
+    View v = timerList();
+    v.season = gina::Season::Christmas;
+    v.animT = 60.0; // Santa is away
+    v.mode = textkit::Mode::ANSI256;
+    v.timerIndex = 1;
+    std::vector<int> weights;
+    for (double still : {0.0, 20.0, 120.0})
+    {
+        v.sizeStillS = still;
+        weights.push_back(snowLying(gina::render(v)));
+    }
+    CHECK(weights[0] == 0);
+    CHECK(weights[1] > weights[0]);
+    CHECK(weights[2] > weights[1]);
+}
+
+static void testAMoveOnTheNewListsSetsOffRockets()
+{
+    for (View v : {activities(), timerList()})
+    {
+        v.season = gina::Season::Christmas;
+        v.picks = 1;
+        int shown = 0;
+        for (double t = 0.0; t < gina::NY_PICK_SHOW_S; t += 0.1)
+        {
+            v.pickedAgoS = t;
+            v.newYear = true;
+            shown += rocketCells(v);
+        }
+        CHECK(shown > 100);
+    }
+}
+
+static void testCatchThePresentsOnTheActivityList()
+{
+    View v = activities();
+    v.season = gina::Season::Christmas;
+    CHECK(contains(gina::render(v), "catch the presents"));
+    View t = timerList();
+    t.season = gina::Season::Christmas;
+    CHECK(!contains(gina::render(t), "catch the presents"));
+}
+
 int main()
 {
+    testSnowSettlesOnTheTimerList();
+    testAMoveOnTheNewListsSetsOffRockets();
+    testCatchThePresentsOnTheActivityList();
     testTheActivityListComesFirst();
     testTheTimerListShowsEachStep();
     testARunningTimerCountsDownOnTheList();
