@@ -674,7 +674,7 @@ public:
                         arrow == textkit::ArrowKey::LEFT || arrow == textkit::ArrowKey::RIGHT;
                     if (live && doneShowing())
                     {
-                        done_.pop_front(); // a key puts it away, and does nothing else
+                        putAwayDone(_now); // a key puts it away, and does nothing else
                     }
                     else if (live && sideways && mayPlay())
                     {
@@ -774,7 +774,7 @@ public:
             }
             if (doneShowing())
             {
-                done_.pop_front(); // any key puts it away, and does nothing else
+                putAwayDone(_now); // any key puts it away, and does nothing else
             }
             else if (commandActive_)
             {
@@ -903,7 +903,7 @@ public:
         }
         if (doneShowing())
         {
-            done_.pop_front();
+            putAwayDone(_now);
         }
         else if (overlay_ == Overlay::Calibrate)
         {
@@ -1987,6 +1987,10 @@ private:
         choosingMode_ = false;
         card_ = -1;
         sourdough_ = true;
+        if (kitchen::expireBake(bake_, kitchen::bakeTimer(timers_.all()).has_value(), unixNow()))
+        {
+            saveBake(); // forgotten in the fridge: the next bake starts on FLOUR
+        }
         doughIndex_ = doughCursor();
         doughScroll_ = doughIndex_;
         saveActivity("sourdough");
@@ -2040,14 +2044,97 @@ private:
     }
 
     // Enter, Space or a tap on SOURDOUGH: the line to type the flour or the
-    // water in.
+    // water in, or a step.
     void doughGate(double _now)
     {
-        (void)_now;
         if (doughIndex_ < 2)
         {
             commandActive_ = true;
             command_ = doughIndex_ == 0 ? "/flour " : "/water ";
+        }
+        else
+        {
+            stepGate(static_cast<kitchen::BakeStep>(doughIndex_ - 2), _now);
+        }
+    }
+
+    // One step at a time: starting any step replaces the bake's running
+    // timer, so a step skipped ends there and its alarm never rings under
+    // the next. COLD RETARD ends the bake, and its fold with it: a fridge
+    // doesn't ring. The cursor stays on the step started.
+    void stepGate(kitchen::BakeStep _step, double _now)
+    {
+        if (_now - actedAt_ < DOUBLE_PRESS_S) // one Enter pressed twice
+        {
+            return;
+        }
+        const double wall = unixNow();
+        const std::optional<std::size_t> running = kitchen::bakeTimer(timers_.all());
+        if (kitchen::expireBake(bake_, running.has_value(), wall))
+        {
+            saveBake();
+        }
+        if (_step == kitchen::BakeStep::ColdRetard)
+        {
+            if (running)
+            {
+                trace(_now, "timer stopped for the cold retard: " + timers_.all()[*running].step);
+                timers_.stop(*running);
+                saveTimers();
+            }
+            kitchen::endBake(bake_);
+            saveBake();
+            doughIndex_ = 0;
+            actedAt_ = _now;
+            trace(_now, "the bake is done (COLD RETARD)");
+            say("into the fridge: the bake is done", false, true);
+            return;
+        }
+        if (!running && timers_.all().size() >= kitchen::Timers::MAX)
+        {
+            say("three timers are running: stop one first", true, true);
+            return;
+        }
+        if (running)
+        {
+            trace(_now, "timer replaced: " + timers_.all()[*running].step);
+            timers_.stop(*running);
+        }
+        const std::string title = kitchen::startStep(bake_, _step, wall);
+        startTimer(title, kitchen::stepMinutes(_step), _now, false);
+        saveBake();
+        actedAt_ = _now;
+    }
+
+    // Backspace on SOURDOUGH, on the running step: its timer goes, and a
+    // fold removed isn't counted (removeRunning, as on TIMERS).
+    void removeStep(double _now)
+    {
+        if (_now - actedAt_ < DOUBLE_PRESS_S || doughIndex_ < 2) // a held key repeats
+        {
+            return;
+        }
+        const auto step = static_cast<kitchen::BakeStep>(doughIndex_ - 2);
+        const std::optional<std::size_t> running = kitchen::bakeTimer(timers_.all());
+        if (!running || kitchen::bakeStepOf(timers_.all()[*running].step) != step)
+        {
+            return;
+        }
+        removeRunning(*running, _now);
+    }
+
+    // A key, an arrow or a tap puts the front done screen away. A bake
+    // step's opens SOURDOUGH on the step after it, whatever was open: the
+    // next fold is one press away, with dough on the hands.
+    // A second press in the next moment doesn't start that step (DOUBLE_PRESS_S).
+    void putAwayDone(double _now)
+    {
+        const bool step = kitchen::bakeStepOf(done_.front().step).has_value();
+        done_.pop_front();
+        if (step)
+        {
+            openSourdough();
+            actedAt_ = _now;
         }
     }
 
@@ -2189,6 +2276,12 @@ private:
         const std::string step = timers_.all()[_i].step;
         timers_.stop(_i);
         saveTimers();
+        if (const auto bakeStep = kitchen::bakeStepOf(step))
+        {
+            // A bake's timer, here or on SOURDOUGH: a fold removed isn't counted.
+            kitchen::stepRemoved(bake_, *bakeStep, unixNow());
+            saveBake();
+        }
         actedAt_ = _now;
         trace(_now, "timer stopped: " + step);
         say(step + " removed", false, true);
@@ -2280,7 +2373,9 @@ private:
     }
 
     // _title by value: it may be a recent's, and the recents change below.
-    bool startTimer(std::string _title, int _minutes, double _now)
+    // _recent: false for a bake's step, which has SOURDOUGH for a home and
+    // would push OVEN and the pizza out of the recents.
+    bool startTimer(std::string _title, int _minutes, double _now, bool _recent = true)
     {
         std::size_t at = 0;
         if (timers_.start(_title, _minutes * 60, unixNow(), &at) == kitchen::TimerStart::Full)
@@ -2296,9 +2391,12 @@ private:
             timerIndex_ = (watch_ ? 1 : 0) + static_cast<int>(at);
             actedAt_ = _now;
         }
-        recents_ = kitchen::addRecent(recents_, {_title, _minutes});
         saveTimers();
-        saveRecents();
+        if (_recent)
+        {
+            recents_ = kitchen::addRecent(recents_, {_title, _minutes});
+            saveRecents();
+        }
         if (!settings_.ntfy.empty())
         {
             const kitchen::Timer t{_title, _minutes * 60, unixNow() + _minutes * 60.0};
@@ -2325,6 +2423,16 @@ private:
         }
         for (const kitchen::Timer &t : ended)
         {
+            if (const auto step = kitchen::bakeStepOf(t.step))
+            {
+                // The bake moves on: the cursor waits on the next step.
+                kitchen::stepEnded(bake_, *step, t.endsAt);
+                saveBake();
+                if (sourdough_)
+                {
+                    doughIndex_ = 2 + static_cast<int>(kitchen::stepAfter(*step));
+                }
+            }
             done_.push_back({t.step, t.lengthS, t.endsAt, late});
             trace(_now, "timer done: " + t.step + (late ? " (while the console was off)" : ""));
             pushDone(done_.back());
@@ -2695,6 +2803,10 @@ private:
             if (timerList_ && overlay_ == Overlay::None)
             {
                 removeTimerItem(_now);
+            }
+            else if (sourdough_ && overlay_ == Overlay::None)
+            {
+                removeStep(_now);
             }
             break;
         case 't':

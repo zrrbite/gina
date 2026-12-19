@@ -90,11 +90,11 @@ where bullet-ble is.
 | `b`, held | batteries, for as long as the key is down: the scale's, and any AirPods heard nearby in the last 10 minutes (left, right and the case, and whether they're charging). AirPods say their battery to everyone while their case is open, so the console only listens, and keeps nothing. With none heard, the scale's figure and a bar across the whole screen. The title row has only a small bar. [Design](docs/superpowers/specs/2026-12-08-battery-monitor-design.md) |
 | `h` (or `?`) | help: every key and command |
 | `v` | verbose: every word on the brew screen, or back to just the numbers |
-| ↑ ↓ | choose on a list: what's on (coffee or the timer), who is brewing, the size, a timer |
-| ← → | on the timer list, NEW TIMER's time. At Christmas, before a brew (the size screen, or a finished brew's): the catching game below. Otherwise the same as ↑ ↓ |
-| Esc | back: close what's open, cancel a command, or, before the clock runs, one screen back. On coffee's first screen: up to WHAT'S ON? (coffee or the timer); there, sleep (screen off, the Gina let go), or the screensaver while a timer runs. A size chosen after that starts a new brew: coffee locked before is let go and weighed again |
-| Backspace | on the timer list, remove a running timer or a recent one, or stop the stopwatch |
-| `/` | a command: `/tare`, `/start`, `/stop`, `/profile [n\|name]`, `/settings`, `/set <key> <value>`, `/check <g>`, `/calibrate [g]`, `/timer <minutes> <title>`, `/stopwatch [name]`, `/ntfy test`, `/sonos test`, `/quit` |
+| ↑ ↓ | choose on a list: what's on (coffee, the timer or baking), who is brewing, the size, a timer, SOURDOUGH's line |
+| ← → | on the timer list, NEW TIMER's time; on SOURDOUGH, the flour (50 g) and the water (1 %). At Christmas, before a brew (the size screen, or a finished brew's): the catching game below. Otherwise the same as ↑ ↓ |
+| Esc | back: close what's open, cancel a command, or, before the clock runs, one screen back. On coffee's first screen: up to WHAT'S ON? (coffee, the timer or baking); there, sleep (screen off, the Gina let go), or the screensaver while a timer runs. A size chosen after that starts a new brew: coffee locked before is let go and weighed again |
+| Backspace | on the timer list, remove a running timer or a recent one, or stop the stopwatch; on SOURDOUGH, remove the running step |
+| `/` | a command: `/tare`, `/start`, `/stop`, `/profile [n\|name]`, `/settings`, `/set <key> <value>`, `/check <g>`, `/calibrate [g]`, `/timer <minutes> <title>`, `/stopwatch [name]`, `/flour <g>`, `/water <%>`, `/ntfy test`, `/sonos test`, `/quit` |
 | a tap (`--touch`) | the same as Space |
 
 There's no `q` to quit: on the Pi's keyboard a stray one would end a
@@ -264,8 +264,7 @@ behind it. The size screen says so over the footer.
 up to WHAT'S ON?, and TIMER opens TIMERS, laid out like a phone's timers:
 the running ones first, their countdowns big; then NEW TIMER, a time of
 your own; then STOPWATCH; then the recent ones in grey. The steps of a
-bake (BULK and the rest) are not here: they are for a baking mode, with
-recipes, still to come. ↑↓ choose, ← → change NEW TIMER's time (a minute
+bake are BAKING's (below). ↑↓ choose, ← → change NEW TIMER's time (a minute
 at a time up to 10, 5 up to an hour, 15 above), Enter or Space starts a
 recent one. On NEW TIMER, Enter opens the line to type its name (`/timer 25 `
 is filled in; Enter alone calls it TIMER). A time typed there is the one
@@ -290,6 +289,28 @@ timers are kept in `~/.config/gina/timers` and `recent-timers`, so a
 restart picks them up; one that ended meanwhile is shown as having ended
 while the console was off. The console starts in the mode it was last in
 (`~/.config/gina/activity`).
+
+**Baking.** BAKING, on WHAT'S ON?, opens WHAT ARE WE BAKING?, and its
+SOURDOUGH works out a loaf in baker's percentages: type the flour in grams
+and the water in percent, and the water in grams, the sourdough (20 % of
+the flour) and the salt (2 %) follow, rounded to the gram, on a line that
+stays at the top: `500 g flour · 375 g water · 100 g sourdough · 10 g salt`.
+Everything is a share of the flour typed; the sourdough's own flour and
+water aren't counted. On FLOUR or WATER, ← → change it (to the next 50 g,
+a percent at a time) and Enter types it; `/flour 650` and `/water 78` work
+from any screen. Under them, the steps: PREFERMENT (20 min), FIRST STRETCH
+(30 min), COIL FOLD (an hour, as often as it takes) and COLD RETARD. Enter
+on a step starts its timer, an ordinary one, among TIMERS' and in the top
+bar, with the push and the alarm, though not among the recents. One step
+at a time: starting any step replaces the one running, so a step can be
+skipped (a lively levain needs no PREFERMENT) and a fold done early starts
+the hour again. The folds are numbered, so the alarm says `COIL FOLD 3`;
+Backspace on a running step removes it, and a fold removed isn't counted.
+When a step's alarm is put away, SOURDOUGH opens on the next step, so it's
+one press away. COLD RETARD ends the bake, and a fold still running with
+it: no timer, the fridge doesn't ring. A bake with no step for 12 hours
+ends by itself. The recipe and the bake under way are kept in
+`~/.config/gina/sourdough`.
 
 **A push to your phone.** A timer that ends also goes to the phone through
 [ntfy](https://ntfy.sh), over the internet, not Bluetooth (the Pi's
