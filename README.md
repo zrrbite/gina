@@ -269,7 +269,9 @@ recipes, still to come. ↑↓ choose, ← → change NEW TIMER's time (a minute
 at a time up to 10, 5 up to an hour, 15 above), Enter or Space starts a
 recent one. On NEW TIMER, Enter opens the line to type its name (`/timer 25 `
 is filled in; Enter alone calls it TIMER). A time typed there is the one
-meant: `80`, or `6:00 bulk`, the way to a time the arrows step over. A running timer has no
+meant: `80`, or `6:00 bulk`, the way to a time the arrows step over. A timer
+just started is where the cursor goes, wherever it lands in the list, and
+an Enter in the next moment doesn't remove it. A running timer has no
 pause: Enter or Backspace on it removes it; Backspace on a recent one takes
 it off the list. `/timer 40 oven` starts one with a title of your own from anywhere.
 STOPWATCH, under NEW TIMER, counts up instead, to time a whole bake: Enter,

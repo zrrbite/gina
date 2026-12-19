@@ -302,3 +302,7 @@ Later that evening:
   them: AUTOLYSE 45 min, FOLD 45, BULK 6 h, BENCH REST 20, PROOF 1 h,
   COLD RETARD 12 h, LEVAIN 5 h. TIMER says "timers and a stopwatch" on
   WHAT'S ON?.
+- A timer or stopwatch just started is the cursor's (Martin: "when we
+  create a new timer let that be the new focus"), not NEW TIMER under it;
+  the double-press guard now covers a start as well as a stop, so the
+  Enter that started it, pressed twice, doesn't remove it.

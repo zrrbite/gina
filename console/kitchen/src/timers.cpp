@@ -16,14 +16,21 @@ static void sortSoonestFirst(std::vector<Timer> &_t)
                      [](const Timer &_a, const Timer &_b) { return _a.endsAt < _b.endsAt; });
 }
 
-TimerStart Timers::start(const std::string &_step, int _lengthS, double _now)
+TimerStart Timers::start(const std::string &_step, int _lengthS, double _now, std::size_t *_at)
 {
     if (timers_.size() >= MAX)
     {
         return TimerStart::Full;
     }
-    timers_.push_back({_step, _lengthS, _now + _lengthS});
-    sortSoonestFirst(timers_);
+    const double ends = _now + _lengthS;
+    // After the ones that end with it: the stable sort keeps it last of those.
+    const auto at = std::upper_bound(timers_.begin(), timers_.end(), ends,
+                                     [](double _e, const Timer &_t) { return _e < _t.endsAt; });
+    if (_at != nullptr)
+    {
+        *_at = static_cast<std::size_t>(at - timers_.begin());
+    }
+    timers_.insert(at, {_step, _lengthS, ends});
     return TimerStart::Started;
 }
 

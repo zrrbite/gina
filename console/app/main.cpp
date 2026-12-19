@@ -1973,8 +1973,8 @@ private:
             return false;
         }
         // A second Enter or tap right after a stop would stop the timer that
-        // moved up under the cursor.
-        if (_now - stoppedAt_ < DOUBLE_PRESS_S)
+        // moved up under the cursor; right after a start, the one just made.
+        if (_now - actedAt_ < DOUBLE_PRESS_S)
         {
             return true;
         }
@@ -2007,10 +2007,9 @@ private:
             command_ = "/timer " + std::to_string(newMinutes_) + " ";
             return true;
         }
-        if (at.kind == kitchen::TimerSlot::Recent &&
-            startTimer(recents_[at.i].title, recents_[at.i].minutes, _now))
+        if (at.kind == kitchen::TimerSlot::Recent)
         {
-            timerIndex_ = firstRecentSlot(); // on what was started: now the newest
+            startTimer(recents_[at.i].title, recents_[at.i].minutes, _now);
         }
         return true;
     }
@@ -2037,7 +2036,7 @@ private:
         const std::string step = timers_.all()[_i].step;
         timers_.stop(_i);
         saveTimers();
-        stoppedAt_ = _now;
+        actedAt_ = _now;
         trace(_now, "timer stopped: " + step);
         say(step + " removed", false, true);
         timerIndex_ = std::min(timerIndex_, lastTimerIndex());
@@ -2047,7 +2046,7 @@ private:
     // The steps and NEW TIMER always stay.
     void removeTimerItem(double _now)
     {
-        if (_now - stoppedAt_ < DOUBLE_PRESS_S) // a held key repeats
+        if (_now - actedAt_ < DOUBLE_PRESS_S) // a held key repeats
         {
             return;
         }
@@ -2065,7 +2064,7 @@ private:
             const std::string title = recents_[at.i].title;
             recents_.erase(recents_.begin() + static_cast<std::ptrdiff_t>(at.i));
             saveRecents();
-            stoppedAt_ = _now;
+            actedAt_ = _now;
             trace(_now, "recent timer removed: " + title);
             say(title + " removed", false, true);
             timerIndex_ = std::min(timerIndex_, lastTimerIndex());
@@ -2085,7 +2084,10 @@ private:
         say(_name + " started: counting up", false, true);
         if (timerList_)
         {
-            timerIndex_ = newSlot(); // not on it, one Enter from stopping it
+            // Martin: the new one is the focus. At the top; a second Enter
+            // right away doesn't stop it (DOUBLE_PRESS_S).
+            timerIndex_ = 0;
+            actedAt_ = _now;
         }
     }
 
@@ -2102,7 +2104,7 @@ private:
         const int minutes = static_cast<int>(std::max(0.0, now - w.startedAt) / 60.0);
         watch_.reset();
         saveWatch();
-        stoppedAt_ = _now;
+        actedAt_ = _now;
         trace(_now, "stopwatch stopped: " + w.name + " after " +
                         kitchen::formatElapsed(now - w.startedAt));
         say(w.name + ": " + kitchen::formatLength(minutes) + " (" +
@@ -2127,10 +2129,19 @@ private:
     // _title by value: it may be a recent's, and the recents change below.
     bool startTimer(std::string _title, int _minutes, double _now)
     {
-        if (timers_.start(_title, _minutes * 60, unixNow()) == kitchen::TimerStart::Full)
+        std::size_t at = 0;
+        if (timers_.start(_title, _minutes * 60, unixNow(), &at) == kitchen::TimerStart::Full)
         {
             say("three timers are running: stop one first", true, true);
             return false;
+        }
+        if (timerList_)
+        {
+            // Martin: "when we create a new timer let that be the new focus",
+            // wherever soonest-first put it. A second Enter right away
+            // doesn't remove it (DOUBLE_PRESS_S).
+            timerIndex_ = (watch_ ? 1 : 0) + static_cast<int>(at);
+            actedAt_ = _now;
         }
         recents_ = kitchen::addRecent(recents_, {_title, _minutes});
         saveTimers();
@@ -2664,11 +2675,9 @@ private:
             {
                 say("/timer <minutes> <title>, like /timer 40 oven", true);
             }
-            else if (startTimer(title, minutes, _now) && timerList_)
+            else
             {
-                // On NEW TIMER, under the running ones: where a timer of
-                // one's own is started, and no Enter away from stopping one.
-                timerIndex_ = newSlot();
+                startTimer(title, minutes, _now); // the focus, on the list
             }
             break;
         }
@@ -2814,7 +2823,7 @@ private:
     Overlay overlay_ = Overlay::None;
     bool commandActive_ = false;
     static constexpr double DOUBLE_PRESS_S = 0.8;
-    double stoppedAt_ = -1e9;            // when a timer was last stopped by a key
+    double actedAt_ = -1e9;              // when a key last started or stopped a timer
     bool answering_ = false;             // running a typed command
     bool messageAnswersCommand_ = false; // message_ was said answering one
     bool verbose_ = false;               // v: the full screen

@@ -22,6 +22,24 @@ static void testAStartedTimerCountsDown()
     CHECK(t.any());
 }
 
+// Martin: "when we create a new timer let that be the new focus". The list is
+// soonest first, so a new one can land anywhere in it: start says where.
+static void testAStartSaysWhereTheTimerWent()
+{
+    Timers t;
+    std::size_t at = 99;
+    CHECK(t.start("FOLD", 1800, 1000.0, &at) == TimerStart::Started);
+    CHECK(at == 0);
+    CHECK(t.start("PROOF", 3600, 1000.0, &at) == TimerStart::Started);
+    CHECK(at == 1);
+    CHECK(t.start("OVEN", 600, 1000.0, &at) == TimerStart::Started); // ends first
+    CHECK(at == 0);
+    CHECK(t.all()[at].step == "OVEN");
+    at = 99;
+    CHECK(t.start("FOURTH", 60, 1000.0, &at) == TimerStart::Full);
+    CHECK(at == 99); // nowhere
+}
+
 static void testTheSameStepCanRunTwice()
 {
     Timers t;
@@ -301,6 +319,7 @@ int main()
     testTheStopwatchComesFirstInTheBar();
     testTheStopwatchSurvivesTheFile();
     testAStartedTimerCountsDown();
+    testAStartSaysWhereTheTimerWent();
     testTheSameStepCanRunTwice();
     testThreeAtMost();
     testStoppingOneOfThem();

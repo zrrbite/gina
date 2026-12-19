@@ -44,7 +44,9 @@ class Timers
 public:
     static constexpr std::size_t MAX = 3;
 
-    TimerStart start(const std::string &_step, int _lengthS, double _now);
+    // _at, if given, says where in all() the new one went (soonest first).
+    TimerStart start(const std::string &_step, int _lengthS, double _now,
+                     std::size_t *_at = nullptr);
     bool stop(std::size_t _i); // the _i-th of all(); false if there's none
     // The timers that have ended by _now, taken out, soonest first.
     std::vector<Timer> due(double _now);
