@@ -29,6 +29,8 @@
 #include "gina/settings.hpp"
 #include "gina/sleep.hpp"
 #include "gina/tap.hpp"
+#include "kitchen/ntfy.hpp"
+#include "kitchen/timers.hpp"
 #include "mouse.hpp"
 #include "newyear.hpp"
 #include "saver.hpp"
@@ -43,18 +45,24 @@
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <ctime>
 #include <deque>
+#include <fcntl.h>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
 #include <iterator>
+#include <spawn.h>
 #include <sstream>
 #include <string>
+#include <sys/wait.h>
 #include <thread>
 #include <unistd.h>
 #include <utility>
 #include <vector>
+
+extern char **environ; // for curl: the console's own environment
 
 namespace
 {
@@ -104,6 +112,7 @@ struct Options
     int cols = 0, rows = 0; // forced size, for frames printed off a terminal
     std::vector<std::pair<double, std::string>> presses; // scripted keys, for testing
     std::string date; // a day (and time) to pretend it is, to see a season before it comes
+    std::string ntfyServer = "https://ntfy.sh"; // where a timer's push goes; tests point it home
 };
 
 void usage()
@@ -132,6 +141,7 @@ void usage()
                 "  --size CxR       the frame size off a terminal (default 100x30)\n"
                 "  --press S=KEYS   type KEYS at S seconds on the source's clock: enter,\n"
                 "                   space, esc, a /command, or literal keys\n"
+                "  --ntfy-server u  where a timer's push goes (default https://ntfy.sh)\n"
                 "  --date D         pretend it is day D (and time, 2026-12-31T23:58), the\n"
                 "                   clock running on from there: the season and its\n"
                 "                   fireworks, before they come\n");
@@ -191,6 +201,13 @@ bool parseArgs(int _argc, char **_argv, Options &_o)
                 return false;
             }
             _o.touch = true;
+        }
+        else if (a == "--ntfy-server")
+        {
+            if (!next(_o.ntfyServer))
+            {
+                return false;
+            }
         }
         else if (a == "--trace")
         {
@@ -435,8 +452,30 @@ public:
         {
             trace_.open(opts_.tracePath);
         }
+        // The timer mode: what was running and lately run, kept beside the
+        // settings, so a restart (a deploy's too) loses nothing.
+        timersPath_ = (dir / "timers").string();
+        recentsPath_ = (dir / "recent-timers").string();
+        activityPath_ = (dir / "activity").string();
+        for (const kitchen::TimerStep &st : kitchen::timerSteps())
+        {
+            stepMinutes_.push_back(st.minutes);
+        }
+        if (readFile(timersPath_, text))
+        {
+            timers_.set(kitchen::parseTimers(text));
+        }
+        if (readFile(recentsPath_, text))
+        {
+            recents_ = kitchen::parseRecents(text);
+        }
+        const bool inTimer = readFile(activityPath_, text) && text.rfind("timer", 0) == 0;
         chooseSize(); // the first screen, by the settings just read
-        if (needsScale())
+        if (inTimer)
+        {
+            openTimers();
+        }
+        else if (needsScale())
         {
             openDevices(); // no scale chosen yet: that comes first
         }
@@ -607,7 +646,11 @@ public:
                     const bool live = admit(_now) && !commandActive_;
                     const bool sideways =
                         arrow == textkit::ArrowKey::LEFT || arrow == textkit::ArrowKey::RIGHT;
-                    if (live && sideways && mayPlay())
+                    if (live && doneShowing())
+                    {
+                        done_.pop_front(); // a key puts it away, and does nothing else
+                    }
+                    else if (live && sideways && mayPlay())
                     {
                         catch_.arrow(arrow == textkit::ArrowKey::LEFT, termCols_, _now);
                     }
@@ -640,7 +683,21 @@ public:
                         // A round of the game hides the lists: nothing to move.
                         const bool back =
                             arrow == textkit::ArrowKey::LEFT || arrow == textkit::ArrowKey::UP;
-                        if (choosingMode_)
+                        if (choosingActivity_)
+                        {
+                            const int was = activityIndex_;
+                            activityIndex_ = back ? 0 : 1;
+                            if (activityIndex_ != was)
+                            {
+                                picked(_now);
+                            }
+                        }
+                        else if (timerList_)
+                        {
+                            timerArrow(arrow);
+                            picked(_now);
+                        }
+                        else if (choosingMode_)
                         {
                             const int was = modeIndex_;
                             modeIndex_ = back ? 0 : 1;
@@ -677,7 +734,11 @@ public:
                 i += 1; // it woke the screen, and does nothing else
                 continue;
             }
-            if (commandActive_)
+            if (doneShowing())
+            {
+                done_.pop_front(); // any key puts it away, and does nothing else
+            }
+            else if (commandActive_)
             {
                 commandKey(c, _now);
             }
@@ -746,6 +807,16 @@ public:
             {
                 modeScroll_ = modeIndex_;
             }
+            activityScroll_ += (activityIndex_ - activityScroll_) * std::min(1.0, dt * 14.0);
+            if (std::fabs(activityIndex_ - activityScroll_) < 0.02)
+            {
+                activityScroll_ = activityIndex_;
+            }
+            timerScroll_ += (timerIndex_ - timerScroll_) * std::min(1.0, dt * 14.0);
+            if (std::fabs(timerIndex_ - timerScroll_) < 0.02)
+            {
+                timerScroll_ = timerIndex_;
+            }
         }
         lastPollT_ = _now;
         lastWater_ = session_.water();
@@ -754,12 +825,15 @@ public:
             choosing_ = false; // the water is going in: no question left to ask
             choosingMode_ = false;
             card_ = -1;
+            choosingActivity_ = false; // a pour over the timer: coffee it is
+            timerList_ = false;
             if (!brewSeen_ && overlay_ != Overlay::Calibrate)
             {
                 overlay_ = Overlay::None; // the brew screen, whatever was open
             }
         }
         brewSeen_ = session_.phase() == Phase::Brewing;
+        checkTimers(_now);
 
         if (touch_ && touch_->taps() > 0)
         {
@@ -776,11 +850,15 @@ public:
         {
             return;
         }
-        if (overlay_ == Overlay::Calibrate)
+        if (doneShowing())
+        {
+            done_.pop_front();
+        }
+        else if (overlay_ == Overlay::Calibrate)
         {
             calibrateKey(' ', _now);
         }
-        else if (!sizeGate())
+        else if (!timerGate(_now) && !sizeGate())
         {
             act(currentTap(), _now);
         }
@@ -849,6 +927,8 @@ public:
     // default) nobody is asked, and the top is the sizes.
     void chooseSize()
     {
+        choosingActivity_ = false;
+        timerList_ = false;
         choosingMode_ = settings_.guide;
         modeIndex_ = 0;
         modeScroll_ = 0.0;
@@ -1085,7 +1165,25 @@ public:
                 {s.waterG, s.doseMinG, s.doseMaxG, i < WATER_SIZES ? BLURBS[i] : "", s.byRatio});
         }
         v.choosingMode = choosingMode_;
-        v.firstScreen = choosingMode_ || (choosing_ && !settings_.guide);
+        v.firstScreen = choosingActivity_; // above it all: Esc puts the screen to sleep
+        v.choosingActivity = choosingActivity_;
+        v.activityIndex = activityIndex_;
+        v.activityScroll = activityScroll_;
+        v.timerMode = timerList_;
+        v.timerList = timerList_;
+        v.timerIndex = timerIndex_;
+        v.timerScroll = timerScroll_;
+        v.timers = timers_.all();
+        v.recents = recents_;
+        v.stepMinutes = stepMinutes_;
+        v.wallNow = unixNow();
+        v.showDone = doneShowing();
+        if (v.showDone)
+        {
+            v.done = done_.front();
+            v.doneStarted = clockAt(v.done.endedAt - v.done.lengthS);
+        }
+        v.saverTimers = saverTimersLine();
         v.modeIndex = modeIndex_;
         v.modeScroll = modeScroll_;
         v.wife = wife_;
@@ -1229,21 +1327,24 @@ private:
     // room on the screen for it.
     bool mayPlay() const
     {
-        const bool between = choosing_ || session_.phase() == Phase::Done;
-        return between && !choosingMode_ && overlay_ == Overlay::None && !commandActive_ &&
-               !sleep_.saving() && termCols_ >= 40 && termRows_ >= 16 &&
-               seasonNow() == Season::Christmas;
+        // Not on the timer list: its left and right set the time.
+        const bool between = choosing_ || choosingActivity_ || session_.phase() == Phase::Done;
+        return between && !timerList_ && !doneShowing() && !choosingMode_ &&
+               overlay_ == Overlay::None && !commandActive_ && !sleep_.saving() &&
+               termCols_ >= 40 && termRows_ >= 16 && seasonNow() == Season::Christmas;
     }
 
     // The message line fades after MESSAGE_SECONDS: on a screen colleagues
     // walk up to, yesterday's notice is just noise.
     static constexpr double MESSAGE_SECONDS = 15.0;
 
-    void say(const std::string &_m, bool _error = false)
+    // _show: on the quiet screen too, which otherwise only answers what was
+    // typed. The timers' own words, said to a key or by themselves.
+    void say(const std::string &_m, bool _error = false, bool _show = false)
     {
         message_ = _m;
         messageIsError_ = _error;
-        messageAnswersCommand_ = answering_;
+        messageAnswersCommand_ = answering_ || _show;
         messageAt_ = now_;
     }
 
@@ -1330,8 +1431,10 @@ private:
         }
         // Short idle: the screensaver, still connected so a cup wakes it.
         // Long idle: off and disconnected.
-        const IdleStage stage = idleStage(session_.phase(), quiet, settings_.saverAfterMin * 60.0,
-                                          settings_.sleepAfterMin * 60.0);
+        // A timer running, or one ended and not yet seen: never off.
+        const IdleStage stage =
+            idleStage(session_.phase(), quiet, settings_.saverAfterMin * 60.0,
+                      settings_.sleepAfterMin * 60.0, timers_.any() || !done_.empty());
         if (stage == IdleStage::Off && !sleep_.asleep())
         {
             trace(_now, "screen off");
@@ -1340,19 +1443,27 @@ private:
         else if (stage == IdleStage::Saver && !sleep_.asleep() && !sleep_.saving())
         {
             trace(_now, "screensaver on");
-            sleep_.saver();
-            saverAt_ = _now;
-            if (settings_.saverDisconnect)
-            {
-                setLink(false); // a cup can't wake it now: only a tap
-            }
-            overlay_ = Overlay::None;
-            commandActive_ = false;
-            command_.clear();
-            verbose_ = false; // a stray v doesn't keep the words on for good
-            chooseSize();     // whoever comes next picks their own size
-            applySettings();
+            startSaver(_now);
         }
+    }
+
+    void startSaver(double _now)
+    {
+        sleep_.saver();
+        saverAt_ = _now;
+        if (settings_.saverDisconnect)
+        {
+            setLink(false); // a cup can't wake it now: only a tap
+        }
+        overlay_ = Overlay::None;
+        commandActive_ = false;
+        command_.clear();
+        verbose_ = false; // a stray v doesn't keep the words on for good
+        if (!timerList_ && !choosingActivity_)
+        {
+            chooseSize(); // whoever comes next picks their own size
+        }
+        applySettings();
     }
 
     // A tap, key or command: activity, and through the sleep gate. False when
@@ -1369,6 +1480,10 @@ private:
         if (wasDark)
         {
             wake();
+        }
+        else if (!linkActive_)
+        {
+            setLink(true); // a timer woke the screen without the scale: a key brings it
         }
         return act;
     }
@@ -1387,6 +1502,7 @@ private:
         message_.clear();
         verbose_ = false;
         chooseSize();
+        saveActivity("coffee");
         runner_ = ProfileRunner(findProfile(settings_.profile));
         applySettings();
     }
@@ -1603,7 +1719,7 @@ private:
     {
         backlight_->set(true);
         setLink(true);
-        if (needsScale())
+        if (needsScale() && !timerList_)
         {
             openDevices();
         }
@@ -1707,6 +1823,322 @@ private:
             linkActive_ = _active;
             source_.setActive(_active);
         }
+    }
+
+    // -- the timer mode (kitchen/timers.hpp) ----------------------------------
+
+    // Unix seconds, for the timers: as --date has it, so a demo's agree.
+    double unixNow() const
+    {
+        // The real clock, never --date's: the timers' end times are kept in a
+        // file a normal run reads too, and a countdown is a difference anyway.
+        return std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch())
+            .count();
+    }
+
+    static std::string clockAt(double _unix)
+    {
+        const std::time_t t = static_cast<std::time_t>(std::llround(_unix));
+        std::tm tm{};
+        localtime_r(&t, &tm);
+        char b[8];
+        std::strftime(b, sizeof b, "%H:%M", &tm);
+        return b;
+    }
+
+    // A timer that has ended is on the screen over everything but a brew.
+    bool doneShowing() const
+    {
+        const Phase p = session_.phase();
+        return !done_.empty() && p != Phase::Ready && p != Phase::Brewing;
+    }
+
+    // The top: coffee or the timer.
+    void openActivities(int _index)
+    {
+        choosingActivity_ = true;
+        timerList_ = false;
+        choosing_ = false;
+        choosingMode_ = false;
+        card_ = -1;
+        activityIndex_ = _index;
+        activityScroll_ = _index;
+    }
+
+    void openTimers()
+    {
+        choosingActivity_ = false;
+        choosing_ = false;
+        choosingMode_ = false;
+        card_ = -1;
+        timerList_ = true;
+        // On the first recent one, or the first step: the running ones are above.
+        timerIndex_ = static_cast<int>(timers_.all().size());
+        timerScroll_ = timerIndex_;
+    }
+
+    kitchen::TimerSlot slotNow() const
+    {
+        return kitchen::timerSlot(static_cast<std::size_t>(std::max(0, timerIndex_)),
+                                  timers_.all().size(), recents_.size());
+    }
+
+    int lastTimerIndex() const
+    {
+        return static_cast<int>(kitchen::timerListSize(timers_.all().size(), recents_.size())) - 1;
+    }
+
+    // Enter, Space or a tap on the top list or the timer list. False when
+    // neither is up.
+    bool timerGate(double _now)
+    {
+        if (overlay_ != Overlay::None)
+        {
+            return false;
+        }
+        if (choosingActivity_)
+        {
+            if (activityIndex_ == 1)
+            {
+                openTimers();
+                saveActivity("timer");
+            }
+            else
+            {
+                chooseSize();
+                saveActivity("coffee");
+                if (needsScale())
+                {
+                    openDevices();
+                }
+            }
+            return true;
+        }
+        if (!timerList_)
+        {
+            return false;
+        }
+        // A second Enter or tap right after a stop would stop the timer that
+        // moved up under the cursor, or start what's below the last one.
+        if (_now - stoppedAt_ < DOUBLE_PRESS_S)
+        {
+            return true;
+        }
+        const kitchen::TimerSlot at = slotNow();
+        if (at.kind == kitchen::TimerSlot::Running)
+        {
+            const std::string step = timers_.all()[at.i].step;
+            timers_.stop(at.i);
+            saveTimers();
+            stoppedAt_ = _now;
+            trace(_now, "timer stopped: " + step);
+            say(step + " stopped", false, true);
+            timerIndex_ = std::min(timerIndex_, lastTimerIndex());
+            return true;
+        }
+        const bool recent = at.kind == kitchen::TimerSlot::Recent;
+        const std::string title = recent ? recents_[at.i].title : kitchen::timerSteps()[at.i].name;
+        const int minutes = recent ? recents_[at.i].minutes : stepMinutes_[at.i];
+        if (startTimer(title, minutes, _now))
+        {
+            // The cursor stays on what was started: a recent one is now the
+            // newest; a step is where it was, below what was added above it.
+            const int running = static_cast<int>(timers_.all().size());
+            timerIndex_ = running + (recent ? 0 : static_cast<int>(recents_.size() + at.i));
+        }
+        return true;
+    }
+
+    void timerArrow(textkit::ArrowKey _a)
+    {
+        if (_a == textkit::ArrowKey::LEFT || _a == textkit::ArrowKey::RIGHT)
+        {
+            const kitchen::TimerSlot at = slotNow();
+            if (at.kind == kitchen::TimerSlot::Step)
+            {
+                int &m = stepMinutes_[at.i];
+                m = kitchen::adjustMinutes(m, _a == textkit::ArrowKey::RIGHT ? 1 : -1);
+            }
+            return;
+        }
+        const int step = _a == textkit::ArrowKey::UP ? -1 : 1;
+        timerIndex_ = std::clamp(timerIndex_ + step, 0, std::max(0, lastTimerIndex()));
+    }
+
+    bool startTimer(const std::string &_title, int _minutes, double _now)
+    {
+        if (timers_.start(_title, _minutes * 60, unixNow()) == kitchen::TimerStart::Full)
+        {
+            say("three timers are running: stop one first", true, true);
+            return false;
+        }
+        recents_ = kitchen::addRecent(recents_, {_title, _minutes});
+        saveTimers();
+        saveRecents();
+        trace(_now, "timer started: " + _title);
+        say(_title + " started: " + kitchen::formatLength(_minutes), false, true);
+        return true;
+    }
+
+    // Once a frame: the timers that have ended. Each is shown, pushed to the
+    // phone and taken off the file; the screen wakes for them, the scale
+    // doesn't (a key brings it back).
+    void checkTimers(double _now)
+    {
+        reapPushes();
+        const bool late = !timersChecked_; // ended while the console was off
+        timersChecked_ = true;
+        const kitchen::TimerSlot was = slotNow();
+        const std::vector<kitchen::Timer> ended = timers_.due(unixNow());
+        if (ended.empty())
+        {
+            return;
+        }
+        for (const kitchen::Timer &t : ended)
+        {
+            done_.push_back({t.step, t.lengthS, t.endsAt, late});
+            trace(_now, "timer done: " + t.step + (late ? " (while the console was off)" : ""));
+            pushDone(done_.back());
+        }
+        saveTimers();
+        // due() takes the soonest, the top of the list: everything under them
+        // moved up. A cursor on one that ended goes below the running ones,
+        // never onto another running timer, where Enter would stop it.
+        const int k = static_cast<int>(ended.size());
+        if (was.kind == kitchen::TimerSlot::Running && static_cast<int>(was.i) < k)
+        {
+            timerIndex_ = static_cast<int>(timers_.all().size());
+        }
+        else
+        {
+            timerIndex_ -= k;
+        }
+        timerIndex_ = std::clamp(timerIndex_, 0, std::max(0, lastTimerIndex()));
+        timerScroll_ = std::max(0.0, timerScroll_ - k);
+        overlay_ = Overlay::None;
+        commandActive_ = false;
+        command_.clear();
+        if (catch_.on())
+        {
+            catch_.stop();
+        }
+        activity_.input(_now);
+        if (sleep_.asleep() || sleep_.saving())
+        {
+            trace(_now, "woken by a timer");
+            sleep_.wake(_now);
+            backlight_->set(true);
+        }
+    }
+
+    std::string saverTimersLine() const
+    {
+        std::string line = kitchen::timerBar(timers_.all(), unixNow(), 60);
+        for (const kitchen::TimerDone &d : done_)
+        {
+            line += (line.empty() ? "" : " \xC2\xB7 ") + d.step + " done " + clockAt(d.endedAt);
+        }
+        return line;
+    }
+
+    void pushDone(const kitchen::TimerDone &_d)
+    {
+        if (!settings_.ntfy.empty())
+        {
+            sendPush(kitchen::ntfyDone(opts_.ntfyServer, settings_.ntfy, _d,
+                                       clockAt(_d.endedAt - _d.lengthS)));
+        }
+    }
+
+    // curl, not waited for: the screen never stops for the network. Each
+    // argument is its own, so nothing in them reaches a shell.
+    void sendPush(const kitchen::NtfyPush &_p)
+    {
+        std::vector<std::string> args = {"curl", "-sf",       "-m", "10",
+                                         "-o",   "/dev/null", "-H", "Title: " + _p.title};
+        if (!_p.priority.empty())
+        {
+            args.push_back("-H");
+            args.push_back("Priority: " + _p.priority);
+        }
+        if (!_p.tags.empty())
+        {
+            args.push_back("-H");
+            args.push_back("Tags: " + _p.tags);
+        }
+        args.push_back("-d");
+        args.push_back(_p.body);
+        args.push_back(_p.url);
+        std::vector<char *> argv;
+        for (std::string &a : args)
+        {
+            argv.push_back(a.data());
+        }
+        argv.push_back(nullptr);
+        posix_spawn_file_actions_t fa;
+        posix_spawn_file_actions_init(&fa);
+        posix_spawn_file_actions_addopen(&fa, 0, "/dev/null", O_RDONLY, 0);
+        posix_spawn_file_actions_addopen(&fa, 1, "/dev/null", O_WRONLY, 0);
+        posix_spawn_file_actions_addopen(&fa, 2, "/dev/null", O_WRONLY, 0);
+        pid_t pid = 0;
+        const int err = posix_spawnp(&pid, "curl", &fa, nullptr, argv.data(), environ);
+        posix_spawn_file_actions_destroy(&fa);
+        if (err != 0)
+        {
+            trace(now_, std::string("push: couldn't run curl: ") + std::strerror(err));
+            say("couldn't send the push: no curl", true, true);
+            return;
+        }
+        pushes_.push_back(pid);
+        trace(now_, "push sent: " + _p.title);
+    }
+
+    void reapPushes()
+    {
+        for (auto it = pushes_.begin(); it != pushes_.end();)
+        {
+            int status = 0;
+            const pid_t r = waitpid(*it, &status, WNOHANG);
+            if (r == 0)
+            {
+                ++it;
+                continue;
+            }
+            if (r == *it && !(WIFEXITED(status) && WEXITSTATUS(status) == 0))
+            {
+                const int code = WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+                trace(now_, "push failed: curl exit " + std::to_string(code));
+                say("the push to the phone failed", true, true);
+            }
+            it = pushes_.erase(it);
+        }
+    }
+
+    void writeText(const std::string &_path, const std::string &_text)
+    {
+        std::error_code ec;
+        std::filesystem::create_directories(std::filesystem::path(_path).parent_path(), ec);
+        std::ofstream out(_path);
+        out << _text;
+        if (!out)
+        {
+            say("couldn't save " + _path, true, true);
+        }
+    }
+
+    void saveTimers()
+    {
+        writeText(timersPath_, kitchen::formatTimers(timers_.all()));
+    }
+
+    void saveRecents()
+    {
+        writeText(recentsPath_, kitchen::formatRecents(recents_));
+    }
+
+    void saveActivity(const std::string &_activity)
+    {
+        writeText(activityPath_, _activity + "\n");
     }
 
     TapAction currentTap() const
@@ -1822,7 +2254,7 @@ private:
             {
                 overlay_ = Overlay::None;
             }
-            else if (!sizeGate())
+            else if (!timerGate(_now) && !sizeGate())
             {
                 act(currentTap(), _now);
             }
@@ -1836,12 +2268,28 @@ private:
             {
                 overlay_ = Overlay::None;
             }
+            else if (choosingActivity_)
+            {
+                // Nothing above it: Esc there is "I'm done". With a timer
+                // running the screen stays on, under the screensaver.
+                if (timers_.any() || !done_.empty())
+                {
+                    trace(_now, "screensaver on (Esc, a timer running)");
+                    startSaver(_now);
+                }
+                else
+                {
+                    trace(_now, "screen off (Esc on the first screen)");
+                    goToSleep();
+                }
+            }
+            else if (timerList_)
+            {
+                openActivities(1);
+            }
             else if (choosingMode_ || (choosing_ && !settings_.guide))
             {
-                // Nothing before the first screen: Esc there is "I'm done",
-                // so the screen goes off and the Gina is let go.
-                trace(_now, "screen off (Esc on the first screen)");
-                goToSleep();
+                openActivities(0); // coffee's first screen: up to the top
             }
             else
             {
@@ -1960,6 +2408,36 @@ private:
         case Cmd::Help:
             overlay_ = Overlay::Help;
             break;
+        case Cmd::Ntfy:
+            if (settings_.ntfy.empty())
+            {
+                say("set a topic first: /set ntfy <topic>", true);
+            }
+            else
+            {
+                sendPush(kitchen::ntfyTest(opts_.ntfyServer, settings_.ntfy));
+                say("a test push to ntfy.sh/" + settings_.ntfy);
+            }
+            break;
+        case Cmd::Timer:
+        {
+            const int minutes = _cmd.args.empty() ? 0 : std::atoi(_cmd.args[0].c_str());
+            std::string words;
+            for (std::size_t k = 1; k < _cmd.args.size(); ++k)
+            {
+                words += (k > 1 ? " " : "") + _cmd.args[k];
+            }
+            const std::string title = kitchen::timerTitle(words.empty() ? "timer" : words);
+            if (minutes < 1 || minutes > 24 * 60 || title.empty())
+            {
+                say("/timer <minutes> <title>, like /timer 40 oven", true);
+            }
+            else if (startTimer(title, minutes, _now) && timerList_)
+            {
+                timerIndex_ = 0; // the running ones, at the top
+            }
+            break;
+        }
         case Cmd::Quit:
             quit_ = true;
             break;
@@ -2083,6 +2561,8 @@ private:
     bool deviceFactorFixed_ = false; // the scale sends grams: its factor isn't measured
     Overlay overlay_ = Overlay::None;
     bool commandActive_ = false;
+    static constexpr double DOUBLE_PRESS_S = 0.8;
+    double stoppedAt_ = -1e9;            // when a timer was last stopped by a key
     bool answering_ = false;             // running a typed command
     bool messageAnswersCommand_ = false; // message_ was said answering one
     bool verbose_ = false;               // v: the full screen
@@ -2103,7 +2583,23 @@ private:
     bool brewSeen_ = false; // the clock was running at the last frame
     CatchGame catch_;       // the catching game, at Christmas
     std::string catchBestPath_;
-    int termCols_ = 100; // the terminal, as the last frame had it
+    // The timer mode (kitchen/timers.hpp).
+    bool choosingActivity_ = false; // WHAT'S ON?: coffee or the timer
+    int activityIndex_ = 0;         // 0 coffee, 1 the timer
+    double activityScroll_ = 0.0;
+    bool timerList_ = false; // the timer mode: running, recent, the steps
+    int timerIndex_ = 0;
+    double timerScroll_ = 0.0;
+    std::vector<int> stepMinutes_; // each step's time, as the arrows left it
+    kitchen::Timers timers_;
+    std::vector<kitchen::RecentTimer> recents_;
+    std::deque<kitchen::TimerDone> done_; // ended, not yet seen
+    bool timersChecked_ = false;          // the first check finds those ended while off
+    std::string timersPath_;
+    std::string recentsPath_;
+    std::string activityPath_;
+    std::vector<pid_t> pushes_; // curl, sending a timer's push
+    int termCols_ = 100;        // the terminal, as the last frame had it
     int termRows_ = 30;
     int sizeIndex_ = 0;            // which size: see sizeAt
     double sizeScroll_ = 0.0;      // where the size list has rolled to
