@@ -36,7 +36,8 @@ enum class ScaleFormat
 {
     GinaCounts,        // unsigned little-endian load-cell counts
     WeightMeasurement, // Bluetooth's Weight Measurement, 0x2A9D
-    Decent             // the Decent Scale's packets, weight and battery
+    Decent,            // the Decent Scale's packets, weight and battery
+    OwnScale           // our own scale's 13-byte frame (docs/scale-protocol.md)
 };
 
 struct ScaleModel

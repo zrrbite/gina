@@ -70,6 +70,22 @@ std::optional<ScaleReading> decodeDecent(const uint8_t *_d, std::size_t _n)
     return std::nullopt;
 }
 
+// Our own scale's frame, 13 bytes little-endian. The console keeps its own
+// zero, so it takes the gross weight, [9..12]: a tare from the scale's
+// button or from another app moves only the net, [0..3], and can't look like
+// a cup lifted off mid-brew.
+std::optional<ScaleReading> decodeOwnScale(const uint8_t *_d, std::size_t _n)
+{
+    if (_n < 13)
+    {
+        return std::nullopt;
+    }
+    const auto mg = static_cast<int32_t>(
+        static_cast<uint32_t>(_d[9]) | static_cast<uint32_t>(_d[10]) << 8 |
+        static_cast<uint32_t>(_d[11]) << 16 | static_cast<uint32_t>(_d[12]) << 24);
+    return ScaleReading{ScaleReading::Kind::Weight, fromDecigrams(mg / 100.0)};
+}
+
 std::optional<ScaleReading> decodeWeightMeasurement(const uint8_t *_d, std::size_t _n)
 {
     if (_n < 3)
@@ -109,6 +125,17 @@ const std::vector<ScaleModel> &scaleModels()
          ScaleFormat::Decent,
          "36f5",
          {0x03, 0x0A, 0x01, 0x01, 0x00, 0x00, 0x09}},
+        // Ours: no write, no keep-alive; battery from the standard service.
+        {"own",
+         "Our own scale",
+         "",
+         "47d40001-99aa-4f88-926c-dbf4d93e78b8",
+         "47d40002-99aa-4f88-926c-dbf4d93e78b8",
+         "",
+         10000,
+         ScaleFormat::OwnScale,
+         "",
+         {}},
         {"standard",
          "Bluetooth weight scale",
          "",
@@ -180,6 +207,8 @@ std::optional<ScaleReading> decodeScale(const ScaleModel &_model, const uint8_t 
         return decodeDecent(_data, _n);
     case ScaleFormat::WeightMeasurement:
         return decodeWeightMeasurement(_data, _n);
+    case ScaleFormat::OwnScale:
+        return decodeOwnScale(_data, _n);
     }
     return std::nullopt;
 }

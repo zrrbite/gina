@@ -171,6 +171,50 @@ static void testADecentScaleIsStartedWithOneCommand()
     CHECK(!m.start.empty() && x == m.start.back());
 }
 
+// Our own scale (docs/scale-protocol.md): known by its service, and once
+// connected by its weight characteristic.
+static void testOurScaleIsKnownByItsService()
+{
+    const auto *a = scaleModelFor("SCALE-1A2B", {"47d40001-99aa-4f88-926c-dbf4d93e78b8"});
+    CHECK(a != nullptr && std::string(a->id) == "own");
+    const auto *b = scaleModelWith({"47D40002-99AA-4F88-926C-DBF4D93E78B8"});
+    CHECK(b != nullptr && std::string(b->id) == "own");
+    CHECK(model("own").start.empty()); // it streams once subscribed
+    CHECK(model("own").countsPerKg == 10000);
+}
+
+// The console keeps its own zero, so it reads the gross weight, bytes 9-12,
+// which no tare moves. The frames are the page's examples.
+static void testOurScaleReadsTheGrossWeight()
+{
+    const ScaleModel &m = model("own");
+    // Net 15.0 g, 1.000 s, settled, gross 215.0 g.
+    const auto a = decode(
+        "own", {0x98, 0x3a, 0x00, 0x00, 0xe8, 0x03, 0x00, 0x00, 0x01, 0xd8, 0x47, 0x03, 0x00});
+    CHECK(a && a->kind == ScaleReading::Kind::Weight);
+    if (a)
+    {
+        NEAR(grams(m, *a), 215.0, 1e-9);
+    }
+    // A tare from the button (net -5.0 g) doesn't move it.
+    const auto b = decode(
+        "own", {0x78, 0xec, 0xff, 0xff, 0xe8, 0x03, 0x00, 0x00, 0x01, 0xd8, 0x47, 0x03, 0x00});
+    CHECK(b.has_value());
+    if (b)
+    {
+        NEAR(grams(m, *b), 215.0, 1e-9);
+    }
+    // Below the power-on zero: the server lifted off.
+    const auto c = decode(
+        "own", {0x00, 0x00, 0x00, 0x00, 0xe8, 0x03, 0x00, 0x00, 0x00, 0xf4, 0xcf, 0xff, 0xff});
+    CHECK(c.has_value());
+    if (c)
+    {
+        NEAR(grams(m, *c), -12.3, 1e-9);
+    }
+    CHECK(!decode("own", {0x98, 0x3a, 0x00, 0x00, 0xe8, 0x03, 0x00, 0x00, 0x01, 0xd8, 0x47, 0x03}));
+}
+
 // Bluetooth's own Weight Measurement (0x2A9D): flags, then 5 g or 0.01 lb steps.
 static void testAStandardWeightMeasurementInEitherUnit()
 {
@@ -254,6 +298,8 @@ int main()
     testADecentScaleReportsItsBatteryWhenAsked();
     testADecentScaleIsStartedWithOneCommand();
     testAStandardWeightMeasurementInEitherUnit();
+    testOurScaleIsKnownByItsService();
+    testOurScaleReadsTheGrossWeight();
     testFoundScalesAreListedInTheOrderTheyTurnedUp();
     testANameIsKeptWhenALaterAdvertisementHasNone();
     testAScaleNotHeardFromDropsOff();

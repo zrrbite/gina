@@ -390,6 +390,12 @@ protocol is ours to choose: `almost-decent-scale` (ESP32) speaks the
 Decent Scale's, so the existing row would read it, and WeighMyBru's
 firmware is open too (above).
 
+We are building one: an nRF52840 and a NAU7802 in a gutted coffee scale,
+with a protocol of our own that the console's `own` row reads.
+[scale-build.md](scale-build.md) says what to buy and how to wire it,
+[scale-protocol.md](scale-protocol.md) what it sends, and the
+[design](superpowers/specs/2026-12-14-own-scale-design.md) why.
+
 ## What the first real scale has to measure
 
 No source measured any of this on a scale. Each is cheap to log on the Pi
