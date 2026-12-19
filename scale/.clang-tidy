@@ -1,0 +1,4 @@
+# The scale's firmware is C in Zephyr's style (snake_case, no _ prefix on
+# parameters), not gina's C++ naming. Everything else as above.
+InheritParentConfig: true
+Checks: '-readability-identifier-naming'

@@ -24,3 +24,4 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 enable_testing()
 add_subdirectory(console)
+add_subdirectory(scale/tests/host) # the scale's weighing, tested on the host
