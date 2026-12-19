@@ -268,7 +268,8 @@ own; then the recent ones in grey; then the steps, AUTOLYSE 45 min, FOLD
 5 h. ↑↓ choose, ← → change a step's or NEW TIMER's time (a minute at a time
 up to 10, 5 up to an hour, 15 above), Enter or Space starts it. On NEW
 TIMER, Enter opens the line to type its name (`/timer 25 ` is filled in;
-Enter alone calls it TIMER). A running timer has no pause: Enter or
+Enter alone calls it TIMER). A time typed there is the one meant: `80`, or
+`1:20 bulk`, is 80 minutes, the way to a time the arrows step over. A running timer has no pause: Enter or
 Backspace on it removes it; Backspace on a recent one takes it off the
 list. `/timer 40 oven` starts one with a title of your own from anywhere.
 STOPWATCH, under NEW TIMER, counts up instead, to time a whole bake: Enter,

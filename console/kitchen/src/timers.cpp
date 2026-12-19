@@ -4,6 +4,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <optional>
 #include <sstream>
 
 namespace kitchen
@@ -373,6 +374,53 @@ std::vector<RecentTimer> parseRecents(const std::string &_text)
         }
     }
     return out;
+}
+
+// Minutes in "80" or "1:20"; nothing for a word. Too many digits is a time
+// too long, for the usage to say so, not a title.
+static std::optional<int> timeIn(const std::string &_word)
+{
+    const auto digits = [](const std::string &_s)
+    {
+        return !_s.empty() &&
+               std::all_of(_s.begin(), _s.end(), [](unsigned char _c) { return std::isdigit(_c); });
+    };
+    if (digits(_word))
+    {
+        return _word.size() > 5 ? 100000 : std::stoi(_word);
+    }
+    const std::size_t colon = _word.find(':');
+    if (colon == std::string::npos || colon == 0 || colon > 2)
+    {
+        return std::nullopt;
+    }
+    const std::string h = _word.substr(0, colon);
+    const std::string m = _word.substr(colon + 1);
+    if (!digits(h) || !digits(m) || m.size() != 2 || std::stoi(m) > 59)
+    {
+        return std::nullopt;
+    }
+    return std::stoi(h) * 60 + std::stoi(m);
+}
+
+TimerRequest timerRequest(const std::vector<std::string> &_args)
+{
+    TimerRequest r;
+    std::size_t k = 0;
+    for (; k < _args.size(); ++k)
+    {
+        const std::optional<int> t = timeIn(_args[k]);
+        if (!t)
+        {
+            break;
+        }
+        r.minutes = *t;
+    }
+    for (; k < _args.size(); ++k)
+    {
+        r.title += (r.title.empty() ? "" : " ") + _args[k];
+    }
+    return r;
 }
 
 } // namespace kitchen

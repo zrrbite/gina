@@ -277,8 +277,37 @@ static void testTheStopwatchSurvivesTheFile()
     CHECK(!kitchen::parseStopwatch("1797687000\n").has_value()); // no name
 }
 
+static void testATimeOfYourOwnIsTheOneMeant()
+{
+    // NEW TIMER writes "/timer 25 " and Martin types 80: that is 80 minutes,
+    // not a 25-minute timer called 80.
+    using V = std::vector<std::string>;
+    kitchen::TimerRequest r = kitchen::timerRequest(V{"25", "80"});
+    CHECK(r.minutes == 80);
+    CHECK(r.title.empty());
+    r = kitchen::timerRequest(V{"25", "80", "bulk"});
+    CHECK(r.minutes == 80);
+    CHECK(r.title == "bulk");
+    r = kitchen::timerRequest(V{"25", "1:20", "bulk"}); // hours:minutes too
+    CHECK(r.minutes == 80);
+    CHECK(r.title == "bulk");
+    r = kitchen::timerRequest(V{"40", "oven"});
+    CHECK(r.minutes == 40);
+    CHECK(r.title == "oven");
+    r = kitchen::timerRequest(V{"1:05"});
+    CHECK(r.minutes == 65);
+    r = kitchen::timerRequest(V{"25", "pizza", "2"}); // after a word, a number is the title's
+    CHECK(r.minutes == 25);
+    CHECK(r.title == "pizza 2");
+    CHECK(kitchen::timerRequest(V{"oven"}).minutes == 0); // no time: the usage
+    CHECK(kitchen::timerRequest(V{"1:75"}).minutes == 0);
+    CHECK(kitchen::timerRequest(V{"99999999999"}).minutes > 24 * 60);
+    CHECK(kitchen::formatLeft(80 * 60.0) == "1:20:00");
+}
+
 int main()
 {
+    testATimeOfYourOwnIsTheOneMeant();
     testTheListIsRunningThenNewThenStopwatchThenRecentThenSteps();
     testARunningStopwatchIsAtTheTop();
     testTheStopwatchCountsUp();

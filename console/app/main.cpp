@@ -2599,13 +2599,10 @@ private:
             break;
         case Cmd::Timer:
         {
-            const int minutes = _cmd.args.empty() ? 0 : std::atoi(_cmd.args[0].c_str());
-            std::string words;
-            for (std::size_t k = 1; k < _cmd.args.size(); ++k)
-            {
-                words += (k > 1 ? " " : "") + _cmd.args[k];
-            }
-            const std::string title = kitchen::timerTitle(words.empty() ? "timer" : words);
+            const kitchen::TimerRequest asked = kitchen::timerRequest(_cmd.args);
+            const int minutes = asked.minutes;
+            const std::string title =
+                kitchen::timerTitle(asked.title.empty() ? "timer" : asked.title);
             if (minutes < 1 || minutes > 24 * 60 || title.empty())
             {
                 say("/timer <minutes> <title>, like /timer 40 oven", true);

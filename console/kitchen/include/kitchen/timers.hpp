@@ -122,6 +122,17 @@ std::optional<Stopwatch> parseStopwatch(const std::string &_text);
 // is left.
 std::string timerTitle(const std::string &_text);
 
+// What "/timer" was asked for. NEW TIMER writes its own minutes and a time
+// typed after them is the one meant, so "25 80 bulk" is 80 minutes of BULK.
+// A time is minutes, "80", or hours and minutes, "1:20". minutes is 0 when
+// none is given; title is the words after the time, as typed.
+struct TimerRequest
+{
+    int minutes = 0;
+    std::string title;
+};
+TimerRequest timerRequest(const std::vector<std::string> &_args);
+
 // The timers file: a header, then "<length_s> <ends_at> <step>" a line.
 std::string formatTimers(const std::vector<Timer> &_timers);
 std::vector<Timer> parseTimers(const std::string &_text);
