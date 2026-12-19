@@ -33,7 +33,7 @@ NtfyPush ntfyTest(const std::string &_server, const std::string &_topic)
 {
     NtfyPush p;
     p.url = topicUrl(_server, _topic);
-    p.title = "gina";
+    p.title = "Timer";
     p.body = "a test from the kitchen";
     p.tags = "bread";
     return p;

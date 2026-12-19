@@ -90,10 +90,10 @@ where bullet-ble is.
 | `b`, held | batteries, for as long as the key is down: the scale's, and any AirPods heard nearby in the last 10 minutes (left, right and the case, and whether they're charging). AirPods say their battery to everyone while their case is open, so the console only listens, and keeps nothing. With none heard, the scale's figure and a bar across the whole screen. The title row has only a small bar. [Design](docs/superpowers/specs/2026-12-08-battery-monitor-design.md) |
 | `h` (or `?`) | help: every key and command |
 | `v` | verbose: every word on the brew screen, or back to just the numbers |
-| ↑ ↓ | choose, on the first two screens: who is brewing, then the size |
-| ← → | at Christmas, before a brew (the size screen, or a finished brew's): the catching game below. Otherwise the same as ↑ ↓ |
-| Esc | back: close what's open, cancel a command, or, before the clock runs, one screen back. On the first screen: sleep (screen off, the Gina let go). A size chosen after that starts a new brew: coffee locked before is let go and weighed again |
-| `/` | a command: `/tare`, `/start`, `/stop`, `/profile [n\|name]`, `/settings`, `/set <key> <value>`, `/check <g>`, `/calibrate [g]`, `/quit` |
+| ↑ ↓ | choose on a list: what's on (coffee or the timer), who is brewing, the size, a timer |
+| ← → | on the timer list, a step's time. At Christmas, before a brew (the size screen, or a finished brew's): the catching game below. Otherwise the same as ↑ ↓ |
+| Esc | back: close what's open, cancel a command, or, before the clock runs, one screen back. On coffee's first screen: up to WHAT'S ON? (coffee or the timer); there, sleep (screen off, the Gina let go), or the screensaver while a timer runs. A size chosen after that starts a new brew: coffee locked before is let go and weighed again |
+| `/` | a command: `/tare`, `/start`, `/stop`, `/profile [n\|name]`, `/settings`, `/set <key> <value>`, `/check <g>`, `/calibrate [g]`, `/timer <minutes> <title>`, `/ntfy test`, `/quit` |
 | a tap (`--touch`) | the same as Space |
 
 There's no `q` to quit: on the Pi's keyboard a stray one would end a
@@ -258,6 +258,34 @@ the arrows move the reindeer to catch them on its back. Each catch shows
 best ever (kept in `~/.config/gina/catch-best`). Esc stops it, and so does a
 brew starting. ↑ and ↓ do nothing during a round: the sizes are hidden
 behind it. The size screen says so over the footer.
+
+**The timer.** Not coffee: the steps of a bake. Esc from the sizes goes up
+to WHAT'S ON?, and TIMER opens TIMERS, laid out like a phone's timers: the
+running ones first, their countdowns big; then the recent ones in grey;
+then the steps, AUTOLYSE 45 min, FOLD 30 min, BULK 3 h, BENCH REST 20 min,
+PROOF 1 h, COLD RETARD 12 h and LEVAIN 5 h. ↑↓ choose, ← → change a step's
+time (5 minutes at a time up to an hour, 15 above), Enter or Space starts
+it, or stops a running one. `/timer 40 oven` starts one with a title of
+your own. Up to three run at once, the same step twice if need be, and
+their countdowns are in the top bar on every screen, coffee's too, and on
+the screensaver. The timer needs no scale.
+
+When one ends, the screen wakes and shows it, big, until any key; the Gina
+isn't picked up for it. While a timer runs, or one has ended unseen, the
+screen never goes off; the screensaver still comes on. Running and recent
+timers are kept in `~/.config/gina/timers` and `recent-timers`, so a
+restart picks them up; one that ended meanwhile is shown as having ended
+while the console was off. The console starts in the mode it was last in
+(`~/.config/gina/activity`).
+
+**A push to your phone.** A timer that ends also goes to the phone through
+[ntfy](https://ntfy.sh), over the internet, not Bluetooth (the Pi's
+Bluetooth is the Gina's). Install the ntfy app, subscribe to a topic of
+your own on ntfy.sh, and `/set ntfy <topic>` on the console; `/ntfy test`
+sends one to try it. The topic is the only secret: anyone who knows it can
+read and post to it, so pick one nobody would guess (`kitchen-timer-` and some
+random letters). The push is sent by `curl` and never holds the screen up;
+a failed one is said on the screen and written to the trace.
 
 **The screen timeout.** After `sleep-after` minutes unused the backlight goes
 off and the console lets go of the Gina, to save her battery. A key or a tap

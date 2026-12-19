@@ -46,6 +46,12 @@ yet; each gets its own design before it's built.
   the adapter. Or the console reads the gamepad itself from `/dev/input`
   (the `pi` user is already in `input`), which works with any model. The
   second is the pick. Nothing is bought yet.
+- **The timer's next steps.** The timer mode is built (README, "The
+  timer"; design in `docs/superpowers/specs/2026-12-19-timer-mode-design.md`):
+  one step at a time, three at once, a push through ntfy. Still to come:
+  whole recipes that start the next step by themselves on a schedule (with
+  the sourdough mode), a pause like the phone's, and maybe Home Assistant
+  for the push instead of ntfy.
 - `/check` and `/calibrate` exist; a drift log over time would use them.
 
 ## The protocol

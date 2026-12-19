@@ -10,8 +10,8 @@ using kitchen::NtfyPush;
 static void testADoneTimerIsOnePush()
 {
     const NtfyPush p =
-        kitchen::ntfyDone("https://ntfy.sh", "gina-abc", {"FOLD", 1800, 0.0, false}, "14:05");
-    CHECK(p.url == "https://ntfy.sh/gina-abc");
+        kitchen::ntfyDone("https://ntfy.sh", "kitchen-abc", {"FOLD", 1800, 0.0, false}, "14:05");
+    CHECK(p.url == "https://ntfy.sh/kitchen-abc");
     CHECK(p.title == "FOLD done");
     CHECK(p.body == "30 min, started 14:05");
     CHECK(p.priority == "high"); // a timer is worth more than a default buzz
@@ -21,16 +21,16 @@ static void testADoneTimerIsOnePush()
 static void testALateOneSaysSo()
 {
     const NtfyPush p =
-        kitchen::ntfyDone("https://ntfy.sh", "gina-abc", {"BULK", 10800, 0.0, true}, "09:00");
+        kitchen::ntfyDone("https://ntfy.sh", "kitchen-abc", {"BULK", 10800, 0.0, true}, "09:00");
     CHECK(p.title == "BULK done");
     CHECK(p.body == "3 h, started 09:00, ended while the console was off");
 }
 
 static void testATestPush()
 {
-    const NtfyPush p = kitchen::ntfyTest("https://ntfy.sh", "gina-abc");
-    CHECK(p.url == "https://ntfy.sh/gina-abc");
-    CHECK(p.title == "gina");
+    const NtfyPush p = kitchen::ntfyTest("https://ntfy.sh", "kitchen-abc");
+    CHECK(p.url == "https://ntfy.sh/kitchen-abc");
+    CHECK(p.title == "Timer"); // the timer's, not the Gina's
     CHECK(p.body == "a test from the kitchen");
 }
 
