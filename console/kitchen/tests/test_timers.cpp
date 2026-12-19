@@ -1,0 +1,222 @@
+/*
+ * The timers of the timer mode: the steps of a bake, three at a time.
+ */
+
+#include "check.hpp"
+#include "kitchen/timers.hpp"
+
+using kitchen::Timer;
+using kitchen::Timers;
+using kitchen::TimerStart;
+
+static void testTheStepsOfABake()
+{
+    const auto &s = kitchen::timerSteps();
+    CHECK(s.size() == 7);
+    const char *names[] = {"AUTOLYSE", "FOLD",        "BULK",  "BENCH REST",
+                           "PROOF",    "COLD RETARD", "LEVAIN"};
+    const int minutes[] = {45, 30, 180, 20, 60, 720, 300};
+    for (std::size_t i = 0; i < 7 && i < s.size(); ++i)
+    {
+        CHECK(s[i].name == names[i]);
+        CHECK(s[i].minutes == minutes[i]);
+    }
+}
+
+static void testAStartedTimerCountsDown()
+{
+    Timers t;
+    CHECK(t.start("FOLD", 1800, 1000.0) == TimerStart::Started);
+    CHECK(t.all().size() == 1);
+    if (!t.all().empty())
+    {
+        NEAR(t.all()[0].endsAt, 2800.0, 1e-9);
+    }
+    CHECK(kitchen::formatLeft(2800.0 - 1750.0) == "17:30");
+    CHECK(t.any());
+}
+
+static void testTheSameStepCanRunTwice()
+{
+    Timers t;
+    t.start("FOLD", 1800, 0.0);
+    CHECK(t.start("FOLD", 1800, 10.0) == TimerStart::Started);
+    CHECK(t.all().size() == 2);
+}
+
+static void testThreeAtMost()
+{
+    Timers t;
+    CHECK(t.start("FOLD", 1800, 0.0) == TimerStart::Started);
+    CHECK(t.start("BULK", 10800, 0.0) == TimerStart::Started);
+    CHECK(t.start("PROOF", 3600, 0.0) == TimerStart::Started);
+    CHECK(t.start("LEVAIN", 18000, 0.0) == TimerStart::Full);
+    CHECK(t.all().size() == 3);
+}
+
+static void testStoppingOneOfThem()
+{
+    Timers t;
+    t.start("BULK", 10800, 0.0);
+    t.start("FOLD", 1800, 0.0); // soonest: first
+    CHECK(t.stop(0));
+    CHECK(t.all().size() == 1 && t.all()[0].step == "BULK");
+    CHECK(!t.stop(1)); // there is no second
+    CHECK(t.stop(0));
+    CHECK(!t.any());
+}
+
+static void testDueComesOutSoonestFirst()
+{
+    Timers t;
+    t.start("BULK", 10800, 0.0);
+    t.start("FOLD", 1800, 0.0);
+    t.start("AUTOLYSE", 2700, 0.0);
+    CHECK(t.all().size() == 3 && t.all()[0].step == "FOLD");
+    CHECK(t.due(1799.0).empty());
+    const auto d = t.due(2800.0);
+    CHECK(d.size() == 2);
+    CHECK(d.size() == 2 && d[0].step == "FOLD" && d[1].step == "AUTOLYSE");
+    CHECK(t.all().size() == 1 && t.all()[0].step == "BULK");
+}
+
+static void testTheBarIsSoonestFirst()
+{
+    const std::vector<Timer> t = {{"BULK", 10800, 9660.0}, {"FOLD", 1800, 750.0}};
+    CHECK(kitchen::timerBar(t, 0.0, 80) == "FOLD 12:30 · BULK 2:41:00");
+    CHECK(kitchen::timerBar(t, 0.0, 12) == "FOLD 12:30");
+    CHECK(kitchen::timerBar(t, 0.0, 5).empty());
+    CHECK(kitchen::timerBar({}, 0.0, 80).empty());
+}
+
+static void testTimeLeftRoundsUp()
+{
+    CHECK(kitchen::formatLeft(0.2) == "0:01");
+    CHECK(kitchen::formatLeft(0.0) == "0:00");
+    CHECK(kitchen::formatLeft(-5.0) == "0:00");
+    CHECK(kitchen::formatLeft(3599.0) == "59:59");
+    CHECK(kitchen::formatLeft(3599.5) == "1:00:00");
+    CHECK(kitchen::formatLeft(9660.0) == "2:41:00");
+}
+
+static void testLengthsReadNaturally()
+{
+    CHECK(kitchen::formatLength(45) == "45 min");
+    CHECK(kitchen::formatLength(180) == "3 h");
+    CHECK(kitchen::formatLength(90) == "1 h 30 min");
+    CHECK(kitchen::formatLength(720) == "12 h");
+}
+
+static void testTheArrowsStepTheTime()
+{
+    CHECK(kitchen::adjustMinutes(30, +1) == 35);
+    CHECK(kitchen::adjustMinutes(60, +1) == 75);
+    CHECK(kitchen::adjustMinutes(75, -1) == 60);
+    CHECK(kitchen::adjustMinutes(60, -1) == 55);
+    CHECK(kitchen::adjustMinutes(5, -1) == 5);
+    CHECK(kitchen::adjustMinutes(1440, +1) == 1440);
+    CHECK(kitchen::adjustMinutes(1430, +1) == 1440);
+}
+
+static void testTimersSurviveTheFile()
+{
+    const std::vector<Timer> t = {{"FOLD", 1800, 2800.0}, {"BENCH REST", 1200, 4000.0}};
+    const auto back = kitchen::parseTimers(kitchen::formatTimers(t));
+    CHECK(back.size() == 2);
+    for (std::size_t i = 0; i < 2 && i < back.size(); ++i)
+    {
+        CHECK(back[i].step == t[i].step);
+        CHECK(back[i].lengthS == t[i].lengthS);
+        NEAR(back[i].endsAt, t[i].endsAt, 1e-9);
+    }
+}
+
+static void testABadLineIsSkipped()
+{
+    const auto t = kitchen::parseTimers("# timers\nx y\n0 50 FOLD\n1800 2800\n1800 2800 FOLD\n");
+    CHECK(t.size() == 1);
+    CHECK(t.size() == 1 && t[0].step == "FOLD");
+}
+
+static void testTheFileKeepsTheThreeSoonest()
+{
+    Timers t;
+    t.set({{"FOLD", 1800, 900.0},
+           {"FOLD", 1800, 800.0},
+           {"BULK", 10800, 5000.0},
+           {"LEVAIN", 18000, 9000.0}});
+    CHECK(t.all().size() == 3);
+    CHECK(t.all().size() == 3 && t.all()[0].endsAt == 800.0 && t.all()[2].step == "BULK");
+}
+
+static void testAnOwnTitleIsCleanedUp()
+{
+    CHECK(kitchen::timerTitle("oven") == "OVEN");
+    CHECK(kitchen::timerTitle("  pizza  oven ") == "PIZZA OVEN");
+    CHECK(kitchen::timerTitle("rye #2!") == "RYE 2");
+    CHECK(kitchen::timerTitle("a-very-long-title-indeed") == "A-VERY-LONG-TITL"); // 16 at most
+    CHECK(kitchen::timerTitle("!!!").empty());
+}
+
+using kitchen::RecentTimer;
+
+static void testRecentsComeNewestFirst()
+{
+    std::vector<RecentTimer> r;
+    r = kitchen::addRecent(r, {"FOLD", 30});
+    r = kitchen::addRecent(r, {"OVEN", 40});
+    CHECK(r.size() == 2 && r[0].title == "OVEN" && r[1].title == "FOLD");
+}
+
+static void testARecentIsNotRepeated()
+{
+    std::vector<RecentTimer> r = {{"OVEN", 40}, {"FOLD", 30}};
+    r = kitchen::addRecent(r, {"FOLD", 30}); // again: to the top, not twice
+    CHECK(r.size() == 2 && r[0].title == "FOLD" && r[1].title == "OVEN");
+    r = kitchen::addRecent(r, {"FOLD", 35}); // another time is another recent
+    CHECK(r.size() == 3 && r[0].minutes == 35);
+}
+
+static void testFiveRecentsAtMost()
+{
+    std::vector<RecentTimer> r;
+    for (int m = 5; m <= 35; m += 5)
+    {
+        r = kitchen::addRecent(r, {"FOLD", m});
+    }
+    CHECK(r.size() == 5);
+    CHECK(r.size() == 5 && r[0].minutes == 35 && r[4].minutes == 15);
+}
+
+static void testRecentsSurviveTheFile()
+{
+    const std::vector<RecentTimer> r = {{"PIZZA OVEN", 40}, {"FOLD", 30}};
+    const auto back = kitchen::parseRecents(kitchen::formatRecents(r));
+    CHECK(back.size() == 2);
+    CHECK(back.size() == 2 && back[0].title == "PIZZA OVEN" && back[0].minutes == 40 &&
+          back[1].title == "FOLD" && back[1].minutes == 30);
+    CHECK(kitchen::parseRecents("# x\n0 FOLD\n30\n30 FOLD\n").size() == 1);
+}
+
+int main()
+{
+    testTheStepsOfABake();
+    testAStartedTimerCountsDown();
+    testTheSameStepCanRunTwice();
+    testThreeAtMost();
+    testStoppingOneOfThem();
+    testDueComesOutSoonestFirst();
+    testTheBarIsSoonestFirst();
+    testTimeLeftRoundsUp();
+    testLengthsReadNaturally();
+    testTheArrowsStepTheTime();
+    testTimersSurviveTheFile();
+    testABadLineIsSkipped();
+    testTheFileKeepsTheThreeSoonest();
+    testAnOwnTitleIsCleanedUp();
+    testRecentsComeNewestFirst();
+    testARecentIsNotRepeated();
+    testFiveRecentsAtMost();
+    testRecentsSurviveTheFile();
+    return ginatest::summary("timers");
+}

@@ -46,10 +46,19 @@ my phone would be nice").
   family, New Year's rockets, and the rest. The screensaver keeps its
   seasons. The Christmas catching game is played on the mode list, since
   on the timer list left and right set the time (my call).
-- **Up to three timers at once,** one per step (my call, after the
-  builder check: folds follow one another, so two FOLDs at once isn't a
-  bake; a step can be started again once it has ended or been stopped).
-  They're shown in the top bar in every mode.
+- **Like the iPhone's Timers** (Martin: "for iphones you get a list of
+  timers. So we can create new ones and get an overview over current ones.
+  And we'll get a notification for each, maybe with a title", and "a list
+  of "recent" ones too just like on iphone"). The timer list has three
+  parts, in one rolling list: the running timers first, each with its
+  countdown big (the overview), then the recent ones, then the steps.
+- **Up to three timers at once,** the same step twice if need be. They're
+  shown in the top bar in every mode.
+- **A title of one's own:** `/timer 40 oven` starts a 40-minute timer
+  called OVEN; its push says "OVEN done" (my call, from "maybe with a
+  title").
+- **Recents:** the last five timers started, each title and time once,
+  newest first, saved across restarts.
 - **When a timer ends:**
   - a push through ntfy;
   - the screen wakes;
@@ -106,8 +115,15 @@ sleep, as Esc on the sizes does today. The sizes, and the Barista/Wife
 screen when the guide is on, are COFFEE's first screen. From COFFEE's first
 screen, Esc goes up to the mode list.
 
-**The timer list:** headline "WHICH STEP?". The steps and their starting
-times come from Martin's `sourdough-science` notes:
+**The timer list:** headline "TIMERS". One rolling list, top to bottom:
+
+1. **The running timers,** soonest first: the countdown big ("12:30"),
+   and under it the title and length ("FOLD · 30 min"). Enter or Space
+   stops one.
+2. **The recent timers,** newest first: the title big, its time under it.
+   Enter or Space starts it again.
+3. **The steps,** below. Their starting times come from Martin's
+   `sourdough-science` notes:
 
 | Step | Time |
 |---|---|
@@ -122,24 +138,26 @@ times come from Martin's `sourdough-science` notes:
 ```
  TIMER  FOLD 12:30 · BULK 2:41:00
 
-                  AUTOLYSE  45 min
+                           TIMERS
+                  2:41:00   BULK · 3 h          (running)
 
-            F O L D                 (big, chosen)
-            30 min · 12:30 left
+            1 2 : 3 0                            (big, chosen)
+            FOLD · 30 min
 
-                  BULK  3 h · 2:41:00 left
+                  OVEN  40 min                  (recent)
+                  AUTOLYSE  45 min              (the steps)
 
- ↑↓ choose  ←→ time  Enter start/stop  Esc modes
+ ↑↓ choose  ←→ time  Space start/stop  Esc back
 ```
 
 - **Up and down** choose a step.
-- **Left and right** change the chosen step's time before starting it: by
+- **Left and right** change the chosen step's or recent timer's time before starting it: by
   5 minutes up to an hour, by 15 minutes above, from 5 minutes to 24 hours.
   The change lasts until the console restarts.
-- **Enter or Space** starts the chosen step. On a step that is running,
-  they stop it instead. With three running, Enter on a fourth says so and
-  starts nothing.
-- **Under a running step,** its label also says how long is left.
+- **Enter or Space** starts the chosen step or recent timer, and the
+  cursor stays on it. With three running, it says so and starts nothing.
+- **Coming into the list,** the cursor is on the first recent one, or on
+  the first step if there are none.
 - **Esc** goes up to the mode list.
 
 **The top bar,** in every mode, shows the running timers soonest first,

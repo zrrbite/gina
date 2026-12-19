@@ -38,6 +38,23 @@ foreach(suite battery scales decode deglitch session zone profile settings comma
     add_test(NAME core_${suite} COMMAND gina-test-${suite})
 endforeach()
 
+# -- the kitchen ------------------------------------------------------------------
+# kitchen_core: what the console does that isn't coffee: the timer mode now,
+# the plain scale and sourdough later. Plain C++17, tested the same way.
+add_library(kitchen_core STATIC
+    kitchen/src/timers.cpp
+)
+target_include_directories(kitchen_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/kitchen/include)
+target_compile_options(kitchen_core PRIVATE -Wall -Wextra)
+
+foreach(suite timers)
+    add_executable(kitchen-test-${suite} kitchen/tests/test_${suite}.cpp)
+    target_compile_options(kitchen-test-${suite} PRIVATE -Wall -Wextra)
+    target_include_directories(kitchen-test-${suite} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/core/tests)
+    target_link_libraries(kitchen-test-${suite} PRIVATE kitchen_core)
+    add_test(NAME kitchen_${suite} COMMAND kitchen-test-${suite})
+endforeach()
+
 # -- termio and textkit, from a local bullet-ble checkout ------------------------
 # They live in the private bullet-ble repo. Building them from its working tree
 # keeps their source out of this public one; whether they get their own public
