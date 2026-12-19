@@ -26,6 +26,18 @@ static void testALateOneSaysSo()
     CHECK(p.body == "3 h, started 09:00, ended while the console was off");
 }
 
+// A start is said too, quietly, so the phone shows what runs and till when.
+static void testAStartIsAQuietPush()
+{
+    const NtfyPush p =
+        kitchen::ntfyStarted("https://ntfy.sh", "kitchen-abc", {"FOLD", 1800, 0.0}, "14:35");
+    CHECK(p.url == "https://ntfy.sh/kitchen-abc");
+    CHECK(p.title == "FOLD started");
+    CHECK(p.body == "30 min, done at 14:35");
+    CHECK(p.priority == "low"); // no sound: it was just started at the Pi
+    CHECK(p.tags == "hourglass_flowing_sand");
+}
+
 static void testATestPush()
 {
     const NtfyPush p = kitchen::ntfyTest("https://ntfy.sh", "kitchen-abc");
@@ -43,6 +55,7 @@ int main()
 {
     testADoneTimerIsOnePush();
     testALateOneSaysSo();
+    testAStartIsAQuietPush();
     testATestPush();
     testTheServerKeepsOneSlash();
     return ginatest::summary("ntfy");

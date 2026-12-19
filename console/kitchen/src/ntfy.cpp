@@ -29,6 +29,18 @@ NtfyPush ntfyDone(const std::string &_server, const std::string &_topic, const T
     return p;
 }
 
+NtfyPush ntfyStarted(const std::string &_server, const std::string &_topic, const Timer &_t,
+                     const std::string &_ends)
+{
+    NtfyPush p;
+    p.url = topicUrl(_server, _topic);
+    p.title = _t.step + " started";
+    p.body = formatLength(_t.lengthS / 60) + ", done at " + _ends;
+    p.priority = "low";
+    p.tags = "hourglass_flowing_sand";
+    return p;
+}
+
 NtfyPush ntfyTest(const std::string &_server, const std::string &_topic)
 {
     NtfyPush p;

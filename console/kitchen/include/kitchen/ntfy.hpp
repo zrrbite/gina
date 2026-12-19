@@ -26,6 +26,10 @@ struct NtfyPush
 // "FOLD done", "30 min, started 14:05", to <server>/<topic>.
 NtfyPush ntfyDone(const std::string &_server, const std::string &_topic, const TimerDone &_d,
                   const std::string &_started);
+// "FOLD started", "30 min, done at 14:35": quiet (low priority), so the
+// phone shows what runs and until when without ringing for it.
+NtfyPush ntfyStarted(const std::string &_server, const std::string &_topic, const Timer &_t,
+                     const std::string &_ends);
 // One to try the phone with: /ntfy test.
 NtfyPush ntfyTest(const std::string &_server, const std::string &_topic);
 

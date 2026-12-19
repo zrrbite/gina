@@ -2001,6 +2001,11 @@ private:
         recents_ = kitchen::addRecent(recents_, {_title, _minutes});
         saveTimers();
         saveRecents();
+        if (!settings_.ntfy.empty())
+        {
+            const kitchen::Timer t{_title, _minutes * 60, unixNow() + _minutes * 60.0};
+            sendPush(kitchen::ntfyStarted(opts_.ntfyServer, settings_.ntfy, t, clockAt(t.endsAt)));
+        }
         trace(_now, "timer started: " + _title);
         say(_title + " started: " + kitchen::formatLength(_minutes), false, true);
         return true;
