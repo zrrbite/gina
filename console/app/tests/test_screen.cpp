@@ -8,6 +8,7 @@
 
 #include "../../core/tests/check.hpp"
 #include "huge.hpp"
+#include "kitchen/timers.hpp"
 #include "newyear.hpp"
 #include "screen.hpp"
 
@@ -85,9 +86,42 @@ static void checkSize(const View &_v)
     }
 }
 
+// The top list: coffee or the timer.
+static View activities()
+{
+    View v = quiet();
+    v.choosingActivity = true;
+    v.firstScreen = true;
+    return v;
+}
+
+// The timer's list: running, recent, the steps.
+static View timerList()
+{
+    View v = quiet();
+    v.timerMode = true;
+    v.timerList = true;
+    for (const auto &s : kitchen::timerSteps())
+    {
+        v.stepMinutes.push_back(s.minutes);
+    }
+    return v;
+}
+
+// A timer that has ended, over whatever was open, with two more running.
+static View doneScreen()
+{
+    View v = timerList();
+    v.showDone = true;
+    v.done = {"FOLD", 1800, 0.0, false};
+    v.doneStarted = "14:05";
+    v.timers = {{"FOLD", 1800, 750.0}, {"BULK", 10800, 9660.0}};
+    return v;
+}
+
 static void testEveryScreenIsExactlyTheTerminalsSize()
 {
-    for (const View &base : {brewing(), quiet()})
+    for (const View &base : {brewing(), quiet(), activities(), timerList(), doneScreen()})
     {
         View v = base;
         checkSize(v);
@@ -3877,8 +3911,145 @@ static void testRocketsNeverCoverAWord()
     CHECK(checked > 150);
 }
 
+static void testTheActivityListComesFirst()
+{
+    View v = activities();
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, "WHAT'S ON?"));
+    CHECK(contains(rows, "the brew"));
+    CHECK(contains(rows, "the steps of a bake"));
+    CHECK(rows.back().find("choose") != std::string::npos);
+    CHECK(rows.back().find("Esc sleep") != std::string::npos);
+}
+
+static void testTheTimerListShowsEachStep()
+{
+    View v = timerList();
+    v.timerIndex = 1; // FOLD: AUTOLYSE above it, BULK below
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, "TIMERS"));
+    CHECK(contains(rows, "30 min"));
+    CHECK(contains(rows, "45 min"));
+    CHECK(rows.back().find("time") != std::string::npos);
+    CHECK(rows.back().find("start") != std::string::npos);
+    CHECK(rows.back().find("Esc back") != std::string::npos);
+    v.stepMinutes[1] = 35; // the arrows changed it
+    CHECK(contains(gina::render(v), "35 min"));
+}
+
+static void testARunningTimerCountsDownOnTheList()
+{
+    View v = timerList();
+    v.timers = {{"FOLD", 1800, 750.0}};
+    v.wallNow = 0.0;
+    const auto rows = gina::render(v); // index 0: the running one
+    CHECK(contains(rows, "FOLD \xC2\xB7 30 min"));
+    CHECK(rows.back().find("stop") != std::string::npos);
+    CHECK(rows.back().find("time") == std::string::npos); // its time is set
+}
+
+static void testARecentTimerStartsAgain()
+{
+    View v = timerList();
+    v.recents = {{"OVEN", 40}};
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, "OVEN \xC2\xB7 40 min"));
+    CHECK(rows.back().find("start") != std::string::npos);
+}
+
+static void testTheTimerModeHasNoScale()
+{
+    View v = timerList();
+    v.connected = true;
+    v.battery = 80;
+    const auto rows = gina::render(v);
+    CHECK(rows[0].find("TIMER") != std::string::npos);
+    CHECK(rows[0].find("GINA") == std::string::npos);
+    CHECK(rows[0].find("free brew") == std::string::npos);
+}
+
+static void testTheTopBarCountsDown()
+{
+    View v = choosing();
+    v.timers = {{"FOLD", 1800, 750.0}, {"BULK", 10800, 9660.0}};
+    v.wallNow = 0.0;
+    CHECK(gina::render(v)[0].find("FOLD 12:30 \xC2\xB7 BULK 2:41:00") != std::string::npos);
+    v.cols = 60;
+    const std::string narrow = gina::render(v)[0];
+    CHECK(narrow.find("FOLD 12:30") != std::string::npos);
+    CHECK(narrow.find("BULK") == std::string::npos);
+}
+
+// The final review: "let go of the scale to save its battery" left no room
+// for the countdowns at 100 columns, just after a timer woke the saver.
+static void testTheCountdownsComeBeforeTheLinkStatus()
+{
+    View v = choosing();
+    v.connected = false;
+    v.hasReading = false;
+    v.scaleName = "GINA1379";
+    v.battery = 80;
+    v.brews = 123;
+    v.streak = 4;
+    v.timers = {{"FOLD", 1800, 750.0}, {"BULK", 10800, 9660.0}};
+    v.wallNow = 0.0;
+    v.cols = 100;
+    for (const char *link : {"let go of the scale to save its battery", "looking for scales"})
+    {
+        v.link = link;
+        CHECK(gina::render(v)[0].find("FOLD 12:30") != std::string::npos);
+    }
+    v.cols = 80;
+    CHECK(gina::render(v)[0].find("FOLD 12:30") != std::string::npos);
+}
+
+static void testHelpHasTheTimerCommands()
+{
+    View v = brewing();
+    v.overlay = Overlay::Help;
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, "/timer"));
+    CHECK(contains(rows, "/ntfy"));
+    CHECK(contains(rows, "/quit")); // still all of it on the screen
+}
+
+static void testADoneTimerFillsTheScreen()
+{
+    View v = doneScreen();
+    auto rows = gina::render(v);
+    CHECK(inkedRows(rows, 1, v.rows - 1) >= 5); // the step, big
+    CHECK(contains(rows, "is done"));
+    CHECK(contains(rows, "30 min, started 14:05"));
+    CHECK(rows.back().find("any key") != std::string::npos);
+    v.done.late = true;
+    CHECK(contains(gina::render(v), "WHILE THE CONSOLE WAS OFF"));
+}
+
+static void testTheSaverShowsTheCountdowns()
+{
+    View v = brewing();
+    v.phase = Phase::Done;
+    v.saver = true;
+    v.saverClock = "14:05";
+    v.saverT = 3.0;
+    v.saverTimers = "FOLD 12:30";
+    CHECK(contains(gina::render(v), "FOLD 12:30"));
+    v.season = gina::Season::Christmas;
+    CHECK(contains(gina::render(v), "FOLD 12:30"));
+}
+
 int main()
 {
+    testTheActivityListComesFirst();
+    testTheTimerListShowsEachStep();
+    testARunningTimerCountsDownOnTheList();
+    testARecentTimerStartsAgain();
+    testTheTimerModeHasNoScale();
+    testTheTopBarCountsDown();
+    testADoneTimerFillsTheScreen();
+    testTheCountdownsComeBeforeTheLinkStatus();
+    testHelpHasTheTimerCommands();
+    testTheSaverShowsTheCountdowns();
     testSnowSettlesOnTheSizesWhileTheyStandStill();
     testTheSnowFallsOffWhenTheSizeChanges();
     testTheDayOfDecemberHangsOnAPine();

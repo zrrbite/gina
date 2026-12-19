@@ -13,6 +13,7 @@
 #include "gina/settings.hpp"
 #include "gina/tap.hpp"
 #include "gina/zone.hpp"
+#include "kitchen/timers.hpp"
 #include "saver.hpp"
 #include "textkit/row.hpp"
 
@@ -176,6 +177,25 @@ struct View
     int cardNumber = 0;       // 1-based, of cardCount
     int cardCount = 0;
     std::string guide; // the guide's line on the brew screen
+
+    // Above coffee and the timer: which of them (docs: the timer mode).
+    bool choosingActivity = false;
+    int activityIndex = 0;        // 0 coffee, 1 the timer
+    double activityScroll = -1.0; // as sizeScroll
+    // The timer mode: TIMER in the top bar, and no scale in it.
+    bool timerMode = false;
+    bool timerList = false; // running, then recent, then the steps
+    int timerIndex = 0;
+    double timerScroll = -1.0;
+    std::vector<kitchen::Timer> timers; // running, soonest first; the top bar's too
+    std::vector<kitchen::RecentTimer> recents;
+    std::vector<int> stepMinutes; // each step's time, as the arrows left it
+    double wallNow = 0.0;         // Unix seconds, for the countdowns
+    // A timer that has ended, over everything until a key puts it away.
+    bool showDone = false;
+    kitchen::TimerDone done;
+    std::string doneStarted; // "14:05"
+    std::string saverTimers; // the screensaver's line: the countdowns
 
     // The sheen and the swirl on the quiet screen while the clock runs.
     bool animate = false;

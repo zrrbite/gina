@@ -66,6 +66,25 @@ void Timers::set(std::vector<Timer> _timers)
     timers_ = std::move(_timers);
 }
 
+std::size_t timerListSize(std::size_t _running, std::size_t _recents)
+{
+    return _running + _recents + timerSteps().size();
+}
+
+TimerSlot timerSlot(std::size_t _index, std::size_t _running, std::size_t _recents)
+{
+    if (_index < _running)
+    {
+        return {TimerSlot::Running, _index};
+    }
+    if (_index < _running + _recents)
+    {
+        return {TimerSlot::Recent, _index - _running};
+    }
+    const std::size_t last = timerSteps().size() - 1;
+    return {TimerSlot::Step, std::min(_index - _running - _recents, last)};
+}
+
 std::string formatLeft(double _s)
 {
     const long s = _s <= 0.0 ? 0 : static_cast<long>(std::ceil(_s));

@@ -887,6 +887,7 @@ struct RollItem
 {
     std::string big;   // in the huge font
     std::string label; // under it
+    bool dim = false;  // grey even when chosen: a recent timer, as on a phone
 };
 
 std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
@@ -967,7 +968,7 @@ std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
                 p.glyphs = scale > 0;
                 p.text = glyphs[static_cast<std::size_t>(i)];
                 p.width = w;
-                p.colour = chosen ? TEXT : DIM;
+                p.colour = chosen && !it.dim ? TEXT : DIM;
                 p.glyphRow = i;
                 p.glyphRows = h;
             }
@@ -1088,6 +1089,53 @@ std::vector<std::string> modeBody(const View &_v, int _cols, int _rows)
                        "WHO'S MAKING THE COFFEE?");
 }
 
+// Above it all: coffee, or the timer.
+std::vector<std::string> activityBody(const View &_v, int _cols, int _rows)
+{
+    const std::vector<RollItem> items = {
+        {"COFFEE", "the brew"},
+        {"TIMER", "the steps of a bake"},
+    };
+    return rollingList(_v, _cols, _rows, items, _v.activityIndex, _v.activityScroll, "WHAT'S ON?");
+}
+
+// The timers, as on a phone: the running ones counting down, the recent ones
+// in grey, then the steps of a bake to start fresh.
+std::vector<std::string> timerBody(const View &_v, int _cols, int _rows)
+{
+    const std::string dot = " \xC2\xB7 ";
+    std::vector<RollItem> items;
+    for (const kitchen::Timer &t : _v.timers)
+    {
+        items.push_back({kitchen::formatLeft(t.endsAt - _v.wallNow),
+                         t.step + dot + kitchen::formatLength(t.lengthS / 60)});
+    }
+    for (const kitchen::RecentTimer &r : _v.recents)
+    {
+        items.push_back({kitchen::formatLeft(r.minutes * 60.0),
+                         r.title + dot + kitchen::formatLength(r.minutes), true});
+    }
+    const auto &steps = kitchen::timerSteps();
+    for (std::size_t i = 0; i < steps.size(); ++i)
+    {
+        const int m = i < _v.stepMinutes.size() ? _v.stepMinutes[i] : steps[i].minutes;
+        items.push_back({steps[i].name, kitchen::formatLength(m)});
+    }
+    return rollingList(_v, _cols, _rows, items, _v.timerIndex, _v.timerScroll, "TIMERS");
+}
+
+// A timer has ended: its name, as big as it goes, over whatever was open.
+std::vector<std::string> doneBody(const View &_v, int _cols, int _rows)
+{
+    std::string label = "is done \xC2\xB7 " + kitchen::formatLength(_v.done.lengthS / 60);
+    if (!_v.doneStarted.empty())
+    {
+        label += ", started " + _v.doneStarted;
+    }
+    return rollingList(_v, _cols, _rows, {{_v.done.step, label}}, 0, 0.0,
+                       _v.done.late ? "ENDED WHILE THE CONSOLE WAS OFF" : "TIME'S UP");
+}
+
 // A guide card: the step's number, big, and one thing to do, a sentence a line.
 std::vector<std::string> cardBody(const View &_v, int _cols, int _rows)
 {
@@ -1162,8 +1210,7 @@ std::vector<Line> helpLines()
     out.emplace_back();
     auto key = [&](const char *_k, const char *_what)
     { out.push_back(Line().add(textkit::padDisplay(_k, 12), KEY).add(_what, TEXT)); };
-    key("Space", "the next thing: the coffee is in, start, a step is done, stop");
-    key("Enter", "the same as Space");
+    key("Space", "the next thing: the coffee is in, start, a step is done, stop (Enter too)");
     key("t", "tare: zero the empty scale (not while the clock runs)");
     key("p", "profiles");
     key("c", "config: the settings");
@@ -1172,19 +1219,20 @@ std::vector<Line> helpLines()
     key("i", "info: telemetry, the figures about the scale and its link");
     key("b", "hold: batteries: the scale's, and AirPods nearby");
     key("v", "verbose: every word on the brew screen, or just the numbers");
-    key("Left Right", "at Christmas, before a brew: catch the presents Santa throws");
+    key("Left Right", "a step's time; at Christmas, before a brew: catch the presents");
     key("h", "this help (? too)");
-    key("Esc", "back: close this, cancel a command, a screen back; on the first, sleep");
+    key("Esc", "back: close this, cancel a command, a screen back; on the top, sleep");
     out.emplace_back();
     out.push_back(Line().add("Commands: type / and then", DIM));
     key("/tare", "zero the scale and start over");
-    key("/start", "start the clock by hand");
-    key("/stop", "stop the clock");
+    key("/start", "start the clock by hand; /stop stops it");
     key("/profile", "[number | name] pick a profile, or list them");
     key("/settings", "show the settings");
     key("/set", "<key> <value> change one, e.g. /set auto-start off");
     key("/check", "<grams> weigh a known weight: how far off is the scale?");
     key("/calibrate", "[grams] set the scale from a known weight (kept here, not on it)");
+    key("/timer", "<minutes> <title> start a timer, e.g. /timer 40 oven");
+    key("/ntfy test", "a push to the phone; set its topic with /set ntfy, one nobody guesses");
     key("/quit", "leave");
     return out;
 }
@@ -3889,8 +3937,9 @@ std::vector<std::string> saverScreen(const View &_v, int _cols, int _rows)
     }
 
     const int clockW = textkit::displayWidth(clock.front());
-    const int boxW = std::max(clockW, textkit::displayWidth(info));
-    const int boxH = static_cast<int>(clock.size()) + 2;
+    const int timersW = textkit::displayWidth(_v.saverTimers);
+    const int boxW = std::max({clockW, textkit::displayWidth(info), timersW});
+    const int boxH = static_cast<int>(clock.size()) + 2 + (_v.saverTimers.empty() ? 0 : 1);
     // At Christmas the bottom of the screen is the ground, for the trees and
     // the reindeer; the clock bounces above it.
     if (_v.season == Season::Christmas)
@@ -3901,6 +3950,10 @@ std::vector<std::string> saverScreen(const View &_v, int _cols, int _rows)
         if (_rows > 2)
         {
             scene[1] = centredRow(_v, _cols, info, DIM);
+        }
+        if (_rows > 3 && !_v.saverTimers.empty())
+        {
+            scene[2] = centredRow(_v, _cols, _v.saverTimers, TEXT);
         }
         // The landscape of every other screen, Santa across the sky below
         // the line that says what wakes it, and the reindeer in front.
@@ -3971,6 +4024,7 @@ std::vector<std::string> saverScreen(const View &_v, int _cols, int _rows)
         place(b.row + static_cast<int>(i), clock[i], clockW, colour);
     }
     place(b.row + static_cast<int>(clock.size()) + 1, info, textkit::displayWidth(info), DIM);
+    place(b.row + static_cast<int>(clock.size()) + 2, _v.saverTimers, timersW, TEXT);
     return out;
 }
 
@@ -4045,22 +4099,52 @@ bool weightInTitle(const View &_v)
     return _v.overlay != Overlay::None || _v.choosingMode || _v.choosingSize || !_v.card.empty();
 }
 
+// The timers' countdowns in the top bar, in every mode, soonest first, as
+// many as fit before _end.
+static void addTimerBar(Row &_left, const View &_v, int _end)
+{
+    const std::string bar = kitchen::timerBar(_v.timers, _v.wallNow, _end - _left.w - 2);
+    if (!bar.empty())
+    {
+        _left.add("  ");
+        _left.add(bar, TEXT);
+    }
+}
+
 std::string titleRow(const View &_v)
 {
     // The right side (profile, count, streak) is the game and always shows;
     // the left gives up its least useful part, the calibration, when the two
     // don't fit.
     std::string right = _v.profile != nullptr ? _v.profile->name : "free brew";
-    if (_v.brews > 0)
+    if (_v.timerMode)
+    {
+        right.clear(); // the brews are coffee's
+    }
+    else if (_v.brews > 0)
     {
         right += "  \xC2\xB7  " + std::to_string(_v.brews) + (_v.brews == 1 ? " brew" : " brews");
     }
-    if (_v.streak > 0)
+    if (_v.streak > 0 && !_v.timerMode)
     {
         right += "  \xC2\xB7  " + std::to_string(_v.streak) + " in a row";
     }
     right += " ";
     const int rightW = textkit::displayWidth(right);
+    if (_v.timerMode)
+    {
+        // No scale here: no mark, no name, no battery, no weight.
+        Row left(_v.mode);
+        left.add("   TIMER", TITLE);
+        addTimerBar(left, _v, _v.cols - rightW);
+        if (_v.season == Season::Christmas)
+        {
+            addGarland(left, _v, _v.cols - rightW);
+        }
+        left.pad(_v.cols - rightW);
+        left.add(right, TITLE);
+        return left.finish(_v.cols);
+    }
 
     // Left to right, what can't change width first: the mark, the name, the
     // battery's bar (its place left empty until the battery is known). What the link is doing
@@ -4100,6 +4184,9 @@ std::string titleRow(const View &_v)
             left.add(w, TEXT);
         }
     }
+    // The countdowns before the link's status: a timer is what the kitchen
+    // is waiting on, and the status comes back by itself.
+    addTimerBar(left, _v, _v.cols - rightW);
     if (!_v.connected && !_v.link.empty())
     {
         const std::string status = " " + _v.link;
@@ -4253,6 +4340,45 @@ std::string footerRow(const View &_v)
         r.add(" help ", DIM);
         return r.finish(_v.cols);
     }
+    if (_v.showDone && !_v.commandActive)
+    {
+        Row r(_v.mode);
+        r.add(" ");
+        r.add("any key", KEY);
+        r.add(" put it away", TEXT);
+        return r.finish(_v.cols);
+    }
+    if ((_v.choosingActivity || _v.timerList) && _v.overlay == Overlay::None && !_v.commandActive)
+    {
+        Row r(_v.mode);
+        r.add(" ");
+        r.add("Up Down", KEY);
+        r.add(" choose   ", TEXT);
+        if (_v.timerList)
+        {
+            const kitchen::TimerSlot at =
+                kitchen::timerSlot(static_cast<std::size_t>(std::max(0, _v.timerIndex)),
+                                   _v.timers.size(), _v.recents.size());
+            if (at.kind == kitchen::TimerSlot::Step)
+            {
+                r.add("Left Right", KEY);
+                r.add(" time   ", TEXT);
+            }
+            r.add("Space", KEY);
+            r.add(at.kind == kitchen::TimerSlot::Running ? " stop   " : " start   ", TEXT);
+        }
+        else
+        {
+            r.add("Space", KEY);
+            r.add(" open   ", TEXT);
+        }
+        r.add("Esc", KEY);
+        r.add(_v.firstScreen ? " sleep" : " back", TEXT);
+        r.pad(_v.cols - 7);
+        r.add("h", KEY);
+        r.add(" help ", DIM);
+        return r.finish(_v.cols);
+    }
     const bool picking = _v.choosingMode || _v.choosingSize;
     if ((picking || !_v.card.empty()) && _v.overlay == Overlay::None && !_v.commandActive)
     {
@@ -4315,13 +4441,19 @@ std::string footerRow(const View &_v)
 std::vector<std::string> bodyFor(const View &_v, int cols, int bodyRows)
 {
     std::vector<std::string> body;
-    if (_v.overlay == Overlay::None)
+    if (_v.showDone)
     {
-        body = _v.choosingMode    ? modeBody(_v, cols, bodyRows)
-               : _v.choosingSize  ? sizeBody(_v, cols, bodyRows)
-               : !_v.card.empty() ? cardBody(_v, cols, bodyRows)
-               : _v.verbose       ? mainBody(_v, cols, bodyRows)
-                                  : quietBody(_v, cols, bodyRows);
+        body = doneBody(_v, cols, bodyRows);
+    }
+    else if (_v.overlay == Overlay::None)
+    {
+        body = _v.choosingActivity ? activityBody(_v, cols, bodyRows)
+               : _v.timerList      ? timerBody(_v, cols, bodyRows)
+               : _v.choosingMode   ? modeBody(_v, cols, bodyRows)
+               : _v.choosingSize   ? sizeBody(_v, cols, bodyRows)
+               : !_v.card.empty()  ? cardBody(_v, cols, bodyRows)
+               : _v.verbose        ? mainBody(_v, cols, bodyRows)
+                                   : quietBody(_v, cols, bodyRows);
     }
     else if (_v.overlay == Overlay::Profiles)
     {

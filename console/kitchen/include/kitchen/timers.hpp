@@ -69,6 +69,21 @@ private:
     std::vector<Timer> timers_;
 };
 
+// The timer list, top to bottom: the running timers, the recent ones, then
+// the steps. Which one the _index-th is; past the end, the last step.
+struct TimerSlot
+{
+    enum Kind
+    {
+        Running,
+        Recent,
+        Step
+    } kind = Step;
+    std::size_t i = 0;
+};
+std::size_t timerListSize(std::size_t _running, std::size_t _recents);
+TimerSlot timerSlot(std::size_t _index, std::size_t _running, std::size_t _recents);
+
 // Time left, rounded up: "12:30" under an hour, "2:41:00" from it.
 std::string formatLeft(double _s);
 // A step's length: "45 min", "3 h", "1 h 30 min".

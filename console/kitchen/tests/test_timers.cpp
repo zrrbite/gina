@@ -198,8 +198,26 @@ static void testRecentsSurviveTheFile()
     CHECK(kitchen::parseRecents("# x\n0 FOLD\n30\n30 FOLD\n").size() == 1);
 }
 
+// The timer list, top to bottom: what runs, what ran lately, the steps.
+static void testTheListIsRunningThenRecentThenSteps()
+{
+    using kitchen::TimerSlot;
+    CHECK(kitchen::timerListSize(2, 1) == 10);
+    const TimerSlot a = kitchen::timerSlot(1, 2, 1);
+    CHECK(a.kind == TimerSlot::Running && a.i == 1);
+    const TimerSlot b = kitchen::timerSlot(2, 2, 1);
+    CHECK(b.kind == TimerSlot::Recent && b.i == 0);
+    const TimerSlot c = kitchen::timerSlot(3, 2, 1);
+    CHECK(c.kind == TimerSlot::Step && c.i == 0);
+    const TimerSlot d = kitchen::timerSlot(9, 2, 1);
+    CHECK(d.kind == TimerSlot::Step && d.i == 6);
+    const TimerSlot e = kitchen::timerSlot(0, 0, 0);
+    CHECK(e.kind == TimerSlot::Step && e.i == 0);
+}
+
 int main()
 {
+    testTheListIsRunningThenRecentThenSteps();
     testTheStepsOfABake();
     testAStartedTimerCountsDown();
     testTheSameStepCanRunTwice();

@@ -102,7 +102,7 @@ add_library(gina_screen STATIC
 )
 target_include_directories(gina_screen PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/app)
 target_compile_options(gina_screen PRIVATE -Wall -Wextra)
-target_link_libraries(gina_screen PUBLIC gina_core gina_textkit)
+target_link_libraries(gina_screen PUBLIC gina_core kitchen_core gina_textkit)
 
 # The Attribute Protocol, for the Linux Bluetooth link: pure, so tested anywhere.
 add_library(gina_att STATIC app/att.cpp app/adv.cpp)

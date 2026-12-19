@@ -117,11 +117,18 @@ screen, Esc goes up to the mode list.
 
 **The timer list:** headline "TIMERS". One rolling list, top to bottom:
 
-1. **The running timers,** soonest first: the countdown big ("12:30"),
-   and under it the title and length ("FOLD · 30 min"). Enter or Space
-   stops one.
-2. **The recent timers,** newest first: the title big, its time under it.
-   Enter or Space starts it again.
+1. **The running timers,** soonest first: the countdown big and bright
+   ("12:30"), and under it the title and length ("FOLD · 30 min"). Enter
+   or Space stops one.
+2. **The recent timers,** newest first: the time big but dimmed
+   ("40:00"), and under it the title and length ("OVEN · 40 min"). Enter
+   or Space starts it again.
+
+This follows the iPhone's Timers screen, from Martin's screenshot
+(`IMG_7292.png`): a running timer's countdown in white over its length,
+then "Recents", each time big in grey over its length, with a play
+button. Its pause button is left out for now: a bake needs stop, not
+pause.
 3. **The steps,** below. Their starting times come from Martin's
    `sourdough-science` notes:
 
