@@ -262,7 +262,7 @@ behind it. The size screen says so over the footer.
 **The timer.** Not coffee: the steps of a bake. Esc from the sizes goes up
 to WHAT'S ON?, and TIMER opens TIMERS, laid out like a phone's timers: the
 running ones first, their countdowns big; then the recent ones in grey;
-then the steps, AUTOLYSE 45 min, FOLD 30 min, BULK 3 h, BENCH REST 20 min,
+then the steps, AUTOLYSE 45 min, FOLD 45 min, BULK 6 h, BENCH REST 20 min,
 PROOF 1 h, COLD RETARD 12 h and LEVAIN 5 h. ↑↓ choose, ← → change a step's
 time (5 minutes at a time up to an hour, 15 above), Enter or Space starts
 it, or stops a running one. `/timer 40 oven` starts one with a title of
@@ -282,7 +282,10 @@ while the console was off. The console starts in the mode it was last in
 [ntfy](https://ntfy.sh), over the internet, not Bluetooth (the Pi's
 Bluetooth is the Gina's). Install the ntfy app, subscribe to a topic of
 your own on ntfy.sh, and `/set ntfy <topic>` on the console; `/ntfy test`
-sends one to try it. The topic is the only secret: anyone who knows it can
+sends one to try it. A timer that starts sends a quiet one too ("FOLD
+started", "45 min, done at 14:35"), so the phone shows what runs and until
+when; the one at the end rings (high priority: through Focus on an iPhone,
+not through silent mode). The topic is the only secret: anyone who knows it can
 read and post to it, so pick one nobody would guess (`kitchen-timer-` and some
 random letters). The push is sent by `curl` and never holds the screen up;
 a failed one is said on the screen and written to the trace.

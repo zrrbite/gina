@@ -3949,16 +3949,17 @@ static void testTheActivityListComesFirst()
 static void testTheTimerListShowsEachStep()
 {
     View v = timerList();
-    v.timerIndex = 1; // FOLD: AUTOLYSE above it, BULK below
+    v.timerIndex = 2; // BULK: FOLD above it, BENCH REST below
     const auto rows = gina::render(v);
     CHECK(contains(rows, "TIMERS"));
-    CHECK(contains(rows, "30 min"));
+    CHECK(contains(rows, "6 h"));
     CHECK(contains(rows, "45 min"));
+    CHECK(contains(rows, "20 min"));
     CHECK(rows.back().find("time") != std::string::npos);
     CHECK(rows.back().find("start") != std::string::npos);
     CHECK(rows.back().find("Esc back") != std::string::npos);
-    v.stepMinutes[1] = 35; // the arrows changed it
-    CHECK(contains(gina::render(v), "35 min"));
+    v.stepMinutes[2] = 375; // the arrows changed it
+    CHECK(contains(gina::render(v), "6 h 15 min"));
 }
 
 static void testARunningTimerCountsDownOnTheList()
@@ -4110,8 +4111,44 @@ static void testCatchThePresentsOnTheActivityList()
     CHECK(!contains(gina::render(t), "catch the presents"));
 }
 
+// Martin: "reduce the space between the list options abit" and "increase
+// the font size a little for the time text". The timer list sits closer than
+// the sizes, with one blank row between entries, and its times are bright
+// (a terminal has no size between a line and the big font).
+static void testTheTimerListIsCloseAndItsTimesBright()
+{
+    View v = timerList();
+    v.timerIndex = 2; // BULK, then BENCH REST under it
+    const auto rows = gina::render(v);
+    int chosenLabel = -1;
+    int next = -1;
+    for (int i = 0; i < static_cast<int>(rows.size()); ++i)
+    {
+        const auto &r = rows[static_cast<std::size_t>(i)];
+        if (chosenLabel < 0 && r.find("6 h") != std::string::npos)
+        {
+            chosenLabel = i;
+        }
+        if (chosenLabel >= 0 && next < 0 && r.find("BENCH REST") != std::string::npos)
+        {
+            next = i;
+        }
+    }
+    CHECK(chosenLabel > 0 && next > chosenLabel);
+    CHECK(next - chosenLabel <= 2); // one blank row between them at most
+    v.mode = textkit::Mode::ANSI256;
+    bool bright = false;
+    for (const auto &r : gina::render(v))
+    {
+        bright = bright ||
+                 (r.find("6 h") != std::string::npos && r.find("38;5;231") != std::string::npos);
+    }
+    CHECK(bright);
+}
+
 int main()
 {
+    testTheTimerListIsCloseAndItsTimesBright();
     testSnowSettlesOnTheTimerList();
     testAMoveOnTheNewListsSetsOffRockets();
     testCatchThePresentsOnTheActivityList();

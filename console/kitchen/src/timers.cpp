@@ -12,7 +12,7 @@ namespace kitchen
 const std::vector<TimerStep> &timerSteps()
 {
     static const std::vector<TimerStep> STEPS = {
-        {"AUTOLYSE", 45}, {"FOLD", 30},         {"BULK", 180},   {"BENCH REST", 20},
+        {"AUTOLYSE", 45}, {"FOLD", 45},         {"BULK", 360},   {"BENCH REST", 20},
         {"PROOF", 60},    {"COLD RETARD", 720}, {"LEVAIN", 300},
     };
     return STEPS;

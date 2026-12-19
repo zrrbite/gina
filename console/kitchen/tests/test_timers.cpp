@@ -15,7 +15,7 @@ static void testTheStepsOfABake()
     CHECK(s.size() == 7);
     const char *names[] = {"AUTOLYSE", "FOLD",        "BULK",  "BENCH REST",
                            "PROOF",    "COLD RETARD", "LEVAIN"};
-    const int minutes[] = {45, 30, 180, 20, 60, 720, 300};
+    const int minutes[] = {45, 45, 360, 20, 60, 720, 300}; // Martin's: fold 45, bulk 6 h
     for (std::size_t i = 0; i < 7 && i < s.size(); ++i)
     {
         CHECK(s[i].name == names[i]);

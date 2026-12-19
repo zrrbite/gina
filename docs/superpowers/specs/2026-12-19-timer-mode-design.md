@@ -135,8 +135,8 @@ pause.
 | Step | Time |
 |---|---|
 | AUTOLYSE | 45 min |
-| FOLD | 30 min |
-| BULK | 3 h |
+| FOLD | 45 min (Martin, after the first bake; it was 30) |
+| BULK | 6 h (Martin, after the first bake; it was 3 h) |
 | BENCH REST | 20 min |
 | PROOF | 1 h |
 | COLD RETARD | 12 h |

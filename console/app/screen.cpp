@@ -893,8 +893,10 @@ struct RollItem
 std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
                                      const std::vector<RollItem> &_items, int _index,
                                      double _scroll, const std::string &_headline,
-                                     bool _even = false)
+                                     bool _even = false, int _gap = 3, bool _brightLabels = false)
 {
+    // _gap: rows between entries (the timer list sits closer than the sizes).
+    // _brightLabels: the labels white, the chosen one brightest (the timers').
     const int count = static_cast<int>(_items.size());
     std::vector<std::string> out;
     if (count == 0 || _cols <= 0 || _rows <= 0)
@@ -919,7 +921,7 @@ std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
     const int small = _even ? big : std::max(0, big - 1);
     const int bigRows = big > 0 ? hugeRows(big) : 1;
     const int smallRows = small > 0 ? hugeRows(small) : 1;
-    const int pitch = _even ? bigRows + 1 : (bigRows + smallRows + 1) / 2 + 3;
+    const int pitch = _even ? bigRows + 1 : (bigRows + smallRows + 1) / 2 + _gap;
     const double scroll = _scroll < 0.0 ? _index : _scroll;
     const int middle = _rows / 2;
 
@@ -993,7 +995,7 @@ std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
                 p.glyphs = false;
                 p.text = it.label;
                 p.width = textkit::displayWidth(it.label);
-                p.colour = chosen ? COFFEE : DIM;
+                p.colour = _brightLabels ? (chosen ? SHEEN : TEXT) : chosen ? COFFEE : DIM;
             }
             p.left = std::max(1, (_cols - p.width) / 2);
         }
@@ -1121,7 +1123,8 @@ std::vector<std::string> timerBody(const View &_v, int _cols, int _rows)
         const int m = i < _v.stepMinutes.size() ? _v.stepMinutes[i] : steps[i].minutes;
         items.push_back({steps[i].name, kitchen::formatLength(m)});
     }
-    return rollingList(_v, _cols, _rows, items, _v.timerIndex, _v.timerScroll, "TIMERS");
+    return rollingList(_v, _cols, _rows, items, _v.timerIndex, _v.timerScroll, "TIMERS", false, 2,
+                       true);
 }
 
 // A timer has ended: its name, as big as it goes, over whatever was open.
