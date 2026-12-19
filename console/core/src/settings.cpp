@@ -119,6 +119,28 @@ bool setOne(Settings &_s, const std::string &_key, const std::string &_value, st
         return true;
     }
 
+    if (_key == "ntfy")
+    {
+        // In a URL and in curl's arguments, so nothing but what ntfy allows.
+        if (lv == "none" || v.empty())
+        {
+            _s.ntfy.clear();
+            return true;
+        }
+        const bool ok =
+            v.size() <= 64 &&
+            std::all_of(
+                v.begin(), v.end(), [](char _c)
+                { return std::isalnum(static_cast<unsigned char>(_c)) || _c == '-' || _c == '_'; });
+        if (!ok)
+        {
+            _error = "a topic is letters, digits, - and _, up to 64";
+            return false;
+        }
+        _s.ntfy = v;
+        return true;
+    }
+
     if (_key == "theme")
     {
         for (const auto &[t, name] : THEMES)
@@ -343,7 +365,7 @@ const std::vector<std::string> &settingKeys()
         "auto-start",  "start-threshold", "dose-min",  "dose-max",    "water",
         "tolerance",   "calibration",     "profile",   "saver-after", "saver-disconnect",
         "sleep-after", "backlight",       "pour-goal", "pour-margin", "finish-goal",
-        "guide",       "theme",           "scale",     "scale-name",
+        "guide",       "theme",           "scale",     "scale-name",  "ntfy",
     };
     return keys;
 }
@@ -401,6 +423,10 @@ std::string settingValue(const Settings &_s, const std::string &_key)
     if (_key == "scale-name")
     {
         return _s.scaleName.empty() ? "none" : _s.scaleName;
+    }
+    if (_key == "ntfy")
+    {
+        return _s.ntfy.empty() ? "none" : _s.ntfy;
     }
     if (_key == "theme")
     {

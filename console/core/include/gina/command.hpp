@@ -21,6 +21,8 @@ enum class Cmd
     Stop,      // /stop
     Check,     // /check <grams>: weigh a known weight, log the error
     Calibrate, // /calibrate <grams>: set a local factor from it
+    Ntfy,      // /ntfy test: a test push to the phone
+    Timer,     // /timer <minutes> <title>: a timer of one's own
     Help,      // /help
     Quit,      // /quit, /q
     Unknown

@@ -1,0 +1,49 @@
+/*
+ * A timer's push to a phone, through ntfy.sh: what it says and where it goes.
+ */
+
+#include "check.hpp"
+#include "kitchen/ntfy.hpp"
+
+using kitchen::NtfyPush;
+
+static void testADoneTimerIsOnePush()
+{
+    const NtfyPush p =
+        kitchen::ntfyDone("https://ntfy.sh", "gina-abc", {"FOLD", 1800, 0.0, false}, "14:05");
+    CHECK(p.url == "https://ntfy.sh/gina-abc");
+    CHECK(p.title == "FOLD done");
+    CHECK(p.body == "30 min, started 14:05");
+    CHECK(p.priority == "high"); // a timer is worth more than a default buzz
+    CHECK(p.tags == "bread");    // ntfy shows it as a loaf
+}
+
+static void testALateOneSaysSo()
+{
+    const NtfyPush p =
+        kitchen::ntfyDone("https://ntfy.sh", "gina-abc", {"BULK", 10800, 0.0, true}, "09:00");
+    CHECK(p.title == "BULK done");
+    CHECK(p.body == "3 h, started 09:00, ended while the console was off");
+}
+
+static void testATestPush()
+{
+    const NtfyPush p = kitchen::ntfyTest("https://ntfy.sh", "gina-abc");
+    CHECK(p.url == "https://ntfy.sh/gina-abc");
+    CHECK(p.title == "gina");
+    CHECK(p.body == "a test from the kitchen");
+}
+
+static void testTheServerKeepsOneSlash()
+{
+    CHECK(kitchen::ntfyTest("http://127.0.0.1:8099/", "t").url == "http://127.0.0.1:8099/t");
+}
+
+int main()
+{
+    testADoneTimerIsOnePush();
+    testALateOneSaysSo();
+    testATestPush();
+    testTheServerKeepsOneSlash();
+    return ginatest::summary("ntfy");
+}

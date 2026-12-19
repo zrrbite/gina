@@ -19,6 +19,14 @@ static void testTheCommandWords()
     CHECK(parseCommand("/q").cmd == Cmd::Quit);
 }
 
+static void testTheTimerCommands()
+{
+    const auto n = parseCommand("/ntfy test");
+    CHECK(n.cmd == Cmd::Ntfy && n.args.size() == 1 && n.args[0] == "test");
+    const auto t = parseCommand("/timer 40 pizza oven");
+    CHECK(t.cmd == Cmd::Timer && t.args.size() == 3 && t.args[0] == "40");
+}
+
 static void testTheCalibrationCommands()
 {
     const auto c = parseCommand("/check 209");
@@ -63,6 +71,7 @@ int main()
     testTheCommandWords();
     testArgumentsAreSplitOnSpaces();
     testTheCalibrationCommands();
+    testTheTimerCommands();
     testAProfileNameKeepsItsSpaces();
     testTheSlashAndCaseDoNotMatter();
     testEmptyAndUnknown();

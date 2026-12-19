@@ -97,8 +97,20 @@ static void testNeverWithABrewUnfinished()
     CHECK(idleStage(Phase::Ready, 10000.0, 120.0, 300.0) == IdleStage::On);
 }
 
+// A timer running, or one ended and not yet seen: the saver may come on,
+// the screen never goes off.
+static void testATimerKeepsTheScreenOn()
+{
+    using gina::IdleStage;
+    using gina::idleStage;
+    CHECK(idleStage(Phase::WaitingForDose, 10000.0, 120.0, 300.0, true) == IdleStage::Saver);
+    CHECK(idleStage(Phase::WaitingForDose, 10000.0, 0.0, 300.0, true) == IdleStage::On);
+    CHECK(idleStage(Phase::WaitingForDose, 10000.0, 120.0, 300.0) == IdleStage::Off);
+}
+
 int main()
 {
+    testATimerKeepsTheScreenOn();
     testFirstTheSaverThenOff();
     testEitherStageCanBeOff();
     testNeverWithABrewUnfinished();

@@ -51,14 +51,17 @@ bool shouldAbandon(Phase _phase, double _quietS);
 // What the screen should show after _quietS of quiet: the brew screen, the
 // screensaver (after _saverAfterS; the Gina stays connected, so a cup wakes
 // it), or nothing (after _sleepAfterS; off and disconnected). 0 or less turns
-// a stage off. Never anything but On with a brew unfinished.
+// a stage off. Never anything but On with a brew unfinished. _keepOn (a
+// timer running, or one ended and not yet seen): never Off; the saver may
+// still come on.
 enum class IdleStage
 {
     On,
     Saver,
     Off
 };
-IdleStage idleStage(Phase _phase, double _quietS, double _saverAfterS, double _sleepAfterS);
+IdleStage idleStage(Phase _phase, double _quietS, double _saverAfterS, double _sleepAfterS,
+                    bool _keepOn = false);
 
 // The screen may sleep after _sleepAfterS of quiet (0 or less: never), but
 // never with a brew unfinished: that ends by abandoning first, so a cup put on

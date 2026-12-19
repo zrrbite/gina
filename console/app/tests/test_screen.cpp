@@ -413,6 +413,13 @@ static void testEverySettingIsDescribed()
             CHECK(r.find("screen off") != std::string::npos); // not shifted by one
         }
     }
+    // The last key, ntfy, still fits at 100x30, and says what it's for.
+    bool ntfy = false;
+    for (const auto &r : rows)
+    {
+        ntfy = ntfy || (r.find("ntfy") != std::string::npos && r.find("push") != std::string::npos);
+    }
+    CHECK(ntfy);
 }
 
 static void testAnUnfinishedButFullyPouredBrewCounts()

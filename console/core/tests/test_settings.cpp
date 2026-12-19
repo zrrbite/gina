@@ -41,7 +41,7 @@ static void testEveryKeyIsInTheFile()
     {
         CHECK(text.find(k + " = ") != std::string::npos);
     }
-    CHECK(gina::settingKeys().size() == 19);
+    CHECK(gina::settingKeys().size() == 20);
 }
 
 static void testSetAcceptsGoodValues()
@@ -253,6 +253,28 @@ static void testAnOldSaverLineIsTheTheme()
     CHECK(std::find(keys.begin(), keys.end(), "saver") == keys.end());
 }
 
+// The ntfy.sh topic a timer's push goes to: none until one is set, and only
+// letters, digits, - and _, so it is safe in a URL and in curl's arguments.
+static void testTheNtfyTopicIsASetting()
+{
+    gina::Settings s;
+    std::string err;
+    CHECK(s.ntfy.empty() && gina::settingValue(s, "ntfy") == "none");
+    CHECK(gina::setSetting(s, "ntfy", " gina-Dough_7 ", err));
+    CHECK(s.ntfy == "gina-Dough_7");
+    CHECK(gina::parseSettings(gina::formatSettings(s)).ntfy == "gina-Dough_7");
+    for (const char *bad : {"a b", "a/b", "a#b", "$(x)", "a?b=c"})
+    {
+        err.clear();
+        CHECK(!gina::setSetting(s, "ntfy", bad, err));
+        CHECK(!err.empty());
+    }
+    CHECK(!gina::setSetting(s, "ntfy", std::string(65, 'a'), err));
+    CHECK(gina::setSetting(s, "ntfy", std::string(64, 'a'), err));
+    CHECK(gina::setSetting(s, "ntfy", "none", err));
+    CHECK(s.ntfy.empty());
+}
+
 // Which scale to connect to: none until one is picked on the "which scale?"
 // screen, then its id (an address, or the Mac's identifier) and its name.
 static void testTheChosenScaleIsASetting()
@@ -276,6 +298,7 @@ static void testTheChosenScaleIsASetting()
 int main()
 {
     testTheChosenScaleIsASetting();
+    testTheNtfyTopicIsASetting();
     testTheThemeFollowsTheCalendarOrIsChosen();
     testTheThemesGoRound();
     testAnOldSaverLineIsTheTheme();

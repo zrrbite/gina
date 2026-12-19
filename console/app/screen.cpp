@@ -1213,6 +1213,7 @@ std::vector<Line> settingsLines(const View &_v)
         {"theme", "seasonal: Christmas, with fireworks at New Year; or one; none"},
         {"scale", "the scale to connect to; d picks one"},
         {"scale-name", "what that scale calls itself"},
+        {"ntfy", "the ntfy.sh topic for a push when a timer ends"},
     };
     auto about = [](const std::string &_key) -> const char *
     {

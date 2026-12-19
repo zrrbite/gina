@@ -1,0 +1,32 @@
+#pragma once
+
+/*
+ * A timer's push to a phone through ntfy (ntfy.sh): what it says and where
+ * it goes. Sending it is the console's job (curl, not waited for); this only
+ * builds it, so it can be tested. The topic is the settings' to check: it
+ * goes into the URL as it is.
+ */
+
+#include "kitchen/timers.hpp"
+
+#include <string>
+
+namespace kitchen
+{
+
+struct NtfyPush
+{
+    std::string url;
+    std::string title;
+    std::string body;
+    std::string priority; // ntfy's Priority header; empty: its default
+    std::string tags;     // ntfy's Tags header: "bread" shows as a loaf
+};
+
+// "FOLD done", "30 min, started 14:05", to <server>/<topic>.
+NtfyPush ntfyDone(const std::string &_server, const std::string &_topic, const TimerDone &_d,
+                  const std::string &_started);
+// One to try the phone with: /ntfy test.
+NtfyPush ntfyTest(const std::string &_server, const std::string &_topic);
+
+} // namespace kitchen
