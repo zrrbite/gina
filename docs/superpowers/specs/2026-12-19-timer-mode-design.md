@@ -292,3 +292,13 @@ Martin, using it on his dough the same day:
   day (`26:14:05`). No pause. Enter or Backspace stops it: its total on the
   screen and as a quiet push (`DOUGH: 26 h 14 min`, `started 09:12`). A log
   of bakes can come later if Martin wants one.
+
+Later that evening:
+
+- A time typed on NEW TIMER is the one meant (`80`, `1:20 bulk`), and a
+  timer's end also chimes the Sonos speakers (`/set sonos`, the README).
+- The steps leave the timer mode (Martin: "so we only have timer and
+  stopwatch"); a baking mode with recipes, on this library, is to take
+  them: AUTOLYSE 45 min, FOLD 45, BULK 6 h, BENCH REST 20, PROOF 1 h,
+  COLD RETARD 12 h, LEVAIN 5 h. TIMER says "timers and a stopwatch" on
+  WHAT'S ON?.

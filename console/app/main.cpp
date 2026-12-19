@@ -469,10 +469,6 @@ public:
         recentsPath_ = (dir / "recent-timers").string();
         watchPath_ = (dir / "stopwatch").string();
         activityPath_ = (dir / "activity").string();
-        for (const kitchen::TimerStep &st : kitchen::timerSteps())
-        {
-            stepMinutes_.push_back(st.minutes);
-        }
         if (readFile(timersPath_, text))
         {
             timers_.set(kitchen::parseTimers(text));
@@ -1201,7 +1197,6 @@ public:
         v.recents = recents_;
         v.stopwatch = watch_;
         v.stopwatchSince = watch_ ? clockAt(watch_->startedAt) : "";
-        v.stepMinutes = stepMinutes_;
         v.newMinutes = newMinutes_;
         v.wallNow = unixNow();
         v.showDone = doneShowing();
@@ -1978,7 +1973,7 @@ private:
             return false;
         }
         // A second Enter or tap right after a stop would stop the timer that
-        // moved up under the cursor, or start what's below the last one.
+        // moved up under the cursor.
         if (_now - stoppedAt_ < DOUBLE_PRESS_S)
         {
             return true;
@@ -2012,16 +2007,10 @@ private:
             command_ = "/timer " + std::to_string(newMinutes_) + " ";
             return true;
         }
-        const bool recent = at.kind == kitchen::TimerSlot::Recent;
-        const std::string title = recent ? recents_[at.i].title : kitchen::timerSteps()[at.i].name;
-        const int minutes = recent ? recents_[at.i].minutes : stepMinutes_[at.i];
-        if (startTimer(title, minutes, _now))
+        if (at.kind == kitchen::TimerSlot::Recent &&
+            startTimer(recents_[at.i].title, recents_[at.i].minutes, _now))
         {
-            // The cursor stays on what was started: a recent one is now the
-            // newest; a step is where it was, below what was added above it.
-            const int running = static_cast<int>(timers_.all().size());
-            timerIndex_ =
-                firstRecentSlot() + (recent ? 0 : static_cast<int>(recents_.size() + at.i));
+            timerIndex_ = firstRecentSlot(); // on what was started: now the newest
         }
         return true;
     }
@@ -2032,12 +2021,7 @@ private:
         {
             const kitchen::TimerSlot at = slotNow();
             const int dir = _a == textkit::ArrowKey::RIGHT ? 1 : -1;
-            if (at.kind == kitchen::TimerSlot::Step)
-            {
-                int &m = stepMinutes_[at.i];
-                m = kitchen::adjustMinutes(m, dir);
-            }
-            else if (at.kind == kitchen::TimerSlot::New)
+            if (at.kind == kitchen::TimerSlot::New)
             {
                 newMinutes_ = kitchen::adjustMinutes(newMinutes_, dir);
             }
@@ -2140,7 +2124,8 @@ private:
         writeText(watchPath_, kitchen::formatStopwatch(watch_ ? &*watch_ : nullptr));
     }
 
-    bool startTimer(const std::string &_title, int _minutes, double _now)
+    // _title by value: it may be a recent's, and the recents change below.
+    bool startTimer(std::string _title, int _minutes, double _now)
     {
         if (timers_.start(_title, _minutes * 60, unixNow()) == kitchen::TimerStart::Full)
         {
@@ -2857,7 +2842,6 @@ private:
     bool timerList_ = false; // the timer mode: running, recent, the steps
     int timerIndex_ = 0;
     double timerScroll_ = 0.0;
-    std::vector<int> stepMinutes_; // each step's time, as the arrows left it
     int newMinutes_ = 25;          // NEW TIMER's time, as the arrows left it
     kitchen::Timers timers_;
     std::vector<kitchen::RecentTimer> recents_;

@@ -191,7 +191,6 @@ struct View
     std::vector<kitchen::RecentTimer> recents;
     std::optional<kitchen::Stopwatch> stopwatch; // counting up, if one runs
     std::string stopwatchSince;                  // when it started, "09:12"
-    std::vector<int> stepMinutes;                // each step's time, as the arrows left it
     int newMinutes = 25;                         // NEW TIMER's time, as the arrows left it
     double wallNow = 0.0;                        // Unix seconds, for the countdowns
     // A timer that has ended, over everything until a key puts it away.

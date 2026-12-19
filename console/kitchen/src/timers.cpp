@@ -10,15 +10,6 @@
 namespace kitchen
 {
 
-const std::vector<TimerStep> &timerSteps()
-{
-    static const std::vector<TimerStep> STEPS = {
-        {"AUTOLYSE", 45}, {"FOLD", 45},         {"BULK", 360},   {"BENCH REST", 20},
-        {"PROOF", 60},    {"COLD RETARD", 720}, {"LEVAIN", 300},
-    };
-    return STEPS;
-}
-
 static void sortSoonestFirst(std::vector<Timer> &_t)
 {
     std::stable_sort(_t.begin(), _t.end(),
@@ -71,11 +62,12 @@ void Timers::set(std::vector<Timer> _timers)
 // STOPWATCH under NEW TIMER, so the list keeps its length as one starts.
 std::size_t timerListSize(std::size_t _running, std::size_t _recents, bool /*_watching*/)
 {
-    return 1 + _running + 1 + _recents + timerSteps().size();
+    return 1 + _running + 1 + _recents;
 }
 
 TimerSlot timerSlot(std::size_t _index, std::size_t _running, std::size_t _recents, bool _watching)
 {
+    _index = std::min(_index, timerListSize(_running, _recents, _watching) - 1);
     if (_watching)
     {
         if (_index == 0)
@@ -100,12 +92,7 @@ TimerSlot timerSlot(std::size_t _index, std::size_t _running, std::size_t _recen
     {
         return {TimerSlot::New, 0};
     }
-    if (_index <= _running + _recents)
-    {
-        return {TimerSlot::Recent, _index - _running - 1};
-    }
-    const std::size_t last = timerSteps().size() - 1;
-    return {TimerSlot::Step, std::min(_index - _running - 1 - _recents, last)};
+    return {TimerSlot::Recent, _index - _running - 1};
 }
 
 std::string formatLeft(double _s)

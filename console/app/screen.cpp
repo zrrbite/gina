@@ -1096,13 +1096,14 @@ std::vector<std::string> activityBody(const View &_v, int _cols, int _rows)
 {
     const std::vector<RollItem> items = {
         {"COFFEE", "the brew"},
-        {"TIMER", "the steps of a bake"},
+        {"TIMER", "timers and a stopwatch"},
     };
     return rollingList(_v, _cols, _rows, items, _v.activityIndex, _v.activityScroll, "WHAT'S ON?");
 }
 
-// The timers, as on a phone: the running ones counting down, the recent ones
-// in grey, then the steps of a bake to start fresh.
+// The timers, as on a phone: the running ones counting down, a time of your
+// own, the stopwatch, and the recent ones in grey. The steps of a bake are
+// the baking mode's.
 std::vector<std::string> timerBody(const View &_v, int _cols, int _rows)
 {
     const std::string dot = " \xC2\xB7 ";
@@ -1126,12 +1127,6 @@ std::vector<std::string> timerBody(const View &_v, int _cols, int _rows)
     {
         items.push_back({kitchen::formatLeft(r.minutes * 60.0),
                          r.title + dot + kitchen::formatLength(r.minutes), true});
-    }
-    const auto &steps = kitchen::timerSteps();
-    for (std::size_t i = 0; i < steps.size(); ++i)
-    {
-        const int m = i < _v.stepMinutes.size() ? _v.stepMinutes[i] : steps[i].minutes;
-        items.push_back({steps[i].name, kitchen::formatLength(m)});
     }
     return rollingList(_v, _cols, _rows, items, _v.timerIndex, _v.timerScroll, "TIMERS", false, 2,
                        true);
@@ -1232,7 +1227,7 @@ std::vector<Line> helpLines()
     key("i", "info: telemetry, the figures about the scale and its link");
     key("b", "hold: batteries: the scale's, and AirPods nearby");
     key("v", "verbose: every word on the brew screen, or just the numbers");
-    key("Left Right", "a timer's time; at Christmas, before a brew: catch the presents");
+    key("Left Right", "NEW TIMER's time; at Christmas, before a brew: catch the presents");
     key("h", "this help (? too)");
     key("Esc", "back: close this, cancel a command, a screen back; on the top, sleep");
     out.emplace_back();
@@ -4400,7 +4395,7 @@ std::string footerRow(const View &_v)
                 kitchen::timerSlot(static_cast<std::size_t>(std::max(0, _v.timerIndex)),
                                    _v.timers.size(), _v.recents.size(), _v.stopwatch.has_value());
             using Slot = kitchen::TimerSlot;
-            if (at.kind == Slot::Step || at.kind == Slot::New)
+            if (at.kind == Slot::New)
             {
                 r.add("Left Right", KEY);
                 r.add(" time   ", TEXT);

@@ -1,9 +1,10 @@
 #pragma once
 
 /*
- * The timer mode's timers: the steps of a bake (autolyse, the folds, bulk,
- * the proof), each counting down on its own, up to three at once, the same
- * step twice if need be. Nothing here reads a clock: every call is given the time, in Unix
+ * The timer mode's timers, each counting down on its own, up to three at
+ * once, the same title twice if need be, and a stopwatch counting up. The
+ * steps of a bake (BULK and the rest) are a baking mode's, not these.
+ * Nothing here reads a clock: every call is given the time, in Unix
  * seconds, so a timer saved to the file means the same after a restart.
  */
 
@@ -14,14 +15,6 @@
 
 namespace kitchen
 {
-
-// A step and the time it starts with, from the sourdough notes.
-struct TimerStep
-{
-    std::string name;
-    int minutes;
-};
-const std::vector<TimerStep> &timerSteps();
 
 struct Timer
 {
@@ -72,8 +65,8 @@ private:
 
 // The timer list, top to bottom: the stopwatch if one runs, the running
 // timers, NEW TIMER (a time of your own), STOPWATCH (to start one, if none
-// runs), the recent ones, then the steps. Which one the _index-th is; past
-// the end, the last step. _watching: a stopwatch runs.
+// runs), then the recent ones. Which one the _index-th is; past the end,
+// the last. _watching: a stopwatch runs.
 struct TimerSlot
 {
     enum Kind
@@ -82,9 +75,8 @@ struct TimerSlot
         Running,
         New,
         StartWatch,
-        Recent,
-        Step
-    } kind = Step;
+        Recent
+    } kind = New;
     std::size_t i = 0;
 };
 std::size_t timerListSize(std::size_t _running, std::size_t _recents, bool _watching);

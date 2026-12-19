@@ -9,20 +9,6 @@ using kitchen::Timer;
 using kitchen::Timers;
 using kitchen::TimerStart;
 
-static void testTheStepsOfABake()
-{
-    const auto &s = kitchen::timerSteps();
-    CHECK(s.size() == 7);
-    const char *names[] = {"AUTOLYSE", "FOLD",        "BULK",  "BENCH REST",
-                           "PROOF",    "COLD RETARD", "LEVAIN"};
-    const int minutes[] = {45, 45, 360, 20, 60, 720, 300}; // Martin's: fold 45, bulk 6 h
-    for (std::size_t i = 0; i < 7 && i < s.size(); ++i)
-    {
-        CHECK(s[i].name == names[i]);
-        CHECK(s[i].minutes == minutes[i]);
-    }
-}
-
 static void testAStartedTimerCountsDown()
 {
     Timers t;
@@ -207,24 +193,25 @@ static void testRecentsSurviveTheFile()
 
 // The timer list, top to bottom: what runs, a new one of your own, a
 // stopwatch to start, what ran lately, the steps.
-static void testTheListIsRunningThenNewThenStopwatchThenRecentThenSteps()
+// Martin: the steps (BULK and the rest) leave the timer mode for a baking
+// mode of their own; the list is the running timers, NEW TIMER, STOPWATCH
+// and the recent ones.
+static void testTheListIsRunningThenNewThenStopwatchThenRecent()
 {
     using kitchen::TimerSlot;
-    CHECK(kitchen::timerListSize(2, 1, false) == 12);
+    CHECK(kitchen::timerListSize(2, 1, false) == 5);
     const TimerSlot a = kitchen::timerSlot(1, 2, 1, false);
     CHECK(a.kind == TimerSlot::Running && a.i == 1);
     CHECK(kitchen::timerSlot(2, 2, 1, false).kind == TimerSlot::New);
     CHECK(kitchen::timerSlot(3, 2, 1, false).kind == TimerSlot::StartWatch);
     const TimerSlot b = kitchen::timerSlot(4, 2, 1, false);
     CHECK(b.kind == TimerSlot::Recent && b.i == 0);
-    const TimerSlot c = kitchen::timerSlot(5, 2, 1, false);
-    CHECK(c.kind == TimerSlot::Step && c.i == 0);
-    const TimerSlot d = kitchen::timerSlot(11, 2, 1, false);
-    CHECK(d.kind == TimerSlot::Step && d.i == 6);
+    const TimerSlot c = kitchen::timerSlot(9, 2, 1, false); // past the end: the last
+    CHECK(c.kind == TimerSlot::Recent && c.i == 0);
+    CHECK(kitchen::timerListSize(0, 0, false) == 2); // nothing yet: NEW TIMER, STOPWATCH
     CHECK(kitchen::timerSlot(0, 0, 0, false).kind == TimerSlot::New);
     CHECK(kitchen::timerSlot(1, 0, 0, false).kind == TimerSlot::StartWatch);
-    const TimerSlot e = kitchen::timerSlot(2, 0, 0, false);
-    CHECK(e.kind == TimerSlot::Step && e.i == 0);
+    CHECK(kitchen::timerSlot(2, 0, 0, false).kind == TimerSlot::StartWatch);
 }
 
 // A running stopwatch is at the very top, and there's no STOPWATCH to start
@@ -239,8 +226,8 @@ static void testARunningStopwatchIsAtTheTop()
     CHECK(kitchen::timerSlot(3, 2, 1, true).kind == TimerSlot::New);
     const TimerSlot b = kitchen::timerSlot(4, 2, 1, true);
     CHECK(b.kind == TimerSlot::Recent && b.i == 0);
-    const TimerSlot c = kitchen::timerSlot(5, 2, 1, true);
-    CHECK(c.kind == TimerSlot::Step && c.i == 0);
+    CHECK(kitchen::timerSlot(5, 2, 1, true).kind == TimerSlot::Recent); // the last
+    CHECK(kitchen::timerSlot(1, 0, 0, true).kind == TimerSlot::New);
 }
 
 // Martin: "a timer that progresses, so i can time the entire dough process".
@@ -308,12 +295,11 @@ static void testATimeOfYourOwnIsTheOneMeant()
 int main()
 {
     testATimeOfYourOwnIsTheOneMeant();
-    testTheListIsRunningThenNewThenStopwatchThenRecentThenSteps();
+    testTheListIsRunningThenNewThenStopwatchThenRecent();
     testARunningStopwatchIsAtTheTop();
     testTheStopwatchCountsUp();
     testTheStopwatchComesFirstInTheBar();
     testTheStopwatchSurvivesTheFile();
-    testTheStepsOfABake();
     testAStartedTimerCountsDown();
     testTheSameStepCanRunTwice();
     testThreeAtMost();

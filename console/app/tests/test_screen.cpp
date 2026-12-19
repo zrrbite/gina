@@ -95,16 +95,12 @@ static View activities()
     return v;
 }
 
-// The timer's list: running, recent, the steps.
+// The timer's list: running, NEW TIMER, STOPWATCH, recent.
 static View timerList()
 {
     View v = quiet();
     v.timerMode = true;
     v.timerList = true;
-    for (const auto &s : kitchen::timerSteps())
-    {
-        v.stepMinutes.push_back(s.minutes);
-    }
     return v;
 }
 
@@ -3943,25 +3939,30 @@ static void testTheActivityListComesFirst()
     const auto rows = gina::render(v);
     CHECK(contains(rows, "WHAT'S ON?"));
     CHECK(contains(rows, "the brew"));
-    CHECK(contains(rows, "the steps of a bake"));
+    CHECK(contains(rows, "timers and a stopwatch"));
     CHECK(rows.back().find("choose") != std::string::npos);
     CHECK(rows.back().find("Esc sleep") != std::string::npos);
 }
 
-static void testTheTimerListShowsEachStep()
+// Martin: the steps leave the timer mode for a baking mode of their own.
+// What's left: a time of your own, the stopwatch and the recent ones.
+static void testTheTimerListHasNoSteps()
 {
     View v = timerList();
-    v.timerIndex = 4; // BULK, after NEW TIMER and STOPWATCH: FOLD above, BENCH REST below
+    v.recents = {{"FOLD", 45}};
+    v.timerIndex = 2; // FOLD, under NEW TIMER and STOPWATCH
     const auto rows = gina::render(v);
     CHECK(contains(rows, "TIMERS"));
-    CHECK(contains(rows, "6 h"));
-    CHECK(contains(rows, "45 min"));
-    CHECK(contains(rows, "20 min"));
-    CHECK(rows.back().find("time") != std::string::npos);
+    CHECK(contains(rows, "NEW TIMER"));
+    CHECK(contains(rows, "STOPWATCH"));
+    CHECK(contains(rows, "FOLD \xC2\xB7 45 min"));
+    for (const char *step : {"AUTOLYSE", "BULK", "BENCH REST", "PROOF", "COLD RETARD", "LEVAIN"})
+    {
+        CHECK(!contains(rows, step));
+    }
     CHECK(rows.back().find("start") != std::string::npos);
+    CHECK(rows.back().find("Left Right") == std::string::npos); // a recent's time stays
     CHECK(rows.back().find("Esc back") != std::string::npos);
-    v.stepMinutes[2] = 375; // the arrows changed it
-    CHECK(contains(gina::render(v), "6 h 15 min"));
 }
 
 // Martin: "an option where you can input your own timer". Under the running
@@ -3982,8 +3983,6 @@ static void testANewTimerOfYourOwnIsOnTheList()
     CHECK(rows.back().find("Backspace") == std::string::npos); // nothing to remove
     v.timerIndex = 3; // OVEN, under STOPWATCH: a recent, removable
     CHECK(gina::render(v).back().find("Backspace remove") != std::string::npos);
-    v.timerIndex = 4; // AUTOLYSE, a step: always there
-    CHECK(gina::render(v).back().find("Backspace") == std::string::npos);
 }
 
 // Martin: "a timer that progresses, so i can time the entire dough
@@ -4171,18 +4170,20 @@ static void testCatchThePresentsOnTheActivityList()
 static void testTheTimerListIsCloseAndItsTimesBright()
 {
     View v = timerList();
-    v.timerIndex = 4; // BULK, then BENCH REST under it
+    v.timers = {{"FOLD", 2700, 2700.0}};
+    v.wallNow = 0.0;
+    v.timerIndex = 0; // FOLD, then NEW TIMER under it
     const auto rows = gina::render(v);
     int chosenLabel = -1;
     int next = -1;
     for (int i = 0; i < static_cast<int>(rows.size()); ++i)
     {
         const auto &r = rows[static_cast<std::size_t>(i)];
-        if (chosenLabel < 0 && r.find("6 h") != std::string::npos)
+        if (chosenLabel < 0 && r.find("FOLD \xC2\xB7 45 min") != std::string::npos)
         {
             chosenLabel = i;
         }
-        if (chosenLabel >= 0 && next < 0 && r.find("BENCH REST") != std::string::npos)
+        if (chosenLabel >= 0 && next < 0 && r.find("NEW TIMER") != std::string::npos)
         {
             next = i;
         }
@@ -4194,7 +4195,7 @@ static void testTheTimerListIsCloseAndItsTimesBright()
     for (const auto &r : gina::render(v))
     {
         bright = bright ||
-                 (r.find("6 h") != std::string::npos && r.find("38;5;231") != std::string::npos);
+                 (r.find("45 min") != std::string::npos && r.find("38;5;231") != std::string::npos);
     }
     CHECK(bright);
 }
@@ -4206,7 +4207,7 @@ int main()
     testAMoveOnTheNewListsSetsOffRockets();
     testCatchThePresentsOnTheActivityList();
     testTheActivityListComesFirst();
-    testTheTimerListShowsEachStep();
+    testTheTimerListHasNoSteps();
     testANewTimerOfYourOwnIsOnTheList();
     testAStopwatchCountsUpEverywhere();
     testARunningTimerCountsDownOnTheList();
