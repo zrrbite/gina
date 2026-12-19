@@ -893,10 +893,12 @@ struct RollItem
 std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
                                      const std::vector<RollItem> &_items, int _index,
                                      double _scroll, const std::string &_headline,
-                                     bool _even = false, int _gap = 3, bool _brightLabels = false)
+                                     bool _even = false, int _gap = 3, bool _brightLabels = false,
+                                     const std::string &_subline = "")
 {
     // _gap: rows between entries (the timer list sits closer than the sizes).
     // _brightLabels: the labels white, the chosen one brightest (the timers').
+    // _subline: a line under the headline that stays (SOURDOUGH's amounts).
     const int count = static_cast<int>(_items.size());
     std::vector<std::string> out;
     if (count == 0 || _cols <= 0 || _rows <= 0)
@@ -958,7 +960,7 @@ std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
         for (int i = 0; i <= h; ++i) // the glyph rows, then the label
         {
             const int row = top + i;
-            if (row < (_headline.empty() ? 0 : 2) || row >= _rows)
+            if (row < (_headline.empty() ? 0 : _subline.empty() ? 2 : 3) || row >= _rows)
             {
                 continue;
             }
@@ -1014,6 +1016,11 @@ std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
         if (y == 0 && !_headline.empty())
         {
             out.push_back(centredRow(_v, _cols, _headline, TITLE));
+            continue;
+        }
+        if (y == 1 && !_headline.empty() && !_subline.empty())
+        {
+            out.push_back(centredRow(_v, _cols, _subline, TEXT));
             continue;
         }
         const Piece &p = pieces[static_cast<std::size_t>(y)];
@@ -1091,12 +1098,13 @@ std::vector<std::string> modeBody(const View &_v, int _cols, int _rows)
                        "WHO'S MAKING THE COFFEE?");
 }
 
-// Above it all: coffee, or the timer.
+// Above it all: coffee, the timer, or baking.
 std::vector<std::string> activityBody(const View &_v, int _cols, int _rows)
 {
     const std::vector<RollItem> items = {
         {"COFFEE", "the brew"},
         {"TIMER", "timers and a stopwatch"},
+        {"BAKING", "recipes and their steps"},
     };
     return rollingList(_v, _cols, _rows, items, _v.activityIndex, _v.activityScroll, "WHAT'S ON?");
 }
@@ -1130,6 +1138,52 @@ std::vector<std::string> timerBody(const View &_v, int _cols, int _rows)
     }
     return rollingList(_v, _cols, _rows, items, _v.timerIndex, _v.timerScroll, "TIMERS", false, 2,
                        true);
+}
+
+// Baking's recipes: SOURDOUGH, for now.
+std::vector<std::string> bakingBody(const View &_v, int _cols, int _rows)
+{
+    return rollingList(_v, _cols, _rows, {{"SOURDOUGH", "by baker's percentages"}}, 0, 0.0,
+                       "WHAT ARE WE BAKING?");
+}
+
+// SOURDOUGH: the flour and water to set, the amounts they make always in
+// view, and the steps. The bake's running step shows its countdown, as
+// TIMERS shows a running timer.
+std::vector<std::string> sourdoughBody(const View &_v, int _cols, int _rows)
+{
+    using kitchen::BakeStep;
+    const std::string dot = " \xC2\xB7 ";
+    const kitchen::Bake &b = _v.bake;
+    std::vector<RollItem> items = {
+        {std::to_string(b.flourG) + " g", "flour"},
+        {std::to_string(b.waterPct) + " %",
+         "water" + dot + std::to_string(kitchen::amounts(b.flourG, b.waterPct).waterG) + " g"},
+    };
+    const std::optional<std::size_t> running = kitchen::bakeTimer(_v.timers);
+    for (int k = 0; k < kitchen::BAKE_STEPS; ++k)
+    {
+        const auto step = static_cast<BakeStep>(k);
+        if (running && kitchen::bakeStepOf(_v.timers[*running].step) == step)
+        {
+            const kitchen::Timer &t = _v.timers[*running];
+            items.push_back({kitchen::formatLeft(t.endsAt - _v.wallNow),
+                             t.step + dot + kitchen::formatLength(t.lengthS / 60)});
+            continue;
+        }
+        std::string label = kitchen::formatLength(kitchen::stepMinutes(step));
+        if (step == BakeStep::CoilFold && b.folds > 0)
+        {
+            label += dot + std::to_string(b.folds) + " done";
+        }
+        if (step == BakeStep::ColdRetard)
+        {
+            label = "the folds are done";
+        }
+        items.push_back({kitchen::stepName(step), label});
+    }
+    return rollingList(_v, _cols, _rows, items, _v.doughIndex, _v.doughScroll, "SOURDOUGH", false,
+                       2, true, kitchen::amountsLine(b.flourG, b.waterPct));
 }
 
 // A timer has ended: its name, as big as it goes, over whatever was open.
@@ -1227,19 +1281,20 @@ std::vector<Line> helpLines()
     key("i", "info: telemetry, the figures about the scale and its link");
     key("b", "hold: batteries: the scale's, and AirPods nearby");
     key("v", "verbose: every word on the brew screen, or just the numbers");
-    key("Left Right", "NEW TIMER's time; at Christmas, before a brew: catch the presents");
+    key("Left Right", "NEW TIMER's time, the flour and water; at Christmas before a brew, catch "
+                      "the presents");
     key("h", "this help (? too)");
     key("Esc", "back: close this, cancel a command, a screen back; on the top, sleep");
     out.emplace_back();
     out.push_back(Line().add("Commands: type / and then", DIM));
-    key("/tare", "zero the scale and start over");
-    key("/start", "start the clock by hand; /stop stops it");
+    key("/tare", "zero the scale and start over; /start and /stop run the clock by hand");
     key("/profile", "[number | name] pick a profile, or list them");
     key("/settings", "show the settings");
     key("/set", "<key> <value> change one, e.g. /set auto-start off");
     key("/check", "<grams> weigh a known weight: how far off is the scale?");
     key("/calibrate", "[grams] set the scale from a known weight (kept here, not on it)");
     key("/timer", "<minutes> <title> a timer, e.g. /timer 40 oven; /stopwatch [name]");
+    key("/flour 500", "SOURDOUGH's flour in grams; /water 75, its water in percent");
     key("/ntfy test", "a push to the phone (/set ntfy <topic>); /sonos test, the speakers");
     key("/quit", "leave");
     return out;
@@ -3546,7 +3601,8 @@ void addStarlight(Scene &_s, const StarPlace &_star, int _day, double _t)
 // game hides them; so does a timer that has ended.
 bool onAList(const View &_v)
 {
-    const bool list = _v.choosingActivity || _v.timerList || (!_v.choosingMode && _v.choosingSize);
+    const bool list = _v.choosingActivity || _v.timerList || _v.bakingList || _v.sourdough ||
+                      (!_v.choosingMode && _v.choosingSize);
     return list && _v.overlay == Overlay::None && !_v.catchGame.on && !_v.showDone;
 }
 
@@ -3562,6 +3618,15 @@ void standAt(View &_v, int _index)
     {
         _v.timerIndex = _index;
         _v.timerScroll = -1.0;
+    }
+    else if (_v.sourdough)
+    {
+        _v.doughIndex = _index;
+        _v.doughScroll = -1.0;
+    }
+    else if (_v.bakingList)
+    {
+        // One entry: nothing to move.
     }
     else
     {
@@ -4170,7 +4235,7 @@ std::string titleRow(const View &_v)
     {
         // No scale here: no mark, no name, no battery, no weight.
         Row left(_v.mode);
-        left.add("   TIMER", TITLE);
+        left.add("   " + _v.kitchenTitle, TITLE);
         addTimerBar(left, _v, _v.cols - rightW);
         if (_v.season == Season::Christmas)
         {
@@ -4383,7 +4448,8 @@ std::string footerRow(const View &_v)
         r.add(" put it away", TEXT);
         return r.finish(_v.cols);
     }
-    if ((_v.choosingActivity || _v.timerList) && _v.overlay == Overlay::None && !_v.commandActive)
+    if ((_v.choosingActivity || _v.timerList || _v.bakingList || _v.sourdough) &&
+        _v.overlay == Overlay::None && !_v.commandActive)
     {
         Row r(_v.mode);
         r.add(" ");
@@ -4412,6 +4478,34 @@ std::string footerRow(const View &_v)
             {
                 r.add("Backspace", KEY);
                 r.add(" remove   ", TEXT);
+            }
+        }
+        else if (_v.sourdough)
+        {
+            using kitchen::BakeStep;
+            const std::optional<std::size_t> running = kitchen::bakeTimer(_v.timers);
+            if (_v.doughIndex < 2)
+            {
+                r.add("Left Right", KEY);
+                r.add(" change   ", TEXT);
+                r.add("Space", KEY);
+                r.add(" type it   ", TEXT);
+            }
+            else if (static_cast<BakeStep>(_v.doughIndex - 2) == BakeStep::ColdRetard)
+            {
+                r.add("Space", KEY);
+                r.add(" into the fridge   ", TEXT);
+            }
+            else if (running && kitchen::bakeStepOf(_v.timers[*running].step) ==
+                                    static_cast<BakeStep>(_v.doughIndex - 2))
+            {
+                r.add("Space Backspace", KEY);
+                r.add(" start again or remove   ", TEXT);
+            }
+            else
+            {
+                r.add("Space", KEY);
+                r.add(" start   ", TEXT);
             }
         }
         else
@@ -4496,6 +4590,8 @@ std::vector<std::string> bodyFor(const View &_v, int cols, int bodyRows)
     {
         body = _v.choosingActivity ? activityBody(_v, cols, bodyRows)
                : _v.timerList      ? timerBody(_v, cols, bodyRows)
+               : _v.bakingList     ? bakingBody(_v, cols, bodyRows)
+               : _v.sourdough      ? sourdoughBody(_v, cols, bodyRows)
                : _v.choosingMode   ? modeBody(_v, cols, bodyRows)
                : _v.choosingSize   ? sizeBody(_v, cols, bodyRows)
                : !_v.card.empty()  ? cardBody(_v, cols, bodyRows)

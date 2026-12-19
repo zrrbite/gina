@@ -13,6 +13,7 @@
 #include "gina/settings.hpp"
 #include "gina/tap.hpp"
 #include "gina/zone.hpp"
+#include "kitchen/sourdough.hpp"
 #include "kitchen/timers.hpp"
 #include "saver.hpp"
 #include "textkit/row.hpp"
@@ -180,10 +181,17 @@ struct View
 
     // Above coffee and the timer: which of them (docs: the timer mode).
     bool choosingActivity = false;
-    int activityIndex = 0;        // 0 coffee, 1 the timer
+    int activityIndex = 0;        // 0 coffee, 1 the timer, 2 baking
     double activityScroll = -1.0; // as sizeScroll
-    // The timer mode: TIMER in the top bar, and no scale in it.
+    // The timer mode, or baking: no scale in the top bar, and this word.
     bool timerMode = false;
+    std::string kitchenTitle = "TIMER"; // TIMER or BAKING
+    // Baking (docs: the baking mode).
+    bool bakingList = false; // WHAT ARE WE BAKING?: SOURDOUGH
+    bool sourdough = false;  // the recipe and its steps
+    int doughIndex = 0;      // 0 FLOUR, 1 WATER, then 2 + kitchen::BakeStep
+    double doughScroll = -1.0;
+    kitchen::Bake bake;
     bool timerList = false; // running, then recent, then the steps
     int timerIndex = 0;
     double timerScroll = -1.0;

@@ -104,6 +104,16 @@ static View timerList()
     return v;
 }
 
+// SOURDOUGH: the recipe, its amounts and its steps.
+static View sourdough()
+{
+    View v = quiet();
+    v.timerMode = true;
+    v.kitchenTitle = "BAKING";
+    v.sourdough = true;
+    return v;
+}
+
 // A timer that has ended, over whatever was open, with two more running.
 static View doneScreen()
 {
@@ -4200,8 +4210,79 @@ static void testTheTimerListIsCloseAndItsTimesBright()
     CHECK(bright);
 }
 
+// The baking mode (docs/superpowers/specs/2026-12-19-baking-mode-design.md).
+static void testWhatsOnHasBaking()
+{
+    View v = activities();
+    v.activityIndex = 2;
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, "recipes and their steps"));
+    CHECK(contains(rows, "timers and a stopwatch"));
+}
+
+static void testTheBakingListHasSourdough()
+{
+    View v = quiet();
+    v.timerMode = true;
+    v.kitchenTitle = "BAKING";
+    v.bakingList = true;
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, "WHAT ARE WE BAKING?"));
+    CHECK(contains(rows, "by baker's percentages"));
+    CHECK(rows.front().find("BAKING") != std::string::npos);
+    CHECK(rows.back().find("open") != std::string::npos);
+}
+
+static void testSourdoughShowsTheAmountsAndTheSteps()
+{
+    View v = sourdough();
+    v.bake.folds = 2;
+    v.doughIndex = 1; // WATER
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, "SOURDOUGH"));
+    CHECK(contains(rows,
+                   "500 g flour \xC2\xB7 375 g water \xC2\xB7 100 g sourdough \xC2\xB7 10 g salt"));
+    CHECK(contains(rows, "water \xC2\xB7 375 g"));
+    CHECK(contains(rows, "flour"));
+    CHECK(rows.back().find("Left Right") != std::string::npos);
+    CHECK(rows.back().find("type") != std::string::npos);
+    v.doughIndex = 4; // COIL FOLD
+    const auto steps = gina::render(v);
+    CHECK(contains(steps, "1 h \xC2\xB7 2 done"));
+    CHECK(contains(steps, "the folds are done"));
+    CHECK(steps.back().find("Left Right") == std::string::npos);
+    CHECK(steps.back().find("start") != std::string::npos);
+}
+
+static void testARunningStepShowsItsCountdown()
+{
+    View v = sourdough();
+    v.wallNow = 1000.0;
+    v.timers = {{"COIL FOLD 2", 3600, 1000.0 + 2472.0}};
+    v.doughIndex = 4;
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, "COIL FOLD 2 \xC2\xB7 1 h"));
+    CHECK(rows.front().find("COIL FOLD 2 41:12") != std::string::npos); // the top bar
+    CHECK(rows.back().find("Backspace") != std::string::npos);
+}
+
+static void testHelpNamesTheDough()
+{
+    View v = quiet();
+    v.overlay = Overlay::Help;
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, "/flour"));
+    CHECK(contains(rows, "/ntfy test"));
+    CHECK(contains(rows, "/quit")); // the last line still fits
+}
+
 int main()
 {
+    testWhatsOnHasBaking();
+    testTheBakingListHasSourdough();
+    testSourdoughShowsTheAmountsAndTheSteps();
+    testARunningStepShowsItsCountdown();
+    testHelpNamesTheDough();
     testTheTimerListIsCloseAndItsTimesBright();
     testSnowSettlesOnTheTimerList();
     testAMoveOnTheNewListsSetsOffRockets();
