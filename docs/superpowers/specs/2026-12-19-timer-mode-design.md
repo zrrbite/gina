@@ -1,0 +1,241 @@
+# Timer mode
+
+Design, 2026-12-19. Martin approved it as proposed in conversation ("Let's
+just go with that and we can adjust").
+
+## Intent
+
+gina began as the Gina's coffee console. It is growing modes, and the first
+one after coffee is a timer for the steps of a sourdough bake (autolyse, the
+folds, bulk, the proof), "so we know when to do certain steps". It stands on
+its own so Martin can use it now, before a bread scale or the sourdough
+recipes exist. Martin's words: "It's a different mode from coffee, and we
+should probably have the same menu that we have for weight in the coffee
+mode. same animation, same background, same everything."
+
+When a step's time is up, his phone gets a notification ("A notification on
+my phone would be nice").
+
+## What Martin decided
+
+- **Its own mode,** usable now.
+- **The same rolling list** as the coffee sizes, with the same animation,
+  background and seasons.
+- **One step at a time, mixed and matched:** pick any step, and it counts
+  down. Complete recipes that follow a schedule come later, with the
+  sourdough mode.
+- **Several timers at once,** because the folds happen during bulk.
+- **ntfy for the phone** ("go with ntfy for now and we can revise later").
+- **No sleep while a timer runs** ("when the timer is active the sleep mode
+  should be disabled").
+- **It has nothing to do with the Gina, or with any scale:** "its not
+  related to the Gina (coffee only), we'll use a different bt scale for
+  baking, and the timer is not related to any scale".
+
+## Goals
+
+- **A mode list at the top:** COFFEE and TIMER, in the same rolling list as
+  the sizes. SCALE and SOURDOUGH join it later.
+- **The console starts in the mode used last.**
+- **The timer list:** each step big, its time under it, the same scenes
+  behind it.
+- **The same themes as every other mode** (Martin: "The timer gets the
+  same themes as the rest of the modes, seasonal, christmas etc"). Every
+  season's scenes appear behind the mode list and the timer list as they
+  do behind the sizes: Christmas's snow, sleigh, nativity and tree-felling
+  family, New Year's rockets, and the rest. The screensaver keeps its
+  seasons. The Christmas catching game is played on the mode list, since
+  on the timer list left and right set the time (my call).
+- **Up to three timers at once,** one per step (my call, after the
+  builder check: folds follow one another, so two FOLDs at once isn't a
+  bake; a step can be started again once it has ended or been stopped).
+  They're shown in the top bar in every mode.
+- **When a timer ends:**
+  - a push through ntfy;
+  - the screen wakes;
+  - the step shows big until a key is pressed.
+- **While any timer runs,** the screen never switches off. The screensaver
+  may come on, and it shows the countdowns.
+- **Running timers survive a restart** of the console, including a deploy's
+  restart.
+- **No scale needed.** The timer mode works with no scale connected or
+  even chosen. It shows no weight and no scale battery, and the title bar
+  says TIMER, not GINA.
+- **The scale is left as it is** (my call). The timer mode doesn't touch
+  the link: the screensaver still lets go of the Gina after its two
+  minutes, as today, so a screen kept on through a 12-hour cold retard
+  doesn't keep her connected and flatten her battery. A pour on the Gina
+  while the timer list is open brings up the brew screen, as it does over
+  every screen now. The Devices list never opens by itself in the timer
+  mode.
+
+## Non-goals
+
+- Recipes and schedules, baker's percentages, weighing flour: the
+  sourdough mode, later.
+- Sounds on the Pi (it has no speaker), and alerts through the phone's
+  Bluetooth (the Pi's radio is the scale's, and a phone shows no alert
+  without an app of ours).
+- More than three timers.
+- Editing the step list from the screen. The steps and their times are in
+  the code for now; the times can be changed per run with the arrows.
+
+## Anti-goals
+
+- **Losing a timer.** A restart, the screensaver, a coffee brew or the
+  screen going off must never drop or pause one.
+- **A timer that ends unseen** because the screen was off.
+- **Making coffee worse.** A pour still starts a brew from any screen,
+  the timer's included, as now, and the coffee screens look and behave as before. The
+  only changes for coffee are one more Esc to go to sleep from the sizes,
+  and the timers' countdowns in its top bar.
+- **Tying the timer to a scale.** Nothing in the timer mode waits for,
+  needs or shows a scale.
+
+## The screens
+
+My calls throughout, as proposed and approved.
+
+**The mode list:** headline "WHAT'S ON?", with these items:
+
+- COFFEE, "the brew";
+- TIMER, "the steps of a bake".
+
+Up and down choose, Enter or Space opens one. Esc puts the console to
+sleep, as Esc on the sizes does today. The sizes, and the Barista/Wife
+screen when the guide is on, are COFFEE's first screen. From COFFEE's first
+screen, Esc goes up to the mode list.
+
+**The timer list:** headline "WHICH STEP?". The steps and their starting
+times come from Martin's `sourdough-science` notes:
+
+| Step | Time |
+|---|---|
+| AUTOLYSE | 45 min |
+| FOLD | 30 min |
+| BULK | 3 h |
+| BENCH REST | 20 min |
+| PROOF | 1 h |
+| COLD RETARD | 12 h |
+| LEVAIN | 5 h |
+
+```
+ TIMER  FOLD 12:30 · BULK 2:41:00
+
+                  AUTOLYSE  45 min
+
+            F O L D                 (big, chosen)
+            30 min · 12:30 left
+
+                  BULK  3 h · 2:41:00 left
+
+ ↑↓ choose  ←→ time  Enter start/stop  Esc modes
+```
+
+- **Up and down** choose a step.
+- **Left and right** change the chosen step's time before starting it: by
+  5 minutes up to an hour, by 15 minutes above, from 5 minutes to 24 hours.
+  The change lasts until the console restarts.
+- **Enter or Space** starts the chosen step. On a step that is running,
+  they stop it instead. With three running, Enter on a fourth says so and
+  starts nothing.
+- **Under a running step,** its label also says how long is left.
+- **Esc** goes up to the mode list.
+
+**The top bar,** in every mode, shows the running timers soonest first,
+like "FOLD 12:30 · BULK 2:41:00": minutes and seconds under an hour, and
+hours, minutes and seconds above. When the bar is too narrow, the soonest
+timer comes first and the rest are dropped.
+
+**A timer that ends:**
+
+- **On the screen:** whatever is open, a full screen comes up over it with
+  the step in big letters, "is done", and how long it ran. Any key puts it
+  away.
+- **Two ending at once:** they queue, and each key puts one away.
+- **During a brew** (a timer from earlier, ending while coffee is open):
+  it waits until the brew screen is done with, so it never covers a pour.
+
+**The screensaver** carries on as now, with one line of countdowns added.
+
+## Notifications
+
+- **ntfy**, through its public server.
+- **The setting:** `ntfy`, a topic name, empty by default (off). Set it
+  with `/set ntfy <topic>`. The topic name is the only secret, so the help
+  says to pick something unguessable.
+- **The push:** when a timer ends, the console POSTs to
+  `https://ntfy.sh/<topic>`, with the title `FOLD done` and the body
+  `30 min, started 14:05`.
+- **It never blocks the screen:** the console runs `curl` as a separate
+  process and doesn't wait for it. A failed push is written to the trace,
+  and the timer still shows as done on the screen.
+- **A test push:** `/ntfy test` sends one, so the phone can be checked
+  without waiting for a timer.
+
+## Saved timers
+
+- **Where:** `~/.config/gina/timers`, next to the settings. One line per
+  running timer: the step, its length in seconds, and its end as Unix time.
+- **When it's written:** whenever a timer starts, stops or ends.
+- **At startup:** the console reads it back. A timer whose end has already
+  passed while the console was down ends at once, so it still shows and
+  still pushes, with a note that it ended while the console was off.
+
+## Sleep
+
+My calls, after the builder check.
+
+- **While any timer runs, or a "done" screen hasn't been put away,** the
+  screen-off timeout doesn't apply. A cold retard that ends at 4 a.m. is
+  still on the screen at 7.
+- **The screensaver still comes on** after its two minutes. Its line shows
+  the countdowns, and "FOLD done 04:12" for a done screen not yet put
+  away. A key puts the saver away and shows the done screen.
+- **A timer ending wakes the screen:** the backlight and the screensaver,
+  and its done screen comes up. It doesn't pick up the scale: that waits
+  for a key, a tap or the next pour, so a timer ending in the night never
+  connects the Gina.
+- **Esc on the mode list** starts the screensaver at once while a timer
+  runs, and puts the console to sleep when none does. The footer still
+  says "Esc sleep".
+- **The screensaver keeps the mode.** Coming back from it, the timer
+  list is where you left it, ready for the next fold. The screen going
+  off, which only happens with no timer running, returns to COFFEE's
+  first screen, as it does today.
+
+## How it's built
+
+One sensible way: inside gina-console. A separate program couldn't share
+the menus and the scenes, which is the point.
+
+- **`console/kitchen`** (built as `console/kitchen`, not `console/core`: the timers aren't the Gina's): a pure `timers` module.
+  - It holds the running timers (step, length, end time), their start,
+    stop and end, what is due, how they read in the top bar, and saving
+    and reading the file's lines.
+  - It has no clock of its own: every call is given the time, so the tests
+    drive it.
+  - The step list and its times live here too.
+- **`console/kitchen`:** an ntfy message builder, so the title, body and URL
+  are tested. Running `curl` stays in the app.
+- **`console/app`:**
+  - the mode list and the timer list on top of `rollingList`, with the
+    same scene flags as the sizes;
+  - the top bar's countdowns;
+  - the "done" screen;
+  - the keys;
+  - the sleep rule;
+  - the screensaver's line;
+  - the setting.
+- **Tests:**
+  - the core modules in their own suites;
+  - the screens in `test_screen.cpp`, the way the sizes are tested.
+
+## Left to the builder
+
+- **Names in the code.** The existing "mode" in the code is the
+  Barista/Wife screen, so the new one needs another name in code (my
+  call: `activity`).
+- Exactly how the done screen and the mode list look, within the sketches
+  above.
+- How the arrows change a time while the list is scrolling.
