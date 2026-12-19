@@ -1,27 +1,34 @@
 #!/usr/bin/env python3
-"""A chime on the Sonos speakers, for a timer that ends.
+"""An alarm on the Sonos speakers, for a timer that ends.
 
     sonos_chime.py --speakers "Kitchen, Living Room"
-    sonos_chime.py --speakers all
+    sonos_chime.py --speakers all --sound chime
     sonos_chime.py --selftest
 
-Each speaker plays Sonos's own chime over what it plays, the music turned
-down for it, not stopped: an audio clip, on the speaker's local websocket
-(port 1443), the way Home Assistant announces. The speakers are found on
+Each speaker plays it over what it plays, the music turned down for it,
+not stopped: an audio clip, on the speaker's local websocket (port 1443),
+the way Home Assistant announces. The alarm is an alarm clock's beeps,
+made here and served from here for the few seconds the speakers take to
+fetch it; --sound chime is Sonos's own chime instead. The speakers are found on
 the network (SSDP) and picked by the names Sonos gives them, so a new
 address doesn't lose them. Standard library only, Python 3.7 and up: the
 Pi's. Exit 0 when every speaker asked took the chime, 1 otherwise.
 """
 import argparse
 import base64
+import http.server
+import io
 import json
+import math
 import os
 import re
 import socket
 import ssl
 import struct
 import sys
+import threading
 import time
+import wave
 
 # What sonos-websocket (Home Assistant's) sends; the speakers ask for a key,
 # not for this one.
@@ -56,10 +63,95 @@ def ssdp_host(reply):
     return m.group(1) if m else None
 
 
-def clip_command(player_id):
-    # No streamUrl: Sonos's own chime.
-    return [{"namespace": "audioClip:1", "command": "loadAudioClip", "playerId": player_id},
-            {"name": "gina timer", "appId": "gina-console"}]
+def clip_command(player_id, url=None):
+    """Without a url, Sonos's own chime; with one, the sound there."""
+    body = {"name": "gina timer", "appId": "gina-console"}
+    if url:
+        body.update({"clipType": "CUSTOM", "streamUrl": url})
+    return [{"namespace": "audioClip:1", "command": "loadAudioClip", "playerId": player_id}, body]
+
+
+RATE = 22050
+BEEP = (0.09, 0.06)  # seconds on, seconds off
+BEEPS, BREATH, ROUNDS = 4, 0.45, 6
+TONE_HZ = 1000.0
+
+
+def alarm_wav():
+    """An alarm clock's beeps as a WAV: four quick ones and a breath, six
+    times, a buzzer's tone (odd harmonics), its edges softened so they
+    don't click."""
+    on, off = BEEP
+    beep = []
+    n_on = int(RATE * on)
+    edge = int(RATE * 0.004)
+    for i in range(n_on):
+        t = i / RATE
+        x = sum(math.sin(2 * math.pi * TONE_HZ * k * t) / k for k in (1, 3, 5))
+        env = min(1.0, i / edge, (n_on - 1 - i) / edge)
+        beep.append(x * env)
+    round_ = []
+    for _ in range(BEEPS):
+        round_ += beep + [0.0] * int(RATE * off)
+    round_ += [0.0] * int(RATE * BREATH)
+    samples = round_ * ROUNDS
+    scale = 0.8 * 32767 / max(abs(x) for x in samples)
+    pcm = struct.pack("<%dh" % len(samples), *(int(round(x * scale)) for x in samples))
+    out = io.BytesIO()
+    w = wave.open(out, "wb")
+    w.setnchannels(1)
+    w.setsampwidth(2)
+    w.setframerate(RATE)
+    w.writeframes(pcm)
+    w.close()
+    return out.getvalue()
+
+
+class Served:
+    """The alarm on a port of its own, for the speakers to fetch; counts
+    the fetches that got all of it."""
+
+    def __init__(self, data):
+        done = threading.Condition()
+        count = [0]
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def head(self):
+                if self.path.split("?")[0] != "/alarm.wav":
+                    self.send_error(404)
+                    return False
+                self.send_response(200)
+                self.send_header("Content-Type", "audio/wav")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                return True
+
+            def do_HEAD(self):
+                self.head()
+
+            def do_GET(self):
+                if self.head():
+                    self.wfile.write(data)
+                    with done:
+                        count[0] += 1
+                        done.notify_all()
+
+            def log_message(self, *_):
+                pass
+
+        self._done, self._count = done, count
+        self.server = http.server.ThreadingHTTPServer(("", 0), Handler)
+        self.server.daemon_threads = True
+        self.port = self.server.server_address[1]
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def wait_for(self, n, timeout_s):
+        with self._done:
+            return self._done.wait_for(lambda: self._count[0] >= n, timeout_s)
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
 
 
 def encode_frame(data, mask):
@@ -151,7 +243,7 @@ def players_from(host):
         sp.close()
 
 
-def chime(wanted, host=None):
+def chime(wanted, host=None, sound="alarm"):
     hosts = [host] if host else find_hosts()
     if not hosts:
         print("no Sonos speaker answered on the network", file=sys.stderr)
@@ -170,21 +262,35 @@ def chime(wanted, host=None):
     ok = not missing
     for name in missing:
         print("no speaker called %s takes a chime" % name, file=sys.stderr)
-    for p in chosen:
-        try:
-            sp = Speaker(host_of(p["websocketUrl"]))
+    served = Served(alarm_wav()) if sound == "alarm" else None
+    took = 0
+    try:
+        for p in chosen:
             try:
-                head, body = sp.ask(clip_command(p["id"]))
-            finally:
-                sp.close()
-            if head.get("success"):
-                print("chime: " + p["name"])
-            else:
+                sp = Speaker(host_of(p["websocketUrl"]))
+                try:
+                    # Our address as the speaker sees it: the one we reached it from.
+                    url = ("http://%s:%d/alarm.wav" % (sp.sock.getsockname()[0], served.port)
+                           if served else None)
+                    head, body = sp.ask(clip_command(p["id"], url))
+                finally:
+                    sp.close()
+                if head.get("success"):
+                    took += 1
+                    print("%s: %s" % (sound, p["name"]))
+                else:
+                    ok = False
+                    print("%s said no: %s" % (p["name"], body.get("errorCode", head)),
+                          file=sys.stderr)
+            except (OSError, ValueError) as e:
                 ok = False
-                print("%s said no: %s" % (p["name"], body.get("errorCode", head)), file=sys.stderr)
-        except (OSError, ValueError) as e:
+                print("%s: %s" % (p["name"], e), file=sys.stderr)
+        if served and took and not served.wait_for(took, 15.0):
             ok = False
-            print("%s: %s" % (p["name"], e), file=sys.stderr)
+            print("a speaker took the alarm but never fetched it", file=sys.stderr)
+    finally:
+        if served:
+            served.close()
     return 0 if ok and chosen else 1
 
 
@@ -212,6 +318,41 @@ def selftest():
     assert clip_command("RINCON_A") == [
         {"namespace": "audioClip:1", "command": "loadAudioClip", "playerId": "RINCON_A"},
         {"name": "gina timer", "appId": "gina-console"}]
+    # The alarm: a sound of our own, which the speaker fetches from us.
+    url = "http://192.168.86.40:8123/alarm.wav"
+    assert clip_command("RINCON_A", url)[1] == {
+        "name": "gina timer", "appId": "gina-console", "clipType": "CUSTOM", "streamUrl": url}
+
+    # Martin: "a more alarm-sounding alarm". An alarm clock's beeps, four
+    # quick ones and a breath, again and again: loud, not clipped, silent
+    # between the beeps so they stand apart.
+    import io
+    import wave
+    w = wave.open(io.BytesIO(alarm_wav()))
+    assert (w.getnchannels(), w.getsampwidth(), w.getframerate()) == (1, 2, RATE)
+    n = w.getnframes()
+    assert 4.0 <= n / RATE <= 8.0
+    pcm = struct.unpack("<%dh" % n, w.readframes(n))
+    peak = max(abs(x) for x in pcm)
+    assert 0.5 * 32767 < peak < 32767
+    beep_s, gap_s = BEEP
+    assert max(abs(x) for x in pcm[int(RATE * (beep_s + 0.01)):int(RATE * (beep_s + gap_s - 0.01))]) == 0
+    assert max(abs(x) for x in pcm[int(RATE * 0.6):int(RATE * 1.0)]) == 0  # the breath
+
+    # Served for the speaker to fetch, and counted when it has it all.
+    import urllib.request
+    served = Served(b"RIFF-a-sound")
+    try:
+        got = urllib.request.urlopen("http://127.0.0.1:%d/alarm.wav" % served.port, timeout=3).read()
+        assert got == b"RIFF-a-sound"
+        assert served.wait_for(1, 3.0)
+        try:
+            urllib.request.urlopen("http://127.0.0.1:%d/other" % served.port, timeout=3)
+            assert False, "only the alarm is served"
+        except urllib.error.HTTPError as e:
+            assert e.code == 404
+    finally:
+        served.close()
 
     # A frame out is masked; one in is not, and may have a 16-bit length.
     class Wire:
@@ -234,12 +375,14 @@ def main():
     ap = argparse.ArgumentParser(description="A chime on the Sonos speakers.")
     ap.add_argument("--speakers", default="all", help='names, "Kitchen, Living Room", or all')
     ap.add_argument("--host", help="a speaker's address, to skip looking for one")
+    ap.add_argument("--sound", choices=["alarm", "chime"], default="alarm",
+                    help="the alarm clock's beeps (made here), or Sonos's own chime")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     if a.selftest:
         selftest()
         return 0
-    return chime(a.speakers, a.host)
+    return chime(a.speakers, a.host, a.sound)
 
 
 if __name__ == "__main__":

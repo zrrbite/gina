@@ -303,17 +303,20 @@ read and post to it, so pick one nobody would guess (`kitchen-timer-` and some
 random letters). The push is sent by `curl` and never holds the screen up;
 a failed one is said on the screen and written to the trace.
 
-**A chime on the speakers.** A timer that ends also chimes Sonos speakers:
+**An alarm on the speakers.** A timer that ends also rings Sonos speakers:
 `/set sonos Kitchen, Living Room` (the names the Sonos app gives them, a
-comma between) or `/set sonos all`; `/sonos test` plays one. It is Sonos's
-own chime, played over whatever is on, the music turned down for it and
-not stopped: an audio clip on the speaker's local websocket (port 1443),
-the way Home Assistant announces, not AirPlay, which would stop the music.
-It plays at the speaker's own volume. `tools/sonos_chime.py` does it
-(standard library, Python 3.7, the Pi's): it finds the speakers on the
-Wi-Fi by name, so a new address doesn't lose them, and the console runs it
-without waiting; a failed chime is said on the screen. Run it by hand to see
-why: `tools/sonos_chime.py --speakers Kitchen`.
+comma between) or `/set sonos all`; `/sonos test` plays it. The alarm is an
+alarm clock's beeps, four quick ones and a breath, six times (about 6 s),
+played over whatever is on, the music turned down for it and not stopped:
+an audio clip on the speaker's local websocket (port 1443), the way Home
+Assistant announces, not AirPlay, which would stop the music. It plays at
+the speaker's own volume. `tools/sonos_chime.py` does it (standard library,
+Python 3.7, the Pi's): it makes the sound, serves it on a port of its own
+for the seconds the speakers take to fetch it, and finds the speakers on the
+Wi-Fi by name, so a new address doesn't lose them. The console runs it
+without waiting; a failed one is said on the screen. Run it by hand to see
+why: `tools/sonos_chime.py --speakers Kitchen`; `--sound chime` plays
+Sonos's own chime instead.
 
 **The timers on the phone.** `tools/timer_page.py` serves a page with the
 stopwatch, the running timers and the recent ones, counting, at
