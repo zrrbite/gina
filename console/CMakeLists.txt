@@ -44,11 +44,12 @@ endforeach()
 add_library(kitchen_core STATIC
     kitchen/src/timers.cpp
     kitchen/src/ntfy.cpp
+    kitchen/src/sourdough.cpp
 )
 target_include_directories(kitchen_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/kitchen/include)
 target_compile_options(kitchen_core PRIVATE -Wall -Wextra)
 
-foreach(suite timers ntfy)
+foreach(suite timers ntfy sourdough)
     add_executable(kitchen-test-${suite} kitchen/tests/test_${suite}.cpp)
     target_compile_options(kitchen-test-${suite} PRIVATE -Wall -Wextra)
     target_include_directories(kitchen-test-${suite} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/core/tests)
