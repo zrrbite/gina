@@ -94,7 +94,7 @@ where bullet-ble is.
 | ← → | on the timer list, a step's or NEW TIMER's time. At Christmas, before a brew (the size screen, or a finished brew's): the catching game below. Otherwise the same as ↑ ↓ |
 | Esc | back: close what's open, cancel a command, or, before the clock runs, one screen back. On coffee's first screen: up to WHAT'S ON? (coffee or the timer); there, sleep (screen off, the Gina let go), or the screensaver while a timer runs. A size chosen after that starts a new brew: coffee locked before is let go and weighed again |
 | Backspace | on the timer list, remove a running timer or a recent one, or stop the stopwatch |
-| `/` | a command: `/tare`, `/start`, `/stop`, `/profile [n\|name]`, `/settings`, `/set <key> <value>`, `/check <g>`, `/calibrate [g]`, `/timer <minutes> <title>`, `/stopwatch [name]`, `/ntfy test`, `/quit` |
+| `/` | a command: `/tare`, `/start`, `/stop`, `/profile [n\|name]`, `/settings`, `/set <key> <value>`, `/check <g>`, `/calibrate [g]`, `/timer <minutes> <title>`, `/stopwatch [name]`, `/ntfy test`, `/sonos test`, `/quit` |
 | a tap (`--touch`) | the same as Space |
 
 There's no `q` to quit: on the Pi's keyboard a stray one would end a
@@ -300,6 +300,18 @@ not through silent mode). The topic is the only secret: anyone who knows it can
 read and post to it, so pick one nobody would guess (`kitchen-timer-` and some
 random letters). The push is sent by `curl` and never holds the screen up;
 a failed one is said on the screen and written to the trace.
+
+**A chime on the speakers.** A timer that ends also chimes Sonos speakers:
+`/set sonos Kitchen, Living Room` (the names the Sonos app gives them, a
+comma between) or `/set sonos all`; `/sonos test` plays one. It is Sonos's
+own chime, played over whatever is on, the music turned down for it and
+not stopped: an audio clip on the speaker's local websocket (port 1443),
+the way Home Assistant announces, not AirPlay, which would stop the music.
+It plays at the speaker's own volume. `tools/sonos_chime.py` does it
+(standard library, Python 3.7, the Pi's): it finds the speakers on the
+Wi-Fi by name, so a new address doesn't lose them, and the console runs it
+without waiting; a failed chime is said on the screen. Run it by hand to see
+why: `tools/sonos_chime.py --speakers Kitchen`.
 
 **The timers on the phone.** `tools/timer_page.py` serves a page with the
 stopwatch, the running timers and the recent ones, counting, at

@@ -135,6 +135,8 @@ add_executable(gina-console
     app/replay_source.cpp
 )
 target_compile_options(gina-console PRIVATE -Wall -Wextra)
+# Where tools/sonos_chime.py is, for the chime when a timer ends.
+target_compile_definitions(gina-console PRIVATE GINA_TOOLS_DIR="${PROJECT_SOURCE_DIR}/tools")
 target_link_libraries(gina-console PRIVATE gina_screen gina_termio)
 # std::filesystem lives in a separate library before GCC 9 (the Pi has 8.3).
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 9)

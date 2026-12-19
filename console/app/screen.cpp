@@ -1245,7 +1245,7 @@ std::vector<Line> helpLines()
     key("/check", "<grams> weigh a known weight: how far off is the scale?");
     key("/calibrate", "[grams] set the scale from a known weight (kept here, not on it)");
     key("/timer", "<minutes> <title> a timer, e.g. /timer 40 oven; /stopwatch [name]");
-    key("/ntfy test", "a push to the phone; set its topic with /set ntfy, one nobody guesses");
+    key("/ntfy test", "a push to the phone (/set ntfy <topic>); /sonos test, the speakers");
     key("/quit", "leave");
     return out;
 }
@@ -1275,6 +1275,7 @@ std::vector<Line> settingsLines(const View &_v)
         {"scale", "the scale to connect to; d picks one"},
         {"scale-name", "what that scale calls itself"},
         {"ntfy", "the ntfy.sh topic for a push when a timer ends"},
+        {"sonos", "speakers that chime when a timer ends: names, or all"},
     };
     auto about = [](const std::string &_key) -> const char *
     {
@@ -1299,8 +1300,11 @@ std::vector<Line> settingsLines(const View &_v)
                           .add(about(keys[i]), DIM));
     }
     out.emplace_back();
-    out.push_back(Line().add("Left Right", KEY).add(" change the theme", DIM));
-    out.push_back(Line().add("/set <key> <value> changes one. Saved to " + _v.settingsPath, DIM));
+    // One line for both: a row for every key leaves no more room.
+    out.push_back(Line()
+                      .add("/set <key> <value> changes one, ", DIM)
+                      .add("Left Right", KEY)
+                      .add(" the theme. Saved to " + _v.settingsPath, DIM));
     Line hot;
     for (const auto &[k, what] :
          {std::pair{"d", "scale"}, std::pair{"k", "calibrate"}, std::pair{"i", "telemetry"}})

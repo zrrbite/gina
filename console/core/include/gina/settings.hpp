@@ -38,6 +38,9 @@
  *   scale-name       none | name   what that scale calls itself ("GINA1379")
  *   ntfy             none | topic  the ntfy.sh topic a timer's push goes to:
  *                                  letters, digits, - and _, up to 64
+ *   sonos            none | all | names   the Sonos speakers that chime when
+ *                                  a timer ends, as Sonos names them, a comma
+ *                                  between ("Kitchen, Living Room")
  */
 
 #include <cstdint>
@@ -83,6 +86,7 @@ struct Settings
     std::string scale;     // empty: none chosen yet
     std::string scaleName; // for the screen; the link goes by the id
     std::string ntfy;      // empty: no push when a timer ends
+    std::string sonos;     // empty: no chime on the speakers when one does
 };
 
 const std::vector<std::string> &settingKeys();

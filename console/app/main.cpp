@@ -114,6 +114,8 @@ struct Options
     std::vector<std::pair<double, std::string>> presses; // scripted keys, for testing
     std::string date; // a day (and time) to pretend it is, to see a season before it comes
     std::string ntfyServer = "https://ntfy.sh"; // where a timer's push goes; tests point it home
+    // What chimes the Sonos speakers: the repo's own, found where it was built.
+    std::string chimeCommand = GINA_TOOLS_DIR "/sonos_chime.py";
 };
 
 void usage()
@@ -143,6 +145,7 @@ void usage()
                 "  --press S=KEYS   type KEYS at S seconds on the source's clock: enter,\n"
                 "                   space, esc, a /command, or literal keys\n"
                 "  --ntfy-server u  where a timer's push goes (default https://ntfy.sh)\n"
+                "  --chime-command p  what chimes the speakers (tools/sonos_chime.py)\n"
                 "  --date D         pretend it is day D (and time, 2026-12-31T23:58), the\n"
                 "                   clock running on from there: the season and its\n"
                 "                   fireworks, before they come\n");
@@ -206,6 +209,13 @@ bool parseArgs(int _argc, char **_argv, Options &_o)
         else if (a == "--ntfy-server")
         {
             if (!next(_o.ntfyServer))
+            {
+                return false;
+            }
+        }
+        else if (a == "--chime-command")
+        {
+            if (!next(_o.chimeCommand))
             {
                 return false;
             }
@@ -2219,6 +2229,53 @@ private:
             sendPush(kitchen::ntfyDone(opts_.ntfyServer, settings_.ntfy, _d,
                                        clockAt(_d.endedAt - _d.lengthS)));
         }
+        chime();
+    }
+
+    // The speakers' chime, by tools/sonos_chime.py, not waited for either.
+    bool chime()
+    {
+        if (settings_.sonos.empty())
+        {
+            return false;
+        }
+        std::string error;
+        const pid_t pid = spawnQuiet({opts_.chimeCommand, "--speakers", settings_.sonos}, error);
+        if (pid <= 0)
+        {
+            trace(now_, "chime: couldn't run " + opts_.chimeCommand + ": " + error);
+            say("the speakers didn't chime: no " + opts_.chimeCommand, true, true);
+            return false;
+        }
+        chimes_.push_back(pid);
+        trace(now_, "chime asked: " + settings_.sonos);
+        return true;
+    }
+
+    // A program of its own, its input and output nowhere; 0 if it can't start.
+    // Each argument is its own, so nothing in them reaches a shell.
+    static pid_t spawnQuiet(std::vector<std::string> _args, std::string &_error)
+    {
+        std::vector<char *> argv;
+        for (std::string &a : _args)
+        {
+            argv.push_back(a.data());
+        }
+        argv.push_back(nullptr);
+        posix_spawn_file_actions_t fa;
+        posix_spawn_file_actions_init(&fa);
+        posix_spawn_file_actions_addopen(&fa, 0, "/dev/null", O_RDONLY, 0);
+        posix_spawn_file_actions_addopen(&fa, 1, "/dev/null", O_WRONLY, 0);
+        posix_spawn_file_actions_addopen(&fa, 2, "/dev/null", O_WRONLY, 0);
+        pid_t pid = 0;
+        const int err = posix_spawnp(&pid, argv[0], &fa, nullptr, argv.data(), environ);
+        posix_spawn_file_actions_destroy(&fa);
+        if (err != 0)
+        {
+            _error = std::strerror(err);
+            return 0;
+        }
+        return pid;
     }
 
     // curl, not waited for: the screen never stops for the network. Each
@@ -2240,23 +2297,11 @@ private:
         args.push_back("-d");
         args.push_back(_p.body);
         args.push_back(_p.url);
-        std::vector<char *> argv;
-        for (std::string &a : args)
+        std::string error;
+        const pid_t pid = spawnQuiet(std::move(args), error);
+        if (pid <= 0)
         {
-            argv.push_back(a.data());
-        }
-        argv.push_back(nullptr);
-        posix_spawn_file_actions_t fa;
-        posix_spawn_file_actions_init(&fa);
-        posix_spawn_file_actions_addopen(&fa, 0, "/dev/null", O_RDONLY, 0);
-        posix_spawn_file_actions_addopen(&fa, 1, "/dev/null", O_WRONLY, 0);
-        posix_spawn_file_actions_addopen(&fa, 2, "/dev/null", O_WRONLY, 0);
-        pid_t pid = 0;
-        const int err = posix_spawnp(&pid, "curl", &fa, nullptr, argv.data(), environ);
-        posix_spawn_file_actions_destroy(&fa);
-        if (err != 0)
-        {
-            trace(now_, std::string("push: couldn't run curl: ") + std::strerror(err));
+            trace(now_, "push: couldn't run curl: " + error);
             say("couldn't send the push: no curl", true, true);
             return;
         }
@@ -2282,6 +2327,23 @@ private:
                 say("the push to the phone failed", true, true);
             }
             it = pushes_.erase(it);
+        }
+        for (auto it = chimes_.begin(); it != chimes_.end();)
+        {
+            int status = 0;
+            const pid_t r = waitpid(*it, &status, WNOHANG);
+            if (r == 0)
+            {
+                ++it;
+                continue;
+            }
+            if (r == *it && !(WIFEXITED(status) && WEXITSTATUS(status) == 0))
+            {
+                const int code = WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+                trace(now_, "chime failed: exit " + std::to_string(code));
+                say("the speakers didn't chime: try tools/sonos_chime.py by hand", true, true);
+            }
+            it = chimes_.erase(it);
         }
     }
 
@@ -2597,6 +2659,16 @@ private:
                 say("a test push to ntfy.sh/" + settings_.ntfy);
             }
             break;
+        case Cmd::Sonos:
+            if (settings_.sonos.empty())
+            {
+                say("name the speakers first: /set sonos Kitchen, Living Room (or all)", true);
+            }
+            else if (chime())
+            {
+                say("a test chime on " + settings_.sonos);
+            }
+            break;
         case Cmd::Timer:
         {
             const kitchen::TimerRequest asked = kitchen::timerRequest(_cmd.args);
@@ -2797,6 +2869,7 @@ private:
     std::optional<kitchen::Stopwatch> watch_; // counting up, if one runs
     std::string activityPath_;
     std::vector<pid_t> pushes_; // curl, sending a timer's push
+    std::vector<pid_t> chimes_; // sonos_chime.py, chiming the speakers
     int termCols_ = 100;        // the terminal, as the last frame had it
     int termRows_ = 30;
     int sizeIndex_ = 0;            // which size: see sizeAt

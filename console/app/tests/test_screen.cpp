@@ -310,6 +310,8 @@ static void testTheNewSettingsAreDescribed()
     CHECK(contains(rows, "sleep-after"));
     CHECK(contains(rows, "screen off after"));
     CHECK(contains(rows, "backlight"));
+    CHECK(contains(rows, "sonos"));
+    CHECK(contains(rows, "speakers that chime when a timer ends"));
 }
 
 static void testTheBrewCountIsKept()
@@ -4085,6 +4087,7 @@ static void testHelpHasTheTimerCommands()
     const auto rows = gina::render(v);
     CHECK(contains(rows, "/timer"));
     CHECK(contains(rows, "/ntfy"));
+    CHECK(contains(rows, "/sonos test"));
     CHECK(contains(rows, "/quit")); // still all of it on the screen
 }
 

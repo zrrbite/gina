@@ -141,6 +141,30 @@ bool setOne(Settings &_s, const std::string &_key, const std::string &_value, st
         return true;
     }
 
+    if (_key == "sonos")
+    {
+        // Names as the Sonos app gives them, any letters; a line of the file,
+        // so nothing that ends one.
+        if (lv == "none" || v.empty())
+        {
+            _s.sonos.clear();
+            return true;
+        }
+        const auto control = [](char _c)
+        {
+            const auto u = static_cast<unsigned char>(_c);
+            return u < 0x20 || u == 0x7f;
+        };
+        const bool ok = v.size() <= 128 && std::none_of(v.begin(), v.end(), control);
+        if (!ok)
+        {
+            _error = "speakers by name, a comma between, or all; up to 128";
+            return false;
+        }
+        _s.sonos = lv == "all" ? "all" : v;
+        return true;
+    }
+
     if (_key == "theme")
     {
         for (const auto &[t, name] : THEMES)
@@ -366,6 +390,7 @@ const std::vector<std::string> &settingKeys()
         "tolerance",   "calibration",     "profile",   "saver-after", "saver-disconnect",
         "sleep-after", "backlight",       "pour-goal", "pour-margin", "finish-goal",
         "guide",       "theme",           "scale",     "scale-name",  "ntfy",
+        "sonos",
     };
     return keys;
 }
@@ -427,6 +452,10 @@ std::string settingValue(const Settings &_s, const std::string &_key)
     if (_key == "ntfy")
     {
         return _s.ntfy.empty() ? "none" : _s.ntfy;
+    }
+    if (_key == "sonos")
+    {
+        return _s.sonos.empty() ? "none" : _s.sonos;
     }
     if (_key == "theme")
     {

@@ -41,7 +41,7 @@ static void testEveryKeyIsInTheFile()
     {
         CHECK(text.find(k + " = ") != std::string::npos);
     }
-    CHECK(gina::settingKeys().size() == 20);
+    CHECK(gina::settingKeys().size() == 21);
 }
 
 static void testSetAcceptsGoodValues()
@@ -275,6 +275,30 @@ static void testTheNtfyTopicIsASetting()
     CHECK(s.ntfy.empty());
 }
 
+// The Sonos speakers that chime when a timer ends, by the names Sonos gives
+// them, or all: none until set. One line of the file, so not a newline.
+static void testTheSonosSpeakersAreASetting()
+{
+    gina::Settings s;
+    std::string err;
+    CHECK(s.sonos.empty() && gina::settingValue(s, "sonos") == "none");
+    CHECK(gina::setSetting(s, "sonos", " Kitchen, Living Room ", err));
+    CHECK(s.sonos == "Kitchen, Living Room");
+    CHECK(gina::settingValue(s, "sonos") == "Kitchen, Living Room");
+    CHECK(gina::parseSettings(gina::formatSettings(s)).sonos == "Kitchen, Living Room");
+    CHECK(gina::setSetting(s, "sonos", "K\xC3\xB8kken", err)); // Danish names too
+    CHECK(gina::setSetting(s, "sonos", "all", err));
+    CHECK(s.sonos == "all");
+    err.clear();
+    CHECK(!gina::setSetting(s, "sonos", "Kitchen\nntfy = x", err));
+    CHECK(!err.empty());
+    CHECK(s.sonos == "all");
+    CHECK(!gina::setSetting(s, "sonos", std::string(129, 'a'), err));
+    CHECK(gina::setSetting(s, "sonos", std::string(128, 'a'), err));
+    CHECK(gina::setSetting(s, "sonos", "none", err));
+    CHECK(s.sonos.empty());
+}
+
 // Which scale to connect to: none until one is picked on the "which scale?"
 // screen, then its id (an address, or the Mac's identifier) and its name.
 static void testTheChosenScaleIsASetting()
@@ -299,6 +323,7 @@ int main()
 {
     testTheChosenScaleIsASetting();
     testTheNtfyTopicIsASetting();
+    testTheSonosSpeakersAreASetting();
     testTheThemeFollowsTheCalendarOrIsChosen();
     testTheThemesGoRound();
     testAnOldSaverLineIsTheTheme();
