@@ -91,8 +91,9 @@ where bullet-ble is.
 | `h` (or `?`) | help: every key and command |
 | `v` | verbose: every word on the brew screen, or back to just the numbers |
 | ↑ ↓ | choose on a list: what's on (coffee or the timer), who is brewing, the size, a timer |
-| ← → | on the timer list, a step's time. At Christmas, before a brew (the size screen, or a finished brew's): the catching game below. Otherwise the same as ↑ ↓ |
+| ← → | on the timer list, a step's or NEW TIMER's time. At Christmas, before a brew (the size screen, or a finished brew's): the catching game below. Otherwise the same as ↑ ↓ |
 | Esc | back: close what's open, cancel a command, or, before the clock runs, one screen back. On coffee's first screen: up to WHAT'S ON? (coffee or the timer); there, sleep (screen off, the Gina let go), or the screensaver while a timer runs. A size chosen after that starts a new brew: coffee locked before is let go and weighed again |
+| Backspace | on the timer list, remove a running timer or a recent one |
 | `/` | a command: `/tare`, `/start`, `/stop`, `/profile [n\|name]`, `/settings`, `/set <key> <value>`, `/check <g>`, `/calibrate [g]`, `/timer <minutes> <title>`, `/ntfy test`, `/quit` |
 | a tap (`--touch`) | the same as Space |
 
@@ -261,12 +262,15 @@ behind it. The size screen says so over the footer.
 
 **The timer.** Not coffee: the steps of a bake. Esc from the sizes goes up
 to WHAT'S ON?, and TIMER opens TIMERS, laid out like a phone's timers: the
-running ones first, their countdowns big; then the recent ones in grey;
-then the steps, AUTOLYSE 45 min, FOLD 45 min, BULK 6 h, BENCH REST 20 min,
-PROOF 1 h, COLD RETARD 12 h and LEVAIN 5 h. ↑↓ choose, ← → change a step's
-time (5 minutes at a time up to an hour, 15 above), Enter or Space starts
-it, or stops a running one. `/timer 40 oven` starts one with a title of
-your own. Up to three run at once, the same step twice if need be, and
+running ones first, their countdowns big; then NEW TIMER, a time of your
+own; then the recent ones in grey; then the steps, AUTOLYSE 45 min, FOLD
+45 min, BULK 6 h, BENCH REST 20 min, PROOF 1 h, COLD RETARD 12 h and LEVAIN
+5 h. ↑↓ choose, ← → change a step's or NEW TIMER's time (a minute at a time
+up to 10, 5 up to an hour, 15 above), Enter or Space starts it. On NEW
+TIMER, Enter opens the line to type its name (`/timer 25 ` is filled in;
+Enter alone calls it TIMER). A running timer has no pause: Enter or
+Backspace on it removes it; Backspace on a recent one takes it off the
+list. `/timer 40 oven` starts one with a title of your own from anywhere. Up to three run at once, the same step twice if need be, and
 their countdowns are in the top bar on every screen, coffee's too, and on
 the screensaver. The timer needs no scale.
 

@@ -69,13 +69,15 @@ private:
     std::vector<Timer> timers_;
 };
 
-// The timer list, top to bottom: the running timers, the recent ones, then
-// the steps. Which one the _index-th is; past the end, the last step.
+// The timer list, top to bottom: the running timers, NEW TIMER (a time of
+// your own), the recent ones, then the steps. Which one the _index-th is;
+// past the end, the last step.
 struct TimerSlot
 {
     enum Kind
     {
         Running,
+        New,
         Recent,
         Step
     } kind = Step;
@@ -88,7 +90,8 @@ TimerSlot timerSlot(std::size_t _index, std::size_t _running, std::size_t _recen
 std::string formatLeft(double _s);
 // A step's length: "45 min", "3 h", "1 h 30 min".
 std::string formatLength(int _minutes);
-// One arrow press: 5 minutes up to an hour, 15 above it, from 5 min to 24 h.
+// One arrow press: a minute up to 10, 5 up to an hour, 15 above it, from
+// 1 min to 24 h.
 int adjustMinutes(int _minutes, int _dir);
 // The top bar's countdowns, "FOLD 12:30 · BULK 2:41:00", soonest first, as
 // many as fit in _width (counted in characters); empty if none does.

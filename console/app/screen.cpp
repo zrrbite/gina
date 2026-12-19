@@ -1112,6 +1112,7 @@ std::vector<std::string> timerBody(const View &_v, int _cols, int _rows)
         items.push_back({kitchen::formatLeft(t.endsAt - _v.wallNow),
                          t.step + dot + kitchen::formatLength(t.lengthS / 60)});
     }
+    items.push_back({"NEW TIMER", kitchen::formatLength(_v.newMinutes)});
     for (const kitchen::RecentTimer &r : _v.recents)
     {
         items.push_back({kitchen::formatLeft(r.minutes * 60.0),
@@ -1222,7 +1223,7 @@ std::vector<Line> helpLines()
     key("i", "info: telemetry, the figures about the scale and its link");
     key("b", "hold: batteries: the scale's, and AirPods nearby");
     key("v", "verbose: every word on the brew screen, or just the numbers");
-    key("Left Right", "a step's time; at Christmas, before a brew: catch the presents");
+    key("Left Right", "a timer's time; at Christmas, before a brew: catch the presents");
     key("h", "this help (? too)");
     key("Esc", "back: close this, cancel a command, a screen back; on the top, sleep");
     out.emplace_back();
@@ -4384,13 +4385,23 @@ std::string footerRow(const View &_v)
             const kitchen::TimerSlot at =
                 kitchen::timerSlot(static_cast<std::size_t>(std::max(0, _v.timerIndex)),
                                    _v.timers.size(), _v.recents.size());
-            if (at.kind == kitchen::TimerSlot::Step)
+            using Slot = kitchen::TimerSlot;
+            if (at.kind == Slot::Step || at.kind == Slot::New)
             {
                 r.add("Left Right", KEY);
                 r.add(" time   ", TEXT);
             }
-            r.add("Space", KEY);
-            r.add(at.kind == kitchen::TimerSlot::Running ? " stop   " : " start   ", TEXT);
+            // A running timer has no pause: stopping one removes it.
+            r.add(at.kind == Slot::Running ? "Space Backspace" : "Space", KEY);
+            r.add(at.kind == Slot::Running ? " remove   "
+                  : at.kind == Slot::New   ? " name and start   "
+                                           : " start   ",
+                  TEXT);
+            if (at.kind == Slot::Recent)
+            {
+                r.add("Backspace", KEY);
+                r.add(" remove   ", TEXT);
+            }
         }
         else
         {

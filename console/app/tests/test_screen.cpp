@@ -3949,7 +3949,7 @@ static void testTheActivityListComesFirst()
 static void testTheTimerListShowsEachStep()
 {
     View v = timerList();
-    v.timerIndex = 2; // BULK: FOLD above it, BENCH REST below
+    v.timerIndex = 3; // BULK (NEW TIMER is first): FOLD above it, BENCH REST below
     const auto rows = gina::render(v);
     CHECK(contains(rows, "TIMERS"));
     CHECK(contains(rows, "6 h"));
@@ -3962,6 +3962,28 @@ static void testTheTimerListShowsEachStep()
     CHECK(contains(gina::render(v), "6 h 15 min"));
 }
 
+// Martin: "an option where you can input your own timer". Under the running
+// ones, a time of your own: the arrows set it, Space names it and starts it.
+static void testANewTimerOfYourOwnIsOnTheList()
+{
+    View v = timerList();
+    v.timers = {{"BULK", 10800, 9660.0}};
+    v.recents = {{"OVEN", 40}};
+    v.wallNow = 0.0;
+    v.newMinutes = 25;
+    v.timerIndex = 1; // under BULK
+    v.timerScroll = 1;
+    auto rows = gina::render(v);
+    CHECK(contains(rows, "25 min"));
+    CHECK(rows.back().find("Left Right") != std::string::npos);
+    CHECK(rows.back().find("name") != std::string::npos);
+    CHECK(rows.back().find("Backspace") == std::string::npos); // nothing to remove
+    v.timerIndex = 2;                                          // OVEN, a recent: removable
+    CHECK(gina::render(v).back().find("Backspace remove") != std::string::npos);
+    v.timerIndex = 3; // AUTOLYSE, a step: always there
+    CHECK(gina::render(v).back().find("Backspace") == std::string::npos);
+}
+
 static void testARunningTimerCountsDownOnTheList()
 {
     View v = timerList();
@@ -3969,7 +3991,8 @@ static void testARunningTimerCountsDownOnTheList()
     v.wallNow = 0.0;
     const auto rows = gina::render(v); // index 0: the running one
     CHECK(contains(rows, "FOLD \xC2\xB7 30 min"));
-    CHECK(rows.back().find("stop") != std::string::npos);
+    CHECK(rows.back().find("remove") != std::string::npos); // Martin: stop is delete
+    CHECK(rows.back().find("Backspace") != std::string::npos);
     CHECK(rows.back().find("time") == std::string::npos); // its time is set
 }
 
@@ -4118,7 +4141,7 @@ static void testCatchThePresentsOnTheActivityList()
 static void testTheTimerListIsCloseAndItsTimesBright()
 {
     View v = timerList();
-    v.timerIndex = 2; // BULK, then BENCH REST under it
+    v.timerIndex = 3; // BULK, then BENCH REST under it
     const auto rows = gina::render(v);
     int chosenLabel = -1;
     int next = -1;
@@ -4154,6 +4177,7 @@ int main()
     testCatchThePresentsOnTheActivityList();
     testTheActivityListComesFirst();
     testTheTimerListShowsEachStep();
+    testANewTimerOfYourOwnIsOnTheList();
     testARunningTimerCountsDownOnTheList();
     testARecentTimerStartsAgain();
     testTheTimerModeHasNoScale();

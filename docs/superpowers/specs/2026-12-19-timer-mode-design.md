@@ -264,3 +264,21 @@ the menus and the scenes, which is the point.
 - Exactly how the done screen and the mode list look, within the sketches
   above.
 - How the arrows change a time while the list is scrolling.
+
+## After the first bake (2026-12-19)
+
+Martin, using it on his dough the same day:
+
+- FOLD starts at 45 minutes and BULK at 6 hours.
+- "an option where you can input your own timer": NEW TIMER, under the
+  running ones and where the list opens. ← → set its time (a minute at a
+  time up to 10, so a pizza's 7 works; 5 up to an hour; 15 above), Enter
+  opens the line to type its name with `/timer <minutes> ` filled in.
+  Enter alone calls it TIMER. With three running it says so at once.
+- "Can i delete recents and current timers? right now i can only stop
+  them?": a running timer has no pause, so stopping one removes it, and
+  the screen says "removed". Backspace removes a running timer or a recent
+  one; the steps and NEW TIMER stay. A held Backspace removes one, not a
+  run of them.
+- A push when a timer starts (quiet), and a page with the countdowns at
+  `http://raspberrypi.local:8080` (`tools/timer_page.py`).

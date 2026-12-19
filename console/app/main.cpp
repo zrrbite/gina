@@ -1184,6 +1184,7 @@ public:
         v.timers = timers_.all();
         v.recents = recents_;
         v.stepMinutes = stepMinutes_;
+        v.newMinutes = newMinutes_;
         v.wallNow = unixNow();
         v.showDone = doneShowing();
         if (v.showDone)
@@ -1898,7 +1899,7 @@ private:
         choosingMode_ = false;
         card_ = -1;
         timerList_ = true;
-        // On the first recent one, or the first step: the running ones are above.
+        // On NEW TIMER: the running ones are above, the recents and steps below.
         timerIndex_ = static_cast<int>(timers_.all().size());
         timerScroll_ = timerIndex_;
     }
@@ -1953,13 +1954,19 @@ private:
         const kitchen::TimerSlot at = slotNow();
         if (at.kind == kitchen::TimerSlot::Running)
         {
-            const std::string step = timers_.all()[at.i].step;
-            timers_.stop(at.i);
-            saveTimers();
-            stoppedAt_ = _now;
-            trace(_now, "timer stopped: " + step);
-            say(step + " stopped", false, true);
-            timerIndex_ = std::min(timerIndex_, lastTimerIndex());
+            removeRunning(at.i, _now);
+            return true;
+        }
+        if (at.kind == kitchen::TimerSlot::New)
+        {
+            if (timers_.all().size() >= kitchen::Timers::MAX)
+            {
+                say("three timers are running: stop one first", true, true);
+                return true;
+            }
+            // Its time is set; the line to type its name opens with it.
+            commandActive_ = true;
+            command_ = "/timer " + std::to_string(newMinutes_) + " ";
             return true;
         }
         const bool recent = at.kind == kitchen::TimerSlot::Recent;
@@ -1970,7 +1977,7 @@ private:
             // The cursor stays on what was started: a recent one is now the
             // newest; a step is where it was, below what was added above it.
             const int running = static_cast<int>(timers_.all().size());
-            timerIndex_ = running + (recent ? 0 : static_cast<int>(recents_.size() + at.i));
+            timerIndex_ = running + 1 + (recent ? 0 : static_cast<int>(recents_.size() + at.i));
         }
         return true;
     }
@@ -1980,15 +1987,57 @@ private:
         if (_a == textkit::ArrowKey::LEFT || _a == textkit::ArrowKey::RIGHT)
         {
             const kitchen::TimerSlot at = slotNow();
+            const int dir = _a == textkit::ArrowKey::RIGHT ? 1 : -1;
             if (at.kind == kitchen::TimerSlot::Step)
             {
                 int &m = stepMinutes_[at.i];
-                m = kitchen::adjustMinutes(m, _a == textkit::ArrowKey::RIGHT ? 1 : -1);
+                m = kitchen::adjustMinutes(m, dir);
+            }
+            else if (at.kind == kitchen::TimerSlot::New)
+            {
+                newMinutes_ = kitchen::adjustMinutes(newMinutes_, dir);
             }
             return;
         }
         const int step = _a == textkit::ArrowKey::UP ? -1 : 1;
         timerIndex_ = std::clamp(timerIndex_ + step, 0, std::max(0, lastTimerIndex()));
+    }
+
+    // A running timer has no pause: stopping one takes it off the list.
+    void removeRunning(std::size_t _i, double _now)
+    {
+        const std::string step = timers_.all()[_i].step;
+        timers_.stop(_i);
+        saveTimers();
+        stoppedAt_ = _now;
+        trace(_now, "timer stopped: " + step);
+        say(step + " removed", false, true);
+        timerIndex_ = std::min(timerIndex_, lastTimerIndex());
+    }
+
+    // Backspace on the timer list: a running timer or a recent one goes.
+    // The steps and NEW TIMER always stay.
+    void removeTimerItem(double _now)
+    {
+        if (_now - stoppedAt_ < DOUBLE_PRESS_S) // a held key repeats
+        {
+            return;
+        }
+        const kitchen::TimerSlot at = slotNow();
+        if (at.kind == kitchen::TimerSlot::Running)
+        {
+            removeRunning(at.i, _now);
+        }
+        else if (at.kind == kitchen::TimerSlot::Recent)
+        {
+            const std::string title = recents_[at.i].title;
+            recents_.erase(recents_.begin() + static_cast<std::ptrdiff_t>(at.i));
+            saveRecents();
+            stoppedAt_ = _now;
+            trace(_now, "recent timer removed: " + title);
+            say(title + " removed", false, true);
+            timerIndex_ = std::min(timerIndex_, lastTimerIndex());
+        }
     }
 
     bool startTimer(const std::string &_title, int _minutes, double _now)
@@ -2331,6 +2380,13 @@ private:
             commandActive_ = true;
             command_ = "/";
             break;
+        case 0x7f: // Backspace
+        case '\b':
+            if (timerList_ && overlay_ == Overlay::None)
+            {
+                removeTimerItem(_now);
+            }
+            break;
         case 't':
             tare();
             break;
@@ -2465,7 +2521,9 @@ private:
             }
             else if (startTimer(title, minutes, _now) && timerList_)
             {
-                timerIndex_ = 0; // the running ones, at the top
+                // On NEW TIMER, under the running ones: where a timer of
+                // one's own is started, and no Enter away from stopping one.
+                timerIndex_ = static_cast<int>(timers_.all().size());
             }
             break;
         }
@@ -2622,6 +2680,7 @@ private:
     int timerIndex_ = 0;
     double timerScroll_ = 0.0;
     std::vector<int> stepMinutes_; // each step's time, as the arrows left it
+    int newMinutes_ = 25;          // NEW TIMER's time, as the arrows left it
     kitchen::Timers timers_;
     std::vector<kitchen::RecentTimer> recents_;
     std::deque<kitchen::TimerDone> done_; // ended, not yet seen

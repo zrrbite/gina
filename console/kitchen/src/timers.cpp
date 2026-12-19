@@ -68,7 +68,7 @@ void Timers::set(std::vector<Timer> _timers)
 
 std::size_t timerListSize(std::size_t _running, std::size_t _recents)
 {
-    return _running + _recents + timerSteps().size();
+    return _running + 1 + _recents + timerSteps().size();
 }
 
 TimerSlot timerSlot(std::size_t _index, std::size_t _running, std::size_t _recents)
@@ -77,12 +77,16 @@ TimerSlot timerSlot(std::size_t _index, std::size_t _running, std::size_t _recen
     {
         return {TimerSlot::Running, _index};
     }
-    if (_index < _running + _recents)
+    if (_index == _running)
     {
-        return {TimerSlot::Recent, _index - _running};
+        return {TimerSlot::New, 0};
+    }
+    if (_index <= _running + _recents)
+    {
+        return {TimerSlot::Recent, _index - _running - 1};
     }
     const std::size_t last = timerSteps().size() - 1;
-    return {TimerSlot::Step, std::min(_index - _running - _recents, last)};
+    return {TimerSlot::Step, std::min(_index - _running - 1 - _recents, last)};
 }
 
 std::string formatLeft(double _s)
@@ -117,10 +121,12 @@ std::string formatLength(int _minutes)
 
 int adjustMinutes(int _minutes, int _dir)
 {
-    const bool big = _dir > 0 ? _minutes >= 60 : _minutes > 60;
-    const int step = big ? 15 : 5;
+    // The size of the step depends on the side the press goes to: 10 up is
+    // 15, 10 down is 9.
+    const int at = _dir > 0 ? _minutes : _minutes - 1;
+    const int step = at < 10 ? 1 : at < 60 ? 5 : 15;
     const int m = _minutes + (_dir > 0 ? step : _dir < 0 ? -step : 0);
-    return std::clamp(m, 5, 24 * 60);
+    return std::clamp(m, 1, 24 * 60);
 }
 
 // Characters, not bytes: "·" is one on the screen and two in UTF-8.
