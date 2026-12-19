@@ -2486,18 +2486,22 @@ private:
             sendPush(kitchen::ntfyDone(opts_.ntfyServer, settings_.ntfy, _d,
                                        clockAt(_d.endedAt - _d.lengthS)));
         }
-        chime();
+        chime(kitchen::doneSentence(_d.step));
     }
 
-    // The speakers' chime, by tools/sonos_chime.py, not waited for either.
-    bool chime()
+    // The speakers' alarm, by tools/sonos_chime.py, not waited for either;
+    // after the beeps a voice says _say, which timer it is.
+    bool chime(const std::string &_say)
     {
         if (settings_.sonos.empty())
         {
             return false;
         }
         std::string error;
-        const pid_t pid = spawnQuiet({opts_.chimeCommand, "--speakers", settings_.sonos}, error);
+        // "--say=..." as one: a title may start with "-h", which as an argument
+        // of its own the script would take for its help, and lose the alarm.
+        const pid_t pid =
+            spawnQuiet({opts_.chimeCommand, "--speakers", settings_.sonos, "--say=" + _say}, error);
         if (pid <= 0)
         {
             trace(now_, "chime: couldn't run " + opts_.chimeCommand + ": " + error);
@@ -2933,7 +2937,7 @@ private:
             {
                 say("name the speakers first: /set sonos Kitchen, Living Room (or all)", true);
             }
-            else if (chime())
+            else if (chime("This is the kitchen timer."))
             {
                 say("a test chime on " + settings_.sonos);
             }

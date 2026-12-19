@@ -339,6 +339,21 @@ without waiting; a failed one is said on the screen. Run it by hand to see
 why: `tools/sonos_chime.py --speakers Kitchen`; `--sound chime` plays
 Sonos's own chime instead.
 
+**The alarm says which timer.** After the beeps a voice says the timer's
+name, "Coil fold 3 is done." (`/sonos test`: "This is the kitchen timer.").
+It's [Piper](https://github.com/rhasspy/piper), a voice that runs on the Pi
+itself, the American `en_US-lessac-medium`; `sh tools/install_piper.sh`
+puts it in `~/.local/share/piper`, every file checked against its checksum.
+Piper's ready-made program wants a newer C library than the Pi's Debian 10,
+so the script gives it Debian 11's in its own folder; nothing else uses
+them. The voice is made while the speakers are looked for: on the Pi it
+takes about 2 s and looking about 1.5 s, so the alarm comes about half a
+second later than without it. Without Piper (on the Mac, say), or if it
+fails or takes over 8 s, the beeps play alone; run by hand, the script says
+why. To hear it without the speakers:
+`tools/sonos_chime.py --say "Oven is done." --write /tmp/oven.wav`, which
+saves the clip and asks no speaker.
+
 **The timers on the phone.** `tools/timer_page.py` serves a page with the
 stopwatch, the running timers and the recent ones, counting, at
 `http://raspberrypi.local:8080` on the home Wi-Fi (in Safari: Share → Add to
