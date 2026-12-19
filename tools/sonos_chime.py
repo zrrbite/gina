@@ -2,7 +2,9 @@
 """An alarm on the Sonos speakers, for a timer that ends.
 
     sonos_chime.py --speakers "Kitchen, Living Room"
+    sonos_chime.py --speakers all --say "Coil fold 3 is done."
     sonos_chime.py --speakers all --sound chime
+    sonos_chime.py --say "Oven is done." --write /tmp/clip.wav
     sonos_chime.py --selftest
 
 Each speaker plays it over what it plays, the music turned down for it,
@@ -11,8 +13,12 @@ the way Home Assistant announces. The alarm is an alarm clock's beeps,
 made here and served from here for the few seconds the speakers take to
 fetch it; --sound chime is Sonos's own chime instead. The speakers are found on
 the network (SSDP) and picked by the names Sonos gives them, so a new
-address doesn't lose them. Standard library only, Python 3.7 and up: the
-Pi's. Exit 0 when every speaker asked took the chime, 1 otherwise.
+address doesn't lose them. --say adds a voice after the beeps, which timer
+ended, made by --speak (Piper, from tools/install_piper.sh): text in, a WAV
+out. Without it, or if it fails or takes over 8 s, the beeps play alone.
+--write makes the clip and saves it instead, asking no speaker: a silent
+check. Standard library only, Python 3.7 and up: the Pi's. Exit 0 when
+every speaker asked took the chime, 1 otherwise.
 """
 import argparse
 import base64
@@ -25,7 +31,9 @@ import re
 import socket
 import ssl
 import struct
+import subprocess
 import sys
+import tempfile
 import threading
 import time
 import wave
@@ -103,6 +111,80 @@ def alarm_wav():
     w.setsampwidth(2)
     w.setframerate(RATE)
     w.writeframes(pcm)
+    w.close()
+    return out.getvalue()
+
+
+# The voice after the beeps (tools/install_piper.sh): text on standard
+# input, a WAV to the path it's given.
+SPEAK = os.path.expanduser("~/.local/share/piper/speak")
+VOICE_TIMEOUT_S = 8.0
+PAUSE_S = 0.4  # between the beeps and the voice
+
+
+def voice_wav(text, speak=SPEAK, timeout_s=VOICE_TIMEOUT_S):
+    """The voice saying text, as a WAV, and ""; or None and why. A voice
+    that's missing, fails or hangs costs nothing but itself."""
+    if not (os.path.isfile(speak) and os.access(speak, os.X_OK)):
+        return None, "no voice: %s isn't there" % speak
+    fd, path = tempfile.mkstemp(prefix="sonos-voice-", suffix=".wav")
+    os.close(fd)
+    # Its errors to a file, not a pipe: a pipe left full could stall it.
+    errors = tempfile.TemporaryFile()
+
+    def last_error():
+        errors.seek(0)
+        said = [l for l in errors.read().decode("utf-8", "replace").splitlines() if l.strip()]
+        return ": " + said[-1].strip() if said else ""
+
+    try:
+        done = subprocess.run([speak, path], input=text.encode("utf-8"),
+                              stdout=subprocess.DEVNULL, stderr=errors,
+                              timeout=timeout_s)
+        if done.returncode != 0:
+            return None, "the voice failed (exit %d)%s" % (done.returncode, last_error())
+        with open(path, "rb") as f:
+            data = f.read()
+        return (data, "") if data else (None, "the voice made nothing" + last_error())
+    except subprocess.TimeoutExpired:
+        return None, "the voice took longer than %g s" % timeout_s
+    except OSError as e:
+        return None, "the voice: %s" % e
+    finally:
+        errors.close()
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+
+
+def joined(alarm, voice):
+    """The alarm, a pause, then the voice, at the alarm's rate: a voice made
+    at another rate is resampled, so it keeps its pitch. One that isn't
+    16-bit mono is left off."""
+    a = wave.open(io.BytesIO(alarm))
+    pcm = a.readframes(a.getnframes())
+    try:
+        v = wave.open(io.BytesIO(voice))
+        if (v.getnchannels(), v.getsampwidth()) != (1, 2):
+            print("the voice isn't 16-bit mono: the beeps alone", file=sys.stderr)
+            return alarm
+        rate = v.getframerate()
+        spoken = v.readframes(v.getnframes())
+    except (wave.Error, EOFError) as e:
+        print("the voice isn't a WAV (%s): the beeps alone" % e, file=sys.stderr)
+        return alarm
+    if rate != RATE:
+        src = struct.unpack("<%dh" % (len(spoken) // 2), spoken)
+        n = int(len(src) * RATE / rate)
+        spoken = struct.pack("<%dh" % n,
+                             *(src[min(len(src) - 1, int(i * rate / RATE))] for i in range(n)))
+    out = io.BytesIO()
+    w = wave.open(out, "wb")
+    w.setnchannels(1)
+    w.setsampwidth(2)
+    w.setframerate(RATE)
+    w.writeframes(pcm + b"\0\0" * int(RATE * PAUSE_S) + spoken)
     w.close()
     return out.getvalue()
 
@@ -243,7 +325,44 @@ def players_from(host):
         sp.close()
 
 
-def chime(wanted, host=None, sound="alarm"):
+def chime(wanted, host=None, sound="alarm", say=None, speak=SPEAK, write=None):
+    # The voice is made while the speakers are looked for: on the Pi each
+    # takes about 2 s, so the alarm comes no later than it did without it.
+    spoken = {}
+    maker = None
+    if say and sound == "alarm":
+        def make():
+            spoken["wav"], spoken["why"] = voice_wav(say, speak)
+        maker = threading.Thread(target=make, daemon=True)
+        maker.start()
+
+    def clip():
+        data = alarm_wav()
+        if maker:
+            maker.join()
+            if spoken.get("wav"):
+                try:
+                    data = joined(data, spoken["wav"])
+                except Exception as e:  # the voice never costs the alarm
+                    print("the voice couldn't be joined (%r): the beeps alone" % e,
+                          file=sys.stderr)
+            else:
+                print(spoken.get("why", "no voice") + ": the beeps alone", file=sys.stderr)
+        return data
+
+    try:
+        if write:
+            with open(write, "wb") as f:
+                f.write(clip())
+            print("wrote " + write)
+            return 0
+        return chime_on(wanted, host, sound, clip)
+    finally:
+        if maker:
+            maker.join()  # a voice still being made isn't left behind
+
+
+def chime_on(wanted, host, sound, clip):
     hosts = [host] if host else find_hosts()
     if not hosts:
         print("no Sonos speaker answered on the network", file=sys.stderr)
@@ -262,7 +381,7 @@ def chime(wanted, host=None, sound="alarm"):
     ok = not missing
     for name in missing:
         print("no speaker called %s takes a chime" % name, file=sys.stderr)
-    served = Served(alarm_wav()) if sound == "alarm" else None
+    served = Served(clip()) if sound == "alarm" else None
     took = 0
     try:
         for p in chosen:
@@ -368,6 +487,88 @@ def selftest():
     assert bytes(b ^ (1, 2, 3, 4)[i % 4] for i, b in enumerate(out[8:])) == b"x" * 200
     assert read_frame(Wire(b"\x81\x07" + b'[{},{}]')) == b"[{},{}]"
     assert read_frame(Wire(b"\x81\x7e\x00\xc8" + b"y" * 200)) == b"y" * 200
+
+    # Martin: "the sound should say which timer it is". A voice after the
+    # beeps, from a speak command: text in, a WAV out. Fakes stand in for
+    # Piper here, and nothing reaches a speaker.
+    tmp = tempfile.mkdtemp(prefix="sonos-voice-")
+
+    def fake(name, body):
+        path = os.path.join(tmp, name)
+        with open(path, "w") as f:
+            f.write("#!/usr/bin/env python3\nimport sys, time, wave\n" + body)
+        os.chmod(path, 0o755)
+        return path
+
+    def tone(rate, seconds):
+        return ("sys.stdin.read()\nw = wave.open(sys.argv[1], 'wb')\n"
+                "w.setnchannels(1); w.setsampwidth(2); w.setframerate(%d)\n"
+                "w.writeframes(b'\\x10\\x00' * %d)\nw.close()\n" % (rate, int(rate * seconds)))
+
+    def frames(data):
+        w = wave.open(io.BytesIO(data))
+        assert (w.getnchannels(), w.getsampwidth(), w.getframerate()) == (1, 2, RATE)
+        return w.getnframes(), w.readframes(w.getnframes())
+
+    alarm = alarm_wav()
+    n_alarm, alarm_pcm = frames(alarm)
+    good = fake("speak", tone(22050, 0.5))
+    voice, why = voice_wav("Oven is done.", good)
+    assert voice and why == "", why
+    n, pcm = frames(joined(alarm, voice))
+    assert abs(n - (n_alarm + int(RATE * PAUSE_S) + int(RATE * 0.5))) <= 1, n
+    assert pcm[:len(alarm_pcm)] == alarm_pcm  # the beeps as they were
+    # A "low" Piper voice is 16 kHz: brought to the alarm's rate, not sped up.
+    low, _ = voice_wav("Oven is done.", fake("speak-low", tone(16000, 0.5)))
+    n, _ = frames(joined(alarm, low))
+    assert abs(n - (n_alarm + int(RATE * PAUSE_S) + int(RATE * 0.5))) <= 2, n
+    # No voice, a failing one, a hanging one: none, and why.
+    voice, why = voice_wav("x", os.path.join(tmp, "nothing-here"))
+    assert voice is None and "nothing-here" in why, why
+    voice, why = voice_wav("x", fake("speak-fails", "sys.exit(1)\n"))
+    assert voice is None and why, why
+    # One that fails says why: its last line of error is passed on, so a
+    # first install on the Pi that doesn't work can be told apart.
+    voice, why = voice_wav("x", fake("speak-says", "sys.stderr.write('[piper] info\\n"
+                                     "piper: error while loading shared libraries: libfoo.so.1\\n')\n"
+                                     "sys.exit(127)\n"))
+    assert voice is None and "exit 127" in why and "libfoo.so.1" in why, why
+    # Piper can exit 0 and write nothing (a path it can't write): why, too.
+    voice, why = voice_wav("x", fake("speak-empty", "sys.stderr.write('piper: can\\'t open /x.wav\\n')\n"))
+    assert voice is None and "made nothing" in why and "/x.wav" in why, why
+    t0 = time.time()
+    voice, why = voice_wav("x", fake("speak-hangs", "time.sleep(5)\n"), timeout_s=0.5)
+    assert voice is None and why and time.time() - t0 < 2.0, (why, time.time() - t0)
+
+    # --write: the clip to a file, and no speaker asked; not even looked for.
+    real_socket = socket.socket
+
+    def no_network(*_a, **_k):
+        raise AssertionError("--write touched the network")
+
+    socket.socket = no_network
+    try:
+        out = os.path.join(tmp, "clip.wav")
+        assert chime("all", say="Oven is done.", speak=good, write=out) == 0
+        with open(out, "rb") as f:
+            n, _ = frames(f.read())
+        assert abs(n - (n_alarm + int(RATE * PAUSE_S) + int(RATE * 0.5))) <= 1
+        # On the Mac, or before Piper is installed: the beeps alone, as before.
+        assert chime("all", say="Oven is done.", speak=os.path.join(tmp, "none"), write=out) == 0
+        with open(out, "rb") as f:
+            assert frames(f.read())[0] == n_alarm
+        # A voice whose WAV is broken (a rate of 0) still leaves the beeps:
+        # the voice never costs the alarm.
+        zero = fake("speak-zero", "import struct\nsys.stdin.read()\nd = b'\\x10\\x00' * 100\n"
+                    "open(sys.argv[1], 'wb').write(b'RIFF' + struct.pack('<I', 36 + len(d)) + b'WAVEfmt '"
+                    " + struct.pack('<IHHIIHH', 16, 1, 1, 0, 0, 2, 16) + b'data' + struct.pack('<I', len(d)) + d)\n")
+        assert chime("all", say="Oven is done.", speak=zero, write=out) == 0
+        with open(out, "rb") as f:
+            assert frames(f.read())[0] == n_alarm
+    finally:
+        socket.socket = real_socket
+    import shutil
+    shutil.rmtree(tmp, ignore_errors=True)
     print("ok")
 
 
@@ -377,12 +578,15 @@ def main():
     ap.add_argument("--host", help="a speaker's address, to skip looking for one")
     ap.add_argument("--sound", choices=["alarm", "chime"], default="alarm",
                     help="the alarm clock's beeps (made here), or Sonos's own chime")
+    ap.add_argument("--say", help='a voice after the beeps: "Coil fold 3 is done."')
+    ap.add_argument("--speak", default=SPEAK, help="the voice: text in, a WAV to its argument")
+    ap.add_argument("--write", metavar="FILE", help="save the clip there, and ask no speaker")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     if a.selftest:
         selftest()
         return 0
-    return chime(a.speakers, a.host, a.sound)
+    return chime(a.speakers, a.host, a.sound, a.say, a.speak, a.write)
 
 
 if __name__ == "__main__":
