@@ -34,6 +34,27 @@ yet; each gets its own design before it's built.
   rinsing the filter on the scale starts one too.
 - **A physical button** wired to the Pi's GPIO, or a replacement touch
   panel: the current panel's touch is faulty and a keyboard stands in.
+- **Modes beyond coffee** (Martin, 2026-12-19). gina began as the Gina's
+  console; it grows modes. Coffee stays as it is: sizes, profiles, any
+  Bluetooth scale it knows. A plain scale mode, for anything. And
+  sourdough: recipes in baker's percentages, everything as a share of the
+  flour (Martin's examples: 20 % levain, 2 % salt, the water by what's
+  being made and what the flour holds, 80 % and up for focaccia), some
+  set recipes to start from, scaled to the flour weighed and weighed in
+  step by step. A timer runs the steps (autolyse, the stretch and folds,
+  bulk, shaping, the proof) and says when the next one is due, with an
+  alert that reaches a phone or a watch, say through a push service like
+  ntfy or through Home Assistant. Martin gets a Bookoo Themis Ultra for Christmas 2026: 2 kg at 0.1 g,
+  a platform of about 127 × 112 mm, IP67, 72 hours on a charge (retailers'
+  figures). For dough that means weighing into a light bowl: a glass one
+  takes a kilo of the two. One loaf of about 1 kg fits; two don't. A wide
+  bowl hides its display, which doesn't matter when the console is the
+  display. The console needs a Bookoo row first, plus a keep-alive
+  ([scales.md](scales.md): it sleeps within 30 minutes without one, takes
+  one connection, and the Ultra sends packet types that other apps misread
+  as weight). The formulas exist in the `sourdough-science` repo,
+  `docs/22-practical-ratios-and-formulas.md`, though some of its numbers
+  don't add up yet. After our own scale and the MacBook app.
 - **A game controller.** An 8BitDo, or any gamepad, could run the console
   from the bench: the D-pad's up and down choose, A confirms (Space), B goes
   back (Esc), Y tares (`t`), Start opens the profiles (`p`) and Select the
