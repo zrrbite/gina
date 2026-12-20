@@ -4435,8 +4435,127 @@ static void testHelpNamesTheDough()
     CHECK(contains(rows, "/quit")); // the last line still fits
 }
 
+// The weather (docs/superpowers/specs/2026-12-20-weather-design.md).
+static const std::string WEATHER = "5\xC2\xB0 \xC2\xB7 overcast";
+
+static int countOf(const std::string &_s, const std::string &_what)
+{
+    int n = 0;
+    for (std::size_t at = _s.find(_what); at != std::string::npos; at = _s.find(_what, at + 1))
+    {
+        ++n;
+    }
+    return n;
+}
+
+static bool endsWith(const std::string &_s, const std::string &_end)
+{
+    return _s.size() >= _end.size() && _s.compare(_s.size() - _end.size(), _end.size(), _end) == 0;
+}
+
+static void testTheWeatherIsInTheTopBar()
+{
+    View v = timerList();
+    CHECK(gina::render(v)[0].find("overcast") == std::string::npos);
+    v.weather = WEATHER;
+    std::string top = gina::render(v)[0];
+    CHECK(endsWith(top, " " + WEATHER + " "));
+    CHECK(textkit::displayWidth(top) == 100);
+
+    View coffee = quiet(); // the right side is the game's: the weather after it
+    coffee.weather = WEATHER;
+    top = gina::render(coffee)[0];
+    CHECK(endsWith(top, "free brew  \xC2\xB7  " + WEATHER + " "));
+    CHECK(textkit::displayWidth(top) == 100);
+}
+
+// The garland fills what's left, after the weather.
+static void testTheWeatherAtChristmas()
+{
+    View v = timerList();
+    v.season = gina::Season::Christmas;
+    v.weather = WEATHER;
+    CHECK(endsWith(gina::render(v)[0], " " + WEATHER + " "));
+}
+
+static void testTheWeatherGivesWayToTheTimers()
+{
+    View one = timerList();
+    one.wallNow = 1000.0;
+    one.timers = {{"FOLD 1", 1800, 1060.0}};
+    one.weather = WEATHER;
+    CHECK(countOf(gina::render(one)[0], "FOLD") == 1);
+    CHECK(countOf(gina::render(one)[0], "overcast") == 1);
+
+    bool shown = false;
+    bool hidden = false;
+    for (int cols = 40; cols <= 100; ++cols)
+    {
+        for (int n = 0; n <= 6; ++n)
+        {
+            View v = timerList();
+            v.cols = cols;
+            v.wallNow = 1000.0;
+            for (int i = 0; i < n; ++i)
+            {
+                v.timers.push_back({"FOLD " + std::to_string(i + 1), 1800, 1060.0 + 600.0 * i});
+            }
+            const std::string without = gina::render(v)[0];
+            v.weather = WEATHER;
+            const std::string with = gina::render(v)[0];
+            CHECK(countOf(with, "FOLD") == countOf(without, "FOLD"));
+            CHECK(textkit::displayWidth(with) == cols);
+            (with.find("overcast") != std::string::npos ? shown : hidden) = true;
+        }
+    }
+    CHECK(shown && hidden);
+}
+
+static void testTheWeatherGivesWayToTheWeightAndTheLink()
+{
+    bool shown = false;
+    bool hidden = false;
+    for (int cols = 30; cols <= 100; ++cols)
+    {
+        for (int n = 0; n <= 3; ++n)
+        {
+            for (bool connected : {true, false})
+            {
+                View v = quiet();
+                v.cols = cols;
+                v.choosingSize = true; // the weight in the top bar
+                v.connected = connected;
+                v.link = connected ? "" : "looking for GINA1379";
+                v.wallNow = 1000.0;
+                for (int i = 0; i < n; ++i)
+                {
+                    v.timers.push_back({"PIZZA", 600, 1060.0 + 60.0 * i});
+                }
+                const std::string without = gina::render(v)[0];
+                v.weather = WEATHER;
+                const std::string with = gina::render(v)[0];
+                CHECK(countOf(with, "135.4 g") == countOf(without, "135.4 g"));
+                CHECK(countOf(with, "looking for") == countOf(without, "looking for"));
+                CHECK(countOf(with, "PIZZA") == countOf(without, "PIZZA"));
+                CHECK(textkit::displayWidth(with) == cols);
+                (with.find("overcast") != std::string::npos ? shown : hidden) = true;
+            }
+        }
+    }
+    CHECK(shown && hidden);
+    View v = quiet();
+    v.choosingSize = true;
+    v.weather = WEATHER;
+    CHECK(countOf(gina::render(v)[0], "135.4 g") == 1); // at 100, room for both
+    CHECK(countOf(gina::render(v)[0], "overcast") == 1);
+}
+
 int main()
 {
+    testTheWeatherIsInTheTopBar();
+    testTheWeatherAtChristmas();
+    testTheWeatherGivesWayToTheTimers();
+    testTheWeatherGivesWayToTheWeightAndTheLink();
     testWhatsOnHasBaking();
     testTheBakingListHasSourdough();
     testWhatsOnHasMusic();

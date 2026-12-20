@@ -4270,39 +4270,17 @@ static void addTimerBar(Row &_left, const View &_v, int _end)
     }
 }
 
-std::string titleRow(const View &_v)
+// The top bar's left, for a right side _rightW wide: all of it but the
+// garland. Each part is there whole or not at all.
+static Row titleLeft(const View &_v, int _rightW)
 {
-    // The right side (profile, count, streak) is the game and always shows;
-    // the left gives up its least useful part, the calibration, when the two
-    // don't fit.
-    std::string right = _v.profile != nullptr ? _v.profile->name : "free brew";
-    if (_v.timerMode)
-    {
-        right.clear(); // the brews are coffee's
-    }
-    else if (_v.brews > 0)
-    {
-        right += "  \xC2\xB7  " + std::to_string(_v.brews) + (_v.brews == 1 ? " brew" : " brews");
-    }
-    if (_v.streak > 0 && !_v.timerMode)
-    {
-        right += "  \xC2\xB7  " + std::to_string(_v.streak) + " in a row";
-    }
-    right += " ";
-    const int rightW = textkit::displayWidth(right);
     if (_v.timerMode)
     {
         // No scale here: no mark, no name, no battery, no weight.
         Row left(_v.mode);
         left.add("   " + _v.kitchenTitle, TITLE);
-        addTimerBar(left, _v, _v.cols - rightW);
-        if (_v.season == Season::Christmas)
-        {
-            addGarland(left, _v, _v.cols - rightW);
-        }
-        left.pad(_v.cols - rightW);
-        left.add(right, TITLE);
-        return left.finish(_v.cols);
+        addTimerBar(left, _v, _v.cols - _rightW);
+        return left;
     }
 
     // Left to right, what can't change width first: the mark, the name, the
@@ -4338,22 +4316,58 @@ std::string titleRow(const View &_v)
         constexpr int FIELD = 10; // " -1234.5 g"
         std::string w = gramsText(_v.net) + " g";
         w.insert(0, static_cast<std::size_t>(std::max(0, FIELD - textkit::displayWidth(w))), ' ');
-        if (left.w + textkit::displayWidth(w) + rightW <= _v.cols)
+        if (left.w + textkit::displayWidth(w) + _rightW <= _v.cols)
         {
             left.add(w, TEXT);
         }
     }
     // The countdowns before the link's status: a timer is what the kitchen
     // is waiting on, and the status comes back by itself.
-    addTimerBar(left, _v, _v.cols - rightW);
+    addTimerBar(left, _v, _v.cols - _rightW);
     if (!_v.connected && !_v.link.empty())
     {
         const std::string status = " " + _v.link;
-        if (left.w + textkit::displayWidth(status) + rightW <= _v.cols)
+        if (left.w + textkit::displayWidth(status) + _rightW <= _v.cols)
         {
             left.add(status, DIM);
         }
     }
+    return left;
+}
+
+std::string titleRow(const View &_v)
+{
+    // The right side (profile, count, streak) is the game and always shows;
+    // the left gives up its least useful part, the calibration, when the two
+    // don't fit.
+    std::string right = _v.profile != nullptr ? _v.profile->name : "free brew";
+    if (_v.timerMode)
+    {
+        right.clear(); // the brews are coffee's
+    }
+    else if (_v.brews > 0)
+    {
+        right += "  \xC2\xB7  " + std::to_string(_v.brews) + (_v.brews == 1 ? " brew" : " brews");
+    }
+    if (_v.streak > 0 && !_v.timerMode)
+    {
+        right += "  \xC2\xB7  " + std::to_string(_v.streak) + " in a row";
+    }
+    Row left = titleLeft(_v, textkit::displayWidth(right + " "));
+    if (!_v.weather.empty())
+    {
+        // The weather takes only room nothing else wants: a timer, the
+        // weight and the link come first. Kept if the left comes out the
+        // same with it as without.
+        const std::string with = right + (right.empty() ? "" : "  \xC2\xB7  ") + _v.weather;
+        const int withW = textkit::displayWidth(with + " ");
+        if (titleLeft(_v, withW).segs == left.segs && left.w + withW <= _v.cols)
+        {
+            right = with;
+        }
+    }
+    right += " ";
+    const int rightW = textkit::displayWidth(right);
     if (_v.season == Season::Christmas)
     {
         addGarland(left, _v, _v.cols - rightW);
