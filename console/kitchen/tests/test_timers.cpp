@@ -310,6 +310,90 @@ static void testATimeOfYourOwnIsTheOneMeant()
     CHECK(kitchen::formatLeft(80 * 60.0) == "1:20:00");
 }
 
+// Martin: a timer can carry a message of its own, "/timer 20 skole: Nu
+// skal I gå i skole". The name before the colon, the message after it.
+static void testATimerCanCarryAMessage()
+{
+    const kitchen::TimerRequest r =
+        kitchen::timerRequest({"20", "skole:", "Nu", "skal", "I", "gå", "i", "skole"});
+    CHECK(r.minutes == 20 && r.title == "skole" && r.message == "Nu skal I gå i skole");
+    const kitchen::TimerRequest plain = kitchen::timerRequest({"1:20", "bread"});
+    CHECK(plain.minutes == 80 && plain.title == "bread" && plain.message.empty());
+    const kitchen::TimerRequest bare = kitchen::timerRequest({"5", "te:"});
+    CHECK(bare.title == "te" && bare.message.empty());
+    const kitchen::TimerRequest spaced =
+        kitchen::timerRequest({"5", "te", ":", "Time", "to", "go"});
+    CHECK(spaced.title == "te" && spaced.message == "Time to go");
+    CHECK(kitchen::timerMessage("  Nu  skal I gå i skole!  ") == "Nu skal I gå i skole!");
+    CHECK(kitchen::timerMessage("Tea: now\tplease") == "Tea: now please"); // a colon kept
+    std::string longer;
+    for (int i = 0; i < 30; ++i)
+    {
+        longer += "Æble ";
+    }
+    const std::string cut = kitchen::timerMessage(longer);
+    int letters = 0;
+    for (const unsigned char c : cut)
+    {
+        letters += (c & 0xC0) != 0x80 ? 1 : 0;
+    }
+    CHECK(letters <= static_cast<int>(kitchen::MESSAGE_MAX) && cut.back() != ' ');
+    CHECK(cut.rfind("Æble Æble", 0) == 0);
+}
+
+// The review: a time in a message lost its colon ("7:45" said as 745). The
+// files split a line at its first colon, the title's, so the message's own
+// stay.
+static void testATimeInTheMessageKeepsItsColon()
+{
+    CHECK(kitchen::timerMessage("Bussen gaar 7:45") == "Bussen gaar 7:45");
+    const kitchen::TimerRequest e = kitchen::timerRequest({"15", "bus:", "Bussen", "gaar", "7:45"});
+    CHECK(e.title == "bus" && e.message == "Bussen gaar 7:45");
+    kitchen::Timers t;
+    t.start("BUS", 900, 100.0, nullptr, "Bussen gaar 7:45: skynd jer");
+    const std::vector<kitchen::Timer> back = kitchen::parseTimers(kitchen::formatTimers(t.all()));
+    CHECK(back.size() == 1 && back[0].step == "BUS" &&
+          back[0].message == "Bussen gaar 7:45: skynd jer");
+    const std::vector<kitchen::RecentTimer> r =
+        kitchen::parseRecents(kitchen::formatRecents({{"BUS", 15, "Kl. 7:45"}}));
+    CHECK(r.size() == 1 && r[0].title == "BUS" && r[0].message == "Kl. 7:45");
+}
+
+// "keep your idea": æ, ø and å in names, a letter each.
+static void testANameKeepsDanishLetters()
+{
+    CHECK(kitchen::timerTitle("kød") == "KØD");
+    CHECK(kitchen::timerTitle("æblekage med fløde") == "ÆBLEKAGE MED FLØ");
+    CHECK(kitchen::timerTitle("a:b") == "AB");
+    CHECK(kitchen::timerTitle("pizza 🍕") == "PIZZA");
+}
+
+// The message is kept with the timer and its recent; files from before
+// have none and read as they did.
+static void testTheMessageIsKept()
+{
+    kitchen::Timers t;
+    CHECK(t.start("SKOLE", 1200, 3800.0, nullptr, "Nu skal I gå i skole") ==
+          kitchen::TimerStart::Started);
+    CHECK(t.all()[0].message == "Nu skal I gå i skole");
+    const std::string file = kitchen::formatTimers(t.all());
+    CHECK(file.find("\n1200 5000 SKOLE: Nu skal I gå i skole\n") != std::string::npos);
+    const std::vector<kitchen::Timer> back = kitchen::parseTimers(file);
+    CHECK(back.size() == 1 && back[0].step == "SKOLE" && back[0].message == "Nu skal I gå i skole");
+    const std::vector<kitchen::Timer> old = kitchen::parseTimers("# timers\n60 1000 COIL FOLD 2\n");
+    CHECK(old.size() == 1 && old[0].step == "COIL FOLD 2" && old[0].message.empty());
+    CHECK(t.due(5000.0)[0].message == "Nu skal I gå i skole");
+
+    std::vector<kitchen::RecentTimer> r =
+        kitchen::addRecent({}, {"SKOLE", 20, "Nu skal I gå i skole"});
+    r = kitchen::addRecent(r, {"SKOLE", 20, "Time to go to school"});
+    CHECK(r.size() == 1 && r[0].message == "Time to go to school");
+    const std::vector<kitchen::RecentTimer> rb =
+        kitchen::parseRecents(kitchen::formatRecents(r) + "45 FOLD\n");
+    CHECK(rb.size() == 2 && rb[0].title == "SKOLE" && rb[0].message == "Time to go to school" &&
+          rb[1].title == "FOLD" && rb[1].message.empty());
+}
+
 int main()
 {
     testATimeOfYourOwnIsTheOneMeant();
@@ -336,5 +420,9 @@ int main()
     testARecentIsNotRepeated();
     testFiveRecentsAtMost();
     testRecentsSurviveTheFile();
+    testATimerCanCarryAMessage();
+    testATimeInTheMessageKeepsItsColon();
+    testANameKeepsDanishLetters();
+    testTheMessageIsKept();
     return ginatest::summary("timers");
 }

@@ -21,6 +21,7 @@ struct Timer
     std::string step;
     int lengthS = 0;
     double endsAt = 0.0; // Unix seconds
+    std::string message{}; // said instead of "<step> is done"; may be empty
 };
 
 // A timer that has ended, waiting for someone to see it. late: it ended
@@ -31,6 +32,7 @@ struct TimerDone
     int lengthS = 0;
     double endedAt = 0.0;
     bool late = false;
+    std::string message{};
 };
 
 enum class TimerStart
@@ -46,7 +48,7 @@ public:
 
     // _at, if given, says where in all() the new one went (soonest first).
     TimerStart start(const std::string &_step, int _lengthS, double _now,
-                     std::size_t *_at = nullptr);
+                     std::size_t *_at = nullptr, const std::string &_message = "");
     bool stop(std::size_t _i); // the _i-th of all(); false if there's none
     // The timers that have ended by _now, taken out, soonest first.
     std::vector<Timer> due(double _now);
@@ -111,33 +113,44 @@ std::string timerBar(const Stopwatch *_watch, const std::vector<Timer> &_timers,
 std::string formatStopwatch(const Stopwatch *_watch);
 std::optional<Stopwatch> parseStopwatch(const std::string &_text);
 
-// A title of one's own (/timer 40 oven): upper case, letters, digits, - and
-// single spaces, at most 16, so the big font can draw it. Empty if nothing
-// is left.
+// A title of one's own (/timer 40 oven): upper case, letters (æ, ø, å
+// among them), digits, - and single spaces, at most 16 letters, so the big
+// font can draw it. Empty if nothing is left.
 std::string timerTitle(const std::string &_text);
+
+// A timer's own message, spoken instead of "<title> is done": letters
+// (æ, ø, å among them), digits, single spaces and . , ! ? ' - :, at most
+// MESSAGE_MAX letters, so Piper makes it within its 8 s.
+constexpr std::size_t MESSAGE_MAX = 100;
+std::string timerMessage(const std::string &_text);
 
 // What "/timer" was asked for. NEW TIMER writes its own minutes and a time
 // typed after them is the one meant, so "25 80 bulk" is 80 minutes of BULK.
 // A time is minutes, "80", or hours and minutes, "1:20". minutes is 0 when
-// none is given; title is the words after the time, as typed.
+// none is given; title is the words after the time, as typed, up to one
+// ending in a colon; message, the words after that ("20 skole: Nu skal I
+// gå i skole").
 struct TimerRequest
 {
     int minutes = 0;
     std::string title;
+    std::string message{};
 };
 TimerRequest timerRequest(const std::vector<std::string> &_args);
 
-// The timers file: a header, then "<length_s> <ends_at> <step>" a line.
+// The timers file: a header, then "<length_s> <ends_at> <step>" a line,
+// ": <message>" after the step if it has one (a step has no colon).
 std::string formatTimers(const std::vector<Timer> &_timers);
 std::vector<Timer> parseTimers(const std::string &_text);
 
 // The timers started lately, as on a phone: a title and its minutes, newest
 // first, each once, five at most. Saved in their own file, "<minutes>
-// <title>" a line.
+// <title>" a line, ": <message>" after it if it has one.
 struct RecentTimer
 {
     std::string title;
     int minutes = 0;
+    std::string message{};
 };
 constexpr std::size_t MAX_RECENTS = 5;
 std::vector<RecentTimer> addRecent(std::vector<RecentTimer> _recents, const RecentTimer &_r);

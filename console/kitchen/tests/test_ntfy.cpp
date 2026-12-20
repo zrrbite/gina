@@ -63,6 +63,17 @@ static void testTheServerKeepsOneSlash()
     CHECK(kitchen::ntfyTest("http://127.0.0.1:8099/", "t").url == "http://127.0.0.1:8099/t");
 }
 
+// A timer's message is the push's first line.
+static void testThePushSaysTheMessage()
+{
+    kitchen::TimerDone d{"SKOLE", 1200, 0.0, false};
+    d.message = "Nu skal I gå i skole";
+    const kitchen::NtfyPush p = kitchen::ntfyDone("https://ntfy.sh", "kitchen-abc", d, "07:40");
+    CHECK(p.title == "SKOLE done");
+    CHECK(p.body.rfind("Nu skal I gå i skole\n", 0) == 0);
+    CHECK(p.body.find("20 min, started 07:40") != std::string::npos);
+}
+
 int main()
 {
     testADoneTimerIsOnePush();
@@ -71,5 +82,6 @@ int main()
     testAStartIsAQuietPush();
     testATestPush();
     testTheServerKeepsOneSlash();
+    testThePushSaysTheMessage();
     return ginatest::summary("ntfy");
 }

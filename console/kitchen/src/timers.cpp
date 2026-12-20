@@ -1,9 +1,12 @@
 #include "kitchen/timers.hpp"
 
+#include "kitchen/voice.hpp"
+
 #include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <optional>
 #include <sstream>
 
@@ -16,7 +19,8 @@ static void sortSoonestFirst(std::vector<Timer> &_t)
                      [](const Timer &_a, const Timer &_b) { return _a.endsAt < _b.endsAt; });
 }
 
-TimerStart Timers::start(const std::string &_step, int _lengthS, double _now, std::size_t *_at)
+TimerStart Timers::start(const std::string &_step, int _lengthS, double _now, std::size_t *_at,
+                         const std::string &_message)
 {
     if (timers_.size() >= MAX)
     {
@@ -30,7 +34,7 @@ TimerStart Timers::start(const std::string &_step, int _lengthS, double _now, st
     {
         *_at = static_cast<std::size_t>(at - timers_.begin());
     }
-    timers_.insert(at, {_step, _lengthS, ends});
+    timers_.insert(at, {_step, _lengthS, ends, _message});
     return TimerStart::Started;
 }
 
@@ -247,30 +251,117 @@ std::optional<Stopwatch> parseStopwatch(const std::string &_text)
     return std::nullopt;
 }
 
-std::string timerTitle(const std::string &_text)
+// The text's letters one at a time: an ASCII byte, or a Latin letter of
+// UTF-8's two-byte range (0xC3 and one, Æ Ø Å among them, not × or ÷);
+// other bytes and letters (emoji, other scripts) are left out.
+static std::vector<std::string> latinLetters(const std::string &_text)
 {
-    std::string out;
-    for (const char ch : _text)
+    std::vector<std::string> out;
+    for (std::size_t i = 0; i < _text.size(); ++i)
     {
-        const unsigned char c = static_cast<unsigned char>(ch);
-        if (std::isalnum(c) || c == '-')
+        const auto c = static_cast<unsigned char>(_text[i]);
+        if (c < 0x80)
         {
-            out += static_cast<char>(std::toupper(c));
+            out.emplace_back(1, _text[i]);
+            continue;
         }
-        else if (c == ' ' && !out.empty() && out.back() != ' ')
+        std::size_t n = c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : c >= 0xC0 ? 2 : 1;
+        if (c == 0xC3 && i + 1 < _text.size())
         {
-            out += ' ';
+            const auto d = static_cast<unsigned char>(_text[i + 1]);
+            if (d >= 0x80 && d <= 0xBF && d != 0x97 && d != 0xB7)
+            {
+                out.push_back(_text.substr(i, 2));
+            }
         }
-    }
-    if (out.size() > 16)
-    {
-        out.resize(16);
-    }
-    while (!out.empty() && out.back() == ' ')
-    {
-        out.pop_back();
+        i += n - 1;
     }
     return out;
+}
+
+// Letters joined back, single spaces, none at the ends, at most _max.
+static std::string clipped(const std::vector<std::string> &_letters, std::size_t _max)
+{
+    std::vector<std::string> kept;
+    for (const std::string &l : _letters)
+    {
+        if (l == " " && (kept.empty() || kept.back() == " "))
+        {
+            continue;
+        }
+        kept.push_back(l);
+    }
+    if (kept.size() > _max)
+    {
+        kept.resize(_max);
+    }
+    while (!kept.empty() && kept.back() == " ")
+    {
+        kept.pop_back();
+    }
+    std::string out;
+    for (const std::string &l : kept)
+    {
+        out += l;
+    }
+    return out;
+}
+
+std::string timerTitle(const std::string &_text)
+{
+    std::vector<std::string> letters;
+    for (const std::string &l : latinLetters(_text))
+    {
+        const auto c = static_cast<unsigned char>(l[0]);
+        if (l.size() == 2 || std::isalnum(c) || c == '-')
+        {
+            letters.push_back(upperCase(l));
+        }
+        else if (c == ' ')
+        {
+            letters.push_back(" ");
+        }
+    }
+    return clipped(letters, 16);
+}
+
+std::string timerMessage(const std::string &_text)
+{
+    std::vector<std::string> letters;
+    for (const std::string &l : latinLetters(_text))
+    {
+        const auto c = static_cast<unsigned char>(l[0]);
+        // A colon too ("7:45"): the files split a line at its first, which is
+        // the title's, and a title has none.
+        if (l.size() == 2 || std::isalnum(c) || std::strchr(".,!?'-:", c) != nullptr)
+        {
+            letters.push_back(l);
+        }
+        else if (std::isspace(c))
+        {
+            letters.push_back(" ");
+        }
+    }
+    return clipped(letters, MESSAGE_MAX);
+}
+
+// "<step>: <message>" back apart; a step alone has no colon.
+static void splitMessage(std::string &_step, std::string &_message)
+{
+    const std::size_t colon = _step.find(':');
+    if (colon == std::string::npos)
+    {
+        return;
+    }
+    _message = _step.substr(colon + 1);
+    _step.erase(colon);
+    while (!_step.empty() && _step.back() == ' ')
+    {
+        _step.pop_back();
+    }
+    _message.erase(0, _message.find_first_not_of(' ') == std::string::npos
+                          ? _message.size()
+                          : _message.find_first_not_of(' '));
 }
 
 std::string formatTimers(const std::vector<Timer> &_timers)
@@ -279,7 +370,7 @@ std::string formatTimers(const std::vector<Timer> &_timers)
     for (const Timer &t : _timers)
     {
         out += std::to_string(t.lengthS) + " " + std::to_string(std::llround(t.endsAt)) + " " +
-               t.step + "\n";
+               t.step + (t.message.empty() ? "" : ": " + t.message) + "\n";
     }
     return out;
 }
@@ -307,6 +398,7 @@ std::vector<Timer> parseTimers(const std::string &_text)
         {
             t.step.pop_back();
         }
+        splitMessage(t.step, t.message);
         if (t.step.empty())
         {
             continue;
@@ -335,7 +427,8 @@ std::string formatRecents(const std::vector<RecentTimer> &_recents)
     std::string out = "# recent timers: minutes title\n";
     for (const RecentTimer &r : _recents)
     {
-        out += std::to_string(r.minutes) + " " + r.title + "\n";
+        out += std::to_string(r.minutes) + " " + r.title +
+               (r.message.empty() ? "" : ": " + r.message) + "\n";
     }
     return out;
 }
@@ -362,6 +455,7 @@ std::vector<RecentTimer> parseRecents(const std::string &_text)
         {
             r.title.pop_back();
         }
+        splitMessage(r.title, r.message);
         if (!r.title.empty())
         {
             out.push_back(r);
@@ -412,7 +506,22 @@ TimerRequest timerRequest(const std::vector<std::string> &_args)
     }
     for (; k < _args.size(); ++k)
     {
-        r.title += (r.title.empty() ? "" : " ") + _args[k];
+        const std::string &w = _args[k];
+        const bool last = !w.empty() && w.back() == ':';
+        const std::string word = last ? w.substr(0, w.size() - 1) : w;
+        if (!word.empty())
+        {
+            r.title += (r.title.empty() ? "" : " ") + word;
+        }
+        if (last)
+        {
+            ++k;
+            break;
+        }
+    }
+    for (; k < _args.size(); ++k)
+    {
+        r.message += (r.message.empty() ? "" : " ") + _args[k];
     }
     return r;
 }

@@ -21,7 +21,8 @@ NtfyPush ntfyDone(const std::string &_server, const std::string &_topic, const T
     NtfyPush p;
     p.url = topicUrl(_server, _topic);
     p.title = _d.step + " done";
-    p.body = formatLength(_d.lengthS / 60) + ", started " + _started;
+    p.body = (_d.message.empty() ? "" : _d.message + "\n") + formatLength(_d.lengthS / 60) +
+             ", started " + _started;
     if (_d.late)
     {
         p.body += ", ended while the console was off";
