@@ -16,6 +16,7 @@ Python 3.7 (the Pi's), standard library only.
 import argparse
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -24,8 +25,17 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
+def name_and_message(text):
+    """"<name> [dk]: <message>", as the console writes a timer: the name and
+    the message ("" if none); the dk or en is the voice's, not shown."""
+    name, _, message = text.partition(":")
+    name = re.sub(r" \[(dk|en)\]$", "", name.strip())
+    return name, message.strip()
+
+
 def parse_timers(text):
-    """The timers file: "<length_s> <ends_at> <step>" a line, soonest first."""
+    """The timers file: "<length_s> <ends_at> <step>" a line, soonest first;
+    a step may have " [dk]" and ": <message>" after it."""
     out = []
     for line in text.splitlines():
         if not line or line.startswith("#"):
@@ -37,7 +47,8 @@ def parse_timers(text):
             continue
         if length <= 0 or len(parts) < 3 or not parts[2].strip():
             continue
-        out.append({"step": parts[2].strip(), "lengthS": length, "endsAt": ends})
+        step, message = name_and_message(parts[2])
+        out.append({"step": step, "message": message, "lengthS": length, "endsAt": ends})
     return sorted(out, key=lambda t: t["endsAt"])
 
 
@@ -54,7 +65,8 @@ def parse_recents(text):
             continue
         if minutes <= 0 or len(parts) < 2 or not parts[1].strip():
             continue
-        out.append({"title": parts[1].strip(), "minutes": minutes})
+        title, message = name_and_message(parts[1])
+        out.append({"title": title, "minutes": minutes, "message": message})
     return out
 
 
@@ -174,7 +186,8 @@ function draw() {
   }
   for (const t of data.timers) {
     const s = t.endsAt - now;
-    const label = t.step + " \u00b7 " + length(Math.round(t.lengthS / 60)) +
+    const label = t.step + (t.message ? " \u00b7 " + t.message : "") + " \u00b7 " +
+                  length(Math.round(t.lengthS / 60)) +
                   (s > 0 ? " \u00b7 done at " + clock(t.endsAt) : " \u00b7 done");
     running.append(row(s > 0 ? "" : "done", left(s), label));
   }
@@ -182,7 +195,8 @@ function draw() {
   recents.replaceChildren();
   document.getElementById("recents-head").style.display = data.recents.length ? "" : "none";
   for (const r of data.recents) {
-    recents.append(row("recent", left(r.minutes * 60), r.title + " \u00b7 " + length(r.minutes)));
+    recents.append(row("recent", left(r.minutes * 60),
+                       r.title + (r.message ? " \u00b7 " + r.message : "") + " \u00b7 " + length(r.minutes)));
   }
   document.getElementById("stale").textContent =
     fetchedAt && Date.now() - fetchedAt > 30000 ? "Can't reach the kitchen Pi" : "";
@@ -245,12 +259,19 @@ def selftest():
 
     t = parse_timers("# timers: length_s ends_at step\n2700 4000 BENCH REST\nx y\n"
                      "0 50 FOLD\n1800 2800 FOLD\n")
-    check(t == [{"step": "FOLD", "lengthS": 1800, "endsAt": 2800},
-                {"step": "BENCH REST", "lengthS": 2700, "endsAt": 4000}],
+    check(t == [{"step": "FOLD", "message": "", "lengthS": 1800, "endsAt": 2800},
+                {"step": "BENCH REST", "message": "", "lengthS": 2700, "endsAt": 4000}],
           "timers are read, soonest first, bad lines skipped: %r" % (t,))
     r = parse_recents("# recent\n40 PIZZA OVEN\n0 X\n45 FOLD\n")
-    check(r == [{"title": "PIZZA OVEN", "minutes": 40}, {"title": "FOLD", "minutes": 45}],
+    check(r == [{"title": "PIZZA OVEN", "minutes": 40, "message": ""},
+                {"title": "FOLD", "minutes": 45, "message": ""}],
           "recents are read: %r" % (r,))
+    # A timer's message, and the dk or en asked for, after its name.
+    t = parse_timers("1200 5000 SKOLE [dk]: Nu skal I gå i skole\n60 900 PIZZA [en]\n")
+    check([(x["step"], x["message"]) for x in t] == [("PIZZA", ""), ("SKOLE", "Nu skal I gå i skole")],
+          "a message and a voice after the name: %r" % (t,))
+    r = parse_recents("20 SKOLE [dk]: Nu skal I gå\n")
+    check(r == [{"title": "SKOLE", "minutes": 20, "message": "Nu skal I gå"}], "a recent's message: %r" % (r,))
     w = parse_stopwatch("# stopwatch: started_at name\n900 PIZZA DOUGH\n")
     check(w == {"name": "PIZZA DOUGH", "startedAt": 900}, "the stopwatch is read: %r" % (w,))
     check(parse_stopwatch("# stopwatch: started_at name\n") is None, "no stopwatch: None")
