@@ -48,10 +48,11 @@ PROTOCOL = "v1.api.smartspeaker.audio"
 TIMEOUT_S = 5
 
 
-def pick(players, wanted):
+def pick(players, wanted, need="AUDIO_CLIP"):
     """The players named in wanted (a comma between, any case), or all of
-    them that take a clip; and the names that found none."""
-    able = [p for p in players if "AUDIO_CLIP" in p.get("capabilities", [])]
+    them that can do what's needed (a clip; for music, PLAYBACK); and the
+    names that found none."""
+    able = [p for p in players if need in p.get("capabilities", [])]
     if wanted.strip().lower() == "all":
         return able, []
     chosen, missing = [], []
