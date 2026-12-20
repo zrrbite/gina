@@ -3116,6 +3116,7 @@ private:
             }
             break;
         }
+        case Cmd::Music: // the console learns it with MUSIC
         case Cmd::Unknown:
             say("Unknown command " + _cmd.word + " (? shows them)", true);
             break;

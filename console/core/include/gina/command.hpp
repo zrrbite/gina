@@ -23,6 +23,7 @@ enum class Cmd
     Calibrate, // /calibrate <grams>: set a local factor from it
     Ntfy,      // /ntfy test: a test push to the phone
     Sonos,     // /sonos test: a test chime on the speakers
+    Music,     // /music [what]: the Sonos favorites, played
     Timer,     // /timer <minutes> <title>: a timer of one's own
     Stopwatch, // /stopwatch [name]: one counting up, to time a whole bake
     Flour,     // /flour <grams>: SOURDOUGH's flour

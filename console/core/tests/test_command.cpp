@@ -78,6 +78,16 @@ static void testTheDoughCommands()
     CHECK(w.cmd == Cmd::Water && w.args.size() == 1 && w.args[0] == "78");
 }
 
+// MUSIC (docs/superpowers/specs/2026-12-20-music-design.md).
+static void testTheMusicCommand()
+{
+    const auto m = parseCommand("/music");
+    CHECK(m.cmd == Cmd::Music && m.args.empty());
+    const auto j = parseCommand("/music jazz for dinner");
+    CHECK(j.cmd == Cmd::Music && j.args.size() == 3 && j.args[0] == "jazz");
+    CHECK(parseCommand("/MUSIC stop").cmd == Cmd::Music);
+}
+
 int main()
 {
     testTheCommandWords();
@@ -85,6 +95,7 @@ int main()
     testTheCalibrationCommands();
     testTheTimerCommands();
     testTheDoughCommands();
+    testTheMusicCommand();
     testAProfileNameKeepsItsSpaces();
     testTheSlashAndCaseDoNotMatter();
     testEmptyAndUnknown();
