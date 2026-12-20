@@ -64,10 +64,10 @@ yet; each gets its own design before it's built.
   YouTube Music itself, its library and playlists without saving each as
   a favorite first (Sonos holds the login, so it would take YouTube
   Music's own way in), and a "now playing" line.
-- **The weather in the top bar.** The temperature outside and the kind of
-  weather, beside the clock. Not designed yet: where it comes from, how
-  often it's asked, and the location, which belongs in the settings, not
-  in the repo.
+- **The weather, further.** The top bar has the temperature and the kind
+  of weather now (`docs/superpowers/specs/2026-12-20-weather-design.md`).
+  Still to come, if wanted: what's ahead (rain later today, tomorrow's
+  high), and the weather on the clock screensaver.
 - `/check` and `/calibrate` exist; a drift log over time would use them.
 
 ## The protocol

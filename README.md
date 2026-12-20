@@ -397,6 +397,21 @@ do. By hand: `tools/sonos_music.py --speakers "Kitchen, Living Room" list`,
 then `play 2`, `stop`, `louder`; `--selftest` checks it against a fake
 household, and plays nothing.
 
+**The weather.** `/set weather Odense` (a town as
+[Open-Meteo](https://open-meteo.com)'s place search knows it, or
+`55.40,10.39`) puts the temperature outside and the kind of weather at the
+right of the top bar, `5° · overcast`, on every screen: after the profile
+and the brews in coffee, alone on the kitchen screens. It takes only room
+nothing else wants, so a timer, the weight and the link's status keep
+their place. `tools/weather.py` asks Open-Meteo (no key; DMI's model over
+Denmark) when the console starts and every 15 minutes, with the town's
+coordinates rounded to about a kilometre; a reading more than an hour old
+goes. The town stays in the settings file, on the Pi. After `/set
+weather`, the message line says where the weather is for (`weather for
+Odense, South Denmark, Denmark: 5° · overcast`), or why there is none; if
+the search found another town of that name first, give `lat,lon`. By hand:
+`tools/weather.py Odense`; `--selftest` checks it without the network.
+
 **The timers on the phone.** `tools/timer_page.py` serves a page with the
 stopwatch, the running timers and the recent ones, counting, at
 `http://raspberrypi.local:8080` on the home Wi-Fi (in Safari: Share → Add to
