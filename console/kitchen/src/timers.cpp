@@ -417,19 +417,4 @@ TimerRequest timerRequest(const std::vector<std::string> &_args)
     return r;
 }
 
-std::string doneSentence(const std::string &_title)
-{
-    if (_title.empty())
-    {
-        return "A timer is done.";
-    }
-    std::string words = _title;
-    for (std::size_t i = 0; i < words.size(); ++i)
-    {
-        const auto c = static_cast<unsigned char>(words[i]);
-        words[i] = static_cast<char>(i == 0 ? std::toupper(c) : std::tolower(c));
-    }
-    return words + " is done.";
-}
-
 } // namespace kitchen

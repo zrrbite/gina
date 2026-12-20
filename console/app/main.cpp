@@ -32,6 +32,7 @@
 #include "kitchen/ntfy.hpp"
 #include "kitchen/sourdough.hpp"
 #include "kitchen/timers.hpp"
+#include "kitchen/voice.hpp"
 #include "mouse.hpp"
 #include "newyear.hpp"
 #include "saver.hpp"
@@ -2486,7 +2487,7 @@ private:
             sendPush(kitchen::ntfyDone(opts_.ntfyServer, settings_.ntfy, _d,
                                        clockAt(_d.endedAt - _d.lengthS)));
         }
-        chime(kitchen::doneSentence(_d.step));
+        chime(kitchen::doneSentence(_d.step, kitchen::Voice::English));
     }
 
     // The speakers' alarm, by tools/sonos_chime.py, not waited for either;

@@ -310,15 +310,6 @@ static void testATimeOfYourOwnIsTheOneMeant()
     CHECK(kitchen::formatLeft(80 * 60.0) == "1:20:00");
 }
 
-// Martin: "the sound should say which timer it is". The speakers say its
-// title as words, after the beeps.
-static void testTheSpeakersSayWhichTimer()
-{
-    CHECK(kitchen::doneSentence("COIL FOLD 3") == "Coil fold 3 is done.");
-    CHECK(kitchen::doneSentence("OVEN") == "Oven is done.");
-    CHECK(kitchen::doneSentence("") == "A timer is done.");
-}
-
 int main()
 {
     testATimeOfYourOwnIsTheOneMeant();
@@ -345,6 +336,5 @@ int main()
     testARecentIsNotRepeated();
     testFiveRecentsAtMost();
     testRecentsSurviveTheFile();
-    testTheSpeakersSayWhichTimer();
     return ginatest::summary("timers");
 }

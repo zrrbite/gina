@@ -127,10 +127,6 @@ struct TimerRequest
 };
 TimerRequest timerRequest(const std::vector<std::string> &_args);
 
-// What the speakers say after the beeps: the title as words, "Coil fold 3
-// is done.", not spelled out as capitals would be.
-std::string doneSentence(const std::string &_title);
-
 // The timers file: a header, then "<length_s> <ends_at> <step>" a line.
 std::string formatTimers(const std::vector<Timer> &_timers);
 std::vector<Timer> parseTimers(const std::string &_text);
