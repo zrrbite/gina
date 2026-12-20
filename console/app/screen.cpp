@@ -1378,6 +1378,7 @@ std::vector<Line> settingsLines(const View &_v)
         {"ntfy", "the ntfy.sh topic for a push when a timer ends"},
         {"sonos", "speakers that chime when a timer ends: names, or all"},
         {"voice", "da or en: the alarm's voice, unless dk or en says"},
+        {"weather", "the town the top bar's weather is for, or lat,lon; none"},
     };
     auto about = [](const std::string &_key) -> const char *
     {
@@ -1390,9 +1391,10 @@ std::vector<Line> settingsLines(const View &_v)
         }
         return "";
     };
+    // No blank line under the title: a row for every key, and the hints,
+    // fill the kitchen's 30 rows.
     std::vector<Line> out;
     out.push_back(Line().add("SETTINGS", TITLE));
-    out.emplace_back();
     const auto &keys = settingKeys();
     for (std::size_t i = 0; i < keys.size(); ++i)
     {

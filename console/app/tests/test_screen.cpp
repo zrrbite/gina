@@ -318,6 +318,9 @@ static void testTheNewSettingsAreDescribed()
     CHECK(contains(rows, "backlight"));
     CHECK(contains(rows, "sonos"));
     CHECK(contains(rows, "speakers that chime when a timer ends"));
+    CHECK(contains(rows, "weather"));
+    CHECK(contains(rows, "the town the top bar's weather is for"));
+    CHECK(contains(rows, "Saved to")); // the last hints still on the kitchen's 30 rows
 }
 
 static void testTheBrewCountIsKept()

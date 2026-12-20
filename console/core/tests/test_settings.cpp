@@ -41,7 +41,7 @@ static void testEveryKeyIsInTheFile()
     {
         CHECK(text.find(k + " = ") != std::string::npos);
     }
-    CHECK(gina::settingKeys().size() == 22);
+    CHECK(gina::settingKeys().size() == 23);
 }
 
 static void testSetAcceptsGoodValues()
@@ -337,8 +337,33 @@ static void testTheDefaultVoiceIsASetting()
           s.voice == "da");
 }
 
+// The town the top bar's weather is for, as Open-Meteo's place search knows
+// it, or lat,lon: none until set. One line of the file, so not a newline.
+static void testTheWeatherIsForATown()
+{
+    gina::Settings s;
+    std::string err;
+    CHECK(s.weather.empty() && gina::settingValue(s, "weather") == "none");
+    CHECK(gina::setSetting(s, "weather", " Odense ", err));
+    CHECK(s.weather == "Odense");
+    CHECK(gina::settingValue(s, "weather") == "Odense");
+    CHECK(gina::parseSettings(gina::formatSettings(s)).weather == "Odense");
+    CHECK(gina::setSetting(s, "weather", "N\xC3\xB8rre Snede", err)); // Danish names too
+    CHECK(gina::setSetting(s, "weather", "55.40,10.39", err));
+    CHECK(gina::parseSettings(gina::formatSettings(s)).weather == "55.40,10.39");
+    err.clear();
+    CHECK(!gina::setSetting(s, "weather", "Odense\nsonos = all", err));
+    CHECK(!err.empty());
+    CHECK(s.weather == "55.40,10.39");
+    CHECK(!gina::setSetting(s, "weather", std::string(65, 'a'), err));
+    CHECK(gina::setSetting(s, "weather", std::string(64, 'a'), err));
+    CHECK(gina::setSetting(s, "weather", "none", err));
+    CHECK(s.weather.empty());
+}
+
 int main()
 {
+    testTheWeatherIsForATown();
     testTheChosenScaleIsASetting();
     testTheNtfyTopicIsASetting();
     testTheSonosSpeakersAreASetting();

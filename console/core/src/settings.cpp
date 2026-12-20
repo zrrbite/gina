@@ -165,6 +165,29 @@ bool setOne(Settings &_s, const std::string &_key, const std::string &_value, st
         return true;
     }
 
+    if (_key == "weather")
+    {
+        // A town in any letters, or lat,lon; a line of the file, so nothing
+        // that ends one.
+        if (lv == "none" || v.empty())
+        {
+            _s.weather.clear();
+            return true;
+        }
+        const auto control = [](char _c)
+        {
+            const auto u = static_cast<unsigned char>(_c);
+            return u < 0x20 || u == 0x7f;
+        };
+        if (v.size() > 64 || std::any_of(v.begin(), v.end(), control))
+        {
+            _error = "a town, or lat,lon; up to 64";
+            return false;
+        }
+        _s.weather = v;
+        return true;
+    }
+
     if (_key == "voice")
     {
         if (lv != "da" && lv != "dk" && lv != "en")
@@ -401,7 +424,7 @@ const std::vector<std::string> &settingKeys()
         "tolerance",   "calibration",     "profile",   "saver-after", "saver-disconnect",
         "sleep-after", "backlight",       "pour-goal", "pour-margin", "finish-goal",
         "guide",       "theme",           "scale",     "scale-name",  "ntfy",
-        "sonos",       "voice",
+        "sonos",       "voice",           "weather",
     };
     return keys;
 }
@@ -471,6 +494,10 @@ std::string settingValue(const Settings &_s, const std::string &_key)
     if (_key == "voice")
     {
         return _s.voice;
+    }
+    if (_key == "weather")
+    {
+        return _s.weather.empty() ? "none" : _s.weather;
     }
     if (_key == "theme")
     {
