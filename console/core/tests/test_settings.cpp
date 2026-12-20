@@ -319,17 +319,19 @@ static void testTheChosenScaleIsASetting()
     CHECK(s.scaleName.empty());
 }
 
-// The voice an alarm is spoken in when nothing else says: Danish unless
-// set (Martin's household speaks it), or English.
+// The voice an alarm is spoken in when nothing else says: English unless
+// set, or Danish.
 static void testTheDefaultVoiceIsASetting()
 {
     gina::Settings s;
     std::string err;
-    CHECK(s.voice == "da" && gina::settingValue(s, "voice") == "da");
-    CHECK(gina::setSetting(s, "voice", "EN", err) && s.voice == "en");
-    CHECK(gina::parseSettings(gina::formatSettings(s)).voice == "en");
-    CHECK(!gina::setSetting(s, "voice", "de", err) && !err.empty() && s.voice == "en");
-    CHECK(gina::setSetting(s, "voice", "da", err) && s.voice == "da");
+    // Martin: "default alarm message is english" ("Foccacia" was said in
+    // Danish).
+    CHECK(s.voice == "en" && gina::settingValue(s, "voice") == "en");
+    CHECK(gina::setSetting(s, "voice", "DA", err) && s.voice == "da");
+    CHECK(gina::parseSettings(gina::formatSettings(s)).voice == "da");
+    CHECK(!gina::setSetting(s, "voice", "de", err) && !err.empty() && s.voice == "da");
+    CHECK(gina::setSetting(s, "voice", "en", err) && s.voice == "en");
     // dk, as a timer says it, is da too (the review: refused before).
     CHECK(gina::setSetting(s, "voice", "en", err) && gina::setSetting(s, "voice", "DK", err) &&
           s.voice == "da");

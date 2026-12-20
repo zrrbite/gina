@@ -41,9 +41,10 @@ sound takes their place.
   words' letters, and the Danish voice is given "å", "æ" and "ø" for them.
   Piper's Danish voice reads "gaa" as "g-a-a" (checked: `ɡˈaa` against
   `ɡˈɒ`).
-- A default voice, `/set voice da` or `en`, Danish unless set: for names
-  without a message ("Pizza er færdig.") and `/sonos test` ("Dette er
-  køkkentimeren.").
+- A default voice, `/set voice en` or `da`, English unless set: for names
+  without a message ("Pizza is done.") and `/sonos test` ("This is the
+  kitchen timer."). It was Danish at first; after "foccacia" was said in
+  Danish, Martin: "default alarm message is english".
 - SOURDOUGH's steps keep the English voice, their names being English
   ("Coil fold 3 is done.").
 - Starting a timer says which voice it will get: "SKOLE started: 20 min ·

@@ -346,18 +346,19 @@ why: `tools/sonos_chime.py --speakers Kitchen`; `--sound alarm` plays the
 old alarm clock's beeps, `--sound chime` Sonos's own chime.
 
 **The alarm says which timer, or what it's for.** After the notes a voice
-says the timer's name, "Pizza er færdig.", or the message typed after a
+says the timer's name, "Pizza is done.", or the message typed after a
 colon: `/timer 20 skole: Nu skal I gaa i skole` says "Nu skal I gå i
 skole" (a keyboard without æ, ø and å can type aa, ae and oe; the voice
 gets the letters, the screen and the files keep what was typed). The voice
 is Danish or English: `dk` or `en` as the name's last word says which
 (`/timer 20 skole dk: …`, `/timer 25 pizza en`); without it a message's
 language is guessed, æ, ø or å or its small words ("er", "og", "skal"
-against "is", "the", "to"), and the start line says the guess ("SKOLE
+against "the", "and", "you"), and the start line says the guess ("SKOLE
 started: 20 min · Danish voice") so a wrong one can be put right before it
-rings. A name alone is said in `/set voice da` or `en`, Danish unless set;
-SOURDOUGH's steps in English, their names being. `/sonos test`: "Dette er
-køkkentimeren.". The message is on the screen under the name when it ends,
+rings. A name alone is said in `/set voice en` or `da`, English unless set
+(no need to type "is done": `/timer 10 focaccia` says "Focaccia is done.");
+SOURDOUGH's steps in English always, their names being. `/sonos test`:
+"This is the kitchen timer.". The message is on the screen under the name when it ends,
 in the push to the phone, and kept with a recent timer.
 It's [Piper](https://github.com/rhasspy/piper), a voice that runs on the Pi
 itself, the American `en_US-lessac-medium` and the Danish

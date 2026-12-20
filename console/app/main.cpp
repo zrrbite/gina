@@ -2421,7 +2421,7 @@ private:
 
     kitchen::Voice defaultVoice() const
     {
-        return kitchen::parseVoice(settings_.voice).value_or(kitchen::Voice::Danish);
+        return kitchen::parseVoice(settings_.voice).value_or(kitchen::Voice::English);
     }
 
     // Once a frame: the timers that have ended. Each is shown, pushed to the
