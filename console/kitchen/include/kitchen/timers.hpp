@@ -8,6 +8,8 @@
  * seconds, so a timer saved to the file means the same after a restart.
  */
 
+#include "kitchen/voice.hpp"
+
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -22,6 +24,7 @@ struct Timer
     int lengthS = 0;
     double endsAt = 0.0; // Unix seconds
     std::string message{}; // said instead of "<step> is done"; may be empty
+    std::optional<Voice> voice{}; // dk or en as asked; none, the voice is guessed
 };
 
 // A timer that has ended, waiting for someone to see it. late: it ended
@@ -33,6 +36,7 @@ struct TimerDone
     double endedAt = 0.0;
     bool late = false;
     std::string message{};
+    std::optional<Voice> voice{};
 };
 
 enum class TimerStart
@@ -48,7 +52,8 @@ public:
 
     // _at, if given, says where in all() the new one went (soonest first).
     TimerStart start(const std::string &_step, int _lengthS, double _now,
-                     std::size_t *_at = nullptr, const std::string &_message = "");
+                     std::size_t *_at = nullptr, const std::string &_message = "",
+                     std::optional<Voice> _voice = std::nullopt);
     bool stop(std::size_t _i); // the _i-th of all(); false if there's none
     // The timers that have ended by _now, taken out, soonest first.
     std::vector<Timer> due(double _now);
@@ -129,28 +134,33 @@ std::string timerMessage(const std::string &_text);
 // A time is minutes, "80", or hours and minutes, "1:20". minutes is 0 when
 // none is given; title is the words after the time, as typed, up to one
 // ending in a colon; message, the words after that ("20 skole: Nu skal I
-// gå i skole").
+// gå i skole"). A last word of the title "dk" or "en" (any case) is no
+// part of it but the voice asked for ("20 skole dk: Nu skal I gaa i
+// skole", "25 pizza en").
 struct TimerRequest
 {
     int minutes = 0;
     std::string title;
     std::string message{};
+    std::optional<Voice> voice{};
 };
 TimerRequest timerRequest(const std::vector<std::string> &_args);
 
 // The timers file: a header, then "<length_s> <ends_at> <step>" a line,
-// ": <message>" after the step if it has one (a step has no colon).
+// " [dk]" or " [en]" after the step if a voice was asked for, and
+// ": <message>" after that if it has one (a step has no colon or bracket).
 std::string formatTimers(const std::vector<Timer> &_timers);
 std::vector<Timer> parseTimers(const std::string &_text);
 
 // The timers started lately, as on a phone: a title and its minutes, newest
 // first, each once, five at most. Saved in their own file, "<minutes>
-// <title>" a line, ": <message>" after it if it has one.
+// <title>" a line, then " [dk]" and ": <message>" as in the timers file.
 struct RecentTimer
 {
     std::string title;
     int minutes = 0;
     std::string message{};
+    std::optional<Voice> voice{};
 };
 constexpr std::size_t MAX_RECENTS = 5;
 std::vector<RecentTimer> addRecent(std::vector<RecentTimer> _recents, const RecentTimer &_r);

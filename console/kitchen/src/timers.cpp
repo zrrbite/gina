@@ -20,7 +20,7 @@ static void sortSoonestFirst(std::vector<Timer> &_t)
 }
 
 TimerStart Timers::start(const std::string &_step, int _lengthS, double _now, std::size_t *_at,
-                         const std::string &_message)
+                         const std::string &_message, std::optional<Voice> _voice)
 {
     if (timers_.size() >= MAX)
     {
@@ -34,7 +34,7 @@ TimerStart Timers::start(const std::string &_step, int _lengthS, double _now, st
     {
         *_at = static_cast<std::size_t>(at - timers_.begin());
     }
-    timers_.insert(at, {_step, _lengthS, ends, _message});
+    timers_.insert(at, {_step, _lengthS, ends, _message, _voice});
     return TimerStart::Started;
 }
 
@@ -345,6 +345,42 @@ std::string timerMessage(const std::string &_text)
     return clipped(letters, MESSAGE_MAX);
 }
 
+// The voice a file or a typed word names: "dk" or "en", any case.
+static std::optional<Voice> markerVoice(const std::string &_word)
+{
+    const std::string w = lowerCase(_word);
+    if (w == "dk")
+    {
+        return Voice::Danish;
+    }
+    if (w == "en")
+    {
+        return Voice::English;
+    }
+    return std::nullopt;
+}
+
+// After a step in the files: " [dk]", " [en]", or nothing.
+static std::string marker(const std::optional<Voice> &_voice)
+{
+    return !_voice ? "" : *_voice == Voice::Danish ? " [dk]" : " [en]";
+}
+
+// "<step> [dk]" back apart, once the message is off it.
+static void splitVoice(std::string &_step, std::optional<Voice> &_voice)
+{
+    const std::size_t open = _step.rfind(" [");
+    if (open == std::string::npos || _step.back() != ']')
+    {
+        return;
+    }
+    _voice = markerVoice(_step.substr(open + 2, _step.size() - open - 3));
+    if (_voice)
+    {
+        _step.erase(open);
+    }
+}
+
 // "<step>: <message>" back apart; a step alone has no colon.
 static void splitMessage(std::string &_step, std::string &_message)
 {
@@ -370,7 +406,7 @@ std::string formatTimers(const std::vector<Timer> &_timers)
     for (const Timer &t : _timers)
     {
         out += std::to_string(t.lengthS) + " " + std::to_string(std::llround(t.endsAt)) + " " +
-               t.step + (t.message.empty() ? "" : ": " + t.message) + "\n";
+               t.step + marker(t.voice) + (t.message.empty() ? "" : ": " + t.message) + "\n";
     }
     return out;
 }
@@ -399,6 +435,7 @@ std::vector<Timer> parseTimers(const std::string &_text)
             t.step.pop_back();
         }
         splitMessage(t.step, t.message);
+        splitVoice(t.step, t.voice);
         if (t.step.empty())
         {
             continue;
@@ -427,7 +464,7 @@ std::string formatRecents(const std::vector<RecentTimer> &_recents)
     std::string out = "# recent timers: minutes title\n";
     for (const RecentTimer &r : _recents)
     {
-        out += std::to_string(r.minutes) + " " + r.title +
+        out += std::to_string(r.minutes) + " " + r.title + marker(r.voice) +
                (r.message.empty() ? "" : ": " + r.message) + "\n";
     }
     return out;
@@ -456,6 +493,7 @@ std::vector<RecentTimer> parseRecents(const std::string &_text)
             r.title.pop_back();
         }
         splitMessage(r.title, r.message);
+        splitVoice(r.title, r.voice);
         if (!r.title.empty())
         {
             out.push_back(r);
@@ -504,20 +542,34 @@ TimerRequest timerRequest(const std::vector<std::string> &_args)
         }
         r.minutes = *t;
     }
+    // The title ends at the first colon, with a space after it or not
+    // ("skole: Nu", "skole:Nu"); what follows it is the message.
+    std::vector<std::string> title;
     for (; k < _args.size(); ++k)
     {
         const std::string &w = _args[k];
-        const bool last = !w.empty() && w.back() == ':';
-        const std::string word = last ? w.substr(0, w.size() - 1) : w;
-        if (!word.empty())
+        const std::size_t colon = w.find(':');
+        if (colon == std::string::npos)
         {
-            r.title += (r.title.empty() ? "" : " ") + word;
+            title.push_back(w);
+            continue;
         }
-        if (last)
+        if (colon > 0)
         {
-            ++k;
-            break;
+            title.push_back(w.substr(0, colon));
         }
+        r.message = w.substr(colon + 1);
+        ++k;
+        break;
+    }
+    if (!title.empty() && markerVoice(title.back()))
+    {
+        r.voice = markerVoice(title.back());
+        title.pop_back();
+    }
+    for (const std::string &w : title)
+    {
+        r.title += (r.title.empty() ? "" : " ") + w;
     }
     for (; k < _args.size(); ++k)
     {

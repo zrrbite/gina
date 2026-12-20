@@ -394,6 +394,57 @@ static void testTheMessageIsKept()
           rb[1].title == "FOLD" && rb[1].message.empty());
 }
 
+// Martin: "Maybe just add a dk/en thing to the timer text". The last word
+// before the colon, or of the name, says the voice: the guess is only for
+// a timer without one.
+static void testDkOrEnSaysTheVoice()
+{
+    const kitchen::TimerRequest r =
+        kitchen::timerRequest({"20", "skole", "dk:", "Nu", "skal", "I", "gaa", "i", "skole"});
+    CHECK(r.title == "skole" && r.voice == kitchen::Voice::Danish &&
+          r.message == "Nu skal I gaa i skole");
+    const kitchen::TimerRequest en = kitchen::timerRequest({"25", "pizza", "EN"});
+    CHECK(en.title == "pizza" && en.voice == kitchen::Voice::English && en.message.empty());
+    CHECK(!kitchen::timerRequest({"5", "pizza"}).voice);
+    CHECK(!kitchen::timerRequest({"5", "te:", "en", "kop", "te"}).voice);
+    const kitchen::TimerRequest alone = kitchen::timerRequest({"5", "dk:", "Hej", "piger"});
+    CHECK(alone.title.empty() && alone.voice == kitchen::Voice::Danish &&
+          alone.message == "Hej piger");
+
+    // Kept with the timer and its recent, in brackets in their files.
+    kitchen::Timers t;
+    t.start("SKOLE", 1200, 3800.0, nullptr, "Nu skal I gå i skole", kitchen::Voice::Danish);
+    t.start("PIZZA", 60, 940.0, nullptr, "", kitchen::Voice::English);
+    const std::string file = kitchen::formatTimers(t.all());
+    CHECK(file.find("\n1200 5000 SKOLE [dk]: Nu skal I gå i skole\n") != std::string::npos);
+    CHECK(file.find("\n60 1000 PIZZA [en]\n") != std::string::npos);
+    const std::vector<kitchen::Timer> back = kitchen::parseTimers(file);
+    CHECK(back.size() == 2 && back[0].step == "PIZZA" && back[0].voice == kitchen::Voice::English &&
+          back[1].step == "SKOLE" && back[1].voice == kitchen::Voice::Danish &&
+          back[1].message == "Nu skal I gå i skole");
+    CHECK(!kitchen::parseTimers("60 1000 FOLD\n")[0].voice);
+    CHECK(t.due(5000.0)[1].voice == kitchen::Voice::Danish);
+
+    const std::vector<kitchen::RecentTimer> r2 = kitchen::parseRecents(
+        kitchen::formatRecents({{"SKOLE", 20, "Nu skal I gå", kitchen::Voice::Danish}}));
+    CHECK(r2.size() == 1 && r2[0].title == "SKOLE" && r2[0].voice == kitchen::Voice::Danish &&
+          r2[0].message == "Nu skal I gå");
+}
+
+// The review: "skole:Nu skal I gaa" lost its message into the title. The
+// first colon after the time ends the title, a space after it or not.
+static void testTheColonNeedsNoSpace()
+{
+    const kitchen::TimerRequest a = kitchen::timerRequest({"20", "skole:Nu", "skal", "I", "gaa"});
+    CHECK(a.title == "skole" && a.message == "Nu skal I gaa");
+    const kitchen::TimerRequest b = kitchen::timerRequest({"5", ":hej"});
+    CHECK(b.title.empty() && b.message == "hej");
+    const kitchen::TimerRequest c = kitchen::timerRequest({"20", "skole", "dk:Hej", "piger"});
+    CHECK(c.title == "skole" && c.voice == kitchen::Voice::Danish && c.message == "Hej piger");
+    const kitchen::TimerRequest d = kitchen::timerRequest({"1:20", "bulk"});
+    CHECK(d.minutes == 80 && d.title == "bulk" && d.message.empty());
+}
+
 int main()
 {
     testATimeOfYourOwnIsTheOneMeant();
@@ -424,5 +475,7 @@ int main()
     testATimeInTheMessageKeepsItsColon();
     testANameKeepsDanishLetters();
     testTheMessageIsKept();
+    testDkOrEnSaysTheVoice();
+    testTheColonNeedsNoSpace();
     return ginatest::summary("timers");
 }
