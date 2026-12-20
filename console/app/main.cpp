@@ -34,6 +34,7 @@
 #include "kitchen/sourdough.hpp"
 #include "kitchen/timers.hpp"
 #include "kitchen/voice.hpp"
+#include "kitchen/weather.hpp"
 #include "mouse.hpp"
 #include "newyear.hpp"
 #include "saver.hpp"
@@ -121,6 +122,8 @@ struct Options
     std::string chimeCommand = GINA_TOOLS_DIR "/sonos_chime.py";
     // What plays the speakers' favorites, for MUSIC.
     std::string musicCommand = GINA_TOOLS_DIR "/sonos_music.py";
+    // What asks for the top bar's weather.
+    std::string weatherCommand = GINA_TOOLS_DIR "/weather.py";
 };
 
 void usage()
@@ -152,6 +155,7 @@ void usage()
                 "  --ntfy-server u  where a timer's push goes (default https://ntfy.sh)\n"
                 "  --chime-command p  what chimes the speakers (tools/sonos_chime.py)\n"
                 "  --music-command p  what plays their favorites (tools/sonos_music.py)\n"
+                "  --weather-command p  what asks for the weather (tools/weather.py)\n"
                 "  --date D         pretend it is day D (and time, 2026-12-31T23:58), the\n"
                 "                   clock running on from there: the season and its\n"
                 "                   fireworks, before they come\n");
@@ -229,6 +233,13 @@ bool parseArgs(int _argc, char **_argv, Options &_o)
         else if (a == "--music-command")
         {
             if (!next(_o.musicCommand))
+            {
+                return false;
+            }
+        }
+        else if (a == "--weather-command")
+        {
+            if (!next(_o.weatherCommand))
             {
                 return false;
             }
@@ -928,6 +939,7 @@ public:
         }
         brewSeen_ = session_.phase() == Phase::Brewing;
         checkTimers(_now);
+        checkWeather(_now);
 
         if (touch_ && touch_->taps() > 0)
         {
@@ -1288,6 +1300,7 @@ public:
         v.stopwatchSince = watch_ ? clockAt(watch_->startedAt) : "";
         v.newMinutes = newMinutes_;
         v.wallNow = unixNow();
+        v.weather = weatherWhen_.fresh(now_) ? weather_ : "";
         v.showDone = doneShowing();
         if (v.showDone)
         {
@@ -2767,23 +2780,29 @@ private:
         }
     }
 
-    // What a run has said since the last frame. Past a megabyte it's read
-    // and dropped: the script is never left waiting on a full pipe.
-    static void drainMusic(MusicRun &_r)
+    // What a script has said on _fd since the last frame. Past a megabyte
+    // it's read and dropped: the script is never left waiting on a full
+    // pipe.
+    static void readSome(int _fd, std::string &_out)
     {
         char buf[4096];
         for (;;)
         {
-            const ssize_t n = read(_r.fd, buf, sizeof buf);
+            const ssize_t n = read(_fd, buf, sizeof buf);
             if (n <= 0)
             {
                 return; // the end, or nothing more for now
             }
-            if (_r.out.size() < (1u << 20))
+            if (_out.size() < (1u << 20))
             {
-                _r.out.append(buf, static_cast<std::size_t>(n));
+                _out.append(buf, static_cast<std::size_t>(n));
             }
         }
+    }
+
+    static void drainMusic(MusicRun &_r)
+    {
+        readSome(_r.fd, _r.out);
     }
 
     // Once a frame: the music runs read, and the ended ones answered. A
@@ -2843,6 +2862,90 @@ private:
                 volume_.reset();
             }
         }
+    }
+
+    // A run of tools/weather.py, for the top bar.
+    struct WeatherRun
+    {
+        pid_t pid = 0;
+        int fd = -1;       // its stdout, never blocking
+        std::string out;   // what it has said so far
+        int place = 0;     // weatherPlace_ when it started: an older one's is set aside
+        bool tell = false; // the first after /set weather: what went wrong is said
+    };
+
+    // Once a frame: the weather's runs read, the ended one's answer kept,
+    // and the next started when kitchen::WeatherSchedule says so. Never
+    // waited for: the screen doesn't stop for the network.
+    void checkWeather(double _now)
+    {
+        for (auto it = weatherRuns_.begin(); it != weatherRuns_.end();)
+        {
+            readSome(it->fd, it->out);
+            int status = 0;
+            const pid_t r = waitpid(it->pid, &status, WNOHANG);
+            if (r == 0)
+            {
+                ++it;
+                continue;
+            }
+            readSome(it->fd, it->out); // what came between the read and the end
+            close(it->fd);
+            const bool ok = r == it->pid && WIFEXITED(status) && WEXITSTATUS(status) == 0;
+            const std::optional<kitchen::Weather> w =
+                ok ? kitchen::parseWeather(it->out) : std::nullopt;
+            if (it->place != weatherPlace_)
+            {
+                trace(_now, "weather: an older town's, set aside");
+            }
+            else if (w)
+            {
+                weatherWhen_.answered(_now, true);
+                weather_ = kitchen::weatherText(*w);
+                trace(_now, "weather: " + weather_);
+                const std::string place = kitchen::weatherPlace(it->out);
+                if (it->tell && !place.empty())
+                {
+                    // Where it was found: a town of the same name elsewhere
+                    // shows here, not only as the wrong weather.
+                    say("weather for " + place + ": " + weather_, false, true);
+                }
+            }
+            else
+            {
+                weatherWhen_.answered(_now, false);
+                const std::string why =
+                    kitchen::musicReply(it->out, "no weather from " + opts_.weatherCommand);
+                trace(_now, "weather: " + why);
+                if (it->tell)
+                {
+                    say(why, true, true);
+                }
+            }
+            it = weatherRuns_.erase(it);
+        }
+        if (settings_.weather.empty() || !weatherWhen_.due(_now))
+        {
+            return;
+        }
+        weatherWhen_.asked(_now);
+        std::string error;
+        int fd = -1;
+        const pid_t pid = spawnReading({opts_.weatherCommand, "--", settings_.weather}, fd, error);
+        const bool tell = weatherTell_;
+        weatherTell_ = false;
+        if (pid <= 0)
+        {
+            weatherWhen_.answered(_now, false);
+            trace(_now, "weather: couldn't run " + opts_.weatherCommand + ": " + error);
+            if (tell)
+            {
+                say("no weather: couldn't run " + opts_.weatherCommand, true, true);
+            }
+            return;
+        }
+        weatherRuns_.push_back({pid, fd, "", weatherPlace_, tell});
+        trace(_now, "weather asked");
     }
 
     // curl, not waited for: the screen never stops for the network. Each
@@ -3368,6 +3471,14 @@ private:
             {
                 backlight_ = std::make_unique<Backlight>(settings_.backlight);
             }
+            if (_cmd.args[0] == "weather")
+            {
+                // A new town: its weather, asked at once; the old one's gone.
+                weatherWhen_.reset();
+                weather_.clear();
+                ++weatherPlace_;
+                weatherTell_ = !settings_.weather.empty();
+            }
             applySettings();
             save();
             say(_cmd.args[0] + " is " + settingValue(settings_, _cmd.args[0]));
@@ -3499,6 +3610,12 @@ private:
     std::vector<pid_t> chimes_; // sonos_chime.py, chiming the speakers
     // MUSIC (docs/superpowers/specs/2026-12-20-music-design.md).
     std::vector<MusicRun> musicRuns_; // sonos_music.py, asking the speakers
+    // The weather (docs/superpowers/specs/2026-12-20-weather-design.md).
+    std::vector<WeatherRun> weatherRuns_; // weather.py, asking Open-Meteo
+    kitchen::WeatherSchedule weatherWhen_;
+    std::string weather_;             // the top bar's, while weatherWhen_ says it's fresh
+    int weatherPlace_ = 0;            // the town's changes: a run for an older one is set aside
+    bool weatherTell_ = false;        // after /set weather: the next run's problem is said
     int listsAsked_ = 0;              // lists asked for: the newest one's answer counts
     kitchen::VolumeSteps volume_;     // Left and Right, one run at a time
     bool musicList_ = false;          // WHAT ARE WE PLAYING?
