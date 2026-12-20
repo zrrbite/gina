@@ -909,7 +909,8 @@ std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
     std::string widest;
     for (const RollItem &it : _items)
     {
-        if (it.big.size() > widest.size())
+        // As drawn, not in bytes: Æ, Ø and Å take two.
+        if (hugeWidth(it.big, 1) > hugeWidth(widest, 1))
         {
             widest = it.big;
         }
@@ -1098,13 +1099,14 @@ std::vector<std::string> modeBody(const View &_v, int _cols, int _rows)
                        "WHO'S MAKING THE COFFEE?");
 }
 
-// Above it all: coffee, the timer, or baking.
+// Above it all: coffee, the timer, baking or music.
 std::vector<std::string> activityBody(const View &_v, int _cols, int _rows)
 {
     const std::vector<RollItem> items = {
         {"COFFEE", "the brew"},
         {"TIMER", "timers and a stopwatch"},
         {"BAKING", "recipes and their steps"},
+        {"MUSIC", "your Sonos favorites"},
     };
     return rollingList(_v, _cols, _rows, items, _v.activityIndex, _v.activityScroll, "WHAT'S ON?");
 }
@@ -1145,6 +1147,53 @@ std::vector<std::string> bakingBody(const View &_v, int _cols, int _rows)
 {
     return rollingList(_v, _cols, _rows, {{"SOURDOUGH", "by baker's percentages"}}, 0, 0.0,
                        "WHAT ARE WE BAKING?");
+}
+
+// MUSIC's list: the Sonos favorites in the big font's letters, then STOP.
+// Until the speakers answer it says it is asking; with none saved, how to
+// save one; when they can't be asked, why.
+std::vector<std::string> musicBody(const View &_v, int _cols, int _rows)
+{
+    const std::string headline = "WHAT ARE WE PLAYING?";
+    if (!_v.favorites.empty())
+    {
+        std::vector<RollItem> items;
+        for (const kitchen::Favorite &f : _v.favorites)
+        {
+            // In letters the big font has: "Børn" as BØRN, not B RN.
+            const std::string name = hugeText(f.name);
+            items.push_back({name.empty() ? "FAVORITE" : name, ""});
+        }
+        items.push_back({"STOP", ""});
+        const int cursor = std::clamp(_v.musicIndex, 0, static_cast<int>(items.size()) - 1);
+        return rollingList(_v, _cols, _rows, items, cursor, _v.musicScroll, headline, true);
+    }
+    std::vector<std::string> out;
+    out.push_back(centredRow(_v, _cols, headline, TITLE));
+    out.push_back(textkit::emptyRow(_cols, _v.mode));
+    if (_v.musicLooking)
+    {
+        const int dots = _v.animate ? static_cast<int>(_v.animT * 2.0) % 4 : 3;
+        out.push_back(centredRow(_v, _cols,
+                                 "asking the speakers for the favorites" +
+                                     std::string(static_cast<std::size_t>(dots), '.') +
+                                     std::string(static_cast<std::size_t>(3 - dots), ' '),
+                                 TEXT));
+    }
+    else if (!_v.musicProblem.empty())
+    {
+        out.push_back(centredRow(_v, _cols, _v.musicProblem, TEXT));
+    }
+    else
+    {
+        out.push_back(centredRow(_v, _cols, "No Sonos favorites yet.", TEXT));
+        out.push_back(textkit::emptyRow(_cols, _v.mode));
+        out.push_back(centredRow(
+            _v, _cols, "Save a playlist as a favorite in the Sonos app, and it shows up here.",
+            DIM));
+    }
+    centre(out, _v, _cols, _rows);
+    return out;
 }
 
 // SOURDOUGH: the flour and water to set, the amounts they make always in
@@ -1292,11 +1341,11 @@ std::vector<Line> helpLines()
     key("/tare", "zero the scale and start over; /start and /stop run the clock by hand");
     key("/profile", "[number | name] pick a profile, or list them");
     key("/set", "<key> <value> change one, e.g. /set voice en; /settings shows them all");
-    key("/check", "<grams> weigh a known weight: how far off is the scale?");
-    key("/calibrate", "[grams] set the scale from a known weight (kept here, not on it)");
+    key("/calibrate", "[grams] set the scale from a known weight; /check <grams> only weighs it");
     key("/timer", "<minutes> [da|en] <title>[: message], e.g. /timer 20 da skole: Nu skal I gaa");
     key("/stopwatch", "[name] one that counts up");
     key("/flour 500", "SOURDOUGH's flour in grams; /water 75, its water in percent");
+    key("/music", "[number | name | stop | louder | quieter] the Sonos favorites");
     key("/ntfy test", "a push to the phone (/set ntfy <topic>); /sonos test, the speakers");
     key("/quit", "leave");
     return out;
@@ -3605,7 +3654,7 @@ void addStarlight(Scene &_s, const StarPlace &_star, int _day, double _t)
 bool onAList(const View &_v)
 {
     const bool list = _v.choosingActivity || _v.timerList || _v.bakingList || _v.sourdough ||
-                      (!_v.choosingMode && _v.choosingSize);
+                      _v.musicList || (!_v.choosingMode && _v.choosingSize);
     return list && _v.overlay == Overlay::None && !_v.catchGame.on && !_v.showDone;
 }
 
@@ -3630,6 +3679,11 @@ void standAt(View &_v, int _index)
     else if (_v.bakingList)
     {
         // One entry: nothing to move.
+    }
+    else if (_v.musicList)
+    {
+        _v.musicIndex = _index;
+        _v.musicScroll = -1.0;
     }
     else
     {
@@ -4451,7 +4505,7 @@ std::string footerRow(const View &_v)
         r.add(" put it away", TEXT);
         return r.finish(_v.cols);
     }
-    if ((_v.choosingActivity || _v.timerList || _v.bakingList || _v.sourdough) &&
+    if ((_v.choosingActivity || _v.timerList || _v.bakingList || _v.sourdough || _v.musicList) &&
         _v.overlay == Overlay::None && !_v.commandActive)
     {
         Row r(_v.mode);
@@ -4510,6 +4564,17 @@ std::string footerRow(const View &_v)
                 r.add("Space", KEY);
                 r.add(" start   ", TEXT);
             }
+        }
+        else if (_v.musicList)
+        {
+            if (!_v.favorites.empty())
+            {
+                const bool stop = _v.musicIndex >= static_cast<int>(_v.favorites.size());
+                r.add("Space", KEY);
+                r.add(stop ? " stop   " : " play   ", TEXT);
+            }
+            r.add("Left Right", KEY);
+            r.add(" volume   ", TEXT);
         }
         else
         {
@@ -4594,6 +4659,7 @@ std::vector<std::string> bodyFor(const View &_v, int cols, int bodyRows)
         body = _v.choosingActivity ? activityBody(_v, cols, bodyRows)
                : _v.timerList      ? timerBody(_v, cols, bodyRows)
                : _v.bakingList     ? bakingBody(_v, cols, bodyRows)
+               : _v.musicList      ? musicBody(_v, cols, bodyRows)
                : _v.sourdough      ? sourdoughBody(_v, cols, bodyRows)
                : _v.choosingMode   ? modeBody(_v, cols, bodyRows)
                : _v.choosingSize   ? sizeBody(_v, cols, bodyRows)

@@ -13,6 +13,7 @@
 #include "gina/settings.hpp"
 #include "gina/tap.hpp"
 #include "gina/zone.hpp"
+#include "kitchen/music.hpp"
 #include "kitchen/sourdough.hpp"
 #include "kitchen/timers.hpp"
 #include "saver.hpp"
@@ -181,17 +182,24 @@ struct View
 
     // Above coffee and the timer: which of them (docs: the timer mode).
     bool choosingActivity = false;
-    int activityIndex = 0;        // 0 coffee, 1 the timer, 2 baking
+    int activityIndex = 0;        // 0 coffee, 1 the timer, 2 baking, 3 music
     double activityScroll = -1.0; // as sizeScroll
     // The timer mode, or baking: no scale in the top bar, and this word.
     bool timerMode = false;
-    std::string kitchenTitle = "TIMER"; // TIMER or BAKING
+    std::string kitchenTitle = "TIMER"; // TIMER, BAKING or MUSIC
     // Baking (docs: the baking mode).
     bool bakingList = false; // WHAT ARE WE BAKING?: SOURDOUGH
     bool sourdough = false;  // the recipe and its steps
     int doughIndex = 0;      // 0 FLOUR, 1 WATER, then 2 + kitchen::BakeStep
     double doughScroll = -1.0;
     kitchen::Bake bake;
+    // MUSIC (docs/superpowers/specs/2026-12-20-music-design.md).
+    bool musicList = false; // WHAT ARE WE PLAYING?: the favorites, then STOP
+    std::vector<kitchen::Favorite> favorites;
+    bool musicLooking = false; // the speakers asked, no answer yet
+    std::string musicProblem;  // why there's no list; empty when there is one
+    int musicIndex = 0;        // 0 ... favorites.size(); the last is STOP
+    double musicScroll = -1.0;
     bool timerList = false; // running, then recent, then the steps
     int timerIndex = 0;
     double timerScroll = -1.0;

@@ -4257,6 +4257,135 @@ static void testTheBakingListHasSourdough()
     CHECK(rows.back().find("open") != std::string::npos);
 }
 
+// MUSIC (docs/superpowers/specs/2026-12-20-music-design.md).
+static View musicList()
+{
+    View v = quiet();
+    v.timerMode = true;
+    v.kitchenTitle = "MUSIC";
+    v.musicList = true;
+    // Names too long for the big font: plain text, so the test can read them.
+    v.favorites = {{"Kevin MacLeod Royalty-Free Fantasy Music Playlist", "YouTube Music"},
+                   {"Jazz for a long dinner with friends and family", "YouTube Music"}};
+    return v;
+}
+
+static void testWhatsOnHasMusic()
+{
+    View v = activities();
+    v.activityIndex = 3;
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, "your Sonos favorites"));
+    CHECK(contains(rows, "recipes and their steps"));
+}
+
+static void testTheMusicListShowsTheFavorites()
+{
+    const View v = musicList();
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, "WHAT ARE WE PLAYING?"));
+    CHECK(contains(rows, "KEVIN MACLEOD ROYALTY-FREE FANTASY MUSIC PLAYLIST"));
+    CHECK(contains(rows, "JAZZ FOR A LONG DINNER"));
+    CHECK(contains(rows, "STOP"));
+    CHECK(rows.front().find("MUSIC") != std::string::npos);
+    CHECK(rows.back().find(" play") != std::string::npos);
+    CHECK(rows.back().find(" volume") != std::string::npos);
+    checkSize(v);
+}
+
+static void testOnStopTheHintSaysStop()
+{
+    View v = musicList();
+    v.musicIndex = 2;
+    const auto rows = gina::render(v);
+    CHECK(rows.back().find(" stop") != std::string::npos);
+    CHECK(rows.back().find(" play") == std::string::npos);
+}
+
+static void testTheMusicListWhileLooking()
+{
+    View v = musicList();
+    v.favorites.clear();
+    v.musicLooking = true;
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, "WHAT ARE WE PLAYING?"));
+    CHECK(contains(rows, "asking the speakers"));
+    checkSize(v);
+}
+
+static void testNoFavoritesSaysHowToSaveOne()
+{
+    View v = musicList();
+    v.favorites.clear();
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, "No Sonos favorites yet"));
+    CHECK(contains(rows, "Sonos app"));
+}
+
+static void testAMusicProblemShows()
+{
+    View v = musicList();
+    v.favorites.clear();
+    v.musicProblem = "no Sonos speaker answered on the network";
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, "no Sonos speaker answered on the network"));
+    CHECK(!contains(rows, "No Sonos favorites yet"));
+}
+
+// Lower case, an accent, & and an emoji: shouted, and never wider than the
+// screen, big or not.
+static void testAFavoriteTheFontCantDraw()
+{
+    View v = musicList();
+    v.favorites = {{"Café del Mar \xE2\x98\x95 & friends", "TuneIn"}, {"Jazz", ""}};
+    checkSize(v);
+    v.favorites.push_back({std::string(150, 'x'), ""}); // wider than the screen
+    checkSize(v);
+    v.musicIndex = 1;
+    checkSize(v);
+}
+
+// The review: Danish letters vanished from the list ("Børn" as "B RN"),
+// and an emoji made a row wider than the terminal.
+static void testDanishNamesKeepTheirLetters()
+{
+    View v = musicList();
+    v.favorites = {{"Børnesange fra København og Århus og Ølstykke", ""},
+                   {"Christmas Hits \xF0\x9F\x8E\x84\xF0\x9F\x8E\x85 for the whole family", ""}};
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, "BØRNESANGE FRA KØBENHAVN OG ÅRHUS OG ØLSTYKKE"));
+    CHECK(contains(rows, "CHRISTMAS HITS FOR THE WHOLE FAMILY"));
+    for (const std::string &r : rows)
+    {
+        CHECK(r.find('\xF0') == std::string::npos); // no four-byte letter: no emoji
+    }
+}
+
+// The big font's size comes from the widest name as drawn, not its bytes:
+// ÆØÅ take two bytes each and made a short name look the widest.
+static void testTheWidestNameAsDrawnSetsTheSize()
+{
+    View v = musicList();
+    const std::string shortOne = "ÆØÅÆØÅÆØÅ";
+    const std::string longOne = "MMMMMMMMMMMMMMMMM";
+    CHECK(shortOne.size() > longOne.size());
+    CHECK(gina::hugeWidth(shortOne, 1) <= v.cols - 8);
+    CHECK(gina::hugeWidth(longOne, 1) > v.cols - 8);
+    v.favorites = {{shortOne, ""}, {longOne, ""}};
+    // Too wide for the font at any size: all of it as text.
+    CHECK(contains(gina::render(v), longOne));
+}
+
+static void testHelpHasMusic()
+{
+    View v = brewing();
+    v.overlay = Overlay::Help;
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, "/music"));
+    CHECK(contains(rows, "/check"));
+    CHECK(contains(rows, "/quit")); // still all of it on the screen
+}
+
 static void testSourdoughShowsTheAmountsAndTheSteps()
 {
     View v = sourdough();
@@ -4304,6 +4433,16 @@ int main()
 {
     testWhatsOnHasBaking();
     testTheBakingListHasSourdough();
+    testWhatsOnHasMusic();
+    testTheMusicListShowsTheFavorites();
+    testOnStopTheHintSaysStop();
+    testTheMusicListWhileLooking();
+    testNoFavoritesSaysHowToSaveOne();
+    testAMusicProblemShows();
+    testAFavoriteTheFontCantDraw();
+    testHelpHasMusic();
+    testDanishNamesKeepTheirLetters();
+    testTheWidestNameAsDrawnSetsTheSize();
     testSourdoughShowsTheAmountsAndTheSteps();
     testARunningStepShowsItsCountdown();
     testHelpNamesTheDough();

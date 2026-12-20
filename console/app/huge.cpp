@@ -1,6 +1,7 @@
 #include "huge.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cstring>
 
 namespace gina
@@ -159,6 +160,72 @@ std::vector<std::string> hugeNumber(const std::string &_s, int _scale)
                            : " ";
         }
         out.push_back(line);
+    }
+    return out;
+}
+
+std::string hugeText(const std::string &_s)
+{
+    // Latin-1's letters, from U+00C0: what each is in capitals the font has.
+    static const char *const LATIN[64] = {
+        "A", "A", "A", "A", "A", "Å", "Æ", "C", "E", "E", "E", "E", "I", "I", "I",  "I",
+        "D", "N", "O", "O", "O", "O", "O", " ", "Ø", "U", "U", "U", "U", "Y", "TH", "SS",
+        "A", "A", "A", "A", "A", "Å", "Æ", "C", "E", "E", "E", "E", "I", "I", "I",  "I",
+        "D", "N", "O", "O", "O", "O", "O", " ", "Ø", "U", "U", "U", "U", "Y", "TH", "Y",
+    };
+    std::string out;
+    auto put = [&](const std::string &_t)
+    {
+        for (const char c : _t)
+        {
+            if (c == ' ' && (out.empty() || out.back() == ' '))
+            {
+                continue;
+            }
+            out += c;
+        }
+    };
+    for (const std::string &l : lettersOf(_s))
+    {
+        const auto b = static_cast<unsigned char>(l[0]);
+        if (l.size() == 1)
+        {
+            const char c = static_cast<char>(std::toupper(b));
+            if (c == '&')
+            {
+                put("+");
+            }
+            else if (c == '\'' || c == '"')
+            {
+                // left out: "Rock 'n' Roll" reads as ROCK N ROLL
+            }
+            else if (std::strchr(" 0123456789.-+:%ABCDEFGHIJKLMNOPQRSTUVWXYZ", c) != nullptr &&
+                     c != '\0')
+            {
+                put(std::string(1, c));
+            }
+            else
+            {
+                put(" ");
+            }
+        }
+        else if (l.size() == 2 && (b == 0xC3))
+        {
+            put(LATIN[static_cast<unsigned char>(l[1]) - 0x80]);
+        }
+        else if (l == "\xE2\x80\x98" || l == "\xE2\x80\x99" || l == "\xE2\x80\x9C" ||
+                 l == "\xE2\x80\x9D")
+        {
+            // curly quotes, left out as the straight ones are
+        }
+        else
+        {
+            put(" ");
+        }
+    }
+    while (!out.empty() && out.back() == ' ')
+    {
+        out.pop_back();
     }
     return out;
 }

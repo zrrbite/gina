@@ -99,8 +99,22 @@ static void testTheDanishLettersAreDrawn()
     CHECK(gina::hugeNumber("Æ", 1) != gina::hugeNumber("Å", 1));
 }
 
+// MUSIC's names in the big font (the review): æøå as ÆØÅ, accents folded,
+// & as +, and nothing the font would leave blank.
+static void testHugeTextIsWhatTheFontDraws()
+{
+    CHECK(gina::hugeText("Børn") == "BØRN");
+    CHECK(gina::hugeText("P4 København") == "P4 KØBENHAVN");
+    CHECK(gina::hugeText("Café & co") == "CAFE + CO");
+    CHECK(gina::hugeText("Rock 'n' Roll!") == "ROCK N ROLL");
+    CHECK(gina::hugeText("Ünïçödé ß") == "UNICODE SS");
+    CHECK(gina::hugeText("Christmas Hits \xF0\x9F\x8E\x84") == "CHRISTMAS HITS");
+    CHECK(gina::hugeText("2:30 + 50%") == "2:30 + 50%");
+}
+
 int main()
 {
+    testHugeTextIsWhatTheFontDraws();
     testTheLettersTheScreensNeedAreDrawn();
     testTheDanishLettersAreDrawn();
     testRowsAreHalfTheScaledPixelRows();
