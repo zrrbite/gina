@@ -3,19 +3,22 @@
 
     sonos_chime.py --speakers "Kitchen, Living Room"
     sonos_chime.py --speakers all --say "Coil fold 3 is done."
+    sonos_chime.py --speakers all --say "Pizza er færdig." --voice da
     sonos_chime.py --speakers all --sound chime
     sonos_chime.py --say "Oven is done." --write /tmp/clip.wav
     sonos_chime.py --selftest
 
 Each speaker plays it over what it plays, the music turned down for it,
 not stopped: an audio clip, on the speaker's local websocket (port 1443),
-the way Home Assistant announces. The alarm is an alarm clock's beeps,
-made here and served from here for the few seconds the speakers take to
-fetch it; --sound chime is Sonos's own chime instead. The speakers are found on
+the way Home Assistant announces. The sound is a marimba, three rising
+notes twice, made here and served from here for the few seconds the
+speakers take to fetch it; --sound alarm is an alarm clock's beeps, --sound
+chime Sonos's own chime. The speakers are found on
 the network (SSDP) and picked by the names Sonos gives them, so a new
 address doesn't lose them. --say adds a voice after the beeps, which timer
 ended, made by --speak (Piper, from tools/install_piper.sh): text in, a WAV
-out. Without it, or if it fails or takes over 8 s, the beeps play alone.
+out; --voice da uses the Danish one (speak-da). Without it, or if it fails
+or takes over 8 s, the sound plays alone.
 --write makes the clip and saves it instead, asking no speaker: a silent
 check. Standard library only, Python 3.7 and up: the Pi's. Exit 0 when
 every speaker asked took the chime, 1 otherwise.
@@ -85,6 +88,46 @@ BEEPS, BREATH, ROUNDS = 4, 0.45, 6
 TONE_HZ = 1000.0
 
 
+def struck(out, f, start, partials, dur):
+    """A struck bar into out, a list of samples: partials (ratio, amp,
+    decay_s) of f, from start for dur seconds, a 3 ms attack."""
+    n0, n = int(start * RATE), int(dur * RATE)
+    if len(out) < n0 + n:
+        out.extend([0.0] * (n0 + n - len(out)))
+    att = int(0.003 * RATE)
+    for i in range(n):
+        t = i / RATE
+        x = sum(a * math.exp(-t / d) * math.sin(2 * math.pi * f * r * t) for r, a, d in partials)
+        out[n0 + i] += x * min(1.0, i / att)
+
+
+def pcm_wav(samples, peak):
+    """Samples as a mono 16-bit WAV at RATE, scaled to peak of full."""
+    scale = peak * 32767 / max(abs(x) for x in samples)
+    pcm = struct.pack("<%dh" % len(samples), *(int(round(x * scale)) for x in samples))
+    out = io.BytesIO()
+    w = wave.open(out, "wb")
+    w.setnchannels(1)
+    w.setsampwidth(2)
+    w.setframerate(RATE)
+    w.writeframes(pcm)
+    w.close()
+    return out.getvalue()
+
+
+MARIMBA = [(1.0, 1.0, 0.35), (4.0, 0.25, 0.08), (9.2, 0.06, 0.04)]
+MARIMBA_NOTES = (523.25, 659.25, 783.99)  # C5 E5 G5
+
+
+def marimba_wav():
+    """Martin's pick of three on the Kitchen speaker: C, E, G on a marimba,
+    0.16 s apart, twice with a breath between, about 2 s."""
+    samples = []
+    for k, f in enumerate(MARIMBA_NOTES * 2):
+        struck(samples, f, k * 0.16 + (0.55 if k >= 3 else 0.0), MARIMBA, 0.9)
+    return pcm_wav(samples, 0.6)
+
+
 def alarm_wav():
     """An alarm clock's beeps as a WAV: four quick ones and a breath, six
     times, a buzzer's tone (odd harmonics), its edges softened so they
@@ -118,6 +161,7 @@ def alarm_wav():
 # The voice after the beeps (tools/install_piper.sh): text on standard
 # input, a WAV to the path it's given.
 SPEAK = os.path.expanduser("~/.local/share/piper/speak")
+SPEAK_DA = os.path.expanduser("~/.local/share/piper/speak-da")
 VOICE_TIMEOUT_S = 8.0
 PAUSE_S = 0.4  # between the beeps and the voice
 # Piper's voice peaks at full scale but its body is far softer than the
@@ -339,29 +383,43 @@ def players_from(host):
         sp.close()
 
 
-def chime(wanted, host=None, sound="alarm", say=None, speak=SPEAK, write=None):
-    # The voice is made while the speakers are looked for: on the Pi each
-    # takes about 2 s, so the alarm comes no later than it did without it.
+SOUNDS = {"marimba": marimba_wav, "alarm": alarm_wav}
+
+
+def chime(wanted, host=None, sound="marimba", say=None, speak=None, write=None, voice="en"):
+    # The sound and the voice are made while the speakers are looked for:
+    # on the Pi the voice takes about 2 s, the marimba 1.1 s and looking
+    # 1.5 s, side by side, not one after another.
     spoken = {}
     maker = None
-    if say and sound == "alarm":
+    speak = speak or (SPEAK_DA if voice == "da" else SPEAK)
+    if say and sound in SOUNDS:
         def make():
             spoken["wav"], spoken["why"] = voice_wav(say, speak)
         maker = threading.Thread(target=make, daemon=True)
         maker.start()
+    made = {}
+    sounder = None
+    if sound in SOUNDS:
+        def make_sound():
+            made["wav"] = SOUNDS[sound]()
+        sounder = threading.Thread(target=make_sound, daemon=True)
+        sounder.start()
 
     def clip():
-        data = alarm_wav()
+        if sounder:
+            sounder.join()
+        data = made["wav"] if "wav" in made else SOUNDS[sound]()  # its error, here
         if maker:
             maker.join()
             if spoken.get("wav"):
                 try:
                     data = joined(data, spoken["wav"])
                 except Exception as e:  # the voice never costs the alarm
-                    print("the voice couldn't be joined (%r): the beeps alone" % e,
+                    print("the voice couldn't be joined (%r): the sound alone" % e,
                           file=sys.stderr)
             else:
-                print(spoken.get("why", "no voice") + ": the beeps alone", file=sys.stderr)
+                print(spoken.get("why", "no voice") + ": the sound alone", file=sys.stderr)
         return data
 
     try:
@@ -372,8 +430,9 @@ def chime(wanted, host=None, sound="alarm", say=None, speak=SPEAK, write=None):
             return 0
         return chime_on(wanted, host, sound, clip)
     finally:
-        if maker:
-            maker.join()  # a voice still being made isn't left behind
+        for t in (maker, sounder):
+            if t:
+                t.join()  # nothing still being made is left behind
 
 
 def chime_on(wanted, host, sound, clip):
@@ -395,7 +454,7 @@ def chime_on(wanted, host, sound, clip):
     ok = not missing
     for name in missing:
         print("no speaker called %s takes a chime" % name, file=sys.stderr)
-    served = Served(clip()) if sound == "alarm" else None
+    served = Served(clip()) if sound in SOUNDS else None
     took = 0
     try:
         for p in chosen:
@@ -581,12 +640,12 @@ def selftest():
     socket.socket = no_network
     try:
         out = os.path.join(tmp, "clip.wav")
-        assert chime("all", say="Oven is done.", speak=good, write=out) == 0
+        assert chime("all", sound="alarm", say="Oven is done.", speak=good, write=out) == 0
         with open(out, "rb") as f:
             n, _ = frames(f.read())
         assert abs(n - (n_alarm + int(RATE * PAUSE_S) + int(RATE * 0.5))) <= 1
         # On the Mac, or before Piper is installed: the beeps alone, as before.
-        assert chime("all", say="Oven is done.", speak=os.path.join(tmp, "none"), write=out) == 0
+        assert chime("all", sound="alarm", say="Oven is done.", speak=os.path.join(tmp, "none"), write=out) == 0
         with open(out, "rb") as f:
             assert frames(f.read())[0] == n_alarm
         # A voice whose WAV is broken (a rate of 0) still leaves the beeps:
@@ -594,9 +653,61 @@ def selftest():
         zero = fake("speak-zero", "import struct\nsys.stdin.read()\nd = b'\\x10\\x00' * 100\n"
                     "open(sys.argv[1], 'wb').write(b'RIFF' + struct.pack('<I', 36 + len(d)) + b'WAVEfmt '"
                     " + struct.pack('<IHHIIHH', 16, 1, 1, 0, 0, 2, 16) + b'data' + struct.pack('<I', len(d)) + d)\n")
-        assert chime("all", say="Oven is done.", speak=zero, write=out) == 0
+        assert chime("all", sound="alarm", say="Oven is done.", speak=zero, write=out) == 0
         with open(out, "rb") as f:
             assert frames(f.read())[0] == n_alarm
+
+        # Martin: "the beeping is like an alarm clock". The marimba he picked
+        # on the Kitchen speaker, three rising notes twice, comes first now:
+        # short, softer than the beeps.
+        n_marimba, marimba_pcm = frames(marimba_wav())
+        assert 1.5 <= n_marimba / RATE <= 3.5, n_marimba / RATE
+        m = struct.unpack("<%dh" % n_marimba, marimba_pcm)
+        assert 0.4 * 32767 < max(abs(x) for x in m) < 0.8 * 32767
+        assert chime("all", say="Oven is done.", speak=good, write=out) == 0
+        with open(out, "rb") as f:
+            n, pcm = frames(f.read())
+        assert abs(n - (n_marimba + int(RATE * PAUSE_S) + int(RATE * 0.5))) <= 1, n
+        assert pcm[:len(marimba_pcm)] == marimba_pcm
+        # --voice da: the Danish speak; not installed, the marimba alone.
+        global SPEAK_DA
+        real_da = SPEAK_DA
+        try:
+            SPEAK_DA = good
+            assert chime("all", say="Pizza er færdig.", voice="da", write=out) == 0
+            with open(out, "rb") as f:
+                assert abs(frames(f.read())[0] - (n_marimba + int(RATE * PAUSE_S) + int(RATE * 0.5))) <= 1
+            SPEAK_DA = os.path.join(tmp, "no-danish")
+            assert chime("all", say="Pizza er færdig.", voice="da", write=out) == 0
+            with open(out, "rb") as f:
+                assert frames(f.read())[0] == n_marimba
+        finally:
+            SPEAK_DA = real_da
+
+        # The sound is made while the speakers are looked for, as the voice
+        # is: on the Pi the marimba takes 1.1 s, and came after finding them
+        # (the review). A sound and a search of 0.5 s each: 0.5 s, not 1.
+        global chime_on
+        real_on = chime_on
+
+        def slow_sound():
+            time.sleep(0.5)
+            return b"sound"
+
+        def finding(wanted, host, sound, clip):
+            time.sleep(0.5)
+            assert clip() == b"sound"
+            return 0
+
+        SOUNDS["slow"] = slow_sound
+        try:
+            chime_on = finding
+            t = time.time()
+            assert chime("all", sound="slow") == 0
+            assert time.time() - t < 0.85, time.time() - t
+        finally:
+            chime_on = real_on
+            del SOUNDS["slow"]
     finally:
         socket.socket = real_socket
     import shutil
@@ -608,17 +719,19 @@ def main():
     ap = argparse.ArgumentParser(description="A chime on the Sonos speakers.")
     ap.add_argument("--speakers", default="all", help='names, "Kitchen, Living Room", or all')
     ap.add_argument("--host", help="a speaker's address, to skip looking for one")
-    ap.add_argument("--sound", choices=["alarm", "chime"], default="alarm",
-                    help="the alarm clock's beeps (made here), or Sonos's own chime")
-    ap.add_argument("--say", help='a voice after the beeps: "Coil fold 3 is done."')
-    ap.add_argument("--speak", default=SPEAK, help="the voice: text in, a WAV to its argument")
+    ap.add_argument("--sound", choices=["marimba", "alarm", "chime"], default="marimba",
+                    help="a marimba or an alarm clock's beeps (made here), or Sonos's own chime")
+    ap.add_argument("--say", help='a voice after the sound: "Coil fold 3 is done."')
+    ap.add_argument("--voice", choices=["en", "da"], default="en",
+                    help="which voice says it: English (speak) or Danish (speak-da)")
+    ap.add_argument("--speak", help="the voice: text in, a WAV to its argument (instead of --voice's)")
     ap.add_argument("--write", metavar="FILE", help="save the clip there, and ask no speaker")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     if a.selftest:
         selftest()
         return 0
-    return chime(a.speakers, a.host, a.sound, a.say, a.speak, a.write)
+    return chime(a.speakers, a.host, a.sound, a.say, a.speak, a.write, a.voice)
 
 
 if __name__ == "__main__":
