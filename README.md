@@ -275,8 +275,9 @@ pause: Enter or Backspace on it removes it; Backspace on a recent one takes
 it off the list. `/timer 40 oven` starts one with a title of your own from anywhere.
 A title is up to 16 letters, æ, ø and å among them. After a colon comes a
 message for the speakers to say instead of the name: `/timer 20 skole: Nu
-skal I gaa i skole`; `dk` or `en` as the title's last word picks the voice
-(`/timer 20 skole dk: …`, `/timer 25 pizza en`), and the start line says the
+skal I gaa i skole`; `da` (or `dk`) or `en` as the title's first or last
+word picks the voice for that one timer (`/timer 10 da foccacia`, `/timer
+20 skole dk: …`, `/timer 25 pizza en`), and the start line says the
 voice it will be ("SKOLE started: 20 min · Danish voice"). See "The alarm
 says which timer, or what it's for" below.
 STOPWATCH, under NEW TIMER, counts up instead, to time a whole bake: Enter,
@@ -350,8 +351,9 @@ says the timer's name, "Pizza is done.", or the message typed after a
 colon: `/timer 20 skole: Nu skal I gaa i skole` says "Nu skal I gå i
 skole" (a keyboard without æ, ø and å can type aa, ae and oe; the voice
 gets the letters, the screen and the files keep what was typed). The voice
-is Danish or English: `dk` or `en` as the name's last word says which
-(`/timer 20 skole dk: …`, `/timer 25 pizza en`); without it a message's
+is Danish or English: `da`, `dk` or `en` as the name's first or last word
+says which (`/timer 10 da foccacia`, `/timer 25 pizza en`), never a
+message's first word, "en" being Danish too; without it a message's
 language is guessed, æ, ø or å or its small words ("er", "og", "skal"
 against "the", "and", "you"), and the start line says the guess ("SKOLE
 started: 20 min · Danish voice") so a wrong one can be put right before it

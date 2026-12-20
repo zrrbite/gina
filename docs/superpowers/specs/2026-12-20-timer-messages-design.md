@@ -26,7 +26,9 @@ sound takes their place.
   text". The last word before the colon, or of the name: `/timer 20 skole
   dk: Nu skal I gå i skole`, `/timer 25 pizza en`. It decides; the guess is
   for a timer without one. Not the message's first word: "en" is Danish
-  too ("en pizza").
+  too ("en pizza"). Then the first word as well, and `da` as well as `dk`:
+  "Can we make a one off message that doesnt follow the default? like
+  /timer 10 da foccacia".
 
 ## Goals
 

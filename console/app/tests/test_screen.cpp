@@ -4097,7 +4097,7 @@ static void testHelpHasTheTimerCommands()
     CHECK(contains(rows, "/timer"));
     CHECK(contains(rows, "/ntfy"));
     CHECK(contains(rows, "/sonos test"));
-    CHECK(contains(rows, "[dk|en][: message]"));
+    CHECK(contains(rows, "[da|en] <title>[: message]"));
     CHECK(contains(rows, "/set voice en"));
     CHECK(contains(rows, "/stopwatch"));
     CHECK(contains(rows, "/quit")); // still all of it on the screen

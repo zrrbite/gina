@@ -134,9 +134,9 @@ std::string timerMessage(const std::string &_text);
 // A time is minutes, "80", or hours and minutes, "1:20". minutes is 0 when
 // none is given; title is the words after the time, as typed, up to one
 // ending in a colon; message, the words after that ("20 skole: Nu skal I
-// gå i skole"). A last word of the title "dk" or "en" (any case) is no
-// part of it but the voice asked for ("20 skole dk: Nu skal I gaa i
-// skole", "25 pizza en").
+// gå i skole"). A first or last word of the title "da", "dk" or "en"
+// (any case) is no part of it but the voice asked for ("10 da foccacia",
+// "20 skole dk: Nu skal I gaa i skole", "25 pizza en").
 struct TimerRequest
 {
     int minutes = 0;

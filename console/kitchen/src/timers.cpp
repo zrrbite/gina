@@ -345,11 +345,11 @@ std::string timerMessage(const std::string &_text)
     return clipped(letters, MESSAGE_MAX);
 }
 
-// The voice a file or a typed word names: "dk" or "en", any case.
+// The voice a file or a typed word names: "dk" (or "da") or "en", any case.
 static std::optional<Voice> markerVoice(const std::string &_word)
 {
     const std::string w = lowerCase(_word);
-    if (w == "dk")
+    if (w == "dk" || w == "da")
     {
         return Voice::Danish;
     }
@@ -562,7 +562,14 @@ TimerRequest timerRequest(const std::vector<std::string> &_args)
         ++k;
         break;
     }
-    if (!title.empty() && markerVoice(title.back()))
+    // The voice's word, first in the name or last ("da foccacia",
+    // "foccacia dk"); only one is taken.
+    if (!title.empty() && markerVoice(title.front()))
+    {
+        r.voice = markerVoice(title.front());
+        title.erase(title.begin());
+    }
+    else if (!title.empty() && markerVoice(title.back()))
     {
         r.voice = markerVoice(title.back());
         title.pop_back();

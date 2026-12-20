@@ -445,6 +445,27 @@ static void testTheColonNeedsNoSpace()
     CHECK(d.minutes == 80 && d.title == "bulk" && d.message.empty());
 }
 
+// Martin: "Can we make a one off message that doesnt follow the default?
+// like /timer 10 da foccacia". The voice's word may come first or last in
+// the name, da as well as dk; never the message's first word.
+static void testTheVoiceWordFirstOrLast()
+{
+    using kitchen::timerRequest;
+    using kitchen::Voice;
+    const kitchen::TimerRequest a = timerRequest({"10", "da", "foccacia"});
+    CHECK(a.title == "foccacia" && a.voice == Voice::Danish);
+    CHECK(timerRequest({"10", "DK", "foccacia"}).voice == Voice::Danish);
+    CHECK(timerRequest({"10", "foccacia", "da"}).voice == Voice::Danish);
+    const kitchen::TimerRequest b = timerRequest({"10", "en", "pizza:", "Time", "to", "eat"});
+    CHECK(b.title == "pizza" && b.voice == Voice::English && b.message == "Time to eat");
+    const kitchen::TimerRequest c = timerRequest({"10", "da", "skole", "dag:", "Nu", "skal", "I"});
+    CHECK(c.title == "skole dag" && c.voice == Voice::Danish && c.message == "Nu skal I");
+    const kitchen::TimerRequest d = timerRequest({"5", "da:", "Hej"});
+    CHECK(d.title.empty() && d.voice == Voice::Danish && d.message == "Hej");
+    CHECK(!timerRequest({"5", "te:", "en", "kop", "te"}).voice);
+    CHECK(!timerRequest({"5", "foccacia"}).voice);
+}
+
 int main()
 {
     testATimeOfYourOwnIsTheOneMeant();
@@ -477,5 +498,6 @@ int main()
     testTheMessageIsKept();
     testDkOrEnSaysTheVoice();
     testTheColonNeedsNoSpace();
+    testTheVoiceWordFirstOrLast();
     return ginatest::summary("timers");
 }

@@ -1294,7 +1294,7 @@ std::vector<Line> helpLines()
     key("/set", "<key> <value> change one, e.g. /set voice en; /settings shows them all");
     key("/check", "<grams> weigh a known weight: how far off is the scale?");
     key("/calibrate", "[grams] set the scale from a known weight (kept here, not on it)");
-    key("/timer", "<minutes> <title> [dk|en][: message], e.g. /timer 20 skole dk: Nu skal I gaa");
+    key("/timer", "<minutes> [da|en] <title>[: message], e.g. /timer 20 da skole: Nu skal I gaa");
     key("/stopwatch", "[name] one that counts up");
     key("/flour 500", "SOURDOUGH's flour in grams; /water 75, its water in percent");
     key("/ntfy test", "a push to the phone (/set ntfy <topic>); /sonos test, the speakers");
