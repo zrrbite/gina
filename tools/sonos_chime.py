@@ -120,6 +120,19 @@ def alarm_wav():
 SPEAK = os.path.expanduser("~/.local/share/piper/speak")
 VOICE_TIMEOUT_S = 8.0
 PAUSE_S = 0.4  # between the beeps and the voice
+# Piper's voice peaks at full scale but its body is far softer than the
+# beeps ("the voice is a bit quiet"). A soft curve, tanh, makes the body
+# about twice as loud (+6 dB) and keeps the peaks where they were: louder
+# without clipping.
+VOICE_DRIVE = 2.0
+
+
+def louder(pcm):
+    """16-bit samples with their quiet parts raised and their peaks kept."""
+    top = math.tanh(VOICE_DRIVE)
+    s = struct.unpack("<%dh" % (len(pcm) // 2), pcm)
+    return struct.pack("<%dh" % len(s),
+                       *(int(round(32767 * math.tanh(VOICE_DRIVE * x / 32768) / top)) for x in s))
 
 
 def voice_wav(text, speak=SPEAK, timeout_s=VOICE_TIMEOUT_S):
@@ -179,6 +192,7 @@ def joined(alarm, voice):
         n = int(len(src) * RATE / rate)
         spoken = struct.pack("<%dh" % n,
                              *(src[min(len(src) - 1, int(i * rate / RATE))] for i in range(n)))
+    spoken = louder(spoken)
     out = io.BytesIO()
     w = wave.open(out, "wb")
     w.setnchannels(1)
@@ -518,6 +532,24 @@ def selftest():
     n, pcm = frames(joined(alarm, voice))
     assert abs(n - (n_alarm + int(RATE * PAUSE_S) + int(RATE * 0.5))) <= 1, n
     assert pcm[:len(alarm_pcm)] == alarm_pcm  # the beeps as they were
+    # Martin, at the first listen: "the voice is a bit quiet". Speech like
+    # Piper's, a full-scale peak over a much softer body, comes out about
+    # twice as loud in its body (+6 dB), its peak still not clipped.
+    speech = [int(0.15 * 32767 * math.sin(2 * math.pi * 300 * i / RATE)) for i in range(RATE // 2)]
+    speech[1000] = 32767
+    buf = io.BytesIO()
+    w = wave.open(buf, "wb")
+    w.setnchannels(1)
+    w.setsampwidth(2)
+    w.setframerate(RATE)
+    w.writeframes(struct.pack("<%dh" % len(speech), *speech))
+    w.close()
+    n, pcm = frames(joined(alarm, buf.getvalue()))
+    said = struct.unpack("<%dh" % (n - n_alarm - int(RATE * PAUSE_S)),
+                         pcm[len(alarm_pcm) + 2 * int(RATE * PAUSE_S):])
+    rms = lambda s: math.sqrt(sum(x * x for x in s) / len(s))
+    assert rms(said) >= 1.8 * rms(speech), (rms(said), rms(speech))
+    assert max(abs(x) for x in said) <= 32767 and said[1000] >= 32000, said[1000]
     # A "low" Piper voice is 16 kHz: brought to the alarm's rate, not sped up.
     low, _ = voice_wav("Oven is done.", fake("speak-low", tone(16000, 0.5)))
     n, _ = frames(joined(alarm, low))
