@@ -90,11 +90,11 @@ where bullet-ble is.
 | `b`, held | batteries, for as long as the key is down: the scale's, and any AirPods heard nearby in the last 10 minutes (left, right and the case, and whether they're charging). AirPods say their battery to everyone while their case is open, so the console only listens, and keeps nothing. With none heard, the scale's figure and a bar across the whole screen. The title row has only a small bar. [Design](docs/superpowers/specs/2026-12-08-battery-monitor-design.md) |
 | `h` (or `?`) | help: every key and command |
 | `v` | verbose: every word on the brew screen, or back to just the numbers |
-| ↑ ↓ | choose on a list: what's on (coffee, the timer or baking), who is brewing, the size, a timer, SOURDOUGH's line |
-| ← → | on the timer list, NEW TIMER's time; on SOURDOUGH, the flour (50 g) and the water (1 %). At Christmas, before a brew (the size screen, or a finished brew's): the catching game below. Otherwise the same as ↑ ↓ |
-| Esc | back: close what's open, cancel a command, or, before the clock runs, one screen back. On coffee's first screen: up to WHAT'S ON? (coffee, the timer or baking); there, sleep (screen off, the Gina let go), or the screensaver while a timer runs. A size chosen after that starts a new brew: coffee locked before is let go and weighed again |
+| ↑ ↓ | choose on a list: what's on (coffee, the timer, baking or music), who is brewing, the size, a timer, SOURDOUGH's line |
+| ← → | on the timer list, NEW TIMER's time; on SOURDOUGH, the flour (50 g) and the water (1 %); on MUSIC, quieter and louder. At Christmas, before a brew (the size screen, or a finished brew's): the catching game below. Otherwise the same as ↑ ↓ |
+| Esc | back: close what's open, cancel a command, or, before the clock runs, one screen back. On coffee's first screen: up to WHAT'S ON? (coffee, the timer, baking or music); there, sleep (screen off, the Gina let go), or the screensaver while a timer runs. A size chosen after that starts a new brew: coffee locked before is let go and weighed again |
 | Backspace | on the timer list, remove a running timer or a recent one, or stop the stopwatch; on SOURDOUGH, remove the running step |
-| `/` | a command: `/tare`, `/start`, `/stop`, `/profile [n\|name]`, `/settings`, `/set <key> <value>`, `/check <g>`, `/calibrate [g]`, `/timer <minutes> <title> [dk\|en][: message]`, `/stopwatch [name]`, `/flour <g>`, `/water <%>`, `/ntfy test`, `/sonos test`, `/quit` |
+| `/` | a command: `/tare`, `/start`, `/stop`, `/profile [n\|name]`, `/settings`, `/set <key> <value>`, `/check <g>`, `/calibrate [g]`, `/timer <minutes> <title> [dk\|en][: message]`, `/stopwatch [name]`, `/flour <g>`, `/water <%>`, `/ntfy test`, `/sonos test`, `/music [n\|name\|stop\|louder\|quieter]`, `/quit` |
 | a tap (`--touch`) | the same as Space |
 
 There's no `q` to quit: on the Pi's keyboard a stray one would end a
@@ -376,6 +376,26 @@ why. To hear it without the speakers:
 `tools/sonos_chime.py --say "Oven is done." --write /tmp/oven.wav`
 (`--voice da` for the Danish one), which saves the clip and asks no
 speaker.
+
+**Music.** MUSIC, on WHAT'S ON? after BAKING, plays the Sonos favorites on
+the speakers the `sonos` setting names, grouped so they play together; no
+phone needed while baking. It opens WHAT ARE WE PLAYING?, the favorites in
+the Sonos app's order and then STOP: ↑ ↓ choose, Enter (or Space, or a
+tap) plays the chosen one or stops the music, ← → make it quieter and
+louder, 5 at a time. A favorite is anything saved as one in the Sonos app,
+a YouTube Music playlist, an album or a radio station: save it there once
+and it's on the list the next time MUSIC opens. The login stays with Sonos;
+the console only asks the speakers to play what is saved, so YouTube Music
+itself isn't browsed. From any screen, `/music` opens the list, `/music 2`
+or `/music jazz` plays one (by its number, or the first whose name holds
+the words), and `/music stop`, `/music louder`, `/music quieter` and
+`/music next` do the rest. A timer's alarm still plays over the music, the
+music turned down for it. `tools/sonos_music.py` does it, on the speakers'
+local websocket as the alarm does (standard library, Python 3.7), and the
+console never waits for it: what the speakers answer is shown when they
+do. By hand: `tools/sonos_music.py --speakers "Kitchen, Living Room" list`,
+then `play 2`, `stop`, `louder`; `--selftest` checks it against a fake
+household, and plays nothing.
 
 **The timers on the phone.** `tools/timer_page.py` serves a page with the
 stopwatch, the running timers and the recent ones, counting, at

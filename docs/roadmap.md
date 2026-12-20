@@ -59,6 +59,15 @@ yet; each gets its own design before it's built.
   type the æ, ø and å the kitchen keyboard can't. Not designed yet: what it
   controls besides timers, how it reaches the Pi (the countdown page's
   server already reads the timers), and who else on the Wi-Fi may use it.
+- **Music, further.** MUSIC plays the Sonos favorites
+  (`docs/superpowers/specs/2026-12-20-music-design.md`). Still to come:
+  YouTube Music itself, its library and playlists without saving each as
+  a favorite first (Sonos holds the login, so it would take YouTube
+  Music's own way in), and a "now playing" line.
+- **The weather in the top bar.** The temperature outside and the kind of
+  weather, beside the clock. Not designed yet: where it comes from, how
+  often it's asked, and the location, which belongs in the settings, not
+  in the repo.
 - `/check` and `/calibrate` exist; a drift log over time would use them.
 
 ## The protocol
