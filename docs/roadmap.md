@@ -48,10 +48,17 @@ yet; each gets its own design before it's built.
   second is the pick. Nothing is bought yet.
 - **The timer's next steps.** The timer mode is built (README, "The
   timer"; design in `docs/superpowers/specs/2026-12-19-timer-mode-design.md`):
-  one step at a time, three at once, a push through ntfy. Still to come:
-  whole recipes that start the next step by themselves on a schedule (with
-  the sourdough mode), a pause like the phone's, and maybe Home Assistant
-  for the push instead of ntfy.
+  one step at a time, three at once, a push through ntfy, an alarm on the
+  Sonos speakers that says which timer ended or a message typed with it, in
+  Danish or English (`docs/superpowers/specs/2026-12-20-timer-messages-design.md`).
+  Still to come: whole recipes that start the next step by themselves on a
+  schedule (with the sourdough mode), a pause like the phone's, and maybe
+  Home Assistant for the push instead of ntfy.
+- **The kitchen from the Mac.** A terminal app on the Mac to start, see and
+  stop the kitchen's timers (and maybe more) without walking to it, and to
+  type the æ, ø and å the kitchen keyboard can't. Not designed yet: what it
+  controls besides timers, how it reaches the Pi (the countdown page's
+  server already reads the timers), and who else on the Wi-Fi may use it.
 - `/check` and `/calibrate` exist; a drift log over time would use them.
 
 ## The protocol

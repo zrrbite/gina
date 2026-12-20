@@ -273,6 +273,12 @@ just started is where the cursor goes, wherever it lands in the list, and
 an Enter in the next moment doesn't remove it. A running timer has no
 pause: Enter or Backspace on it removes it; Backspace on a recent one takes
 it off the list. `/timer 40 oven` starts one with a title of your own from anywhere.
+A title is up to 16 letters, æ, ø and å among them. After a colon comes a
+message for the speakers to say instead of the name: `/timer 20 skole: Nu
+skal I gaa i skole`; `dk` or `en` as the title's last word picks the voice
+(`/timer 20 skole dk: …`, `/timer 25 pizza en`), and the start line says the
+voice it will be ("SKOLE started: 20 min · Danish voice"). See "The alarm
+says which timer, or what it's for" below.
 STOPWATCH, under NEW TIMER, counts up instead, to time a whole bake: Enter,
 type its name (`dough`), Enter, or `/stopwatch dough` from anywhere. One at
 a time, not one of the three; it sits at the top of the list and first in
