@@ -1,5 +1,7 @@
 #include "kitchen/voice.hpp"
 
+#include "kitchen/sourdough.hpp"
+
 #include <cctype>
 #include <cstddef>
 #include <set>
@@ -231,6 +233,25 @@ std::string spokenMessage(const std::string &_message, Voice _v)
 std::string testSentence(Voice _v)
 {
     return _v == Voice::Danish ? "Dette er køkkentimeren." : "This is the kitchen timer.";
+}
+
+Voice alarmVoice(const std::string &_step, const std::string &_message, std::optional<Voice> _asked,
+                 Voice _default)
+{
+    if (_asked)
+    {
+        return *_asked;
+    }
+    if (bakeStepOf(_step))
+    {
+        return Voice::English;
+    }
+    return _message.empty() ? _default : guessVoice(_message, _default);
+}
+
+std::string alarmSentence(const std::string &_step, const std::string &_message, Voice _v)
+{
+    return _message.empty() ? doneSentence(_step, _v) : spokenMessage(_message, _v);
 }
 
 } // namespace kitchen

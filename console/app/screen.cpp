@@ -1194,8 +1194,10 @@ std::vector<std::string> doneBody(const View &_v, int _cols, int _rows)
     {
         label += ", started " + _v.doneStarted;
     }
+    // Its message under the headline, as the speakers said it.
     return rollingList(_v, _cols, _rows, {{_v.done.step, label}}, 0, 0.0,
-                       _v.done.late ? "ENDED WHILE THE CONSOLE WAS OFF" : "TIME'S UP");
+                       _v.done.late ? "ENDED WHILE THE CONSOLE WAS OFF" : "TIME'S UP", false, 3,
+                       false, _v.done.message);
 }
 
 // A guide card: the step's number, big, and one thing to do, a sentence a line.
@@ -1289,11 +1291,11 @@ std::vector<Line> helpLines()
     out.push_back(Line().add("Commands: type / and then", DIM));
     key("/tare", "zero the scale and start over; /start and /stop run the clock by hand");
     key("/profile", "[number | name] pick a profile, or list them");
-    key("/settings", "show the settings");
-    key("/set", "<key> <value> change one, e.g. /set auto-start off");
+    key("/set", "<key> <value> change one, e.g. /set voice en; /settings shows them all");
     key("/check", "<grams> weigh a known weight: how far off is the scale?");
     key("/calibrate", "[grams] set the scale from a known weight (kept here, not on it)");
-    key("/timer", "<minutes> <title> a timer, e.g. /timer 40 oven; /stopwatch [name]");
+    key("/timer", "<minutes> <title> [dk|en][: message], e.g. /timer 20 skole dk: Nu skal I gaa");
+    key("/stopwatch", "[name] one that counts up");
     key("/flour 500", "SOURDOUGH's flour in grams; /water 75, its water in percent");
     key("/ntfy test", "a push to the phone (/set ntfy <topic>); /sonos test, the speakers");
     key("/quit", "leave");
@@ -1326,6 +1328,7 @@ std::vector<Line> settingsLines(const View &_v)
         {"scale-name", "what that scale calls itself"},
         {"ntfy", "the ntfy.sh topic for a push when a timer ends"},
         {"sonos", "speakers that chime when a timer ends: names, or all"},
+        {"voice", "da or en: the alarm's voice, unless dk or en says"},
     };
     auto about = [](const std::string &_key) -> const char *
     {
@@ -1349,8 +1352,8 @@ std::vector<Line> settingsLines(const View &_v)
                           .add(textkit::padDisplay(settingValue(_v.settings, keys[i]), 26), TEXT)
                           .add(about(keys[i]), DIM));
     }
-    out.emplace_back();
-    // One line for both: a row for every key leaves no more room.
+    // No blank line above the hints, and one line for both: a row for every
+    // key leaves no more room on 30 rows (the kitchen's screen).
     out.push_back(Line()
                       .add("/set <key> <value> changes one, ", DIM)
                       .add("Left Right", KEY)

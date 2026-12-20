@@ -41,6 +41,16 @@ std::string spokenMessage(const std::string &_message, Voice _v);
 // /sonos test's sentence.
 std::string testSentence(Voice _v);
 
+// The voice an alarm is spoken in: the one asked for (dk or en); a
+// SOURDOUGH step's English, its name being; else its message's language;
+// else _default, the setting.
+Voice alarmVoice(const std::string &_step, const std::string &_message, std::optional<Voice> _asked,
+                 Voice _default);
+
+// What the speakers say when it ends, in _v: its message, or "<step> is
+// done." ("… er færdig.").
+std::string alarmSentence(const std::string &_step, const std::string &_message, Voice _v);
+
 // Upper and lower case, ASCII and the Latin letters of UTF-8 (Æ, Ø, Å
 // among them); other bytes as they are.
 std::string upperCase(const std::string &_text);

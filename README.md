@@ -94,7 +94,7 @@ where bullet-ble is.
 | ← → | on the timer list, NEW TIMER's time; on SOURDOUGH, the flour (50 g) and the water (1 %). At Christmas, before a brew (the size screen, or a finished brew's): the catching game below. Otherwise the same as ↑ ↓ |
 | Esc | back: close what's open, cancel a command, or, before the clock runs, one screen back. On coffee's first screen: up to WHAT'S ON? (coffee, the timer or baking); there, sleep (screen off, the Gina let go), or the screensaver while a timer runs. A size chosen after that starts a new brew: coffee locked before is let go and weighed again |
 | Backspace | on the timer list, remove a running timer or a recent one, or stop the stopwatch; on SOURDOUGH, remove the running step |
-| `/` | a command: `/tare`, `/start`, `/stop`, `/profile [n\|name]`, `/settings`, `/set <key> <value>`, `/check <g>`, `/calibrate [g]`, `/timer <minutes> <title>`, `/stopwatch [name]`, `/flour <g>`, `/water <%>`, `/ntfy test`, `/sonos test`, `/quit` |
+| `/` | a command: `/tare`, `/start`, `/stop`, `/profile [n\|name]`, `/settings`, `/set <key> <value>`, `/check <g>`, `/calibrate [g]`, `/timer <minutes> <title> [dk\|en][: message]`, `/stopwatch [name]`, `/flour <g>`, `/water <%>`, `/ntfy test`, `/sonos test`, `/quit` |
 | a tap (`--touch`) | the same as Space |
 
 There's no `q` to quit: on the Pi's keyboard a stray one would end a
@@ -326,9 +326,9 @@ a failed one is said on the screen and written to the trace.
 
 **An alarm on the speakers.** A timer that ends also rings Sonos speakers:
 `/set sonos Kitchen, Living Room` (the names the Sonos app gives them, a
-comma between) or `/set sonos all`; `/sonos test` plays it. The alarm is an
-alarm clock's beeps, four quick ones and a breath, six times (about 6 s),
-played over whatever is on, the music turned down for it and not stopped:
+comma between) or `/set sonos all`; `/sonos test` plays it. The alarm is
+three rising notes struck like a marimba, twice (about 2 s), played over
+whatever is on, the music turned down for it and not stopped:
 an audio clip on the speaker's local websocket (port 1443), the way Home
 Assistant announces, not AirPlay, which would stop the music. It plays at
 the speaker's own volume. `tools/sonos_chime.py` does it (standard library,
@@ -336,23 +336,37 @@ Python 3.7, the Pi's): it makes the sound, serves it on a port of its own
 for the seconds the speakers take to fetch it, and finds the speakers on the
 Wi-Fi by name, so a new address doesn't lose them. The console runs it
 without waiting; a failed one is said on the screen. Run it by hand to see
-why: `tools/sonos_chime.py --speakers Kitchen`; `--sound chime` plays
-Sonos's own chime instead.
+why: `tools/sonos_chime.py --speakers Kitchen`; `--sound alarm` plays the
+old alarm clock's beeps, `--sound chime` Sonos's own chime.
 
-**The alarm says which timer.** After the beeps a voice says the timer's
-name, "Coil fold 3 is done." (`/sonos test`: "This is the kitchen timer.").
+**The alarm says which timer, or what it's for.** After the notes a voice
+says the timer's name, "Pizza er færdig.", or the message typed after a
+colon: `/timer 20 skole: Nu skal I gaa i skole` says "Nu skal I gå i
+skole" (a keyboard without æ, ø and å can type aa, ae and oe; the voice
+gets the letters, the screen and the files keep what was typed). The voice
+is Danish or English: `dk` or `en` as the name's last word says which
+(`/timer 20 skole dk: …`, `/timer 25 pizza en`); without it a message's
+language is guessed, æ, ø or å or its small words ("er", "og", "skal"
+against "is", "the", "to"), and the start line says the guess ("SKOLE
+started: 20 min · Danish voice") so a wrong one can be put right before it
+rings. A name alone is said in `/set voice da` or `en`, Danish unless set;
+SOURDOUGH's steps in English, their names being. `/sonos test`: "Dette er
+køkkentimeren.". The message is on the screen under the name when it ends,
+in the push to the phone, and kept with a recent timer.
 It's [Piper](https://github.com/rhasspy/piper), a voice that runs on the Pi
-itself, the American `en_US-lessac-medium`; `sh tools/install_piper.sh`
-puts it in `~/.local/share/piper`, every file checked against its checksum.
+itself, the American `en_US-lessac-medium` and the Danish
+`da_DK-talesyntese-medium`; `sh tools/install_piper.sh` puts them in
+`~/.local/share/piper`, every file checked against its checksum.
 Piper's ready-made program wants a newer C library than the Pi's Debian 10,
 so the script gives it Debian 11's in its own folder; nothing else uses
 them. The voice is made while the speakers are looked for: on the Pi it
 takes about 2 s and looking about 1.5 s, so the alarm comes about half a
 second later than without it. Without Piper (on the Mac, say), or if it
-fails or takes over 8 s, the beeps play alone; run by hand, the script says
+fails or takes over 8 s, the notes play alone; run by hand, the script says
 why. To hear it without the speakers:
-`tools/sonos_chime.py --say "Oven is done." --write /tmp/oven.wav`, which
-saves the clip and asks no speaker.
+`tools/sonos_chime.py --say "Oven is done." --write /tmp/oven.wav`
+(`--voice da` for the Danish one), which saves the clip and asks no
+speaker.
 
 **The timers on the phone.** `tools/timer_page.py` serves a page with the
 stopwatch, the running timers and the recent ones, counting, at

@@ -165,6 +165,17 @@ bool setOne(Settings &_s, const std::string &_key, const std::string &_value, st
         return true;
     }
 
+    if (_key == "voice")
+    {
+        if (lv != "da" && lv != "dk" && lv != "en")
+        {
+            _error = "da (or dk) or en";
+            return false;
+        }
+        _s.voice = lv == "en" ? "en" : "da"; // dk as a timer says it
+        return true;
+    }
+
     if (_key == "theme")
     {
         for (const auto &[t, name] : THEMES)
@@ -390,7 +401,7 @@ const std::vector<std::string> &settingKeys()
         "tolerance",   "calibration",     "profile",   "saver-after", "saver-disconnect",
         "sleep-after", "backlight",       "pour-goal", "pour-margin", "finish-goal",
         "guide",       "theme",           "scale",     "scale-name",  "ntfy",
-        "sonos",
+        "sonos",       "voice",
     };
     return keys;
 }
@@ -456,6 +467,10 @@ std::string settingValue(const Settings &_s, const std::string &_key)
     if (_key == "sonos")
     {
         return _s.sonos.empty() ? "none" : _s.sonos;
+    }
+    if (_key == "voice")
+    {
+        return _s.voice;
     }
     if (_key == "theme")
     {

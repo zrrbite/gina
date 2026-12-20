@@ -99,6 +99,28 @@ static void testKitchenSentencesUnderEitherDefault()
     }
 }
 
+// Which voice an alarm gets, and what it says: the dk or en asked for; a
+// SOURDOUGH step English; else the message's language; else the setting.
+static void testTheAlarmsVoiceAndSentence()
+{
+    using kitchen::alarmSentence;
+    using kitchen::alarmVoice;
+    using kitchen::Voice;
+    CHECK(alarmVoice("PIZZA", "", std::nullopt, Voice::Danish) == Voice::Danish);
+    CHECK(alarmVoice("PIZZA", "", std::nullopt, Voice::English) == Voice::English);
+    CHECK(alarmVoice("COIL FOLD 2", "", std::nullopt, Voice::Danish) == Voice::English);
+    CHECK(alarmVoice("COIL FOLD 2", "", Voice::Danish, Voice::English) == Voice::Danish);
+    CHECK(alarmVoice("TE", "Time to go to school", std::nullopt, Voice::Danish) == Voice::English);
+    CHECK(alarmVoice("SKOLE", "Nu skal I gaa", std::nullopt, Voice::English) == Voice::Danish);
+    CHECK(alarmVoice("HEJ", "Hello girls", Voice::Danish, Voice::English) == Voice::Danish);
+    CHECK(alarmVoice("PIZZA", "", Voice::English, Voice::Danish) == Voice::English);
+
+    CHECK(alarmSentence("PIZZA", "", Voice::Danish) == "Pizza er færdig.");
+    CHECK(alarmSentence("COIL FOLD 2", "", Voice::English) == "Coil fold 2 is done.");
+    CHECK(alarmSentence("SKOLE", "Nu skal I gaa i skole", Voice::Danish) == "Nu skal I gå i skole");
+    CHECK(alarmSentence("TE", "Time to go", Voice::English) == "Time to go");
+}
+
 int main()
 {
     testTheVoiceIsGuessedFromTheWords();
@@ -108,5 +130,6 @@ int main()
     testTheSentencesInBothVoices();
     testTheVoiceSetting();
     testKitchenSentencesUnderEitherDefault();
+    testTheAlarmsVoiceAndSentence();
     return ginatest::summary("voice");
 }

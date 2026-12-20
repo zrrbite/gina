@@ -4097,6 +4097,9 @@ static void testHelpHasTheTimerCommands()
     CHECK(contains(rows, "/timer"));
     CHECK(contains(rows, "/ntfy"));
     CHECK(contains(rows, "/sonos test"));
+    CHECK(contains(rows, "[dk|en][: message]"));
+    CHECK(contains(rows, "/set voice en"));
+    CHECK(contains(rows, "/stopwatch"));
     CHECK(contains(rows, "/quit")); // still all of it on the screen
 }
 
@@ -4110,6 +4113,27 @@ static void testADoneTimerFillsTheScreen()
     CHECK(rows.back().find("any key") != std::string::npos);
     v.done.late = true;
     CHECK(contains(gina::render(v), "WHILE THE CONSOLE WAS OFF"));
+}
+
+// A timer's message, said on the speakers, is on the screen too, under its
+// name: who's in the kitchen sees what it was for.
+static void testADoneTimerShowsItsMessage()
+{
+    View v = doneScreen();
+    v.done.step = "SKOLE";
+    v.done.message = "Nu skal I gå i skole";
+    for (auto [c, r] : {std::pair{100, 30}, std::pair{80, 24}})
+    {
+        v.cols = c;
+        v.rows = r;
+        const auto rows = gina::render(v);
+        CHECK(contains(rows, "Nu skal I gå i skole"));
+        CHECK(contains(rows, "is done"));
+        CHECK(static_cast<int>(rows.size()) == r);
+    }
+    v.cols = 40;
+    v.rows = 12;
+    checkSize(v); // too small for it: still the screen's size
 }
 
 static void testTheSaverShowsTheCountdowns()
@@ -4296,6 +4320,7 @@ int main()
     testTheTimerModeHasNoScale();
     testTheTopBarCountsDown();
     testADoneTimerFillsTheScreen();
+    testADoneTimerShowsItsMessage();
     testTheCountdownsComeBeforeTheLinkStatus();
     testHelpHasTheTimerCommands();
     testTheSaverShowsTheCountdowns();

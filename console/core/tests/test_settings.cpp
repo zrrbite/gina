@@ -41,7 +41,7 @@ static void testEveryKeyIsInTheFile()
     {
         CHECK(text.find(k + " = ") != std::string::npos);
     }
-    CHECK(gina::settingKeys().size() == 21);
+    CHECK(gina::settingKeys().size() == 22);
 }
 
 static void testSetAcceptsGoodValues()
@@ -319,6 +319,22 @@ static void testTheChosenScaleIsASetting()
     CHECK(s.scaleName.empty());
 }
 
+// The voice an alarm is spoken in when nothing else says: Danish unless
+// set (Martin's household speaks it), or English.
+static void testTheDefaultVoiceIsASetting()
+{
+    gina::Settings s;
+    std::string err;
+    CHECK(s.voice == "da" && gina::settingValue(s, "voice") == "da");
+    CHECK(gina::setSetting(s, "voice", "EN", err) && s.voice == "en");
+    CHECK(gina::parseSettings(gina::formatSettings(s)).voice == "en");
+    CHECK(!gina::setSetting(s, "voice", "de", err) && !err.empty() && s.voice == "en");
+    CHECK(gina::setSetting(s, "voice", "da", err) && s.voice == "da");
+    // dk, as a timer says it, is da too (the review: refused before).
+    CHECK(gina::setSetting(s, "voice", "en", err) && gina::setSetting(s, "voice", "DK", err) &&
+          s.voice == "da");
+}
+
 int main()
 {
     testTheChosenScaleIsASetting();
@@ -340,5 +356,6 @@ int main()
     testSetRejectsBadValuesAndChangesNothing();
     testABrokenLineDoesNotLoseTheRest();
     testValuesReadBackAsTheFileSpellsThem();
+    testTheDefaultVoiceIsASetting();
     return ginatest::summary("settings");
 }

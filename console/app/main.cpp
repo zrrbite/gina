@@ -2250,7 +2250,8 @@ private:
         }
         if (at.kind == kitchen::TimerSlot::Recent)
         {
-            startTimer(recents_[at.i].title, recents_[at.i].minutes, _now);
+            const kitchen::RecentTimer r = recents_[at.i];
+            startTimer(r.title, r.minutes, _now, true, r.message, r.voice);
         }
         return true;
     }
@@ -2375,11 +2376,14 @@ private:
 
     // _title by value: it may be a recent's, and the recents change below.
     // _recent: false for a bake's step, which has SOURDOUGH for a home and
-    // would push OVEN and the pizza out of the recents.
-    bool startTimer(std::string _title, int _minutes, double _now, bool _recent = true)
+    // would push OVEN and the pizza out of the recents. _message: said
+    // instead of "<title> is done"; _voice: the dk or en asked for.
+    bool startTimer(std::string _title, int _minutes, double _now, bool _recent = true,
+                    std::string _message = "", std::optional<kitchen::Voice> _voice = std::nullopt)
     {
         std::size_t at = 0;
-        if (timers_.start(_title, _minutes * 60, unixNow(), &at) == kitchen::TimerStart::Full)
+        if (timers_.start(_title, _minutes * 60, unixNow(), &at, _message, _voice) ==
+            kitchen::TimerStart::Full)
         {
             say("three timers are running: stop one first", true, true);
             return false;
@@ -2395,17 +2399,29 @@ private:
         saveTimers();
         if (_recent)
         {
-            recents_ = kitchen::addRecent(recents_, {_title, _minutes});
+            recents_ = kitchen::addRecent(recents_, {_title, _minutes, _message, _voice});
             saveRecents();
         }
         if (!settings_.ntfy.empty())
         {
-            const kitchen::Timer t{_title, _minutes * 60, unixNow() + _minutes * 60.0};
+            const kitchen::Timer t{_title, _minutes * 60, unixNow() + _minutes * 60.0, _message,
+                                   _voice};
             sendPush(kitchen::ntfyStarted(opts_.ntfyServer, settings_.ntfy, t, clockAt(t.endsAt)));
         }
         trace(_now, "timer started: " + _title);
-        say(_title + " started: " + kitchen::formatLength(_minutes), false, true);
+        // Which voice it will get, where a voice will say it: the guess can
+        // be seen, and put right with dk or en, before it rings.
+        const std::string voice = settings_.sonos.empty()
+                                      ? ""
+                                      : " · " + kitchen::voiceName(kitchen::alarmVoice(
+                                                    _title, _message, _voice, defaultVoice()));
+        say(_title + " started: " + kitchen::formatLength(_minutes) + voice, false, true);
         return true;
+    }
+
+    kitchen::Voice defaultVoice() const
+    {
+        return kitchen::parseVoice(settings_.voice).value_or(kitchen::Voice::Danish);
     }
 
     // Once a frame: the timers that have ended. Each is shown, pushed to the
@@ -2434,7 +2450,7 @@ private:
                     doughIndex_ = 2 + static_cast<int>(kitchen::stepAfter(*step));
                 }
             }
-            done_.push_back({t.step, t.lengthS, t.endsAt, late});
+            done_.push_back({t.step, t.lengthS, t.endsAt, late, t.message, t.voice});
             trace(_now, "timer done: " + t.step + (late ? " (while the console was off)" : ""));
             pushDone(done_.back());
         }
@@ -2487,12 +2503,14 @@ private:
             sendPush(kitchen::ntfyDone(opts_.ntfyServer, settings_.ntfy, _d,
                                        clockAt(_d.endedAt - _d.lengthS)));
         }
-        chime(kitchen::doneSentence(_d.step, kitchen::Voice::English));
+        const kitchen::Voice v = kitchen::alarmVoice(_d.step, _d.message, _d.voice, defaultVoice());
+        chime(kitchen::alarmSentence(_d.step, _d.message, v), v);
     }
 
     // The speakers' alarm, by tools/sonos_chime.py, not waited for either;
-    // after the beeps a voice says _say, which timer it is.
-    bool chime(const std::string &_say)
+    // after the sound a voice, _v, says _say: which timer it is, or its
+    // message.
+    bool chime(const std::string &_say, kitchen::Voice _v)
     {
         if (settings_.sonos.empty())
         {
@@ -2501,8 +2519,9 @@ private:
         std::string error;
         // "--say=..." as one: a title may start with "-h", which as an argument
         // of its own the script would take for its help, and lose the alarm.
-        const pid_t pid =
-            spawnQuiet({opts_.chimeCommand, "--speakers", settings_.sonos, "--say=" + _say}, error);
+        const pid_t pid = spawnQuiet({opts_.chimeCommand, "--speakers", settings_.sonos,
+                                      "--say=" + _say, "--voice=" + kitchen::voiceCode(_v)},
+                                     error);
         if (pid <= 0)
         {
             trace(now_, "chime: couldn't run " + opts_.chimeCommand + ": " + error);
@@ -2938,7 +2957,7 @@ private:
             {
                 say("name the speakers first: /set sonos Kitchen, Living Room (or all)", true);
             }
-            else if (chime("This is the kitchen timer."))
+            else if (chime(kitchen::testSentence(defaultVoice()), defaultVoice()))
             {
                 say("a test chime on " + settings_.sonos);
             }
@@ -2955,7 +2974,9 @@ private:
             }
             else
             {
-                startTimer(title, minutes, _now); // the focus, on the list
+                // the focus, on the list
+                startTimer(title, minutes, _now, true, kitchen::timerMessage(asked.message),
+                           asked.voice);
             }
             break;
         }

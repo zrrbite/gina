@@ -41,6 +41,10 @@
  *   sonos            none | all | names   the Sonos speakers that chime when
  *                                  a timer ends, as Sonos names them, a comma
  *                                  between ("Kitchen, Living Room")
+ *   voice            da | en       the voice an alarm is spoken in when its
+ *                                  timer doesn't say (dk or en) and its
+ *                                  message doesn't tell; Danish by default
+ *                                  (dk is taken for da)
  */
 
 #include <cstdint>
@@ -87,6 +91,7 @@ struct Settings
     std::string scaleName; // for the screen; the link goes by the id
     std::string ntfy;      // empty: no push when a timer ends
     std::string sonos;     // empty: no chime on the speakers when one does
+    std::string voice = "da"; // "da" or "en"
 };
 
 const std::vector<std::string> &settingKeys();
