@@ -4310,6 +4310,7 @@ static void testTheMusicListWhileLooking()
     const auto rows = gina::render(v);
     CHECK(contains(rows, "WHAT ARE WE PLAYING?"));
     CHECK(contains(rows, "asking the speakers"));
+    CHECK(rows.back().find(" ask again") == std::string::npos); // it is asking
     checkSize(v);
 }
 
@@ -4320,6 +4321,8 @@ static void testNoFavoritesSaysHowToSaveOne()
     const auto rows = gina::render(v);
     CHECK(contains(rows, "No Sonos favorites yet"));
     CHECK(contains(rows, "Sonos app"));
+    // Saved one since? Space asks the speakers again.
+    CHECK(rows.back().find(" ask again") != std::string::npos);
 }
 
 static void testAMusicProblemShows()

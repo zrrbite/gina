@@ -29,6 +29,7 @@
 #include "gina/settings.hpp"
 #include "gina/sleep.hpp"
 #include "gina/tap.hpp"
+#include "kitchen/music.hpp"
 #include "kitchen/ntfy.hpp"
 #include "kitchen/sourdough.hpp"
 #include "kitchen/timers.hpp"
@@ -118,6 +119,8 @@ struct Options
     std::string ntfyServer = "https://ntfy.sh"; // where a timer's push goes; tests point it home
     // What chimes the Sonos speakers: the repo's own, found where it was built.
     std::string chimeCommand = GINA_TOOLS_DIR "/sonos_chime.py";
+    // What plays the speakers' favorites, for MUSIC.
+    std::string musicCommand = GINA_TOOLS_DIR "/sonos_music.py";
 };
 
 void usage()
@@ -148,6 +151,7 @@ void usage()
                 "                   space, esc, a /command, or literal keys\n"
                 "  --ntfy-server u  where a timer's push goes (default https://ntfy.sh)\n"
                 "  --chime-command p  what chimes the speakers (tools/sonos_chime.py)\n"
+                "  --music-command p  what plays their favorites (tools/sonos_music.py)\n"
                 "  --date D         pretend it is day D (and time, 2026-12-31T23:58), the\n"
                 "                   clock running on from there: the season and its\n"
                 "                   fireworks, before they come\n");
@@ -218,6 +222,13 @@ bool parseArgs(int _argc, char **_argv, Options &_o)
         else if (a == "--chime-command")
         {
             if (!next(_o.chimeCommand))
+            {
+                return false;
+            }
+        }
+        else if (a == "--music-command")
+        {
+            if (!next(_o.musicCommand))
             {
                 return false;
             }
@@ -502,6 +513,10 @@ public:
         {
             openBaking();
         }
+        else if (activity.rfind("music", 0) == 0)
+        {
+            openMusic();
+        }
         else if (needsScale())
         {
             openDevices(); // no scale chosen yet: that comes first
@@ -713,7 +728,7 @@ public:
                         if (choosingActivity_)
                         {
                             const int was = activityIndex_;
-                            activityIndex_ = std::clamp(activityIndex_ + (back ? -1 : 1), 0, 2);
+                            activityIndex_ = std::clamp(activityIndex_ + (back ? -1 : 1), 0, 3);
                             if (activityIndex_ != was)
                             {
                                 listMoved(was, _now);
@@ -735,6 +750,25 @@ public:
                         else if (bakingList_)
                         {
                             // One entry: nothing to move to.
+                        }
+                        else if (musicList_)
+                        {
+                            // Up and Down choose; Left and Right are the volume.
+                            if (arrow == textkit::ArrowKey::LEFT ||
+                                arrow == textkit::ArrowKey::RIGHT)
+                            {
+                                volumePress(arrow == textkit::ArrowKey::RIGHT ? 1 : -1);
+                            }
+                            else
+                            {
+                                const int was = musicIndex_;
+                                musicIndex_ = std::clamp(musicIndex_ + (back ? -1 : 1), 0,
+                                                         static_cast<int>(favorites_.size()));
+                                if (musicIndex_ != was)
+                                {
+                                    listMoved(was, _now);
+                                }
+                            }
                         }
                         else if (choosingMode_)
                         {
@@ -827,8 +861,10 @@ public:
                                 : timerList_      ? timerScroll_ == timerIndex_
                                 : sourdough_      ? doughScroll_ == doughIndex_
                                 : bakingList_     ? true
+                                : musicList_      ? musicScroll_ == musicIndex_
                                                   : sizeScroll_ == sizeIndex_;
-            if (!choosing_ && !choosingActivity_ && !timerList_ && !bakingList_ && !sourdough_)
+            if (!choosing_ && !choosingActivity_ && !timerList_ && !bakingList_ && !sourdough_ &&
+                !musicList_)
             {
                 sizeStillSince_ = -1.0;
                 shakenIndex_ = -1;
@@ -867,6 +903,11 @@ public:
             {
                 doughScroll_ = doughIndex_;
             }
+            musicScroll_ += (musicIndex_ - musicScroll_) * std::min(1.0, dt * 14.0);
+            if (std::fabs(musicIndex_ - musicScroll_) < 0.02)
+            {
+                musicScroll_ = musicIndex_;
+            }
         }
         lastPollT_ = _now;
         lastWater_ = session_.water();
@@ -878,6 +919,7 @@ public:
             choosingActivity_ = false; // a pour over the timer: coffee it is
             timerList_ = false;
             bakingList_ = false;
+            musicList_ = false;
             sourdough_ = false;
             if (!brewSeen_ && overlay_ != Overlay::Calibrate)
             {
@@ -982,6 +1024,7 @@ public:
         choosingActivity_ = false;
         timerList_ = false;
         bakingList_ = false;
+        musicList_ = false;
         sourdough_ = false;
         choosingMode_ = settings_.guide;
         modeIndex_ = 0;
@@ -1223,9 +1266,15 @@ public:
         v.choosingActivity = choosingActivity_;
         v.activityIndex = activityIndex_;
         v.activityScroll = activityScroll_;
-        v.timerMode = timerList_ || bakingList_ || sourdough_;
-        v.kitchenTitle = timerList_ ? "TIMER" : "BAKING";
+        v.timerMode = timerList_ || bakingList_ || sourdough_ || musicList_;
+        v.kitchenTitle = timerList_ ? "TIMER" : musicList_ ? "MUSIC" : "BAKING";
         v.bakingList = bakingList_;
+        v.musicList = musicList_;
+        v.favorites = favorites_;
+        v.musicLooking = musicLooking_;
+        v.musicProblem = musicProblem_;
+        v.musicIndex = musicIndex_;
+        v.musicScroll = musicScroll_;
         v.sourdough = sourdough_;
         v.doughIndex = doughIndex_;
         v.doughScroll = doughScroll_;
@@ -1391,9 +1440,10 @@ private:
     {
         // Not on the timer list: its left and right set the time.
         const bool between = choosing_ || choosingActivity_ || session_.phase() == Phase::Done;
-        return between && !timerList_ && !bakingList_ && !sourdough_ && !doneShowing() &&
-               !choosingMode_ && overlay_ == Overlay::None && !commandActive_ && !sleep_.saving() &&
-               termCols_ >= 40 && termRows_ >= 16 && seasonNow() == Season::Christmas;
+        return between && !timerList_ && !bakingList_ && !sourdough_ && !musicList_ &&
+               !doneShowing() && !choosingMode_ && overlay_ == Overlay::None && !commandActive_ &&
+               !sleep_.saving() && termCols_ >= 40 && termRows_ >= 16 &&
+               seasonNow() == Season::Christmas;
     }
 
     // The message line fades after MESSAGE_SECONDS: on a screen colleagues
@@ -1521,7 +1571,7 @@ private:
         commandActive_ = false;
         command_.clear();
         verbose_ = false; // a stray v doesn't keep the words on for good
-        if (!timerList_ && !choosingActivity_ && !bakingList_ && !sourdough_)
+        if (!timerList_ && !choosingActivity_ && !bakingList_ && !sourdough_ && !musicList_)
         {
             chooseSize(); // whoever comes next picks their own size
         }
@@ -1937,6 +1987,7 @@ private:
         choosingActivity_ = true;
         timerList_ = false;
         bakingList_ = false;
+        musicList_ = false;
         sourdough_ = false;
         choosing_ = false;
         choosingMode_ = false;
@@ -1954,6 +2005,7 @@ private:
         choosingMode_ = false;
         card_ = -1;
         bakingList_ = false;
+        musicList_ = false;
         sourdough_ = false;
         timerList_ = true;
         // On NEW TIMER: the running ones are above, the recents and steps below.
@@ -1972,8 +2024,27 @@ private:
         choosing_ = false;
         choosingMode_ = false;
         card_ = -1;
+        musicList_ = false;
         bakingList_ = true;
         saveActivity("baking");
+    }
+
+    // MUSIC: the Sonos favorites, asked of the speakers each time it opens.
+    void openMusic()
+    {
+        sizeStillSince_ = -1.0;
+        shakenIndex_ = -1;
+        choosingActivity_ = false;
+        timerList_ = false;
+        bakingList_ = false;
+        sourdough_ = false;
+        choosing_ = false;
+        choosingMode_ = false;
+        card_ = -1;
+        musicList_ = true;
+        musicScroll_ = musicIndex_;
+        saveActivity("music");
+        music({"list"});
     }
 
     // SOURDOUGH, with the cursor where the bake is.
@@ -1984,6 +2055,7 @@ private:
         choosingActivity_ = false;
         timerList_ = false;
         bakingList_ = false;
+        musicList_ = false;
         choosing_ = false;
         choosingMode_ = false;
         card_ = -1;
@@ -2188,6 +2260,10 @@ private:
             {
                 openBaking();
             }
+            else if (activityIndex_ == 3)
+            {
+                openMusic();
+            }
             else
             {
                 chooseSize();
@@ -2202,6 +2278,28 @@ private:
         if (bakingList_)
         {
             openSourdough();
+            return true;
+        }
+        if (musicList_)
+        {
+            // The chosen favorite, by its number; STOP; or, with no list,
+            // the speakers asked again.
+            const int n = static_cast<int>(favorites_.size());
+            if (n == 0)
+            {
+                if (!musicLooking_)
+                {
+                    music({"list"});
+                }
+            }
+            else if (musicIndex_ >= n)
+            {
+                music({"stop"});
+            }
+            else
+            {
+                music({"play", std::to_string(musicIndex_ + 1)});
+            }
             return true;
         }
         if (sourdough_)
@@ -2430,6 +2528,7 @@ private:
     void checkTimers(double _now)
     {
         reapPushes();
+        reapMusic();
         const bool late = !timersChecked_; // ended while the console was off
         timersChecked_ = true;
         const kitchen::TimerSlot was = slotNow();
@@ -2557,6 +2656,193 @@ private:
             return 0;
         }
         return pid;
+    }
+
+    // A run of tools/sonos_music.py, for MUSIC.
+    struct MusicRun
+    {
+        pid_t pid = 0;
+        int fd = -1;     // its stdout, never blocking
+        std::string out; // what it has said so far
+        bool list = false;
+        int serial = 0;      // a list's: only the newest one's answer counts
+        bool volume = false; // louder or quieter: the next one waits for it
+    };
+
+    // As spawnQuiet, but what it prints comes back on _fd, which never
+    // blocks: read a little each frame, so a long answer can't fill the pipe
+    // and stop the program.
+    static pid_t spawnReading(std::vector<std::string> _args, int &_fd, std::string &_error)
+    {
+        int ends[2];
+        if (pipe(ends) != 0)
+        {
+            _error = std::strerror(errno);
+            return 0;
+        }
+        std::vector<char *> argv;
+        for (std::string &a : _args)
+        {
+            argv.push_back(a.data());
+        }
+        argv.push_back(nullptr);
+        posix_spawn_file_actions_t fa;
+        posix_spawn_file_actions_init(&fa);
+        posix_spawn_file_actions_addopen(&fa, 0, "/dev/null", O_RDONLY, 0);
+        posix_spawn_file_actions_adddup2(&fa, ends[1], 1);
+        posix_spawn_file_actions_addopen(&fa, 2, "/dev/null", O_WRONLY, 0);
+        posix_spawn_file_actions_addclose(&fa, ends[0]);
+        posix_spawn_file_actions_addclose(&fa, ends[1]);
+        pid_t pid = 0;
+        const int err = posix_spawnp(&pid, argv[0], &fa, nullptr, argv.data(), environ);
+        posix_spawn_file_actions_destroy(&fa);
+        close(ends[1]);
+        if (err != 0)
+        {
+            close(ends[0]);
+            _error = std::strerror(err);
+            return 0;
+        }
+        fcntl(ends[0], F_SETFL, fcntl(ends[0], F_GETFL) | O_NONBLOCK);
+        fcntl(ends[0], F_SETFD, FD_CLOEXEC);
+        _fd = ends[0];
+        return pid;
+    }
+
+    // tools/sonos_music.py, not waited for: what it says is read as it
+    // comes and shown when it ends (reapMusic). _args as kitchen::musicArgs
+    // makes them; a play's words after "--", so none is taken for an option.
+    bool music(std::vector<std::string> _args, bool _volume = false)
+    {
+        const bool list = !_args.empty() && _args[0] == "list";
+        if (settings_.sonos.empty())
+        {
+            const std::string why = "name the speakers first: /set sonos Kitchen, Living Room";
+            say(why + " (or all)", true, true);
+            if (list)
+            {
+                musicProblem_ = why;
+            }
+            return false;
+        }
+        if (_args.size() > 1)
+        {
+            _args.insert(_args.begin() + 1, "--");
+        }
+        std::vector<std::string> argv = {opts_.musicCommand, "--speakers", settings_.sonos};
+        argv.insert(argv.end(), _args.begin(), _args.end());
+        std::string error;
+        int fd = -1;
+        const pid_t pid = spawnReading(std::move(argv), fd, error);
+        if (pid <= 0)
+        {
+            trace(now_, "music: couldn't run " + opts_.musicCommand + ": " + error);
+            say("no music: couldn't run " + opts_.musicCommand, true, true);
+            if (list)
+            {
+                musicProblem_ = "couldn't run " + opts_.musicCommand;
+            }
+            return false;
+        }
+        musicRuns_.push_back({pid, fd, "", list, list ? ++listsAsked_ : 0, _volume});
+        if (list)
+        {
+            musicLooking_ = true;
+            musicProblem_.clear();
+        }
+        trace(now_, "music asked: " + _args.front());
+        return true;
+    }
+
+    // Left or Right on MUSIC, or /music louder: said at once, and run one
+    // at a time (kitchen::VolumeSteps), so a held arrow can't turn the
+    // speakers to full.
+    void volumePress(int _dir)
+    {
+        const std::vector<std::string> now = volume_.press(_dir);
+        say(_dir > 0 ? "louder\xE2\x80\xA6" : "quieter\xE2\x80\xA6", false, true);
+        if (!now.empty() && !music(now, true))
+        {
+            volume_.reset();
+        }
+    }
+
+    // What a run has said since the last frame. Past a megabyte it's read
+    // and dropped: the script is never left waiting on a full pipe.
+    static void drainMusic(MusicRun &_r)
+    {
+        char buf[4096];
+        for (;;)
+        {
+            const ssize_t n = read(_r.fd, buf, sizeof buf);
+            if (n <= 0)
+            {
+                return; // the end, or nothing more for now
+            }
+            if (_r.out.size() < (1u << 20))
+            {
+                _r.out.append(buf, static_cast<std::size_t>(n));
+            }
+        }
+    }
+
+    // Once a frame: the music runs read, and the ended ones answered. A
+    // list becomes MUSIC's; the others say their line.
+    void reapMusic()
+    {
+        bool volumeEnded = false;
+        for (auto it = musicRuns_.begin(); it != musicRuns_.end();)
+        {
+            drainMusic(*it);
+            int status = 0;
+            const pid_t r = waitpid(it->pid, &status, WNOHANG);
+            if (r == 0)
+            {
+                ++it;
+                continue;
+            }
+            drainMusic(*it); // what came between the read and the end
+            close(it->fd);
+            const bool ok = r == it->pid && WIFEXITED(status) && WEXITSTATUS(status) == 0;
+            const std::string otherwise =
+                ok ? "done" : "the speakers didn't answer: try tools/sonos_music.py by hand";
+            if (it->list && it->serial != listsAsked_)
+            {
+                trace(now_, "music: an older list, set aside"); // a newer one is out
+            }
+            else if (it->list)
+            {
+                // On STOP, still on STOP: Enter there mustn't play what a
+                // longer list put in its place.
+                const bool onStop =
+                    !favorites_.empty() && musicIndex_ >= static_cast<int>(favorites_.size());
+                musicLooking_ = false;
+                favorites_ =
+                    ok ? kitchen::parseFavorites(it->out) : std::vector<kitchen::Favorite>{};
+                musicProblem_ = ok ? "" : kitchen::musicReply(it->out, otherwise);
+                const int last = static_cast<int>(favorites_.size());
+                musicIndex_ = onStop ? last : std::clamp(musicIndex_, 0, last);
+                trace(now_, "music: " + std::to_string(favorites_.size()) + " favorites" +
+                                (ok ? "" : ", " + musicProblem_));
+            }
+            else
+            {
+                const std::string line = kitchen::musicReply(it->out, otherwise);
+                say(line, !ok, true);
+                trace(now_, "music: " + line);
+            }
+            volumeEnded = volumeEnded || it->volume;
+            it = musicRuns_.erase(it);
+        }
+        if (volumeEnded)
+        {
+            // The presses while it ran, as one run.
+            const std::vector<std::string> next = volume_.ended();
+            if (!next.empty() && !music(next, true))
+            {
+                volume_.reset();
+            }
+        }
     }
 
     // curl, not waited for: the screen never stops for the network. Each
@@ -2808,6 +3094,10 @@ private:
             else if (bakingList_)
             {
                 openActivities(2);
+            }
+            else if (musicList_)
+            {
+                openActivities(3);
             }
             else if (choosingMode_ || (choosing_ && !settings_.guide))
             {
@@ -3116,7 +3406,23 @@ private:
             }
             break;
         }
-        case Cmd::Music: // the console learns it with MUSIC
+        case Cmd::Music:
+        {
+            const std::vector<std::string> asked = kitchen::musicArgs(_cmd.args);
+            if (asked == std::vector<std::string>{"list"})
+            {
+                openMusic();
+            }
+            else if (asked.size() == 1 && (asked[0] == "louder" || asked[0] == "quieter"))
+            {
+                volumePress(asked[0] == "louder" ? 1 : -1);
+            }
+            else
+            {
+                music(asked);
+            }
+            break;
+        }
         case Cmd::Unknown:
             say("Unknown command " + _cmd.word + " (? shows them)", true);
             break;
@@ -3179,7 +3485,7 @@ private:
     double doughScroll_ = 0.0;
     kitchen::Bake bake_;
     std::string bakePath_;
-    int newMinutes_ = 25;          // NEW TIMER's time, as the arrows left it
+    int newMinutes_ = 25; // NEW TIMER's time, as the arrows left it
     kitchen::Timers timers_;
     std::vector<kitchen::RecentTimer> recents_;
     std::deque<kitchen::TimerDone> done_; // ended, not yet seen
@@ -3191,7 +3497,17 @@ private:
     std::string activityPath_;
     std::vector<pid_t> pushes_; // curl, sending a timer's push
     std::vector<pid_t> chimes_; // sonos_chime.py, chiming the speakers
-    int termCols_ = 100;        // the terminal, as the last frame had it
+    // MUSIC (docs/superpowers/specs/2026-12-20-music-design.md).
+    std::vector<MusicRun> musicRuns_; // sonos_music.py, asking the speakers
+    int listsAsked_ = 0;              // lists asked for: the newest one's answer counts
+    kitchen::VolumeSteps volume_;     // Left and Right, one run at a time
+    bool musicList_ = false;          // WHAT ARE WE PLAYING?
+    std::vector<kitchen::Favorite> favorites_;
+    bool musicLooking_ = false; // a list asked for, not answered yet
+    std::string musicProblem_;  // why there's no list
+    int musicIndex_ = 0;        // the chosen favorite; favorites_.size() is STOP
+    double musicScroll_ = 0.0;
+    int termCols_ = 100; // the terminal, as the last frame had it
     int termRows_ = 30;
     int sizeIndex_ = 0;            // which size: see sizeAt
     double sizeScroll_ = 0.0;      // where the size list has rolled to

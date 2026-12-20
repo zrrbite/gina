@@ -4573,6 +4573,11 @@ std::string footerRow(const View &_v)
                 r.add("Space", KEY);
                 r.add(stop ? " stop   " : " play   ", TEXT);
             }
+            else if (!_v.musicLooking)
+            {
+                r.add("Space", KEY);
+                r.add(" ask again   ", TEXT); // a favorite saved since, or the speakers back
+            }
             r.add("Left Right", KEY);
             r.add(" volume   ", TEXT);
         }
