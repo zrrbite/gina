@@ -77,9 +77,32 @@ static void testTheLettersTheScreensNeedAreDrawn()
     }
 }
 
+// Martin: "keep your idea", æ, ø and å in names. A letter each, as wide
+// as the others, each its own drawing.
+static void testTheDanishLettersAreDrawn()
+{
+    CHECK(gina::hugeWidth("ÆØÅ", 1) == gina::hugeWidth("AOA", 1));
+    CHECK(gina::hugeWidth("KØD", 2) == gina::hugeWidth("KOD", 2));
+    for (const char *l : {"Æ", "Ø", "Å"})
+    {
+        const auto drawn = gina::hugeNumber(l, 1);
+        bool inked = false;
+        for (const std::string &row : drawn)
+        {
+            inked = inked || row.find("\xE2\x96") != std::string::npos;
+        }
+        CHECK(inked);
+        CHECK(gina::hugeWidth(l, 1) == gina::hugeWidth("8", 1));
+        CHECK(drawn != gina::hugeNumber("A", 1) && drawn != gina::hugeNumber("O", 1) &&
+              drawn != gina::hugeNumber("E", 1));
+    }
+    CHECK(gina::hugeNumber("Æ", 1) != gina::hugeNumber("Å", 1));
+}
+
 int main()
 {
     testTheLettersTheScreensNeedAreDrawn();
+    testTheDanishLettersAreDrawn();
     testRowsAreHalfTheScaledPixelRows();
     testWidthsFollowTheGlyphs();
     testEveryRowIsExactlyTheWidth();
