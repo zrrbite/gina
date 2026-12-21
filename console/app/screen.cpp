@@ -4316,8 +4316,10 @@ std::vector<std::string> saverScreen(const View &_v, int _cols, int _rows)
 }
 
 // At Christmas, the banner's empty middle up to column _to: a string of
-// baubles, a star every fourth, the colours moving along it once a second.
-// Plain ASCII, in colours the Pi's console has.
+// baubles, a star every fourth, the colours moving along it once a second;
+// up to 26 December, Merry Christmas in its middle, when there's a bauble's
+// spacing of garland either side. Plain ASCII, in colours the Pi's console
+// has.
 void addGarland(Row &_r, const View &_v, int _to)
 {
     constexpr int STRING = 64; // the Pi's dark green, as the saver's trees
@@ -4344,8 +4346,19 @@ void addGarland(Row &_r, const View &_v, int _to)
         runColour = _colour;
         run += _glyph;
     };
+    const std::string words = " Merry Christmas ";
+    const int wordsW = static_cast<int>(words.size());
+    const int wordsAt = greets(_v) && n >= wordsW + 2 * SPACING ? (n - wordsW) / 2 : -1;
+    int letter = 0; // in its word
     for (int i = 0; i < n; ++i)
     {
+        if (wordsAt >= 0 && i >= wordsAt && i < wordsAt + wordsW)
+        {
+            const std::string c = words.substr(static_cast<std::size_t>(i - wordsAt), 1);
+            letter = c == " " ? 0 : letter + 1;
+            put(c.c_str(), c == " " ? STRING : greetingColour(letter - 1));
+            continue;
+        }
         if (i % SPACING != SPACING / 2)
         {
             put("~", STRING);

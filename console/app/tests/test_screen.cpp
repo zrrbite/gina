@@ -1660,6 +1660,50 @@ static void testTheBannerWearsAGarlandAtChristmas()
     checkSize(v);
 }
 
+// Up to 26 December the garland says Merry Christmas in its middle, red
+// and green, with garland either side of it; narrower, the garland alone,
+// then nothing; from the 27th, the garland alone.
+static void testTheGarlandSaysMerryChristmas()
+{
+    View v = quiet();
+    v.season = gina::Season::Christmas;
+    const std::string top = gina::render(v)[0];
+    const auto at = top.find(" Merry Christmas ");
+    CHECK(at != std::string::npos);
+    CHECK(count(top.substr(0, at == std::string::npos ? 0 : at), "~") >= 2);
+    CHECK(at != std::string::npos && count(top.substr(at), "~") >= 2);
+    View coloured = v;
+    coloured.mode = textkit::Mode::ANSI256;
+    const std::string painted = gina::render(coloured)[0];
+    CHECK(painted.find("\x1b[38;5;196mM") != std::string::npos);
+    CHECK(painted.find("\x1b[38;5;46me") != std::string::npos);
+    CHECK(painted.find("\x1b[38;5;196mC") != std::string::npos); // each word starts red
+    bool alone = false;
+    for (int cols = 100; cols >= 40; --cols)
+    {
+        View n = v;
+        n.cols = cols;
+        const std::string row = gina::render(n)[0];
+        CHECK(textkit::displayWidth(row) == cols);
+        const auto w = row.find(" Merry Christmas ");
+        if (w != std::string::npos)
+        {
+            CHECK(count(row.substr(0, w), "~") >= 2);
+            CHECK(count(row.substr(w), "~") >= 2);
+        }
+        else
+        {
+            alone = alone || count(row, "~") > 0;
+        }
+    }
+    CHECK(alone);
+    View later = v;
+    later.newYear = true;
+    const std::string newYear = gina::render(later)[0];
+    CHECK(newYear.find("Merry Christmas") == std::string::npos);
+    CHECK(count(newYear, "~") >= 10);
+}
+
 static int flakes(const std::vector<std::string> &_rows, std::size_t _from, std::size_t _to)
 {
     int n = 0;
@@ -3815,9 +3859,9 @@ static void testTheTopBarShowsTheWeightOffTheBrewScreen()
 static int rocketCells(View _v)
 {
     _v.mode = textkit::Mode::ANSI256;
-    View none = _v;
+    View none = _v; // the rockets and an arrow's show off, the rest as it is
     none.rocketsPerS = 0.0;
-    none.newYear = false;
+    none.pickedAgoS = 1e9; // no arrow lately
     const auto with = gina::render(_v);
     const auto without = gina::render(none);
     int n = 0;
@@ -4805,6 +4849,7 @@ int main()
     testTheSceneNeedsRoom();
     testItSnowsOnEveryScreenAtChristmas();
     testTheBannerWearsAGarlandAtChristmas();
+    testTheGarlandSaysMerryChristmas();
     testWhatIsLeftIsBigUnderTheBand();
     testTheBigFiguresKeepOneSizeThroughABrew();
     testTheBigFiguresMoveWithTheScreen();

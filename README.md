@@ -174,8 +174,12 @@ closest to the goal.
 From 25 November to New Year's Day it is a Christmas scene: the snowy
 forest every screen has then, with three reindeer walking across in front
 of it, each stopping now and then to graze, and Santa's sleigh over it all
-every 45 seconds. Then the banner wears a garland too, its baubles
-changing colour once a second, and every screen gets a Christmas of its
+every 45 seconds. Up to 26 December its sky says MERRY over CHRISTMAS in
+the big letters, red and green with snow on top, right of the star: Santa
+flies in front of the words, and the snow falls behind them. Then the
+banner wears a garland too, its baubles changing colour once a second and,
+up to the 26th, "Merry Christmas" in its middle where there's room, and
+every screen gets a Christmas of its
 own behind it: snow falling, a forest of snow-covered pines along the
 bottom, about half of them with a star on top blinking on a timer of its
 own and, in December, the day of the month in a red bauble on one of the
