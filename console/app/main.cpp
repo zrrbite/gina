@@ -2042,7 +2042,8 @@ private:
         saveActivity("baking");
     }
 
-    // MUSIC: the Sonos favorites, asked of the speakers each time it opens.
+    // MUSIC: the Sonos favorites and playlists, asked of the speakers each
+    // time it opens.
     void openMusic()
     {
         sizeStillSince_ = -1.0;

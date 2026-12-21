@@ -4278,7 +4278,7 @@ static void testWhatsOnHasMusic()
     View v = activities();
     v.activityIndex = 3;
     const auto rows = gina::render(v);
-    CHECK(contains(rows, "your Sonos favorites"));
+    CHECK(contains(rows, "your Sonos favorites and playlists"));
     CHECK(contains(rows, "recipes and their steps"));
 }
 
@@ -4312,7 +4312,7 @@ static void testTheMusicListWhileLooking()
     v.musicLooking = true;
     const auto rows = gina::render(v);
     CHECK(contains(rows, "WHAT ARE WE PLAYING?"));
-    CHECK(contains(rows, "asking the speakers"));
+    CHECK(contains(rows, "asking the speakers for the favorites and playlists"));
     CHECK(rows.back().find(" ask again") == std::string::npos); // it is asking
     checkSize(v);
 }
@@ -4322,8 +4322,8 @@ static void testNoFavoritesSaysHowToSaveOne()
     View v = musicList();
     v.favorites.clear();
     const auto rows = gina::render(v);
-    CHECK(contains(rows, "No Sonos favorites yet"));
-    CHECK(contains(rows, "Sonos app"));
+    CHECK(contains(rows, "No Sonos favorites or playlists yet"));
+    CHECK(contains(rows, "Save a favorite or make a playlist in the Sonos app"));
     // Saved one since? Space asks the speakers again.
     CHECK(rows.back().find(" ask again") != std::string::npos);
 }
@@ -4335,7 +4335,7 @@ static void testAMusicProblemShows()
     v.musicProblem = "no Sonos speaker answered on the network";
     const auto rows = gina::render(v);
     CHECK(contains(rows, "no Sonos speaker answered on the network"));
-    CHECK(!contains(rows, "No Sonos favorites yet"));
+    CHECK(!contains(rows, "No Sonos favorites or playlists yet"));
 }
 
 // Lower case, an accent, & and an emoji: shouted, and never wider than the
@@ -4388,6 +4388,7 @@ static void testHelpHasMusic()
     v.overlay = Overlay::Help;
     const auto rows = gina::render(v);
     CHECK(contains(rows, "/music"));
+    CHECK(contains(rows, "the Sonos favorites and playlists"));
     CHECK(contains(rows, "/check"));
     CHECK(contains(rows, "/quit")); // still all of it on the screen
 }

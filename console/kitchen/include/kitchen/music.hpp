@@ -1,8 +1,9 @@
 #pragma once
 
 /*
- * MUSIC: the Sonos favorites, played from the console
- * (docs/superpowers/specs/2026-12-20-music-design.md). tools/sonos_music.py
+ * MUSIC: the Sonos favorites and playlists, played from the console
+ * (docs/superpowers/specs/2026-12-20-music-design.md, and for the playlists
+ * 2026-12-21-sonos-playlists-design.md). tools/sonos_music.py
  * talks to the speakers; this says what /music's words ask of it, and reads
  * what it answers, so both can be tested.
  */
@@ -13,7 +14,8 @@
 namespace kitchen
 {
 
-// A favorite, as the Sonos app saved it: a playlist, an album, a station.
+// A favorite, as the Sonos app saved it (a playlist, an album, a station),
+// or a playlist made in the Sonos app, its service "Sonos playlist".
 struct Favorite
 {
     std::string name;    // "Fantasy Playlist"

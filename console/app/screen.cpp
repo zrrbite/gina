@@ -1106,7 +1106,7 @@ std::vector<std::string> activityBody(const View &_v, int _cols, int _rows)
         {"COFFEE", "the brew"},
         {"TIMER", "timers and a stopwatch"},
         {"BAKING", "recipes and their steps"},
-        {"MUSIC", "your Sonos favorites"},
+        {"MUSIC", "your Sonos favorites and playlists"},
     };
     return rollingList(_v, _cols, _rows, items, _v.activityIndex, _v.activityScroll, "WHAT'S ON?");
 }
@@ -1149,7 +1149,8 @@ std::vector<std::string> bakingBody(const View &_v, int _cols, int _rows)
                        "WHAT ARE WE BAKING?");
 }
 
-// MUSIC's list: the Sonos favorites in the big font's letters, then STOP.
+// MUSIC's list: the Sonos favorites, then the Sonos playlists, in the big
+// font's letters, then STOP.
 // Until the speakers answer it says it is asking; with none saved, how to
 // save one; when they can't be asked, why.
 std::vector<std::string> musicBody(const View &_v, int _cols, int _rows)
@@ -1175,7 +1176,7 @@ std::vector<std::string> musicBody(const View &_v, int _cols, int _rows)
     {
         const int dots = _v.animate ? static_cast<int>(_v.animT * 2.0) % 4 : 3;
         out.push_back(centredRow(_v, _cols,
-                                 "asking the speakers for the favorites" +
+                                 "asking the speakers for the favorites and playlists" +
                                      std::string(static_cast<std::size_t>(dots), '.') +
                                      std::string(static_cast<std::size_t>(3 - dots), ' '),
                                  TEXT));
@@ -1186,10 +1187,10 @@ std::vector<std::string> musicBody(const View &_v, int _cols, int _rows)
     }
     else
     {
-        out.push_back(centredRow(_v, _cols, "No Sonos favorites yet.", TEXT));
+        out.push_back(centredRow(_v, _cols, "No Sonos favorites or playlists yet.", TEXT));
         out.push_back(textkit::emptyRow(_cols, _v.mode));
         out.push_back(centredRow(
-            _v, _cols, "Save a playlist as a favorite in the Sonos app, and it shows up here.",
+            _v, _cols, "Save a favorite or make a playlist in the Sonos app, and it shows up here.",
             DIM));
     }
     centre(out, _v, _cols, _rows);
@@ -1345,7 +1346,7 @@ std::vector<Line> helpLines()
     key("/timer", "<minutes> [da|en] <title>[: message], e.g. /timer 20 da skole: Nu skal I gaa");
     key("/stopwatch", "[name] one that counts up");
     key("/flour 500", "SOURDOUGH's flour in grams; /water 75, its water in percent");
-    key("/music", "[number | name | stop | louder | quieter] the Sonos favorites");
+    key("/music", "[number | name | stop | louder | quieter] the Sonos favorites and playlists");
     key("/ntfy test", "a push to the phone (/set ntfy <topic>); /sonos test, the speakers");
     key("/quit", "leave");
     return out;
@@ -4592,7 +4593,7 @@ std::string footerRow(const View &_v)
             else if (!_v.musicLooking)
             {
                 r.add("Space", KEY);
-                r.add(" ask again   ", TEXT); // a favorite saved since, or the speakers back
+                r.add(" ask again   ", TEXT); // one saved since, or the speakers back
             }
             r.add("Left Right", KEY);
             r.add(" volume   ", TEXT);

@@ -377,14 +377,17 @@ why. To hear it without the speakers:
 (`--voice da` for the Danish one), which saves the clip and asks no
 speaker.
 
-**Music.** MUSIC, on WHAT'S ON? after BAKING, plays the Sonos favorites on
-the speakers the `sonos` setting names, grouped so they play together; no
-phone needed while baking. It opens WHAT ARE WE PLAYING?, the favorites in
-the Sonos app's order and then STOP: ↑ ↓ choose, Enter (or Space, or a
+**Music.** MUSIC, on WHAT'S ON? after BAKING, plays the Sonos favorites and
+playlists on the speakers the `sonos` setting names, grouped so they play
+together; no phone needed while baking. It opens WHAT ARE WE PLAYING?, the
+favorites in the Sonos app's order, then the playlists made in the Sonos
+app, and then STOP: ↑ ↓ choose, Enter (or Space, or a
 tap) plays the chosen one or stops the music, ← → make it quieter and
 louder, 5 at a time. A favorite is anything saved as one in the Sonos app,
 a YouTube Music playlist, an album or a radio station: save it there once
-and it's on the list the next time MUSIC opens. The login stays with Sonos;
+and it's on the list the next time MUSIC opens. A playlist made in the
+Sonos app is there too, with no need to save it as a favorite; one with no
+songs yet is listed but not played, as loading it would stop the music. The login stays with Sonos;
 the console only asks the speakers to play what is saved, so YouTube Music
 itself isn't browsed. From any screen, `/music` opens the list, `/music 2`
 or `/music jazz` plays one (by its number, or the first whose name holds
