@@ -1889,6 +1889,20 @@ std::string paintedRow(const std::vector<Cell> &_cells, textkit::Mode _mode)
     return out;
 }
 
+// A box on the screen, its edges in it; empty when bottom is over top.
+struct Box
+{
+    int top = 0;
+    int left = 0;
+    int bottom = -1;
+    int right = -1;
+
+    bool holds(int _row, int _col) const
+    {
+        return _row >= top && _row <= bottom && _col >= left && _col <= right;
+    }
+};
+
 // What the scene draws on: the screen's rows as shown, what of them is the
 // screen's own (from the same screen drawn still), and what the scene has put
 // there itself.
@@ -2031,10 +2045,13 @@ public:
         }
     }
 
-    // A flake falls where it is open sky: clear of the scene as well.
+    // A flake falls where it is open sky: clear of the scene as well, and
+    // behind the letters in the box snowBehind gives.
     void flake(int _row, int _col, char _glyph, int _colour)
     {
-        if (onScreen(_row, _col) && open(_row, _col, true))
+        if (onScreen(_row, _col) && open(_row, _col, true) &&
+            !(snowBehind_.holds(_row, _col) &&
+              cells_[static_cast<std::size_t>(_row)][static_cast<std::size_t>(_col)].glyph != " "))
         {
             set(_row, _col, _glyph, _colour);
         }
@@ -2063,6 +2080,13 @@ public:
         }
     }
 
+    // The snow falls behind what is drawn in _box, the greeting's letters:
+    // not over its cells that aren't blank.
+    void snowBehind(const Box &_box)
+    {
+        snowBehind_ = _box;
+    }
+
 private:
     void set(int _row, int _col, char _glyph, int _colour)
     {
@@ -2081,6 +2105,7 @@ private:
     std::vector<std::vector<bool>> own_;
     std::vector<std::vector<bool>> mine_;
     std::vector<bool> changed_;
+    Box snowBehind_;
 };
 
 // A run of columns, first to last; none when first > last.
@@ -3205,8 +3230,8 @@ void addPresents(Scene &_s, int _top, double _t, const std::vector<Columns> &_cl
 // Stars in the sky above the forest, behind everything else: one at a place
 // of its own in most patches of it, each twinkling on a timer of its own: out,
 // a '+' as it lights, then a '.' while it shines. A blizzard hides them, one
-// after another as it comes on.
-void addSky(Scene &_s, double _t)
+// after another as it comes on. None in _keepOut: the greeting's box.
+void addSky(Scene &_s, double _t, const Box &_keepOut = {})
 {
     constexpr int PATCH_W = 12;
     constexpr int PATCH_H = 4;
@@ -3223,7 +3248,7 @@ void addSky(Scene &_s, double _t)
             }
             const int row = top + static_cast<int>((h >> 3) % PATCH_H);
             const int col = left + static_cast<int>((h >> 6) % (PATCH_W - 1));
-            if (row >= sky)
+            if (row >= sky || _keepOut.holds(row, col))
             {
                 continue;
             }
@@ -3372,6 +3397,20 @@ StarRays flared(StarRays _r, double _u)
         return turned;
     }
     return r;
+}
+
+// The farthest the star's rays reach either side of its middle: Christmas
+// Eve's, at the height of a burst's flare.
+int starReach()
+{
+    constexpr int STEPS = 150;
+    int reach = 0;
+    for (int i = 0; i <= STEPS; ++i)
+    {
+        const StarRays r = flared(starRays(STAR_DAYS), FLARE_S * i / STEPS);
+        reach = std::max({reach, r.side, r.slant});
+    }
+    return reach;
 }
 
 // The star's column.
@@ -4066,6 +4105,85 @@ void addReindeer(std::vector<std::string> &_out, const View &_v, int _cols, int 
     }
 }
 
+// Christmas's greeting, on the sky and in the garland: up to 26 December;
+// from the 27th the New Year has the sky.
+bool greets(const View &_v)
+{
+    return _v.season == Season::Christmas && !_v.newYear;
+}
+
+// The greeting's letters are red and green in turn, each word's first red.
+int greetingColour(int _letter)
+{
+    return _letter % 2 == 0 ? RED : GREEN;
+}
+
+// MERRY over CHRISTMAS on the screensaver's sky, in the big font: at scale 2
+// or 1, the first at which CHRISTMAS fits between the star's reach and the
+// right edge, the words above the trees. Centred there, MERRY's snow on
+// row 4, under the line that says what wakes it and the timers'. Each letter
+// red or green, and snow on it: a lower half block over each column whose
+// top pixel is lit. Painted into _scene's rows, for the scene to draw over:
+// a backdrop. The box the words take; an empty one when there's no room.
+Box addGreeting(std::vector<std::string> &_scene, const View &_v, int _cols, int _rows)
+{
+    const std::string words[] = {"MERRY", "CHRISTMAS"};
+    constexpr int TOP = 4;
+    const int left = _cols / 6 + starReach() + CLEAR + 1; // past the star, as starCol places it
+    const int right = _cols - 2;
+    for (int scale = 2; scale >= 1; --scale)
+    {
+        const int high = hugeRows(scale);
+        const int wide = hugeWidth(words[1], scale);
+        const int bottom = TOP + 2 * (high + 1) - 1;
+        if (wide > right - left + 1 || bottom > _rows - 7)
+        {
+            continue;
+        }
+        const int middle = left + (right - left + 1) / 2;
+        for (int w = 0; w < 2; ++w)
+        {
+            const int snowRow = TOP + w * (high + 1);
+            Row snow(_v.mode);
+            std::vector<Row> lines(static_cast<std::size_t>(high), Row(_v.mode));
+            snow.pad(middle - hugeWidth(words[w], scale) / 2);
+            for (Row &l : lines)
+            {
+                l.pad(snow.w);
+            }
+            for (std::size_t k = 0; k < words[w].size(); ++k)
+            {
+                const auto glyph = hugeNumber(words[w].substr(k, 1), scale);
+                const int colour = greetingColour(static_cast<int>(k));
+                for (std::size_t i = 0; i < glyph.size(); ++i)
+                {
+                    lines[i].add(glyph[i], colour);
+                }
+                for (const Cell &c : paintedCells(glyph.front()))
+                {
+                    const bool lit = c.glyph == "\xE2\x96\x80" || c.glyph == "\xE2\x96\x88";
+                    if (lit)
+                    {
+                        snow.add("\xE2\x96\x84", SNOW);
+                    }
+                    else
+                    {
+                        snow.add(" ");
+                    }
+                }
+            }
+            _scene[static_cast<std::size_t>(snowRow)] = snow.finish(_cols);
+            for (int i = 0; i < high; ++i)
+            {
+                _scene[static_cast<std::size_t>(snowRow + 1 + i)] =
+                    lines[static_cast<std::size_t>(i)].finish(_cols);
+            }
+        }
+        return {TOP, middle - wide / 2, bottom, middle - wide / 2 + wide - 1};
+    }
+    return {};
+}
+
 // The screensaver: the time of day in big digits, drifting around the screen
 // and changing colour at each edge, with the count under it. The Gina stays
 // connected, so a cup on the scale brings the brew screen back.
@@ -4117,8 +4235,18 @@ std::vector<std::string> saverScreen(const View &_v, int _cols, int _rows)
         // The landscape of every other screen, Santa across the sky below
         // the line that says what wakes it, and the reindeer in front.
         const std::vector<std::string> still = scene; // what must stay readable
-        Scene world(scene, 0, still);
         const bool room = _rows >= 12 && _cols >= 40;
+        // The greeting is a backdrop on the sky, not the screen's own: the
+        // scene goes in front of it and nothing keeps clear of it, but the
+        // stars don't twinkle among its letters.
+        Box greeting = room && greets(_v) ? addGreeting(scene, _v, _cols, _rows) : Box{};
+        if (greeting.bottom >= greeting.top)
+        {
+            greeting = {greeting.top - 1, greeting.left - 1, greeting.bottom + 1,
+                        greeting.right + 1};
+        }
+        Scene world(scene, 0, still);
+        world.snowBehind(greeting);
         StarPlace starlight;
         Forest forest;
         if (room)
@@ -4144,7 +4272,7 @@ std::vector<std::string> saverScreen(const View &_v, int _cols, int _rows)
         if (room)
         {
             addStarlight(world, starlight, _v.decemberDay, _v.saverT);
-            addSky(world, _v.saverT);
+            addSky(world, _v.saverT, greeting);
         }
         world.paintInto(scene, _v.mode);
         if (_rows >= 8)

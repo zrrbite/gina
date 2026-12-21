@@ -980,7 +980,15 @@ static void testTheChristmasScreensaver()
     CHECK(contains(xmas, "/^^^\\"));         // a tree
     CHECK(contains(xmas, "(o o)"));          // a reindeer
     CHECK(contains(xmas, "*"));              // snow
-    CHECK(inkedRows(xmas, 0, v.rows) == 0);  // and no clock: the scene is the show
+    for (int scale = 1; scale <= 3; ++scale) // and no clock: the scene is the show
+    {
+        bool clock = true;
+        for (const std::string &g : gina::hugeNumber("14:05", scale))
+        {
+            clock = clock && contains(xmas, g);
+        }
+        CHECK(!clock);
+    }
     CHECK(inkedRows(plain, 0, v.rows) >= 4); // the clock screensaver is still the other one
     CHECK(contains(xmas, "press a key") || contains(xmas, "put a cup on"));
     v.saverT = 9.0;
@@ -4551,6 +4559,178 @@ static void testTheWeatherGivesWayToTheWeightAndTheLink()
     CHECK(countOf(gina::render(v)[0], "overcast") == 1);
 }
 
+// Where _text in the big font at _scale best matches the screen: its top
+// left, and the share of its lit cells found there.
+struct BigMatch
+{
+    int row = -1;
+    int col = -1;
+    double share = 0.0;
+};
+
+static BigMatch bigAt(const std::vector<std::vector<std::string>> &_g, const std::string &_text,
+                      int _scale)
+{
+    const auto big = gridOf(gina::hugeNumber(_text, _scale));
+    int lit = 0;
+    for (const auto &row : big)
+    {
+        for (const std::string &c : row)
+        {
+            lit += c != " " ? 1 : 0;
+        }
+    }
+    BigMatch best;
+    const int h = static_cast<int>(big.size());
+    const int w = static_cast<int>(big.front().size());
+    for (int r = 0; lit > 0 && r + h <= static_cast<int>(_g.size()); ++r)
+    {
+        for (int c = 0; c + w <= static_cast<int>(_g[static_cast<std::size_t>(r)].size()); ++c)
+        {
+            int n = 0;
+            for (int i = 0; i < h; ++i)
+            {
+                for (int j = 0; j < w; ++j)
+                {
+                    const std::string &want =
+                        big[static_cast<std::size_t>(i)][static_cast<std::size_t>(j)];
+                    n += want != " " && cellAt(_g, r + i, c + j) == want ? 1 : 0;
+                }
+            }
+            const double share = static_cast<double>(n) / lit;
+            if (share > best.share)
+            {
+                best = {r, c, share};
+            }
+        }
+    }
+    return best;
+}
+
+// Of the columns where _text's top pixel is lit, placed at _at, the share
+// with snow on the row above: a lower half block.
+static double snowOn(const std::vector<std::vector<std::string>> &_g, const std::string &_text,
+                     int _scale, BigMatch _at)
+{
+    const auto big = gridOf(gina::hugeNumber(_text, _scale));
+    int tops = 0;
+    int snowy = 0;
+    for (std::size_t j = 0; j < big.front().size(); ++j)
+    {
+        const std::string &c = big.front()[j];
+        if (c == "\xE2\x96\x80" || c == "\xE2\x96\x88") // upper half, full
+        {
+            ++tops;
+            snowy +=
+                cellAt(_g, _at.row - 1, _at.col + static_cast<int>(j)) == "\xE2\x96\x84" ? 1 : 0;
+        }
+    }
+    return tops == 0 ? 0.0 : static_cast<double>(snowy) / tops;
+}
+
+// At Christmas the screensaver's sky says MERRY CHRISTMAS: the words in the
+// big font, MERRY over CHRISTMAS, right of the star and clear of its rays at
+// their longest, red and green, with snow lying on them.
+static void testTheSkySaysMerryChristmas()
+{
+    const View v = christmasNight(21);
+    const auto g = gridOf(gina::render(v));
+    const BigMatch merry = bigAt(g, "MERRY", 1);
+    const BigMatch christmas = bigAt(g, "CHRISTMAS", 1);
+    CHECK(merry.share >= 0.9);
+    CHECK(christmas.share >= 0.9);
+    CHECK(merry.row == 5); // its snow two rows under the line that says what wakes it
+    CHECK(christmas.row == merry.row + gina::hugeRows(1) + 1);
+    const int merryMiddle = merry.col + gina::hugeWidth("MERRY", 1) / 2;
+    const int christmasMiddle = christmas.col + gina::hugeWidth("CHRISTMAS", 1) / 2;
+    CHECK(std::abs(merryMiddle - christmasMiddle) <= 1);
+    const auto star = starAt(g);
+    CHECK(star.first >= 0);
+    CHECK(christmas.col > star.second + 17 + 2);
+    CHECK(christmas.col + gina::hugeWidth("CHRISTMAS", 1) <= v.cols);
+    CHECK(snowOn(g, "MERRY", 1, merry) >= 0.8);
+    CHECK(snowOn(g, "CHRISTMAS", 1, christmas) >= 0.8);
+    View coloured = v;
+    coloured.mode = textkit::Mode::ANSI256;
+    const auto rows = gina::render(coloured);
+    CHECK(rows[5].find("\x1b[38;5;196m") != std::string::npos);             // MERRY's top: red
+    CHECK(rows[5].find("\x1b[38;5;46m") != std::string::npos);              // and green
+    CHECK(rows[4].find("\x1b[38;5;231m\xE2\x96\x84") != std::string::npos); // white snow on it
+    checkSize(v);
+}
+
+// On Christmas Eve the star bursts, its rays flaring to their longest; the
+// words leave it all of that.
+static void testTheGreetingLeavesTheStarItsFlare()
+{
+    View v = christmasNight(24);
+    v.saverT = 80.75; // a burst's flare at its height, Santa away
+    const auto g = gridOf(gina::render(v));
+    const auto star = starAt(g);
+    CHECK(star.first >= 0);
+    int right = 0;
+    while (cellAt(g, star.first, star.second + 1 + right) == "-")
+    {
+        ++right;
+    }
+    CHECK(right == 17);
+    CHECK(bigAt(g, "MERRY", 1).share >= 0.9);
+}
+
+// From 27 December the New Year has the sky: no words.
+static void testNoGreetingFromNewYear()
+{
+    View v = christmasNight(28);
+    v.newYear = true;
+    CHECK(bigAt(gridOf(gina::render(v)), "MERRY", 1).share < 0.5);
+}
+
+// A sky with no room for them has no words, and the scene as before.
+static void testNoGreetingWithoutRoom()
+{
+    View narrow = christmasNight(21);
+    narrow.cols = 80;
+    CHECK(bigAt(gridOf(gina::render(narrow)), "MERRY", 1).share < 0.5);
+    checkSize(narrow);
+    View low = christmasNight(21);
+    low.rows = 18;
+    CHECK(bigAt(gridOf(gina::render(low)), "MERRY", 1).share < 0.5);
+    checkSize(low);
+}
+
+// On a big screen, the words twice the size.
+static void testABigGreetingOnABigScreen()
+{
+    View v = christmasNight(21);
+    v.cols = 200;
+    v.rows = 50;
+    CHECK(bigAt(gridOf(gina::render(v)), "CHRISTMAS", 2).share >= 0.9);
+    checkSize(v);
+}
+
+// The snow falls behind the words, so they read whole: with Santa away,
+// every lit cell of them is there, whatever the moment.
+static void testTheSnowFallsBehindTheGreeting()
+{
+    View v = christmasNight(21);
+    for (double t = 15.5; t < 44.0; t += 0.7) // Santa crosses in the first 14 s of every 45
+    {
+        v.saverT = t;
+        CHECK(bigAt(gridOf(gina::render(v)), "CHRISTMAS", 1).share == 1.0);
+    }
+}
+
+// A timer on the screensaver has its line under the one that says what
+// wakes it; the words stay where they are, under both.
+static void testAGreetingUnderTheTimers()
+{
+    View v = christmasNight(21);
+    v.saverTimers = "FOLD 1  12:00";
+    const BigMatch merry = bigAt(gridOf(gina::render(v)), "MERRY", 1);
+    CHECK(merry.share >= 0.9);
+    CHECK(merry.row == 5);
+}
+
 int main()
 {
     testTheWeatherIsInTheTopBar();
@@ -4597,6 +4777,13 @@ int main()
     testOnChristmasEveTheStarShinesOnThem();
     testOnChristmasEveTheBabyLiesInTheManger();
     testFromChristmasEveTheStarBursts();
+    testTheSkySaysMerryChristmas();
+    testTheGreetingLeavesTheStarItsFlare();
+    testNoGreetingFromNewYear();
+    testNoGreetingWithoutRoom();
+    testABigGreetingOnABigScreen();
+    testAGreetingUnderTheTimers();
+    testTheSnowFallsBehindTheGreeting();
     testAFamilyFellsAChristmasTree();
     testSantaComesADifferentWayEachTime();
     testSantaGoesThroughWormholesPastWords();
