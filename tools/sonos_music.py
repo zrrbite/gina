@@ -16,7 +16,9 @@ Sonos; this only asks the speakers to play what is saved. play groups the
 named speakers, so they play together, and plays the favorite or playlist
 there: by its number in list, or the first whose name holds the words, any
 case; a playlist with no songs, not at all, as that would stop the music.
-stop, next, louder and quieter (5 at a time, or the number of steps after
+--expect NAME is the console's check, as the list may have changed since
+it was shown: play only what is called NAME, the one at the number if it
+is, else the first called that. stop, next, louder and quieter (5 at a time, or the number of steps after
 them: louder 2) go to every group that holds a named speaker, and one
 saying no doesn't keep it from the others. The speakers are found and asked as sonos_chime.py does,
 on their local websocket. Every line goes to stdout, for the console to
@@ -169,8 +171,19 @@ def saved(home):
                     for p in playlists]
 
 
-def choose(items, words):
-    """By its number in list, or the first whose name holds the words."""
+def choose(items, words, expect=None):
+    """By its number in list, or the first whose name holds the words. With
+    expect, the name the list showed with that number: the one there if it
+    is called that, else the first called that, since the list has changed;
+    else none."""
+    if expect is not None:
+        at = int(words) if words.isdigit() else 0
+        if 1 <= at <= len(items) and items[at - 1]["name"] == expect:
+            return items[at - 1]
+        for it in items:
+            if it["name"] == expect:
+                return it
+        raise Refused("%s has gone from the list: open MUSIC again" % (expect or "that one"))
     if words.isdigit():
         n = int(words)
         if 1 <= n <= len(items):
@@ -182,11 +195,11 @@ def choose(items, words):
     raise Refused("no favorite or playlist called " + words)
 
 
-def play(home, chosen, words):
+def play(home, chosen, words, expect=None):
     items = saved(home)
     if not items:
         raise Refused("no Sonos favorites or playlists yet: save one in the Sonos app")
-    it = choose(items, words)
+    it = choose(items, words, expect)
     if it["kind"] == "playlist" and it["tracks"] == 0:
         # Loaded, it would replace the queue with nothing, and the music stop.
         raise Refused("%s has no songs yet" % (it["name"] or "that playlist"))
@@ -224,6 +237,9 @@ def volume(home, chosen, delta):
 def run(argv):
     ap = argparse.ArgumentParser(description="The Sonos favorites and playlists, on the speakers.")
     ap.add_argument("--speakers", default="all", help='names, "Kitchen, Living Room", or all')
+    ap.add_argument("--expect", metavar="NAME",
+                    help="play only what is called NAME: the one at the number if it is, else "
+                         "the first called that (the console's check, as the list changed)")
     ap.add_argument("what", choices=["list", "play", "stop", "louder", "quieter", "next"])
     ap.add_argument("words", nargs="*", help="what play plays: its number, or words of its name")
     a = ap.parse_args(argv)
@@ -243,7 +259,7 @@ def run(argv):
                   else "no speaker here plays music")
             return 1
         if a.what == "play":
-            line = play(home, chosen, words)
+            line = play(home, chosen, words, a.expect)
         elif a.what in ("louder", "quieter"):
             n = steps(words)
             line = volume(home, chosen, STEP * n if a.what == "louder" else -STEP * n)
@@ -510,6 +526,35 @@ def selftest():
         f.playlists.insert(0, {"id": "P0", "name": "Jazz Classics", "trackCount": 3})
         assert with_fake(f, "--speakers", both, "play", "jazz")[0] == 0
         assert f.commands("loadFavorite")[0][3]["favoriteId"] == "7" and f.commands("loadPlaylist") == []
+
+        # Enter on MUSIC sends the number and the name the list showed with
+        # it. Still there: played by its number.
+        f = Fake()
+        code, out = with_fake(f, "--speakers", both, "--expect=Christmas Baking", "play", "--", "4")
+        assert (code, out) == (0, "playing Christmas Baking on Kitchen and Living Room\n"), (code, out)
+        # A favorite saved since moves the playlists on one, and Café del Mar
+        # is 4 now: Christmas Baking is played, by its name.
+        f = Fake()
+        f.favorites.insert(0, {"id": "3", "name": "Morning Radio", "service": {"name": "TuneIn"}})
+        code, out = with_fake(f, "--speakers", both, "--expect=Christmas Baking", "play", "--", "4")
+        assert (code, out) == (0, "playing Christmas Baking on Kitchen and Living Room\n"), (code, out)
+        assert f.commands("loadPlaylist")[0][3]["playlistId"] == "P1" and f.commands("loadFavorite") == []
+        # Only the whole name: Jazz for Dinner isn't "Jazz".
+        f = Fake()
+        assert with_fake(f, "--speakers", both, "--expect=Jazz", "play", "--", "2") == (
+            1, "Jazz has gone from the list: open MUSIC again\n")
+        # Gone since: nothing played, and the speakers left as they were.
+        f = Fake()
+        del f.playlists[0]
+        assert with_fake(f, "--speakers", both, "--expect=Christmas Baking", "play", "--", "4") == (
+            1, "Christmas Baking has gone from the list: open MUSIC again\n")
+        assert f.asked and all(a[2] not in ("loadPlaylist", "loadFavorite", "setGroupMembers")
+                               for a in f.asked), f.asked
+        # A name that starts with a dash is still a name.
+        f = Fake()
+        f.playlists[0]["name"] = "-Chill-"
+        code, out = with_fake(f, "--speakers", both, "--expect=-Chill-", "play", "--", "4")
+        assert (code, out) == (0, "playing -Chill- on Kitchen and Living Room\n"), (code, out)
         # Tabs and line breaks in a name: still one line an item.
         f = Fake()
         f.favorites = [{"id": "1", "name": "Fantasy\nPlaylist", "service": {"name": "You\tTube"}}]

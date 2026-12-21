@@ -18,8 +18,9 @@ namespace kitchen
 // or a playlist made in the Sonos app, its service "Sonos playlist".
 struct Favorite
 {
-    std::string name;    // "Fantasy Playlist"
+    std::string name;    // "Fantasy Playlist", as the screen shows it
     std::string service; // "YouTube Music"; empty when Sonos names none
+    std::string listed;  // the name as list said it, emoji and all
 };
 
 // The script's arguments for the words after /music. None, or "list": the
@@ -29,6 +30,12 @@ std::vector<std::string> musicArgs(const std::vector<std::string> &_words);
 
 // list's lines, "<n>\t<name>\t<service>", in order; other lines skipped.
 std::vector<Favorite> parseFavorites(const std::string &_out);
+
+// Enter on MUSIC: the script's arguments to play _f, the list's _n-th
+// (from 1), and only it. Its number, and the name list gave it for the
+// script to check: a list changed since then plays it by that name, or
+// nothing. The option goes first, so it isn't taken for one of play's words.
+std::vector<std::string> playListed(int _n, const Favorite &_f);
 
 // A run's first line that isn't blank, as plainText, or _otherwise when it
 // said nothing.

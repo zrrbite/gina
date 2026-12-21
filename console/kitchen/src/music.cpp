@@ -147,15 +147,21 @@ std::vector<Favorite> parseFavorites(const std::string &_out)
         }
         if (number)
         {
-            std::string name = plainText(line.substr(first + 1, second - first - 1));
+            const std::string listed = line.substr(first + 1, second - first - 1);
+            std::string name = plainText(listed);
             if (name.empty())
             {
                 name = "favorite " + line.substr(0, first); // all of it emoji, say
             }
-            out.push_back({name, plainText(line.substr(second + 1))});
+            out.push_back({name, plainText(line.substr(second + 1)), listed});
         }
     }
     return out;
+}
+
+std::vector<std::string> playListed(int _n, const Favorite &_f)
+{
+    return {"--expect=" + _f.listed, "play", std::to_string(_n)};
 }
 
 std::string musicReply(const std::string &_out, const std::string &_otherwise)

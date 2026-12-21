@@ -44,6 +44,7 @@
 #include "textkit/keys.hpp"
 #include "touchscreen.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <csignal>
@@ -2296,8 +2297,9 @@ private:
         }
         if (musicList_)
         {
-            // The chosen favorite, by its number; STOP; or, with no list,
-            // the speakers asked again.
+            // The chosen one, by its number and the name it showed with, so
+            // the script plays that or nothing; STOP; or, with no list, the
+            // speakers asked again.
             const int n = static_cast<int>(favorites_.size());
             if (n == 0)
             {
@@ -2312,7 +2314,8 @@ private:
             }
             else
             {
-                music({"play", std::to_string(musicIndex_ + 1)});
+                music(kitchen::playListed(musicIndex_ + 1,
+                                          favorites_[static_cast<std::size_t>(musicIndex_)]));
             }
             return true;
         }
@@ -2725,7 +2728,8 @@ private:
 
     // tools/sonos_music.py, not waited for: what it says is read as it
     // comes and shown when it ends (reapMusic). _args as kitchen::musicArgs
-    // makes them; a play's words after "--", so none is taken for an option.
+    // or kitchen::playListed make them: options, what, and its words, which
+    // go after "--", so none is taken for an option.
     bool music(std::vector<std::string> _args, bool _volume = false)
     {
         const bool list = !_args.empty() && _args[0] == "list";
@@ -2739,9 +2743,12 @@ private:
             }
             return false;
         }
-        if (_args.size() > 1)
+        const auto what = std::find_if(_args.begin(), _args.end(), [](const std::string &_a)
+                                       { return _a.compare(0, 2, "--") != 0; });
+        const std::string asked = what == _args.end() ? "" : *what;
+        if (what != _args.end() && what + 1 != _args.end())
         {
-            _args.insert(_args.begin() + 1, "--");
+            _args.insert(what + 1, "--");
         }
         std::vector<std::string> argv = {opts_.musicCommand, "--speakers", settings_.sonos};
         argv.insert(argv.end(), _args.begin(), _args.end());
@@ -2764,7 +2771,7 @@ private:
             musicLooking_ = true;
             musicProblem_.clear();
         }
-        trace(now_, "music asked: " + _args.front());
+        trace(now_, "music asked: " + asked);
         return true;
     }
 

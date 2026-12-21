@@ -127,6 +127,19 @@ static void testTheListAndTheReplyAreMadePlain()
           "playing Jul on Kitchen");
 }
 
+// Enter on MUSIC: the item's number, and its name as list said it, for the
+// script to check, so a list changed since can't play another one. The
+// option goes before play, so it isn't taken for one of play's words.
+static void testEnterSendsTheNameTheListGave()
+{
+    const std::vector<kitchen::Favorite> f = kitchen::parseFavorites(
+        "1\tJul \xF0\x9F\x8E\x84\tYouTube Music\n2\t-Chill-\tSonos playlist\n");
+    CHECK(f.size() == 2 && f[0].name == "Jul" && f[0].listed == "Jul \xF0\x9F\x8E\x84");
+    CHECK(f.size() == 2 &&
+          kitchen::playListed(1, f[0]) == (Args{"--expect=Jul \xF0\x9F\x8E\x84", "play", "1"}));
+    CHECK(f.size() == 2 && kitchen::playListed(2, f[1]) == (Args{"--expect=-Chill-", "play", "2"}));
+}
+
 int main()
 {
     testNothingAsksForTheList();
@@ -141,5 +154,6 @@ int main()
     testAResetVolumeTakesTheNextPress();
     testWideCharactersAreDropped();
     testTheListAndTheReplyAreMadePlain();
+    testEnterSendsTheNameTheListGave();
     return ginatest::summary("music");
 }
