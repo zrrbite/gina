@@ -82,7 +82,7 @@ where bullet-ble is.
 
 | Key | |
 |---|---|
-| Space | the next thing. Before a brew: the coffee is in. It locks as the dose, or, if it went on before the scale was zeroed, the scale zeroes again and the brew goes on without one. With `auto-start` off it then starts the clock. In a brew: a profile step is done, or a free brew has drained and the clock stops (not in a brew's first 10 seconds, so a double press can't end it). |
+| Space | the next thing. Before a brew: the coffee is in. It locks as the dose, or, if it went on before the scale was zeroed, the scale zeroes again and the brew goes on without one. With `auto-start` off it then starts the clock. In a brew: a profile step is done, or a free brew has drained and the clock stops (not in a brew's first 10 seconds, so a double press can't end it). On SCALE: tare. |
 | Enter | the same as Space |
 | `t` | tare (not while the clock runs). Off the brew screen, the scale's weight is in the title row, beside the battery, so the scale can be tried and zeroed without starting a brew |
 | `p` / `c` | profiles, a rolling list (↑ ↓ and Enter pick one, or its number) / config (the settings) |
@@ -90,9 +90,9 @@ where bullet-ble is.
 | `b`, held | batteries, for as long as the key is down: the scale's, and any AirPods heard nearby in the last 10 minutes (left, right and the case, and whether they're charging). AirPods say their battery to everyone while their case is open, so the console only listens, and keeps nothing. With none heard, the scale's figure and a bar across the whole screen. The title row has only a small bar. [Design](docs/superpowers/specs/2026-12-08-battery-monitor-design.md) |
 | `h` (or `?`) | help: every key and command |
 | `v` | verbose: every word on the brew screen, or back to just the numbers |
-| ↑ ↓ | choose on a list: what's on (coffee, the timer, baking or music), who is brewing, the size, a timer, SOURDOUGH's line |
+| ↑ ↓ | choose on a list: what's on (coffee, the timer, baking, music or the scale), who is brewing, the size, a timer, SOURDOUGH's line |
 | ← → | on the timer list, NEW TIMER's time; on SOURDOUGH, the flour (50 g) and the water (1 %); on MUSIC, quieter and louder. At Christmas, before a brew (the size screen, or a finished brew's): the catching game below. Otherwise the same as ↑ ↓ |
-| Esc | back: close what's open, cancel a command, or, before the clock runs, one screen back. On coffee's first screen: up to WHAT'S ON? (coffee, the timer, baking or music); there, sleep (screen off, the Gina let go), or the screensaver while a timer runs. A size chosen after that starts a new brew: coffee locked before is let go and weighed again |
+| Esc | back: close what's open, cancel a command, or, before the clock runs, one screen back. On coffee's first screen: up to WHAT'S ON? (coffee, the timer, baking, music or the scale); there, sleep (screen off, the Gina let go), or the screensaver while a timer runs. A size chosen after that starts a new brew: coffee locked before is let go and weighed again |
 | Backspace | on the timer list, remove a running timer or a recent one, or stop the stopwatch; on SOURDOUGH, remove the running step |
 | `/` | a command: `/tare`, `/start`, `/stop`, `/profile [n\|name]`, `/settings`, `/set <key> <value>`, `/check <g>`, `/calibrate [g]`, `/timer <minutes> <title> [dk\|en][: message]`, `/stopwatch [name]`, `/flour <g>`, `/water <%>`, `/ntfy test`, `/sonos test`, `/music [n\|name\|stop\|louder\|quieter]`, `/quit` |
 | a tap (`--touch`) | the same as Space |
@@ -406,6 +406,17 @@ console never waits for it: what the speakers answer is shown when they
 do. By hand: `tools/sonos_music.py --speakers "Kitchen, Living Room" list`,
 then `play 2`, `stop`, `louder`; `--selftest` checks it against a fake
 household, and plays nothing.
+
+**Scale.** SCALE, last on WHAT'S ON?, is the weight and nothing else: in
+grams to a tenth, in the big digits, from whatever scale the console is
+connected to (the Gina, or any other it knows; the demo's under `--demo`),
+named in the top bar with its battery. Space, Enter or a tap zeroes it, as
+do `t` and `/tare`; Esc goes back. Nothing weighed there is coffee: no dose
+locks and a pour doesn't start a brew, so a bowl can be filled with water
+or flour. Once SCALE is left, what is on the scale is where the next pour
+starts from, and `/start` on SCALE starts a brew. With no scale connected it
+says what the link is doing, not the last weight, and `d` chooses one.
+[Design](docs/superpowers/specs/2026-12-21-scale-mode-design.md)
 
 **The weather.** `/set weather Odense` (a town as
 [Open-Meteo](https://open-meteo.com)'s place search knows it, or

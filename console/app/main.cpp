@@ -529,6 +529,14 @@ public:
         {
             openMusic();
         }
+        else if (activity.rfind("scale", 0) == 0)
+        {
+            openScale();
+            if (needsScale())
+            {
+                openDevices(); // no scale chosen yet: that comes first
+            }
+        }
         else if (needsScale())
         {
             openDevices(); // no scale chosen yet: that comes first
@@ -740,7 +748,7 @@ public:
                         if (choosingActivity_)
                         {
                             const int was = activityIndex_;
-                            activityIndex_ = std::clamp(activityIndex_ + (back ? -1 : 1), 0, 3);
+                            activityIndex_ = std::clamp(activityIndex_ + (back ? -1 : 1), 0, 4);
                             if (activityIndex_ != was)
                             {
                                 listMoved(was, _now);
@@ -929,6 +937,7 @@ public:
             choosingMode_ = false;
             card_ = -1;
             choosingActivity_ = false; // a pour over the timer: coffee it is
+            scale_ = false;
             timerList_ = false;
             bakingList_ = false;
             musicList_ = false;
@@ -1035,6 +1044,7 @@ public:
     void chooseSize()
     {
         choosingActivity_ = false;
+        scale_ = false;
         timerList_ = false;
         bakingList_ = false;
         musicList_ = false;
@@ -1279,6 +1289,7 @@ public:
         v.choosingActivity = choosingActivity_;
         v.activityIndex = activityIndex_;
         v.activityScroll = activityScroll_;
+        v.scale = scale_;
         v.timerMode = timerList_ || bakingList_ || sourdough_ || musicList_;
         v.kitchenTitle = timerList_ ? "TIMER" : musicList_ ? "MUSIC" : "BAKING";
         v.bakingList = bakingList_;
@@ -1511,6 +1522,16 @@ private:
     // then give up on a brew nobody came back to, and sleep when nobody's here.
     void follow(double _now)
     {
+        // The session weighs exactly while SCALE is up, whichever way it
+        // closed: Esc, the screen going off, /music, a brew.
+        if (scale_ && !session_.weighing())
+        {
+            session_.weigh(); // refused in a brew, which closes SCALE anyway
+        }
+        else if (!scale_ && session_.weighing())
+        {
+            session_.stopWeighing(_now);
+        }
         const bool running = session_.phase() == Phase::Brewing;
         runner_.update(session_.water(), session_.elapsed(_now), running, settings_.toleranceG);
         if (running)
@@ -1585,7 +1606,8 @@ private:
         commandActive_ = false;
         command_.clear();
         verbose_ = false; // a stray v doesn't keep the words on for good
-        if (!timerList_ && !choosingActivity_ && !bakingList_ && !sourdough_ && !musicList_)
+        if (!timerList_ && !choosingActivity_ && !bakingList_ && !sourdough_ && !musicList_ &&
+            !scale_)
         {
             chooseSize(); // whoever comes next picks their own size
         }
@@ -1993,12 +2015,13 @@ private:
         picked(_now);
     }
 
-    // The top: coffee or the timer.
+    // The top: WHAT'S ON?, its marker on _index.
     void openActivities(int _index)
     {
         sizeStillSince_ = -1.0; // another list: no snow on it yet
         shakenIndex_ = -1;
         choosingActivity_ = true;
+        scale_ = false;
         timerList_ = false;
         bakingList_ = false;
         musicList_ = false;
@@ -2021,6 +2044,7 @@ private:
         bakingList_ = false;
         musicList_ = false;
         sourdough_ = false;
+        scale_ = false;
         timerList_ = true;
         // On NEW TIMER: the running ones are above, the recents and steps below.
         timerIndex_ = newSlot();
@@ -2039,6 +2063,7 @@ private:
         choosingMode_ = false;
         card_ = -1;
         musicList_ = false;
+        scale_ = false;
         bakingList_ = true;
         saveActivity("baking");
     }
@@ -2056,10 +2081,30 @@ private:
         choosing_ = false;
         choosingMode_ = false;
         card_ = -1;
+        scale_ = false;
         musicList_ = true;
         musicScroll_ = musicIndex_;
         saveActivity("music");
         music({"list"});
+    }
+
+    // SCALE: the weight of the scale in use, and nothing made of it: the
+    // session only weighs while it is up (follow() keeps that so).
+    void openScale()
+    {
+        sizeStillSince_ = -1.0;
+        shakenIndex_ = -1;
+        choosingActivity_ = false;
+        timerList_ = false;
+        bakingList_ = false;
+        musicList_ = false;
+        sourdough_ = false;
+        choosing_ = false;
+        choosingMode_ = false;
+        card_ = -1;
+        scale_ = true;
+        session_.weigh(); // at once, before another reading comes
+        saveActivity("scale");
     }
 
     // SOURDOUGH, with the cursor where the bake is.
@@ -2074,6 +2119,7 @@ private:
         choosing_ = false;
         choosingMode_ = false;
         card_ = -1;
+        scale_ = false;
         sourdough_ = true;
         if (kitchen::expireBake(bake_, kitchen::bakeTimer(timers_.all()).has_value(), unixNow()))
         {
@@ -2264,6 +2310,11 @@ private:
         {
             return false;
         }
+        if (scale_)
+        {
+            tare(); // the one button a kitchen scale has
+            return true;
+        }
         if (choosingActivity_)
         {
             if (activityIndex_ == 1)
@@ -2278,6 +2329,14 @@ private:
             else if (activityIndex_ == 3)
             {
                 openMusic();
+            }
+            else if (activityIndex_ == 4)
+            {
+                openScale();
+                if (needsScale())
+                {
+                    openDevices();
+                }
             }
             else
             {
@@ -3079,7 +3138,7 @@ private:
         runner_.reset();
         pour_.reset();
         fireworksAt_ = -1.0;
-        say(session_.hasReading() ? "Tared. Add the coffee." : "Tared.");
+        say(session_.hasReading() && !scale_ ? "Tared. Add the coffee." : "Tared.");
     }
 
     // Where the profile in use sits in the profiles menu: 0 the free brew,
@@ -3209,6 +3268,10 @@ private:
             else if (musicList_)
             {
                 openActivities(3);
+            }
+            else if (scale_)
+            {
+                openActivities(4);
             }
             else if (choosingMode_ || (choosing_ && !settings_.guide))
             {
@@ -3591,8 +3654,8 @@ private:
     CatchGame catch_;       // the catching game, at Christmas
     std::string catchBestPath_;
     // The timer mode (kitchen/timers.hpp).
-    bool choosingActivity_ = false; // WHAT'S ON?: coffee, the timer or baking
-    int activityIndex_ = 0;         // 0 coffee, 1 the timer, 2 baking
+    bool choosingActivity_ = false; // WHAT'S ON?: coffee, the timer, baking, music or the scale
+    int activityIndex_ = 0;         // 0 coffee, 1 the timer, 2 baking, 3 music, 4 the scale
     double activityScroll_ = 0.0;
     bool timerList_ = false; // the timer mode: running, recent, the steps
     int timerIndex_ = 0;
@@ -3627,6 +3690,7 @@ private:
     int listsAsked_ = 0;              // lists asked for: the newest one's answer counts
     kitchen::VolumeSteps volume_;     // Left and Right, one run at a time
     bool musicList_ = false;          // WHAT ARE WE PLAYING?
+    bool scale_ = false;              // SCALE: the weight, nothing else
     std::vector<kitchen::Favorite> favorites_;
     bool musicLooking_ = false; // a list asked for, not answered yet
     std::string musicProblem_;  // why there's no list
