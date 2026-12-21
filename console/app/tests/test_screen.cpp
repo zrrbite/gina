@@ -4775,8 +4775,148 @@ static void testAGreetingUnderTheTimers()
     CHECK(merry.row == 5);
 }
 
+// SCALE (docs/superpowers/specs/2026-12-21-scale-mode-design.md): the weight
+// of the scale in use, and nothing else.
+static View scaleView()
+{
+    View v = quiet();
+    v.scale = true;
+    v.phase = Phase::WaitingForDose; // weighing: no brew, no dose
+    v.dose.reset();
+    v.elapsed = 0.0;
+    v.net = 123.4;
+    v.water = 123.4;
+    return v;
+}
+
+// Where _text's big rows end, in columns from the left, found by its first
+// inked row; -1 when it isn't there.
+static int bigRightEdge(const std::vector<std::string> &_rows, const std::string &_text, int _scale)
+{
+    std::string first;
+    for (const std::string &g : gina::hugeNumber(_text, _scale))
+    {
+        if (g.find_first_not_of(' ') != std::string::npos)
+        {
+            first = g;
+            break;
+        }
+    }
+    for (const std::string &r : _rows)
+    {
+        const auto at = first.empty() ? std::string::npos : r.find(first);
+        if (at != std::string::npos)
+        {
+            return textkit::displayWidth(r.substr(0, at)) + gina::hugeWidth(_text, _scale);
+        }
+    }
+    return -1;
+}
+
+static void testWhatsOnHasScale()
+{
+    View v = activities();
+    v.activityIndex = 4;
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, "just the weight"));
+    CHECK(contains(rows, "your Sonos favorites and playlists"));
+}
+
+static void testTheScaleShowsTheWeight()
+{
+    const View v = scaleView();
+    const auto rows = gina::render(v);
+    CHECK(containsBig(rows, "123.4", 2));
+    CHECK(contains(std::vector<std::string>(rows.begin() + 1, rows.end()), "SCALE"));
+    // The top bar names the scale in use, and has no weight or brews of its own.
+    CHECK(rows.front().find("GINA1379") != std::string::npos);
+    CHECK(rows.front().find("123.4 g") == std::string::npos);
+    CHECK(rows.front().find("free brew") == std::string::npos);
+    CHECK(rows.back().find("tare") != std::string::npos);
+    CHECK(rows.back().find("back") != std::string::npos);
+    checkSize(v);
+}
+
+// Sized for 8888.8, and right-aligned in that: from 5 g to over a kilogram the
+// digits stay one size and the point stays put; below zero too.
+static void testTheScaleKeepsItsSizeAndPoint()
+{
+    int edge = -2;
+    for (const double g : {5.0, 1234.5, -12.3})
+    {
+        View v = scaleView();
+        v.net = g;
+        const auto rows = gina::render(v);
+        char text[16];
+        std::snprintf(text, sizeof text, "%.1f", g);
+        CHECK(containsBig(rows, text, 2));
+        if (g > 0.0)
+        {
+            const int at = bigRightEdge(rows, text, 2);
+            CHECK(at > 0);
+            CHECK(edge == -2 || at == edge);
+            edge = at;
+        }
+    }
+}
+
+// No scale: say so, and show no weight as if it were live.
+static void testTheScaleWithoutAScale()
+{
+    View v = scaleView();
+    v.connected = false;
+    v.link = "looking for GINA1379";
+    const auto rows = gina::render(v);
+    const std::vector<std::string> body(rows.begin() + 1, rows.end());
+    CHECK(contains(body, "looking for GINA1379"));
+    CHECK(contains(body, "d chooses the scale"));
+    CHECK(!containsBig(rows, "123.4", 2));
+    CHECK(!contains(rows, "123.4"));
+    checkSize(v);
+}
+
+static void testTheScaleBeforeAReading()
+{
+    View v = scaleView();
+    v.hasReading = false;
+    const auto rows = gina::render(v);
+    // The dash stands where the weight will end, not just anywhere.
+    const int weightEnds = bigRightEdge(gina::render(scaleView()), "123.4", 2);
+    CHECK(weightEnds > 0);
+    CHECK(bigRightEdge(rows, "-", 2) == weightEnds);
+    CHECK(!containsBig(rows, "123.4", 2));
+    CHECK(!contains(rows, "123.4"));
+}
+
+static void testTheScaleOnSmallScreens()
+{
+    View v = scaleView();
+    v.cols = 80;
+    v.rows = 24;
+    checkSize(v);
+    auto rows = gina::render(v);
+    CHECK(rows.back().find("tare") != std::string::npos);
+    bool big = false;
+    for (int s = 1; s <= 4; ++s)
+    {
+        big = big || containsBig(rows, "123.4", s);
+    }
+    CHECK(big);
+    v.cols = 40;
+    v.rows = 10;
+    checkSize(v);
+    rows = gina::render(v);
+    CHECK(contains(rows, "123.4 g"));
+}
+
 int main()
 {
+    testWhatsOnHasScale();
+    testTheScaleShowsTheWeight();
+    testTheScaleKeepsItsSizeAndPoint();
+    testTheScaleWithoutAScale();
+    testTheScaleBeforeAReading();
+    testTheScaleOnSmallScreens();
     testTheWeatherIsInTheTopBar();
     testTheWeatherAtChristmas();
     testTheWeatherGivesWayToTheTimers();

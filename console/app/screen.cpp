@@ -1099,7 +1099,7 @@ std::vector<std::string> modeBody(const View &_v, int _cols, int _rows)
                        "WHO'S MAKING THE COFFEE?");
 }
 
-// Above it all: coffee, the timer, baking or music.
+// Above it all: coffee, the timer, baking, music or the scale.
 std::vector<std::string> activityBody(const View &_v, int _cols, int _rows)
 {
     const std::vector<RollItem> items = {
@@ -1107,8 +1107,55 @@ std::vector<std::string> activityBody(const View &_v, int _cols, int _rows)
         {"TIMER", "timers and a stopwatch"},
         {"BAKING", "recipes and their steps"},
         {"MUSIC", "your Sonos favorites and playlists"},
+        {"SCALE", "just the weight"},
     };
     return rollingList(_v, _cols, _rows, items, _v.activityIndex, _v.activityScroll, "WHAT'S ON?");
+}
+
+// SCALE: the weight of the scale in use, to read from across the kitchen,
+// and nothing else (docs/superpowers/specs/2026-12-21-scale-mode-design.md).
+std::vector<std::string> scaleBody(const View &_v, int _cols, int _rows)
+{
+    std::vector<std::string> out;
+    auto blank = [&] { out.push_back(textkit::emptyRow(_cols, _v.mode)); };
+    out.push_back(centredRow(_v, _cols, "SCALE", TITLE));
+    blank();
+    if (!_v.connected)
+    {
+        // No weight, rather than the last one as if it were live.
+        out.push_back(centredRow(_v, _cols, _v.link.empty() ? "no scale" : _v.link, TEXT));
+        blank();
+        out.push_back(centredRow(_v, _cols, "d chooses the scale", DIM));
+        centre(out, _v, _cols, _rows);
+        return out;
+    }
+    const std::string value = _v.hasReading ? gramsText(_v.net) : "-";
+    // Sized for 8888.8, so the digits keep their size as the weight grows,
+    // and right-aligned in that, so the point stays put. " g" goes beside.
+    const std::string widest = value.size() > 6 ? value : std::string("8888.8");
+    const int scale = std::min(4, hugeScaleFor(widest, _cols - 10, _rows - 4));
+    if (scale <= 0)
+    {
+        out.push_back(centredRow(_v, _cols, value + " g", TEXT));
+        centre(out, _v, _cols, _rows);
+        return out;
+    }
+    const int blockW = hugeWidth(widest, scale);
+    const int left = std::max(0, (_cols - blockW - 2) / 2) + (blockW - hugeWidth(value, scale));
+    const std::vector<std::string> glyphs = hugeNumber(value, scale);
+    for (std::size_t i = 0; i < glyphs.size(); ++i)
+    {
+        Row r(_v.mode);
+        r.pad(std::max(0, left));
+        r.add(glyphs[i], TEXT);
+        if (i + 1 == glyphs.size())
+        {
+            r.add(" g", DIM);
+        }
+        out.push_back(r.finish(_cols));
+    }
+    centre(out, _v, _cols, _rows);
+    return out;
 }
 
 // The timers, as on a phone: the running ones counting down, a time of your
@@ -4483,7 +4530,7 @@ std::string titleRow(const View &_v)
     // the left gives up its least useful part, the calibration, when the two
     // don't fit.
     std::string right = _v.profile != nullptr ? _v.profile->name : "free brew";
-    if (_v.timerMode)
+    if (_v.timerMode || _v.scale)
     {
         right.clear(); // the brews are coffee's
     }
@@ -4491,7 +4538,7 @@ std::string titleRow(const View &_v)
     {
         right += "  \xC2\xB7  " + std::to_string(_v.brews) + (_v.brews == 1 ? " brew" : " brews");
     }
-    if (_v.streak > 0 && !_v.timerMode)
+    if (_v.streak > 0 && !_v.timerMode && !_v.scale)
     {
         right += "  \xC2\xB7  " + std::to_string(_v.streak) + " in a row";
     }
@@ -4663,6 +4710,20 @@ std::string footerRow(const View &_v)
         r.add(" put it away", TEXT);
         return r.finish(_v.cols);
     }
+    if (_v.scale && _v.overlay == Overlay::None && !_v.commandActive)
+    {
+        // A tap zeroes it too: the one button a kitchen scale has.
+        Row r(_v.mode);
+        r.add(" ");
+        r.add("Space", KEY);
+        r.add(" tare   ", TEXT);
+        r.add("Esc", KEY);
+        r.add(" back", TEXT);
+        r.pad(_v.cols - 7);
+        r.add("h", KEY);
+        r.add(" help ", DIM);
+        return r.finish(_v.cols);
+    }
     if ((_v.choosingActivity || _v.timerList || _v.bakingList || _v.sourdough || _v.musicList) &&
         _v.overlay == Overlay::None && !_v.commandActive)
     {
@@ -4823,6 +4884,7 @@ std::vector<std::string> bodyFor(const View &_v, int cols, int bodyRows)
                : _v.timerList      ? timerBody(_v, cols, bodyRows)
                : _v.bakingList     ? bakingBody(_v, cols, bodyRows)
                : _v.musicList      ? musicBody(_v, cols, bodyRows)
+               : _v.scale          ? scaleBody(_v, cols, bodyRows)
                : _v.sourdough      ? sourdoughBody(_v, cols, bodyRows)
                : _v.choosingMode   ? modeBody(_v, cols, bodyRows)
                : _v.choosingSize   ? sizeBody(_v, cols, bodyRows)

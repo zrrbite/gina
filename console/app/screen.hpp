@@ -182,8 +182,9 @@ struct View
 
     // Above coffee and the timer: which of them (docs: the timer mode).
     bool choosingActivity = false;
-    int activityIndex = 0;        // 0 coffee, 1 the timer, 2 baking, 3 music
+    int activityIndex = 0;        // 0 coffee, 1 the timer, 2 baking, 3 music, 4 the scale
     double activityScroll = -1.0; // as sizeScroll
+    bool scale = false;           // SCALE: the weight, nothing else
     // The timer mode, or baking: no scale in the top bar, and this word.
     bool timerMode = false;
     std::string kitchenTitle = "TIMER"; // TIMER, BAKING or MUSIC
