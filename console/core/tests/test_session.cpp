@@ -8,6 +8,7 @@
 #include "check.hpp"
 #include "gina/session.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 using gina::Phase;
@@ -528,8 +529,134 @@ static void testUnlockingLeavesABrewAlone()
     CHECK(!fresh.unlock());
 }
 
+// SCALE (docs/superpowers/specs/2026-12-21-scale-mode-design.md): while
+// weighing, the readings move the weight and nothing else.
+
+// 15.4 g, held still: a dose by every rule, but not on SCALE.
+static void testWeighingLocksNoDose()
+{
+    Session s;
+    hold(s, 0.0, 0.0, 0.5);
+    CHECK(s.weigh());
+    hold(s, 15.4, 1.0, 5.0);
+    CHECK(s.phase() == Phase::WaitingForDose);
+    CHECK(!s.dose().has_value());
+    NEAR(s.net(), 15.4, 0.05);
+}
+
+// Water poured into a bowl, at a kettle's pace: no clock, ever.
+static void testWeighingStartsNoBrew()
+{
+    Session s;
+    hold(s, 0.0, 0.0, 0.5);
+    CHECK(s.weigh());
+    bool brewed = false;
+    for (double t = 0.6; t <= 33.6 + 1e-9; t += 0.1)
+    {
+        s.update(raw(std::min(300.0, 10.0 * (t - 0.6))), t);
+        brewed = brewed || s.phase() == Phase::Brewing;
+    }
+    CHECK(!brewed);
+    CHECK(!s.startedByPour());
+    NEAR(s.net(), 300.0, 0.1);
+}
+
+// Coffee locked before SCALE opened is let go; the weight stays.
+static void testWeighLetsGoOfALockedDose()
+{
+    Session s = dosed();
+    CHECK(s.phase() == Phase::Ready);
+    CHECK(s.weigh());
+    CHECK(s.weighing());
+    CHECK(s.phase() == Phase::WaitingForDose);
+    CHECK(!s.dose().has_value());
+    NEAR(s.net(), 15.4, 0.05);
+}
+
+// So is a finished brew: its carafe is just a weight now.
+static void testWeighLetsGoOfAFinishedBrew()
+{
+    Session s = dosed();
+    hold(s, 15.4 + 250.0, 3.3, 5.0);
+    s.stop(5.0);
+    CHECK(s.phase() == Phase::Done);
+    CHECK(s.weigh());
+    CHECK(s.phase() == Phase::WaitingForDose);
+    CHECK(!s.dose().has_value());
+    NEAR(s.net(), 265.4, 0.05);
+}
+
+// A brew under way isn't SCALE's to end.
+static void testWeighIsRefusedInABrew()
+{
+    Session s = dosed();
+    hold(s, 15.4 + 40.0, 3.3, 4.0);
+    CHECK(s.phase() == Phase::Brewing);
+    CHECK(!s.weigh());
+    CHECK(s.phase() == Phase::Brewing);
+    CHECK(!s.weighing());
+}
+
+static void testTareZeroesWhileWeighing()
+{
+    Session s;
+    hold(s, 0.0, 0.0, 0.5);
+    CHECK(s.weigh());
+    hold(s, 250.0, 1.0, 2.0);
+    s.tare();
+    hold(s, 250.0, 2.1, 3.0);
+    NEAR(s.net(), 0.0, 0.05);
+    CHECK(s.weighing());
+}
+
+static void testTheFirstReadingIsTheZeroWhileWeighing()
+{
+    Session s;
+    CHECK(s.weigh());
+    CHECK(s.phase() == Phase::WaitingForZero);
+    s.update(raw(100.0), 0.0);
+    NEAR(s.net(), 0.0, 0.05);
+    CHECK(s.phase() == Phase::WaitingForDose);
+}
+
+// Out of SCALE, a pour is a brew again, rising from what was weighed.
+static void testAfterWeighingAPourStartsTheBrew()
+{
+    Session s;
+    hold(s, 0.0, 0.0, 0.5);
+    CHECK(s.weigh());
+    hold(s, 300.0, 1.0, 4.0);
+    s.stopWeighing(4.0);
+    CHECK(!s.weighing());
+    hold(s, 300.0, 4.1, 7.0);
+    CHECK(s.phase() != Phase::Brewing);
+    pour(s, 300.0, 7.0, 17.0);
+    CHECK(s.phase() == Phase::Brewing);
+    CHECK(s.startedByPour());
+}
+
+// /start on SCALE is a brew asked for: the weighing ends.
+static void testStartingByHandEndsTheWeighing()
+{
+    Session s;
+    hold(s, 0.0, 0.0, 0.5);
+    CHECK(s.weigh());
+    s.start(2.0);
+    CHECK(s.phase() == Phase::Brewing);
+    CHECK(!s.weighing());
+}
+
 int main()
 {
+    testWeighingLocksNoDose();
+    testWeighingStartsNoBrew();
+    testWeighLetsGoOfALockedDose();
+    testWeighLetsGoOfAFinishedBrew();
+    testWeighIsRefusedInABrew();
+    testTareZeroesWhileWeighing();
+    testTheFirstReadingIsTheZeroWhileWeighing();
+    testAfterWeighingAPourStartsTheBrew();
+    testStartingByHandEndsTheWeighing();
     testUnlockingGoesBackToWeighingTheCoffee();
     testUnlockingWithTheCoffeeZeroedIn();
     testUnlockingLeavesABrewAlone();

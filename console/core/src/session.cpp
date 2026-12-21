@@ -69,6 +69,17 @@ void Session::update(uint32_t _raw, double _now)
     lastRaw_ = _raw;
     lastTime_ = _now;
     hasReading_ = true;
+    if (weighing_)
+    {
+        // SCALE: the weight, and nothing made of it. The first reading is
+        // still the zero.
+        if (phase_ == Phase::WaitingForZero)
+        {
+            zeroRaw_ = _raw;
+            phase_ = Phase::WaitingForDose;
+        }
+        return;
+    }
 
     switch (phase_)
     {
@@ -293,6 +304,7 @@ void Session::start(double _now)
         startTime_ = _now;
         startedByPour_ = false;
         unsure_ = false;
+        weighing_ = false; // a brew asked for by hand: SCALE is over
         phase_ = Phase::Brewing;
     }
 }
@@ -332,6 +344,42 @@ bool Session::abandoned() const
 bool Session::startedByPour() const
 {
     return startedByPour_;
+}
+
+bool Session::weigh()
+{
+    if (phase_ == Phase::Brewing)
+    {
+        return false;
+    }
+    weighing_ = true;
+    dose_.reset();
+    recent_.clear();
+    startTime_ = 0.0;
+    stopTime_ = 0.0;
+    abandoned_ = false;
+    unsure_ = false;
+    startedByPour_ = false;
+    if (phase_ != Phase::WaitingForZero)
+    {
+        phase_ = Phase::WaitingForDose;
+    }
+    return true;
+}
+
+void Session::stopWeighing(double _now)
+{
+    weighing_ = false;
+    recent_.clear();
+    if (hasReading_)
+    {
+        pourWatch_.reset(_now, net(), lastRaw_);
+    }
+}
+
+bool Session::weighing() const
+{
+    return weighing_;
 }
 
 Phase Session::phase() const

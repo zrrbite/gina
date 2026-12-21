@@ -105,6 +105,17 @@ public:
     // the first water.
     bool startedByPour() const;
 
+    // SCALE: from now on, just weigh. Readings move the weight and nothing
+    // else: no dose locks, and no pour starts the clock. A locked dose or a
+    // finished brew is let go, and the zero is kept; tare() still zeroes.
+    // False, and nothing changes, while the clock runs: a brew isn't
+    // SCALE's to end. start() ends the weighing: a brew asked for by hand.
+    bool weigh();
+    // Brewing again: what is on the scale at _now is the level a pour would
+    // rise from.
+    void stopWeighing(double _now);
+    bool weighing() const;
+
     Phase phase() const;
     bool hasReading() const;
     double net() const;
@@ -135,6 +146,7 @@ private:
     PourDetector pourWatch_; // while no dose is locked, and after a brew
     bool startedByPour_ = false;
     bool unsure_ = false; // the clock started by itself, and it may be coffee yet
+    bool weighing_ = false; // SCALE is up: the readings only move the weight
 };
 
 } // namespace gina
