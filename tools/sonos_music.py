@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Music on the Sonos speakers: their favorites, for the console's MUSIC.
+"""Music on the Sonos speakers: their favorites and playlists, for the
+console's MUSIC.
 
     sonos_music.py --speakers "Kitchen, Living Room" list
     sonos_music.py --speakers "Kitchen, Living Room" play 2
@@ -9,21 +10,25 @@
     sonos_music.py --selftest
 
 A favorite is what the Sonos app saves: a playlist, an album, a station,
-from YouTube Music or any service the app has. The login stays with
+from YouTube Music or any service the app has. The playlists made in the
+Sonos app come after the favorites, numbered on. The login stays with
 Sonos; this only asks the speakers to play what is saved. play groups the
-named speakers, so they play together, and plays the favorite there: by
-its number in list, or the first whose name holds the words, any case.
+named speakers, so they play together, and plays the favorite or playlist
+there: by its number in list, or the first whose name holds the words, any
+case; a playlist with no songs, not at all, as that would stop the music.
 stop, next, louder and quieter (5 at a time, or the number of steps after
 them: louder 2) go to every group that holds a named speaker, and one
 saying no doesn't keep it from the others. The speakers are found and asked as sonos_chime.py does,
 on their local websocket. Every line goes to stdout, for the console to
-show: list's, one favorite a line, "<n>\t<name>\t<service>"; the others',
-one line. Exit 0 when it was done, 1 when not.
+show: list's, one a line, "<n>\t<name>\t<service>", a playlist's service
+being "Sonos playlist"; the others', one line. Exit 0 when it was done, 1
+when not.
 """
 import argparse
 import contextlib
 import io
 import os
+import re
 import socket
 import sys
 
@@ -143,24 +148,48 @@ class Household:
         return answers
 
 
-def favorite_for(favorites, words):
+def one_line(s):
+    """A name, its tabs and line breaks one space: a line is one item."""
+    return re.sub(r"[\t\r\n]+", " ", s or "")
+
+
+def saved(home):
+    """The favorites in Sonos's order, then the Sonos playlists: what list
+    numbers and play chooses from. Speakers that won't give the playlists
+    still give the favorites."""
+    items = [{"kind": "favorite", "id": f.get("id"), "name": one_line(f.get("name")),
+              "service": one_line((f.get("service") or {}).get("name")), "tracks": None}
+             for f in home.ask("favorites:1", "getFavorites").get("items") or []]
+    try:
+        playlists = home.ask("playlists:1", "getPlaylists").get("playlists") or []
+    except Refused:
+        playlists = []
+    return items + [{"kind": "playlist", "id": p.get("id"), "name": one_line(p.get("name")),
+                     "service": "Sonos playlist", "tracks": p.get("trackCount")}
+                    for p in playlists]
+
+
+def choose(items, words):
     """By its number in list, or the first whose name holds the words."""
     if words.isdigit():
         n = int(words)
-        if 1 <= n <= len(favorites):
-            return favorites[n - 1]
-        raise Refused("no favorite %d: there are %d" % (n, len(favorites)))
-    for f in favorites:
-        if words.lower() in f.get("name", "").lower():
-            return f
-    raise Refused("no favorite called " + words)
+        if 1 <= n <= len(items):
+            return items[n - 1]
+        raise Refused("no favorite or playlist %d: there are %d" % (n, len(items)))
+    for it in items:
+        if words.lower() in it["name"].lower():
+            return it
+    raise Refused("no favorite or playlist called " + words)
 
 
 def play(home, chosen, words):
-    favorites = home.ask("favorites:1", "getFavorites").get("items", [])
-    if not favorites:
-        raise Refused("no Sonos favorites yet: save one in the Sonos app")
-    f = favorite_for(favorites, words)
+    items = saved(home)
+    if not items:
+        raise Refused("no Sonos favorites or playlists yet: save one in the Sonos app")
+    it = choose(items, words)
+    if it["kind"] == "playlist" and it["tracks"] == 0:
+        # Loaded, it would replace the queue with nothing, and the music stop.
+        raise Refused("%s has no songs yet" % (it["name"] or "that playlist"))
     want = [p["id"] for p in chosen]
     if sorted(home.group_of(want[0]).get("playerIds", [])) != sorted(want):
         reply = home.ask_group(want[0], "groups:1", "setGroupMembers", {"playerIds": want})
@@ -168,9 +197,13 @@ def play(home, chosen, words):
             home.adopt(reply["group"])
         else:
             home.refresh()
-    home.ask_group(want[0], "favorites:1", "loadFavorite",
-                   {"favoriteId": f["id"], "playOnCompletion": True, "action": "REPLACE"})
-    return "playing %s on %s" % (f.get("name", "it"), names(chosen))
+    if it["kind"] == "playlist":
+        home.ask_group(want[0], "playlists:1", "loadPlaylist",
+                       {"playlistId": it["id"], "playOnCompletion": True, "action": "REPLACE"})
+    else:
+        home.ask_group(want[0], "favorites:1", "loadFavorite",
+                       {"favoriteId": it["id"], "playOnCompletion": True, "action": "REPLACE"})
+    return "playing %s on %s" % (it["name"] or "it", names(chosen))
 
 
 def steps(words):
@@ -189,10 +222,10 @@ def volume(home, chosen, delta):
 
 
 def run(argv):
-    ap = argparse.ArgumentParser(description="The Sonos favorites, on the speakers.")
+    ap = argparse.ArgumentParser(description="The Sonos favorites and playlists, on the speakers.")
     ap.add_argument("--speakers", default="all", help='names, "Kitchen, Living Room", or all')
     ap.add_argument("what", choices=["list", "play", "stop", "louder", "quieter", "next"])
-    ap.add_argument("words", nargs="*", help="play's favorite: its number, or words of its name")
+    ap.add_argument("words", nargs="*", help="what play plays: its number, or words of its name")
     a = ap.parse_args(argv)
     words = " ".join(a.words).strip()
     if a.what == "play" and not words:
@@ -201,10 +234,8 @@ def run(argv):
     try:
         home = Household(find_hosts())
         if a.what == "list":
-            for n, f in enumerate(home.ask("favorites:1", "getFavorites").get("items", []), 1):
-                service = (f.get("service") or {}).get("name", "")
-                print("%d\t%s\t%s" % (n, f.get("name", "").replace("\t", " "),
-                                       service.replace("\t", " ")))
+            for n, it in enumerate(saved(home), 1):
+                print("%d\t%s\t%s" % (n, it["name"], it["service"]))
             return 0
         chosen, missing = sc.pick(home.players, a.speakers, need="PLAYBACK")
         if not chosen:
@@ -230,7 +261,8 @@ def run(argv):
 
 
 class Fake:
-    """A household of two speakers, apart, and three favorites; what is
+    """A household of two speakers, apart, three favorites and two
+    playlists; what is
     asked of it, written down. Like the real ones, a speaker that doesn't
     lead a group sends a group's command to the one that does."""
 
@@ -255,6 +287,11 @@ class Fake:
             {"id": "7", "name": "Jazz for Dinner", "service": {"name": "YouTube Music"}},
             {"id": "9", "name": "Café del Mar", "service": {"name": "TuneIn"}},
         ]
+        self.playlists = [
+            {"id": "P1", "name": "Christmas Baking", "type": "playlist", "trackCount": 24},
+            {"id": "P2", "name": "Empty One", "type": "playlist", "trackCount": 0},
+        ]
+        self.no_playlists = False  # speakers that don't know the playlists
         self.volume = volume
         self.lead_moves = False  # the next group command finds a new leader
         self.renames = False     # and the group gets a new id with it
@@ -295,6 +332,10 @@ class Fake:
                         "players": [dict(p) for p in self.players]}
         if (ns, cmd) == ("favorites:1", "getFavorites"):
             return ok, {"items": [dict(f) for f in self.favorites]}
+        if (ns, cmd) == ("playlists:1", "getPlaylists"):
+            if self.no_playlists:
+                return {"success": False, "type": "globalError"}, {"errorCode": "ERROR_UNSUPPORTED_NAMESPACE"}
+            return ok, {"version": "1", "playlists": [dict(p) for p in self.playlists]}
         g = self.group(head.get("groupId"))
         if g is None:
             return {"success": False, "type": "globalError"}, {"errorCode": "ERROR_INVALID_OBJECT_ID"}
@@ -325,6 +366,10 @@ class Fake:
             return ok, {"group": dict(g)}
         if (ns, cmd) == ("favorites:1", "loadFavorite"):
             if not any(f["id"] == body.get("favoriteId") for f in self.favorites):
+                return {"success": False, "type": "globalError"}, {"errorCode": "ERROR_INVALID_OBJECT_ID"}
+            return ok, {}
+        if (ns, cmd) == ("playlists:1", "loadPlaylist"):
+            if not any(p["id"] == body.get("playlistId") for p in self.playlists):
                 return {"success": False, "type": "globalError"}, {"errorCode": "ERROR_INVALID_OBJECT_ID"}
             return ok, {}
         if (ns, cmd) == ("groupVolume:1", "setRelativeVolume"):
@@ -359,15 +404,18 @@ def selftest():
     socket.socket = no_network
     try:
         both = "Kitchen, Living Room"
-        # list: one line a favorite, a tab between, in Sonos's order.
+        # list: one line a favorite, a tab between, in Sonos's order; then
+        # the Sonos playlists, numbered on.
         code, out = with_fake(Fake(), "--speakers", both, "list")
         assert code == 0, out
         assert out.splitlines() == ["1\tFantasy Playlist\tYouTube Music",
                                     "2\tJazz for Dinner\tYouTube Music",
-                                    "3\tCafé del Mar\tTuneIn"], out
+                                    "3\tCafé del Mar\tTuneIn",
+                                    "4\tChristmas Baking\tSonos playlist",
+                                    "5\tEmpty One\tSonos playlist"], out
         # None saved: no lines, and that's not a failure.
         f = Fake()
-        f.favorites = []
+        f.favorites, f.playlists = [], []
         assert with_fake(f, "--speakers", both, "list") == (0, "")
 
         # play 2: the two grouped, then Jazz loaded there, playing.
@@ -390,13 +438,15 @@ def selftest():
         assert with_fake(f, "--speakers", both, "play", "1")[0] == 0
         assert f.commands("setGroupMembers") == [] and len(f.commands("loadFavorite")) == 1
         # No such favorite.
-        assert with_fake(Fake(), "--speakers", both, "play", "9") == (1, "no favorite 9: there are 3\n")
-        assert with_fake(Fake(), "--speakers", both, "play", "polka") == (1, "no favorite called polka\n")
+        assert with_fake(Fake(), "--speakers", both, "play", "9") == (
+            1, "no favorite or playlist 9: there are 5\n")
+        assert with_fake(Fake(), "--speakers", both, "play", "polka") == (
+            1, "no favorite or playlist called polka\n")
         # The console puts "--" before a play's words, so none is an option.
         code, out = with_fake(Fake(), "--speakers", both, "play", "--", "2")
         assert (code, out) == (0, "playing Jazz for Dinner on Kitchen and Living Room\n"), out
         assert with_fake(Fake(), "--speakers", both, "play", "--", "-5 jazz") == (
-            1, "no favorite called -5 jazz\n")
+            1, "no favorite or playlist called -5 jazz\n")
         # A speaker that isn't there: the others play, and it's said.
         f = Fake()
         code, out = with_fake(f, "--speakers", "Kitchen, Bedroom", "play", "1")
@@ -408,6 +458,70 @@ def selftest():
         code, out = with_fake(f, "--speakers", both, "play", "1")
         assert code == 0, out
         assert [a[0] for a in f.commands("loadFavorite")] == ["10.0.0.1", "10.0.0.2"], f.asked
+
+        # A playlist: played as a favorite is, by its own command.
+        f = Fake()
+        code, out = with_fake(f, "--speakers", both, "play", "4")
+        assert (code, out) == (0, "playing Christmas Baking on Kitchen and Living Room\n"), (code, out)
+        (lp,) = f.commands("loadPlaylist")
+        assert lp[3] == {"playlistId": "P1", "playOnCompletion": True, "action": "REPLACE"}, lp
+        assert f.commands("loadFavorite") == [] and len(f.commands("setGroupMembers")) == 1
+        f = Fake()
+        assert with_fake(f, "--speakers", both, "play", "baking")[0] == 0
+        assert f.commands("loadPlaylist")[0][3]["playlistId"] == "P1"
+        # An empty one isn't loaded: it would empty the queue and stop the
+        # music. Nothing is asked of the speakers, not even the grouping.
+        f = Fake()
+        assert with_fake(f, "--speakers", both, "play", "5") == (1, "Empty One has no songs yet\n")
+        assert f.commands("loadPlaylist") == [] and f.commands("setGroupMembers") == []
+        # A count the speakers leave out isn't taken for none.
+        f = Fake()
+        f.playlists[1]["trackCount"] = None
+        assert with_fake(f, "--speakers", both, "play", "5")[0] == 0
+        assert f.commands("loadPlaylist")[0][3]["playlistId"] == "P2"
+        f = Fake()
+        del f.playlists[1]["trackCount"]
+        assert with_fake(f, "--speakers", both, "play", "5")[0] == 0
+        # Speakers that don't know playlists: the favorites, as before.
+        f = Fake()
+        f.no_playlists = True
+        code, out = with_fake(f, "--speakers", both, "list")
+        assert (code, out.splitlines()) == (0, ["1\tFantasy Playlist\tYouTube Music",
+                                                "2\tJazz for Dinner\tYouTube Music",
+                                                "3\tCafé del Mar\tTuneIn"]), out
+        assert with_fake(f, "--speakers", both, "play", "2")[1].startswith("playing Jazz for Dinner")
+        assert with_fake(f, "--speakers", both, "play", "4") == (
+            1, "no favorite or playlist 4: there are 3\n")
+        # No favorites: the playlists from 1.
+        f = Fake()
+        f.favorites = []
+        code, out = with_fake(f, "--speakers", both, "list")
+        assert (code, out.splitlines()) == (0, ["1\tChristmas Baking\tSonos playlist",
+                                                "2\tEmpty One\tSonos playlist"]), out
+        assert with_fake(f, "--speakers", both, "play", "1")[0] == 0
+        assert f.commands("loadPlaylist")[0][3]["playlistId"] == "P1"
+        # Neither: play says how to get one.
+        f = Fake()
+        f.favorites, f.playlists = [], []
+        assert with_fake(f, "--speakers", both, "play", "1") == (
+            1, "no Sonos favorites or playlists yet: save one in the Sonos app\n")
+        # The same words in both: the favorite, first on the list.
+        f = Fake()
+        f.playlists.insert(0, {"id": "P0", "name": "Jazz Classics", "trackCount": 3})
+        assert with_fake(f, "--speakers", both, "play", "jazz")[0] == 0
+        assert f.commands("loadFavorite")[0][3]["favoriteId"] == "7" and f.commands("loadPlaylist") == []
+        # Tabs and line breaks in a name: still one line an item.
+        f = Fake()
+        f.favorites = [{"id": "1", "name": "Fantasy\nPlaylist", "service": {"name": "You\tTube"}}]
+        f.playlists = [{"id": "P3", "name": "Bake\tand\r\nchill", "trackCount": 2}]
+        code, out = with_fake(f, "--speakers", both, "list")
+        assert out.splitlines() == ["1\tFantasy Playlist\tYou Tube",
+                                    "2\tBake and chill\tSonos playlist"], out
+        # The leader moved: the playlist asked again, of the new one.
+        f = Fake(grouped=True)
+        f.lead_moves = True
+        assert with_fake(f, "--speakers", both, "play", "4")[0] == 0
+        assert [a[0] for a in f.commands("loadPlaylist")] == ["10.0.0.1", "10.0.0.2"], f.asked
 
         # Louder and quieter: 5 at a time, and the level after.
         f = Fake(grouped=True)
