@@ -44,6 +44,7 @@ way that repo's roasting console is.
 
 ```sh
 cmake --preset debug && cmake --build --preset debug && ctest --preset debug
+cmake --preset sanitize && cmake --build --preset sanitize && ctest --preset sanitize  # the same, under the sanitizers
 
 build/console/gina-console              # live: asks which scale, the first time
 build/console/gina-console --demo       # a pour-over brew, no Gina needed

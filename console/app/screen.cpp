@@ -3179,7 +3179,8 @@ void addMouths(Scene &_s, int _top, int _left, const std::vector<Wormhole> &_hol
             _s.put(_top - 1, col, '.', MOUTH_B);
             for (int r = 0; r < TEAM_ROWS; ++r)
             {
-                _s.put(_top + r, col, "@O0o"[(turn + r + col) % 4],
+                // A mouth off the left edge has a column below zero.
+                _s.put(_top + r, col, "@O0o"[((turn + r + col) % 4 + 4) % 4],
                        (turn + r) % 2 == 0 ? MOUTH_A : MOUTH_B);
             }
             _s.put(_top + TEAM_ROWS, col, '\'', MOUTH_B);
