@@ -1002,9 +1002,13 @@ public:
         {
             putAwayDone(_now);
         }
-        else if (overlay_ == Overlay::Calibrate)
+        else if (overlay_ != Overlay::None)
         {
-            calibrateKey(' ', _now);
+            // With a page or a list open over the screen a tap is Space
+            // there: it closes the help, picks from "which scale?". It was
+            // the next step of what lay underneath, and locked coffee's
+            // dose unseen.
+            plainKey(' ', _now);
         }
         else if (!timerGate(_now) && !sizeGate())
         {
