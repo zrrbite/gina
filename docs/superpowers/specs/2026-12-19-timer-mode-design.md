@@ -217,6 +217,10 @@ My calls, after the builder check.
 - **The screensaver still comes on** after its two minutes. Its line shows
   the countdowns, and "FOLD done 04:12" for a done screen not yet put
   away. A key puts the saver away and shows the done screen.
+  *(Changed 2026-12-22, at Martin's word: while a timer runs or a done
+  screen hasn't been put away, the screensaver no longer comes on by
+  itself. The Gina is still let go at its time. Esc on WHAT'S ON? still
+  puts it up.)*
 - **A timer ending wakes the screen:** the backlight and the screensaver,
   and its done screen comes up. It doesn't pick up the scale: that waits
   for a key, a tap or the next pour, so a timer ending in the night never

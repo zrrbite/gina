@@ -170,7 +170,8 @@ finish; 500 g: 3:30, and 6:00-6:30; 750 g: 5:15, and 9:00-9:45). Every finished 
 on-time streak. A finished brew also shows the best run and the pour
 closest to the goal.
 
-**The screensaver** (after `saver-after` minutes, 2) follows the season.
+**The screensaver** (after `saver-after` minutes, 2; not while a timer
+runs) follows the season.
 From 25 November to New Year's Day it is a Christmas scene: the snowy
 forest every screen has then, with three reindeer walking across in front
 of it, each stopping now and then to graze, and Santa's sleigh over it all
@@ -294,8 +295,14 @@ their countdowns are in the top bar on every screen, coffee's too, and on
 the screensaver. The timer needs no scale.
 
 When one ends, the screen wakes and shows it, big, until any key; the Gina
-isn't picked up for it. While a timer runs, or one has ended unseen, the
-screen never goes off; the screensaver still comes on. Running and recent
+isn't picked up for it. While a timer or the stopwatch runs, or a timer
+has ended unseen, the screen stays as you left it: it never goes off, and
+the screensaver doesn't come on by itself (Esc on WHAT'S ON? still puts it
+up). The countdown is in the top bar, and in the season the snow falls
+behind it: screensaver enough. The Gina is still let go after `saver-after`
+minutes, as she is under the screensaver (`saver-disconnect`), so a long
+timer doesn't flatten her battery; a key or a tap brings her back. Running
+and recent
 timers are kept in `~/.config/gina/timers` and `recent-timers`, so a
 restart picks them up; one that ended meanwhile is shown as having ended
 while the console was off. The console starts in the mode it was last in

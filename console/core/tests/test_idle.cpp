@@ -97,20 +97,32 @@ static void testNeverWithABrewUnfinished()
     CHECK(idleStage(Phase::Ready, 10000.0, 120.0, 300.0) == IdleStage::On);
 }
 
-// A timer running, or one ended and not yet seen: the saver may come on,
-// the screen never goes off.
-static void testATimerKeepsTheScreenOn()
+// A timer running, or one ended and not yet seen, holds the screen: it stays
+// as it was left, however long the quiet. No screensaver over it, and never
+// off. From the saver's time on it is Held: the saver's other job, letting
+// go of the Gina, is still to do.
+static void testATimerHoldsTheScreen()
 {
     using gina::IdleStage;
     using gina::idleStage;
-    CHECK(idleStage(Phase::WaitingForDose, 10000.0, 120.0, 300.0, true) == IdleStage::Saver);
+    CHECK(idleStage(Phase::WaitingForDose, 119.0, 120.0, 300.0, true) == IdleStage::On);
+    CHECK(idleStage(Phase::WaitingForDose, 120.0, 120.0, 300.0, true) == IdleStage::Held);
+    CHECK(idleStage(Phase::WaitingForDose, 10000.0, 120.0, 300.0, true) == IdleStage::Held);
+    CHECK(idleStage(Phase::Done, 10000.0, 120.0, 0.0, true) ==
+          IdleStage::Held); // no screen-off set
+    // No saver set: nothing is held off, and nothing lets go.
     CHECK(idleStage(Phase::WaitingForDose, 10000.0, 0.0, 300.0, true) == IdleStage::On);
+    // A brew unfinished needs the scale, timer or no timer.
+    CHECK(idleStage(Phase::Brewing, 10000.0, 120.0, 300.0, true) == IdleStage::On);
+    CHECK(idleStage(Phase::Ready, 10000.0, 120.0, 300.0, true) == IdleStage::On);
+    // Without a timer, as ever.
+    CHECK(idleStage(Phase::WaitingForDose, 150.0, 120.0, 300.0) == IdleStage::Saver);
     CHECK(idleStage(Phase::WaitingForDose, 10000.0, 120.0, 300.0) == IdleStage::Off);
 }
 
 int main()
 {
-    testATimerKeepsTheScreenOn();
+    testATimerHoldsTheScreen();
     testFirstTheSaverThenOff();
     testEitherStageCanBeOff();
     testNeverWithABrewUnfinished();

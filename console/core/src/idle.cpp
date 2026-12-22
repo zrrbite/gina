@@ -46,15 +46,16 @@ IdleStage idleStage(Phase _phase, double _quietS, double _saverAfterS, double _s
     {
         return IdleStage::On;
     }
-    if (!_keepOn && _sleepAfterS > 0.0 && _quietS >= _sleepAfterS)
+    const bool saverDue = _saverAfterS > 0.0 && _quietS >= _saverAfterS;
+    if (_keepOn)
+    {
+        return saverDue ? IdleStage::Held : IdleStage::On;
+    }
+    if (_sleepAfterS > 0.0 && _quietS >= _sleepAfterS)
     {
         return IdleStage::Off;
     }
-    if (_saverAfterS > 0.0 && _quietS >= _saverAfterS)
-    {
-        return IdleStage::Saver;
-    }
-    return IdleStage::On;
+    return saverDue ? IdleStage::Saver : IdleStage::On;
 }
 
 bool shouldSleep(Phase _phase, double _quietS, double _sleepAfterS)

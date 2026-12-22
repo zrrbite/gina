@@ -1578,7 +1578,9 @@ private:
         }
         // Short idle: the screensaver, still connected so a cup wakes it.
         // Long idle: off and disconnected.
-        // A timer running, or one ended and not yet seen: never off.
+        // A timer running, or one ended and not yet seen, holds the screen
+        // as it is, the countdown in its top bar: no saver, never off. Only
+        // the saver's other job is done then, letting go of the Gina.
         const IdleStage stage = idleStage(session_.phase(), quiet, settings_.saverAfterMin * 60.0,
                                           settings_.sleepAfterMin * 60.0,
                                           timers_.any() || watch_.has_value() || !done_.empty());
@@ -1591,6 +1593,11 @@ private:
         {
             trace(_now, "screensaver on");
             startSaver(_now);
+        }
+        else if (stage == IdleStage::Held && linkActive_ && settings_.saverDisconnect)
+        {
+            trace(_now, "scale let go (a timer holds the screen)");
+            setLink(false); // a 12-hour cold retard doesn't flatten her battery
         }
     }
 
@@ -1631,7 +1638,7 @@ private:
         }
         else if (!linkActive_)
         {
-            setLink(true); // a timer woke the screen without the scale: a key brings it
+            setLink(true); // a timer woke or holds the screen without the scale: a key brings it
         }
         return act;
     }
@@ -3256,7 +3263,8 @@ private:
             else if (choosingActivity_)
             {
                 // Nothing above it: Esc there is "I'm done". With a timer
-                // running the screen stays on, under the screensaver.
+                // running the screen stays on, under the screensaver: put
+                // up by hand here, it doesn't come on by itself then.
                 if (timers_.any() || watch_ || !done_.empty())
                 {
                     trace(_now, "screensaver on (Esc, a timer running)");
