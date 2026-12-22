@@ -4741,7 +4741,7 @@ static void testOneBallIsABall()
 static void testPizzaFitsSmallScreens()
 {
     View v = pizza();
-    v.pizzaDough = {20, 500, 100, kitchen::Rising::Hybrid}; // the longest recipe
+    v.pizzaDough = {20, 500, 50, kitchen::Rising::Hybrid}; // the widest recipe: 78 columns
     checkSize(v);
     for (const auto &size : {std::pair<int, int>{80, 24}, {60, 20}, {40, 12}})
     {
@@ -4753,10 +4753,11 @@ static void testPizzaFitsSmallScreens()
             checkSize(v);
         }
     }
+    // Five ingredients don't fit down the side of 24 rows: the line, whole.
     v.cols = 80;
     v.rows = 24;
-    CHECK(contains(gina::render(v), "4288 g flour \xC2\xB7 4288 g water \xC2\xB7 1286 g sourdough "
-                                    "\xC2\xB7 8.6 g dry yeast \xC2\xB7 129 g salt"));
+    CHECK(contains(gina::render(v), "5459 g flour \xC2\xB7 2729 g water \xC2\xB7 1638 g sourdough "
+                                    "\xC2\xB7 10.9 g dry yeast \xC2\xB7 164 g salt"));
 }
 
 // The season dresses PIZZA as it does SOURDOUGH: snow settles on it while

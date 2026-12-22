@@ -88,6 +88,12 @@ static void testTheSmallestAndTheLargestDough()
     CHECK(most == "4288 g flour" + DOT + "4288 g water" + DOT + "1286 g sourdough" + DOT +
                       "8.6 g dry yeast" + DOT + "129 g salt");
     CHECK(columns(most) < 80);
+    // The widest recipe has the least water: the most flour, and four digits
+    // of all it can have four of.
+    const std::string widest = kitchen::pizzaLine({20, 500, 50, Rising::Hybrid});
+    CHECK(widest == "5459 g flour" + DOT + "2729 g water" + DOT + "1638 g sourdough" + DOT +
+                        "10.9 g dry yeast" + DOT + "164 g salt");
+    CHECK(columns(widest) == 78);
 }
 
 static void testWhatTheRisingAdds()
@@ -191,6 +197,18 @@ static void testABrokenFileReadsAsTheStartingValues()
     CHECK(kitchen::parsePizza("balls = 99999999999\n").balls == 4); // no overflow
 }
 
+// Each value is read up to its limits and not a step past them.
+static void testTheFilesLimitsAreTheArrows()
+{
+    const auto reads = [](const std::string &_line) { return kitchen::parsePizza(_line + "\n"); };
+    CHECK(reads("balls = 1").balls == 1 && reads("balls = 20").balls == 20);
+    CHECK(reads("balls = 0").balls == 4 && reads("balls = 21").balls == 4);
+    CHECK(reads("weight = 100").ballG == 100 && reads("weight = 500").ballG == 500);
+    CHECK(reads("weight = 99").ballG == 265 && reads("weight = 501").ballG == 265);
+    CHECK(reads("water = 50").waterPct == 50 && reads("water = 100").waterPct == 100);
+    CHECK(reads("water = 49").waterPct == 62 && reads("water = 101").waterPct == 62);
+}
+
 int main()
 {
     testTheRecipeIsSharesOfTheFlour();
@@ -204,5 +222,6 @@ int main()
     testAnArrowChangesOnlyItsLine();
     testThePizzaFileRoundTrips();
     testABrokenFileReadsAsTheStartingValues();
+    testTheFilesLimitsAreTheArrows();
     return ginatest::summary("pizza");
 }
