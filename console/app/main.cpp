@@ -1526,7 +1526,7 @@ private:
         // closed: Esc, the screen going off, /music, a brew.
         if (scale_ && !session_.weighing())
         {
-            session_.weigh(); // refused in a brew, which closes SCALE anyway
+            weigh(); // refused in a brew, which closes SCALE anyway
         }
         else if (!scale_ && session_.weighing())
         {
@@ -2103,8 +2103,23 @@ private:
         choosingMode_ = false;
         card_ = -1;
         scale_ = true;
-        session_.weigh(); // at once, before another reading comes
+        weigh(); // at once, before another reading comes
         saveActivity("scale");
+    }
+
+    // SCALE takes the scale: the session just weighs. A brew it lets go of
+    // (a finished one, a locked dose) takes the console's share with it, as
+    // tare() does: the profile's steps, the pour's time and the fireworks.
+    // Kept, they would be the next brew's: a profile already at its last
+    // step, the last pour's time in the history.
+    void weigh()
+    {
+        if (session_.weigh())
+        {
+            runner_.reset();
+            pour_.reset();
+            fireworksAt_ = -1.0;
+        }
     }
 
     // SOURDOUGH, with the cursor where the bake is.

@@ -37,7 +37,8 @@ service). Under `--demo` and `--replay` it is their stream.
 
 - **The brew session gets a weighing state** while SCALE is up. Readings
   then only move the weight: no dose locks, no pour starts the clock, and
-  a brew not yet started (a locked dose, a finished brew) is let go.
+  a brew not yet started (a locked dose, a finished brew) is let go, and
+  the console's share of it too: the profile's steps and the pour's time.
   Coffee's next step is refused while it weighs, so a tap that lands under
   the help locks nothing. The
   zero is kept, and tare still zeroes. When SCALE closes, by whatever way,
