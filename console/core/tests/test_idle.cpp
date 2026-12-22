@@ -120,9 +120,44 @@ static void testATimerHoldsTheScreen()
     CHECK(idleStage(Phase::WaitingForDose, 10000.0, 120.0, 300.0) == IdleStage::Off);
 }
 
+// A recipe on the screen is being read while the flour is weighed. It
+// holds the screen as a timer does, but only for RECIPE_HOLD_S after the
+// last key or tap: then the usual rule is back.
+static void testARecipeHoldsTheScreenForAWhile()
+{
+    using gina::IdleStage;
+    using gina::idleStage;
+    const double hold = gina::RECIPE_HOLD_S;
+    CHECK(hold == 1200.0); // 20 minutes
+    // The kitchen's settings: the screensaver after 2 minutes, off after 5.
+    CHECK(idleStage(Phase::WaitingForDose, 119.0, 120.0, 300.0, false, true) == IdleStage::On);
+    CHECK(idleStage(Phase::WaitingForDose, 120.0, 120.0, 300.0, false, true) == IdleStage::Held);
+    CHECK(idleStage(Phase::WaitingForDose, 300.0, 120.0, 300.0, false, true) == IdleStage::Held);
+    CHECK(idleStage(Phase::Done, hold - 1.0, 120.0, 300.0, false, true) == IdleStage::Held);
+    CHECK(idleStage(Phase::Done, hold, 120.0, 300.0, false, true) == IdleStage::Off);
+    // No screen-off set: the screensaver, at last.
+    CHECK(idleStage(Phase::Done, hold - 1.0, 120.0, 0.0, false, true) == IdleStage::Held);
+    CHECK(idleStage(Phase::Done, hold, 120.0, 0.0, false, true) == IdleStage::Saver);
+    // No screensaver set: on, and nothing lets go, until it goes off.
+    CHECK(idleStage(Phase::Done, hold - 1.0, 0.0, 300.0, false, true) == IdleStage::On);
+    CHECK(idleStage(Phase::Done, hold, 0.0, 300.0, false, true) == IdleStage::Off);
+    // A screen set to sleep later than that: the recipe changes nothing.
+    CHECK(idleStage(Phase::Done, 1500.0, 1800.0, 3600.0, false, true) == IdleStage::On);
+    CHECK(idleStage(Phase::Done, 1800.0, 1800.0, 3600.0, false, true) == IdleStage::Saver);
+    // A timer too: held for as long as the timer runs.
+    CHECK(idleStage(Phase::Done, 10000.0, 120.0, 300.0, true, true) == IdleStage::Held);
+    // A brew unfinished needs the scale, recipe or no recipe.
+    CHECK(idleStage(Phase::Brewing, 10000.0, 120.0, 300.0, false, true) == IdleStage::On);
+    CHECK(idleStage(Phase::Ready, 10000.0, 120.0, 300.0, false, true) == IdleStage::On);
+    // No recipe up: as ever.
+    CHECK(idleStage(Phase::WaitingForDose, 150.0, 120.0, 300.0, false, false) == IdleStage::Saver);
+    CHECK(idleStage(Phase::WaitingForDose, 300.0, 120.0, 300.0, false, false) == IdleStage::Off);
+}
+
 int main()
 {
     testATimerHoldsTheScreen();
+    testARecipeHoldsTheScreenForAWhile();
     testFirstTheSaverThenOff();
     testEitherStageCanBeOff();
     testNeverWithABrewUnfinished();

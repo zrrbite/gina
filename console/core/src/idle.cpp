@@ -40,14 +40,15 @@ bool shouldAbandon(Phase _phase, double _quietS)
 }
 
 IdleStage idleStage(Phase _phase, double _quietS, double _saverAfterS, double _sleepAfterS,
-                    bool _keepOn)
+                    bool _keepOn, bool _recipeUp)
 {
     if (_phase == Phase::Ready || _phase == Phase::Brewing)
     {
         return IdleStage::On;
     }
     const bool saverDue = _saverAfterS > 0.0 && _quietS >= _saverAfterS;
-    if (_keepOn)
+    // A recipe is read while the dough is weighed out: held, for a while.
+    if (_keepOn || (_recipeUp && _quietS < RECIPE_HOLD_S))
     {
         return saverDue ? IdleStage::Held : IdleStage::On;
     }

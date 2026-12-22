@@ -1623,10 +1623,12 @@ private:
         // Long idle: off and disconnected.
         // A timer running, or one ended and not yet seen, holds the screen
         // as it is, the countdown in its top bar: no saver, never off. Only
-        // the saver's other job is done then, letting go of the Gina.
-        const IdleStage stage = idleStage(session_.phase(), quiet, settings_.saverAfterMin * 60.0,
-                                          settings_.sleepAfterMin * 60.0,
-                                          timers_.any() || watch_.has_value() || !done_.empty());
+        // the saver's other job is done then, letting go of the Gina. A
+        // recipe on the screen holds it the same way for RECIPE_HOLD_S after
+        // the last key: it is read while the dough is weighed out.
+        const IdleStage stage = idleStage(
+            session_.phase(), quiet, settings_.saverAfterMin * 60.0, settings_.sleepAfterMin * 60.0,
+            timers_.any() || watch_.has_value() || !done_.empty(), sourdough_ || pizza_);
         if (stage == IdleStage::Off && !sleep_.asleep())
         {
             trace(_now, "screen off");
@@ -1639,7 +1641,7 @@ private:
         }
         else if (stage == IdleStage::Held && linkActive_ && settings_.saverDisconnect)
         {
-            trace(_now, "scale let go (a timer holds the screen)");
+            trace(_now, "scale let go (the screen is held)");
             setLink(false); // a 12-hour cold retard doesn't flatten her battery
         }
     }
@@ -1681,7 +1683,7 @@ private:
         }
         else if (!linkActive_)
         {
-            setLink(true); // a timer woke or holds the screen without the scale: a key brings it
+            setLink(true); // the screen was woken or is held without the scale: a key brings it
         }
         return act;
     }

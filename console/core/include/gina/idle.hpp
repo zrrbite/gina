@@ -48,6 +48,11 @@ private:
 // quiet for ABANDON_AFTER_S.
 bool shouldAbandon(Phase _phase, double _quietS);
 
+// A recipe on the screen holds it this long after the last activity: long
+// enough to weigh a dough out with floury hands, not so long that a screen
+// left on a recipe is on all night.
+constexpr double RECIPE_HOLD_S = 1200.0;
+
 // What the screen should show after _quietS of quiet: the brew screen, the
 // screensaver (after _saverAfterS; the Gina stays connected, so a cup wakes
 // it), or nothing (after _sleepAfterS; off and disconnected). 0 or less turns
@@ -55,7 +60,8 @@ bool shouldAbandon(Phase _phase, double _quietS);
 // timer running, or one ended and not yet seen) holds the screen: it stays
 // as it was left, the timer in its top bar, never Saver and never Off. From
 // the saver's time on that is Held, not On: the saver's other job, letting
-// go of the Gina, is still to do.
+// go of the Gina, is still to do. _recipeUp (SOURDOUGH or PIZZA on the
+// screen) holds it the same way, but only until RECIPE_HOLD_S of quiet.
 enum class IdleStage
 {
     On,
@@ -64,7 +70,7 @@ enum class IdleStage
     Off
 };
 IdleStage idleStage(Phase _phase, double _quietS, double _saverAfterS, double _sleepAfterS,
-                    bool _keepOn = false);
+                    bool _keepOn = false, bool _recipeUp = false);
 
 // The screen may sleep after _sleepAfterS of quiet (0 or less: never), but
 // never with a brew unfinished: that ends by abandoning first, so a cup put on
