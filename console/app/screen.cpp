@@ -7,6 +7,7 @@
 #include "huge.hpp"
 #include "newyear.hpp"
 #include "saver.hpp"
+#include "textkit/figures.hpp"
 #include "textkit/panel.hpp"
 
 #include <algorithm>
@@ -912,22 +913,11 @@ struct RollItem
     bool dim = false;  // grey even when chosen: a recent timer, as on a phone
 };
 
-std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
-                                     const std::vector<RollItem> &_items, int _index,
-                                     double _scroll, const std::string &_headline,
-                                     bool _even = false, int _gap = 3, bool _brightLabels = false,
-                                     const std::string &_subline = "")
+// The size a list's chosen entry is drawn at: as big as a third of the
+// screen allows, with _edge columns to spare around the widest entry. 0:
+// plain text.
+int rollScale(const std::vector<RollItem> &_items, int _cols, int _rows, int _edge)
 {
-    // _gap: rows between entries (the timer list sits closer than the sizes).
-    // _brightLabels: the labels white, the chosen one brightest (the timers').
-    // _subline: a line under the headline that stays (SOURDOUGH's amounts).
-    const int count = static_cast<int>(_items.size());
-    std::vector<std::string> out;
-    if (count == 0 || _cols <= 0 || _rows <= 0)
-    {
-        centre(out, _v, _cols, _rows);
-        return out;
-    }
     std::string widest;
     for (const RollItem &it : _items)
     {
@@ -937,9 +927,30 @@ std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
             widest = it.big;
         }
     }
+    return std::min(3, hugeScaleFor(widest, _cols - _edge, _rows / 3));
+}
+
+std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
+                                     const std::vector<RollItem> &_items, int _index,
+                                     double _scroll, const std::string &_headline,
+                                     bool _even = false, int _gap = 3, bool _brightLabels = false,
+                                     const std::string &_subline = "", int _edge = 8)
+{
+    // _gap: rows between entries (the timer list sits closer than the sizes).
+    // _brightLabels: the labels white, the chosen one brightest (the timers').
+    // _subline: a line under the headline that stays (a recipe's amounts,
+    // where there is no room for them beside the list).
+    // _edge: columns to spare around the widest entry.
+    const int count = static_cast<int>(_items.size());
+    std::vector<std::string> out;
+    if (count == 0 || _cols <= 0 || _rows <= 0)
+    {
+        centre(out, _v, _cols, _rows);
+        return out;
+    }
     // The middle one as big as a third of the screen allows; its neighbours
     // one size down, or plain text when there's no smaller size.
-    const int big = std::min(3, hugeScaleFor(widest, _cols - 8, _rows / 3));
+    const int big = rollScale(_items, _cols, _rows, _edge);
     // _even: names too long to have a size to spare. Every entry is the same
     // size, close together, and the chosen one is the bright one with a bar
     // under it, where a label would have been.
@@ -1088,6 +1099,101 @@ std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
             addSwirl(r, _v, y, p.left + p.width + 3, _cols, _cols, _rows);
         }
         out.push_back(r.finish(_cols));
+    }
+    return out;
+}
+
+// --- A recipe down the left side of its list -------------------------------
+//
+// Martin: "We might move the resulting recipes (sour dough, pizza) to the
+// left side of the screen in a vertical manner instead to make it easier to
+// read. A bit larger font too". An ingredient a line: its grams in
+// textkit's digits, three rows tall, and "g flour" under them.
+
+// The digits' room: four of them, the most a recipe's weight comes to, so
+// the column is as wide whatever the amounts.
+constexpr int RECIPE_DIGITS_COLS = 16;
+
+int recipeColumnWidth(const std::vector<kitchen::Part> &_parts)
+{
+    int w = RECIPE_DIGITS_COLS;
+    for (const kitchen::Part &part : _parts)
+    {
+        w = std::max(w, textkit::displayWidth(textkit::bigDigits(part.grams).front()));
+        w = std::max(w, textkit::displayWidth("g " + part.name));
+    }
+    return w + 2; // and a column clear either side
+}
+
+// The column, _width by _rows: the ingredients in the middle of what is
+// under the headline, a row between them when there is room for that.
+// Empty when they don't all fit.
+std::vector<std::string> recipeColumn(const View &_v, const std::vector<kitchen::Part> &_parts,
+                                      int _width, int _rows)
+{
+    constexpr int TOP = 2;  // under the headline's row and a clear one
+    constexpr int EACH = 4; // the digits' three rows and the name's
+    const int count = static_cast<int>(_parts.size());
+    const int room = _rows - TOP;
+    if (count == 0 || EACH * count > room)
+    {
+        return {};
+    }
+    const int gap = EACH * count + (count - 1) <= room ? 1 : 0;
+    std::vector<std::string> out(static_cast<std::size_t>(_rows),
+                                 textkit::emptyRow(_width, _v.mode));
+    std::size_t y = static_cast<std::size_t>(TOP + (room - EACH * count - (count - 1) * gap) / 2);
+    const auto put = [&](const std::string &_text)
+    {
+        Row r(_v.mode);
+        r.pad(1);
+        r.add(_text, TEXT);
+        out[y++] = r.finish(_width);
+    };
+    for (const kitchen::Part &part : _parts)
+    {
+        for (const std::string &digits : textkit::bigDigits(part.grams))
+        {
+            put(digits);
+        }
+        put("g " + part.name);
+        y += static_cast<std::size_t>(gap);
+    }
+    return out;
+}
+
+// A recipe's list with its amounts beside it: down the left side when every
+// ingredient fits there and the list's letters stay the size they would be
+// without it; else on a line under the headline, as they were before.
+// _listFrom, when asked for, is told the column the list starts at: past the
+// amounts, or 0. The season's snow settles on the list, never on them.
+std::vector<std::string> listWithRecipe(const View &_v, int _cols, int _rows,
+                                        const std::vector<RollItem> &_items, int _index,
+                                        double _scroll, const std::string &_headline,
+                                        const std::vector<kitchen::Part> &_parts, int *_listFrom)
+{
+    constexpr int EDGE = 4; // beside the column the list's own margins can be smaller
+    const int side = recipeColumnWidth(_parts);
+    const int inside = _cols - side;
+    const std::vector<std::string> column =
+        inside > 0 ? recipeColumn(_v, _parts, side, _rows) : std::vector<std::string>{};
+    const int alone = rollScale(_items, _cols, _rows, 8);
+    const bool onItsLine =
+        column.empty() || alone < 1 || rollScale(_items, inside, _rows, EDGE) < alone;
+    if (_listFrom != nullptr)
+    {
+        *_listFrom = onItsLine ? 0 : side;
+    }
+    if (onItsLine)
+    {
+        return rollingList(_v, _cols, _rows, _items, _index, _scroll, _headline, false, 2, true,
+                           kitchen::partsLine(_parts));
+    }
+    std::vector<std::string> out = rollingList(_v, inside, _rows, _items, _index, _scroll,
+                                               _headline, false, 2, true, "", EDGE);
+    for (std::size_t y = 0; y < out.size() && y < column.size(); ++y)
+    {
+        out[y] = column[y] + out[y];
     }
     return out;
 }
@@ -1286,7 +1392,7 @@ std::vector<std::string> musicBody(const View &_v, int _cols, int _rows)
 // SOURDOUGH: the flour and water to set, the amounts they make always in
 // view, and the steps. The bake's running step shows its countdown, as
 // TIMERS shows a running timer.
-std::vector<std::string> sourdoughBody(const View &_v, int _cols, int _rows)
+std::vector<std::string> sourdoughBody(const View &_v, int _cols, int _rows, int *_listFrom)
 {
     using kitchen::BakeStep;
     const std::string dot = " \xC2\xB7 ";
@@ -1318,14 +1424,14 @@ std::vector<std::string> sourdoughBody(const View &_v, int _cols, int _rows)
         }
         items.push_back({kitchen::stepName(step), label});
     }
-    return rollingList(_v, _cols, _rows, items, _v.doughIndex, _v.doughScroll, "SOURDOUGH", false,
-                       2, true, kitchen::amountsLine(b.flourG, b.waterPct));
+    return listWithRecipe(_v, _cols, _rows, items, _v.doughIndex, _v.doughScroll, "SOURDOUGH",
+                          kitchen::amountsParts(b.flourG, b.waterPct), _listFrom);
 }
 
 // PIZZA: the balls, the weight of each, the water and the rising to set,
 // and the recipe they make always in view, as SOURDOUGH's amounts are
 // (docs/superpowers/specs/2026-12-22-pizza-mode-design.md).
-std::vector<std::string> pizzaBody(const View &_v, int _cols, int _rows)
+std::vector<std::string> pizzaBody(const View &_v, int _cols, int _rows, int *_listFrom)
 {
     const std::string dot = " \xC2\xB7 ";
     const kitchen::Pizza &p = _v.pizzaDough;
@@ -1337,8 +1443,8 @@ std::vector<std::string> pizzaBody(const View &_v, int _cols, int _rows)
          "water" + dot + std::to_string(kitchen::pizzaAmounts(p).waterG) + " g"},
         {kitchen::risingName(p.rising), kitchen::risingAdds(p)},
     };
-    return rollingList(_v, _cols, _rows, items, _v.pizzaIndex, _v.pizzaScroll, "PIZZA", false, 2,
-                       true, kitchen::pizzaLine(p));
+    return listWithRecipe(_v, _cols, _rows, items, _v.pizzaIndex, _v.pizzaScroll, "PIZZA",
+                          kitchen::pizzaParts(p), _listFrom);
 }
 
 // A timer has ended: its name, as big as it goes, over whatever was open.
@@ -3850,7 +3956,8 @@ void standAt(View &_v, int _index)
 // no glyph on the row above). Each cell has its own times, from where it is:
 // a flake (stage 1) after 2 to 14 s, a layer (2) 6 to 26 s after that, and
 // on a third of them a drift (3) 25 to 85 s later still. _still: the screen's
-// rows drawn without animation.
+// rows drawn without animation. _from: the column the list starts at. What
+// is left of it, a recipe's amounts, gets no snow and covers nothing.
 struct Lying
 {
     int row;
@@ -3858,7 +3965,7 @@ struct Lying
     int stage;
 };
 
-std::vector<Lying> lyingOn(const std::vector<std::string> &_still, double _stoodS)
+std::vector<Lying> lyingOn(const std::vector<std::string> &_still, double _stoodS, int _from = 0)
 {
     static const std::string FULL = "\xE2\x96\x88";  // █
     static const std::string UPPER = "\xE2\x96\x80"; // ▀
@@ -3873,17 +3980,19 @@ std::vector<Lying> lyingOn(const std::vector<std::string> &_still, double _stood
     {
         rows.push_back(paintedCells(r));
     }
+    const auto from = static_cast<std::size_t>(std::max(0, _from));
     for (std::size_t r = 1; r < rows.size(); ++r)
     {
         const auto &above = rows[r - 1];
+        const auto list = above.begin() + static_cast<std::ptrdiff_t>(std::min(from, above.size()));
         const bool covered =
-            std::any_of(above.begin(), above.end(), [&](const Cell &_c)
+            std::any_of(list, above.end(), [&](const Cell &_c)
                         { return _c.glyph == FULL || _c.glyph == UPPER || _c.glyph == LOWER; });
         if (covered)
         {
             continue; // not a top
         }
-        for (std::size_t c = 0; c < rows[r].size() && c < above.size(); ++c)
+        for (std::size_t c = from; c < rows[r].size() && c < above.size(); ++c)
         {
             const std::string &g = rows[r][c].glyph;
             if ((g != FULL && g != UPPER) || above[c].glyph != " ")
@@ -4086,9 +4195,10 @@ void addCatchGame(Scene &_s, const CatchView &_g)
     addLabel(_s, ground - 4, over, score, ended ? YELLOW : SNOW);
 }
 
+// _listFrom: the column the list starts at, for the snow that settles on it.
 void addChristmasScene(std::vector<std::string> &_out, int _first,
                        const std::vector<std::string> &_still, const View &_v,
-                       const std::vector<Lying> &_shaken = {})
+                       const std::vector<Lying> &_shaken = {}, int _listFrom = 0)
 {
     Scene s(_out, _first, _still);
     const bool room = s.rows() >= 12 && s.cols() >= 40;
@@ -4111,7 +4221,7 @@ void addChristmasScene(std::vector<std::string> &_out, int _first,
     }
     if (onAList(_v))
     {
-        addLying(s, lyingOn(_still, _v.sizeStillS));
+        addLying(s, lyingOn(_still, _v.sizeStillS, _listFrom));
         addShakenOff(s, _shaken, _v.shakenAgoS);
     }
     if (room)
@@ -4943,8 +5053,14 @@ std::string footerRow(const View &_v)
 }
 
 // Everything between the title and the message row: which screen is up.
-std::vector<std::string> bodyFor(const View &_v, int cols, int bodyRows)
+// _listFrom, when asked for, is told the column that screen's list starts
+// at: 0, or past a recipe's amounts where they stand down the left side.
+std::vector<std::string> bodyFor(const View &_v, int cols, int bodyRows, int *_listFrom = nullptr)
 {
+    if (_listFrom != nullptr)
+    {
+        *_listFrom = 0;
+    }
     std::vector<std::string> body;
     if (_v.showDone)
     {
@@ -4957,8 +5073,8 @@ std::vector<std::string> bodyFor(const View &_v, int cols, int bodyRows)
                : _v.bakingList     ? bakingBody(_v, cols, bodyRows)
                : _v.musicList      ? musicBody(_v, cols, bodyRows)
                : _v.scale          ? scaleBody(_v, cols, bodyRows)
-               : _v.sourdough      ? sourdoughBody(_v, cols, bodyRows)
-               : _v.pizza          ? pizzaBody(_v, cols, bodyRows)
+               : _v.sourdough      ? sourdoughBody(_v, cols, bodyRows, _listFrom)
+               : _v.pizza          ? pizzaBody(_v, cols, bodyRows, _listFrom)
                : _v.choosingMode   ? modeBody(_v, cols, bodyRows)
                : _v.choosingSize   ? sizeBody(_v, cols, bodyRows)
                : !_v.card.empty()  ? cardBody(_v, cols, bodyRows)
@@ -5067,9 +5183,14 @@ std::vector<std::string> render(const View &_v)
         {
             View stood = still;
             standAt(stood, _v.shakenIndex);
-            shaken = lyingOn(bodyFor(stood, cols, bodyRows), _v.shakenStoodS);
+            int from = 0;
+            const std::vector<std::string> stoodBody = bodyFor(stood, cols, bodyRows, &from);
+            shaken = lyingOn(stoodBody, _v.shakenStoodS, from);
         }
-        addChristmasScene(out, 1, game ? body : bodyFor(still, cols, bodyRows), _v, shaken);
+        int listFrom = 0;
+        const std::vector<std::string> stillBody =
+            game ? body : bodyFor(still, cols, bodyRows, &listFrom);
+        addChristmasScene(out, 1, stillBody, _v, shaken, listFrom);
     }
     // Fireworks over everything, for all the water in on time.
     for (const Spark &sp : fireworks(cols, rows, _v.fireworksT, 1379, _v.fireworksSmall))

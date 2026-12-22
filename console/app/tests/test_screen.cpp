@@ -11,6 +11,7 @@
 #include "kitchen/timers.hpp"
 #include "newyear.hpp"
 #include "screen.hpp"
+#include "textkit/figures.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -4512,6 +4513,32 @@ static void testHelpHasMusic()
     CHECK(contains(rows, "/quit")); // still all of it on the screen
 }
 
+// The recipe's column, down the left side: is _grams there in digits three
+// rows tall, with _label under them, both from the same column at the edge?
+static bool columnHas(const std::vector<std::string> &_rows, const std::string &_grams,
+                      const std::string &_label)
+{
+    const std::vector<std::string> digits = textkit::bigDigits(_grams);
+    for (std::size_t y = 3; y < _rows.size(); ++y)
+    {
+        const std::size_t at = _rows[y].find(_label);
+        if (at == std::string::npos || at > 3)
+        {
+            continue;
+        }
+        bool above = true;
+        for (std::size_t i = 0; i < 3; ++i)
+        {
+            above = above && _rows[y - 3 + i].compare(at, digits[i].size(), digits[i]) == 0;
+        }
+        if (above)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 static void testSourdoughShowsTheAmountsAndTheSteps()
 {
     View v = sourdough();
@@ -4519,8 +4546,13 @@ static void testSourdoughShowsTheAmountsAndTheSteps()
     v.doughIndex = 1; // WATER
     const auto rows = gina::render(v);
     CHECK(contains(rows, "SOURDOUGH"));
-    CHECK(contains(rows,
-                   "500 g flour \xC2\xB7 375 g water \xC2\xB7 100 g sourdough \xC2\xB7 10 g salt"));
+    // The recipe, an ingredient a line down the left side, and not also
+    // on a line of its own.
+    CHECK(columnHas(rows, "500", "g flour"));
+    CHECK(columnHas(rows, "375", "g water"));
+    CHECK(columnHas(rows, "100", "g sourdough"));
+    CHECK(columnHas(rows, "10", "g salt"));
+    CHECK(!contains(rows, "500 g flour"));
     CHECK(contains(rows, "water \xC2\xB7 375 g"));
     CHECK(contains(rows, "flour"));
     CHECK(rows.back().find("Left Right") != std::string::npos);
@@ -4596,8 +4628,13 @@ static void testPizzaShowsTheRecipeAndItsLines()
     v.pizzaIndex = 1; // WEIGHT
     const auto rows = gina::render(v);
     CHECK(contains(rows, "PIZZA"));
-    CHECK(contains(rows, "543 g flour \xC2\xB7 337 g water \xC2\xB7 163 g sourdough \xC2\xB7 "
-                         "1.1 g dry yeast \xC2\xB7 16 g salt"));
+    // The recipe, an ingredient a line down the left side.
+    CHECK(columnHas(rows, "543", "g flour"));
+    CHECK(columnHas(rows, "337", "g water"));
+    CHECK(columnHas(rows, "163", "g sourdough"));
+    CHECK(columnHas(rows, "1.1", "g dry yeast"));
+    CHECK(columnHas(rows, "16", "g salt"));
+    CHECK(!contains(rows, "543 g flour"));
     CHECK(contains(rows, "each \xC2\xB7 1060 g of dough"));
     CHECK(contains(rows, "balls"));
     CHECK(contains(rows, "water \xC2\xB7 337 g"));
@@ -4610,9 +4647,66 @@ static void testPizzaShowsTheRecipeAndItsLines()
     v.pizzaDough.rising = kitchen::Rising::DryYeast;
     const auto dry = gina::render(v);
     CHECK(bigScale(dry, "DRY YEAST") > 0);
-    CHECK(contains(dry,
-                   "641 g flour \xC2\xB7 398 g water \xC2\xB7 1.9 g dry yeast \xC2\xB7 19 g salt"));
+    CHECK(columnHas(dry, "641", "g flour"));
+    CHECK(columnHas(dry, "398", "g water"));
+    CHECK(columnHas(dry, "1.9", "g dry yeast"));
+    CHECK(columnHas(dry, "19", "g salt"));
     CHECK(!contains(dry, "sourdough"));
+}
+
+// The column takes its room from the list's margins, never from its
+// letters: where the list would have to go a size down to make room, the
+// recipe stays on its line under the headline, as it was before.
+static void testTheRecipesColumnNeverShrinksTheList()
+{
+    const std::string line =
+        "500 g flour \xC2\xB7 375 g water \xC2\xB7 100 g sourdough \xC2\xB7 10 g salt";
+    View v = sourdough();
+    v.doughIndex = 3; // FIRST STRETCH, the widest
+    const auto wide = gina::render(v);
+    CHECK(columnHas(wide, "500", "g flour"));
+    CHECK(containsBig(wide, "FIRST STRETCH", 1));
+    v.cols = 90; // room for the letters, not for the column too
+    const auto narrower = gina::render(v);
+    CHECK(containsBig(narrower, "FIRST STRETCH", 1));
+    CHECK(contains(narrower, line));
+    CHECK(!columnHas(narrower, "500", "g flour"));
+    // Too few rows for every ingredient: the line.
+    v.cols = 100;
+    v.rows = 18;
+    const auto shorter = gina::render(v);
+    CHECK(contains(shorter, line));
+    CHECK(!columnHas(shorter, "500", "g flour"));
+}
+
+// Beside the column or under the line, every row is the screen's width.
+static void testTheRecipesColumnFitsEveryScreen()
+{
+    for (const auto &size : {std::pair<int, int>{100, 30},
+                             {120, 40},
+                             {200, 50},
+                             {96, 30},
+                             {90, 28},
+                             {80, 24},
+                             {60, 20}})
+    {
+        View s = sourdough();
+        s.bake.flourG = 5000; // the most: four digits everywhere but the salt
+        s.bake.waterPct = 120;
+        View p = pizza();
+        p.pizzaDough = {20, 500, 50, kitchen::Rising::Hybrid}; // the most flour
+        for (View *v : {&s, &p})
+        {
+            v->cols = size.first;
+            v->rows = size.second;
+            for (int line = 0; line < 4; ++line)
+            {
+                v->doughIndex = line;
+                v->pizzaIndex = line;
+                checkSize(*v);
+            }
+        }
+    }
 }
 
 // Left and right change the line; Enter, Space and a tap do nothing, so
@@ -4684,6 +4778,87 @@ static void testSnowSettlesOnPizza()
     CHECK(weights[1] > weights[0]);
     CHECK(weights[2] > weights[1]);
     CHECK(!contains(gina::render(v), "catch the presents"));
+}
+
+// Beside a recipe's amounts the snow settles on the list, as it does on a
+// list alone, and never on the amounts: they are there to be read. The same
+// for the snow an arrow shakes off. On the kitchen's screen, where the
+// amounts are a column down the left side, on every line of both recipes.
+static void testTheSnowLiesOnTheListNotOnTheRecipe()
+{
+    struct Recipe
+    {
+        View v;
+        int lines;
+        std::vector<kitchen::Part> parts;
+    };
+    std::vector<Recipe> recipes;
+    {
+        View v = sourdough();
+        recipes.push_back(
+            {v, 2 + kitchen::BAKE_STEPS, kitchen::amountsParts(v.bake.flourG, v.bake.waterPct)});
+    }
+    for (kitchen::Rising r :
+         {kitchen::Rising::Sourdough, kitchen::Rising::DryYeast, kitchen::Rising::Hybrid})
+    {
+        View v = pizza();
+        v.pizzaDough.rising = r;
+        recipes.push_back({v, kitchen::PIZZA_LINES, kitchen::pizzaParts(v.pizzaDough)});
+    }
+    for (const Recipe &recipe : recipes)
+    {
+        // The columns the amounts' digits and names take, from the left edge.
+        int ends = 1;
+        for (const kitchen::Part &part : recipe.parts)
+        {
+            ends =
+                std::max(ends, 1 + textkit::displayWidth(textkit::bigDigits(part.grams).front()));
+            ends = std::max(ends, 1 + textkit::displayWidth("g " + part.name));
+        }
+        CHECK(columnHas(gina::render(recipe.v), recipe.parts.front().grams,
+                        "g " + recipe.parts.front().name)); // the column is up
+        for (int line = 0; line < recipe.lines; ++line)
+        {
+            View v = recipe.v;
+            v.season = gina::Season::Christmas;
+            v.animT = 60.0; // Santa is away
+            v.mode = textkit::Mode::ANSI256;
+            v.doughIndex = line;
+            v.pizzaIndex = line;
+            v.sizeStillS = 300.0;
+            std::vector<int> at;
+            snowLying(gina::render(v), &at);
+            View plain = v;
+            plain.season = gina::Season::None;
+            plain.animate = false;
+            plain.mode = textkit::Mode::NONE;
+            const auto bare = gina::render(plain);
+            int onTheList = 0;
+            for (int a : at)
+            {
+                const auto row = static_cast<std::size_t>(a / 1000);
+                const auto col = static_cast<std::size_t>(a % 1000);
+                if (cellsOf(bare[row])[col] != " ")
+                {
+                    continue; // a label's own point, as bright as the snow
+                }
+                CHECK(a % 1000 >= ends); // never on the amounts
+                onTheList += a % 1000 >= ends ? 1 : 0;
+                const std::string below = cellsOf(bare[row + 1])[col];
+                CHECK(below == "\xE2\x96\x88" || below == "\xE2\x96\x80"); // █ or ▀: a glyph's top
+            }
+            CHECK(onTheList > 0);
+            // An arrow: what comes off the list is what lay on it.
+            v.sizeStillS = 0.0;
+            v.shakenIndex = line;
+            v.shakenStoodS = 300.0;
+            v.shakenAgoS = 0.02; // barely off yet
+            const auto falling = snowFalling(gina::render(v));
+            CHECK(!falling.empty());
+            CHECK(std::all_of(falling.begin(), falling.end(),
+                              [&](int _f) { return _f % 1000 >= ends; }));
+        }
+    }
 }
 
 // Left and right set SOURDOUGH's amounts and PIZZA's: the help says
@@ -5148,10 +5323,13 @@ int main()
     testHelpNamesTheDough();
     testTheBakingListHasPizza();
     testPizzaShowsTheRecipeAndItsLines();
+    testTheRecipesColumnNeverShrinksTheList();
+    testTheRecipesColumnFitsEveryScreen();
     testPizzasHintIsTheArrows();
     testOneBallIsABall();
     testPizzaFitsSmallScreens();
     testSnowSettlesOnPizza();
+    testTheSnowLiesOnTheListNotOnTheRecipe();
     testHelpCoversBakingsAmounts();
     testTheTimerListIsCloseAndItsTimesBright();
     testSnowSettlesOnTheTimerList();
