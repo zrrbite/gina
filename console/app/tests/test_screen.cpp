@@ -17,6 +17,7 @@
 #include <cstdlib>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 using gina::Overlay;
@@ -111,6 +112,17 @@ static View sourdough()
     v.timerMode = true;
     v.kitchenTitle = "BAKING";
     v.sourdough = true;
+    return v;
+}
+
+// PIZZA: the recipe and the lines that set it (four balls, the hybrid).
+static View pizza()
+{
+    View v = quiet();
+    v.timerMode = true;
+    v.kitchenTitle = "BAKING";
+    v.pizza = true;
+    v.pizzaDough = {4, 265, 62, kitchen::Rising::Hybrid};
     return v;
 }
 
@@ -4488,6 +4500,149 @@ static void testHelpNamesTheDough()
     CHECK(contains(rows, "/quit")); // the last line still fits
 }
 
+// The pizza mode (docs/superpowers/specs/2026-12-22-pizza-mode-design.md).
+// The biggest size _text is drawn at in the big font; 0 when it isn't.
+static int bigScale(const std::vector<std::string> &_rows, const std::string &_text)
+{
+    for (int scale = 3; scale >= 1; --scale)
+    {
+        if (containsBig(_rows, _text, scale))
+        {
+            return scale;
+        }
+    }
+    return 0;
+}
+
+static void testTheBakingListHasPizza()
+{
+    View v = quiet();
+    v.timerMode = true;
+    v.kitchenTitle = "BAKING";
+    v.bakingList = true;
+    const auto first = gina::render(v);
+    CHECK(contains(first, "WHAT ARE WE BAKING?"));
+    CHECK(contains(first, "by baker's percentages"));
+    CHECK(contains(first, "by the dough ball"));
+    CHECK(bigScale(first, "SOURDOUGH") > bigScale(first, "PIZZA")); // the chosen one is the big one
+    v.bakingIndex = 1;
+    const auto second = gina::render(v);
+    CHECK(bigScale(second, "PIZZA") > bigScale(second, "SOURDOUGH"));
+    CHECK(contains(second, "by the dough ball"));
+    CHECK(second.front().find("BAKING") != std::string::npos);
+    CHECK(second.back().find("Up Down") != std::string::npos);
+    CHECK(second.back().find("open") != std::string::npos);
+    checkSize(v);
+}
+
+static void testPizzaShowsTheRecipeAndItsLines()
+{
+    View v = pizza();
+    v.pizzaIndex = 1; // WEIGHT
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, "PIZZA"));
+    CHECK(contains(rows, "543 g flour \xC2\xB7 337 g water \xC2\xB7 163 g sourdough \xC2\xB7 "
+                         "1.1 g dry yeast \xC2\xB7 16 g salt"));
+    CHECK(contains(rows, "each \xC2\xB7 1060 g of dough"));
+    CHECK(contains(rows, "balls"));
+    CHECK(contains(rows, "water \xC2\xB7 337 g"));
+    CHECK(bigScale(rows, "265 g") > 0);
+    CHECK(rows.front().find("BAKING") != std::string::npos); // the top bar
+    v.pizzaIndex = 3;                                        // RISING
+    const auto rising = gina::render(v);
+    CHECK(bigScale(rising, "HYBRID") > 0);
+    CHECK(contains(rising, "163 g sourdough \xC2\xB7 1.1 g dry yeast"));
+    v.pizzaDough.rising = kitchen::Rising::DryYeast;
+    const auto dry = gina::render(v);
+    CHECK(bigScale(dry, "DRY YEAST") > 0);
+    CHECK(contains(dry,
+                   "641 g flour \xC2\xB7 398 g water \xC2\xB7 1.9 g dry yeast \xC2\xB7 19 g salt"));
+    CHECK(!contains(dry, "sourdough"));
+}
+
+// Left and right change the line; Enter, Space and a tap do nothing, so
+// the hint offers neither.
+static void testPizzasHintIsTheArrows()
+{
+    for (int line = 0; line < kitchen::PIZZA_LINES; ++line)
+    {
+        View v = pizza();
+        v.pizzaIndex = line;
+        const std::string hint = gina::render(v).back();
+        CHECK(hint.find("Up Down") != std::string::npos);
+        CHECK(hint.find("Left Right") != std::string::npos);
+        CHECK(hint.find("change") != std::string::npos);
+        CHECK(hint.find("Esc") != std::string::npos);
+        CHECK(hint.find("Space") == std::string::npos);
+        CHECK(hint.find("type") == std::string::npos);
+        CHECK(hint.find("start") == std::string::npos);
+    }
+}
+
+static void testOneBallIsABall()
+{
+    View v = pizza();
+    v.pizzaDough.balls = 1;
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, "ball"));
+    CHECK(!contains(rows, "balls"));
+    CHECK(contains(rows, "each \xC2\xB7 265 g of dough"));
+}
+
+static void testPizzaFitsSmallScreens()
+{
+    View v = pizza();
+    v.pizzaDough = {20, 500, 100, kitchen::Rising::Hybrid}; // the longest recipe
+    checkSize(v);
+    for (const auto &size : {std::pair<int, int>{80, 24}, {60, 20}, {40, 12}})
+    {
+        v.cols = size.first;
+        v.rows = size.second;
+        for (int line = 0; line < kitchen::PIZZA_LINES; ++line)
+        {
+            v.pizzaIndex = line;
+            checkSize(v);
+        }
+    }
+    v.cols = 80;
+    v.rows = 24;
+    CHECK(contains(gina::render(v), "4288 g flour \xC2\xB7 4288 g water \xC2\xB7 1286 g sourdough "
+                                    "\xC2\xB7 8.6 g dry yeast \xC2\xB7 129 g salt"));
+}
+
+// The season dresses PIZZA as it does SOURDOUGH: snow settles on it while
+// it stands still, and left and right are never the catching game's there.
+static void testSnowSettlesOnPizza()
+{
+    View v = pizza();
+    v.season = gina::Season::Christmas;
+    v.animT = 60.0; // Santa is away
+    v.mode = textkit::Mode::ANSI256;
+    v.pizzaIndex = 1;
+    std::vector<int> weights;
+    for (double still : {0.0, 20.0, 120.0})
+    {
+        v.sizeStillS = still;
+        weights.push_back(snowLying(gina::render(v)));
+    }
+    CHECK(weights[0] == 0);
+    CHECK(weights[1] > weights[0]);
+    CHECK(weights[2] > weights[1]);
+    CHECK(!contains(gina::render(v), "catch the presents"));
+}
+
+// Left and right set SOURDOUGH's amounts and PIZZA's: the help says
+// BAKING's, in a line that still fits the screen.
+static void testHelpCoversBakingsAmounts()
+{
+    View v = quiet();
+    v.overlay = Overlay::Help;
+    const auto rows = gina::render(v);
+    CHECK(contains(rows, "NEW TIMER's time, BAKING's amounts"));
+    CHECK(contains(rows, "catch the presents")); // the whole line, to its end
+    CHECK(contains(rows, "/quit"));
+}
+
 // The weather (docs/superpowers/specs/2026-12-20-weather-design.md).
 static const std::string WEATHER = "5\xC2\xB0 \xC2\xB7 overcast";
 
@@ -4936,6 +5091,13 @@ int main()
     testSourdoughShowsTheAmountsAndTheSteps();
     testARunningStepShowsItsCountdown();
     testHelpNamesTheDough();
+    testTheBakingListHasPizza();
+    testPizzaShowsTheRecipeAndItsLines();
+    testPizzasHintIsTheArrows();
+    testOneBallIsABall();
+    testPizzaFitsSmallScreens();
+    testSnowSettlesOnPizza();
+    testHelpCoversBakingsAmounts();
     testTheTimerListIsCloseAndItsTimesBright();
     testSnowSettlesOnTheTimerList();
     testAMoveOnTheNewListsSetsOffRockets();

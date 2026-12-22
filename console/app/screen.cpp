@@ -1189,10 +1189,14 @@ std::vector<std::string> timerBody(const View &_v, int _cols, int _rows)
                        true);
 }
 
-// Baking's recipes: SOURDOUGH, for now.
+// Baking's recipes: SOURDOUGH and PIZZA.
 std::vector<std::string> bakingBody(const View &_v, int _cols, int _rows)
 {
-    return rollingList(_v, _cols, _rows, {{"SOURDOUGH", "by baker's percentages"}}, 0, 0.0,
+    const std::vector<RollItem> items = {
+        {"SOURDOUGH", "by baker's percentages"},
+        {"PIZZA", "by the dough ball"},
+    };
+    return rollingList(_v, _cols, _rows, items, _v.bakingIndex, _v.bakingScroll,
                        "WHAT ARE WE BAKING?");
 }
 
@@ -1281,6 +1285,25 @@ std::vector<std::string> sourdoughBody(const View &_v, int _cols, int _rows)
     }
     return rollingList(_v, _cols, _rows, items, _v.doughIndex, _v.doughScroll, "SOURDOUGH", false,
                        2, true, kitchen::amountsLine(b.flourG, b.waterPct));
+}
+
+// PIZZA: the balls, the weight of each, the water and the rising to set,
+// and the recipe they make always in view, as SOURDOUGH's amounts are
+// (docs/superpowers/specs/2026-12-22-pizza-mode-design.md).
+std::vector<std::string> pizzaBody(const View &_v, int _cols, int _rows)
+{
+    const std::string dot = " \xC2\xB7 ";
+    const kitchen::Pizza &p = _v.pizzaDough;
+    const std::vector<RollItem> items = {
+        {std::to_string(p.balls), p.balls == 1 ? "ball" : "balls"},
+        {std::to_string(p.ballG) + " g",
+         "each" + dot + std::to_string(kitchen::doughG(p)) + " g of dough"},
+        {std::to_string(p.waterPct) + " %",
+         "water" + dot + std::to_string(kitchen::pizzaAmounts(p).waterG) + " g"},
+        {kitchen::risingName(p.rising), kitchen::risingAdds(p)},
+    };
+    return rollingList(_v, _cols, _rows, items, _v.pizzaIndex, _v.pizzaScroll, "PIZZA", false, 2,
+                       true, kitchen::pizzaLine(p));
 }
 
 // A timer has ended: its name, as big as it goes, over whatever was open.
@@ -1380,8 +1403,8 @@ std::vector<Line> helpLines()
     key("i", "info: telemetry, the figures about the scale and its link");
     key("b", "hold: batteries: the scale's, and AirPods nearby");
     key("v", "verbose: every word on the brew screen, or just the numbers");
-    key("Left Right", "NEW TIMER's time, the flour and water; at Christmas before a brew, catch "
-                      "the presents");
+    key("Left Right", "NEW TIMER's time, BAKING's amounts; at Christmas before a brew, catch the "
+                      "presents");
     key("h", "this help (? too)");
     key("Esc", "back: close this, cancel a command, a screen back; on the top, sleep");
     out.emplace_back();
@@ -3743,7 +3766,7 @@ void addStarlight(Scene &_s, const StarPlace &_star, int _day, double _t)
 bool onAList(const View &_v)
 {
     const bool list = _v.choosingActivity || _v.timerList || _v.bakingList || _v.sourdough ||
-                      _v.musicList || (!_v.choosingMode && _v.choosingSize);
+                      _v.pizza || _v.musicList || (!_v.choosingMode && _v.choosingSize);
     return list && _v.overlay == Overlay::None && !_v.catchGame.on && !_v.showDone;
 }
 
@@ -3765,9 +3788,15 @@ void standAt(View &_v, int _index)
         _v.doughIndex = _index;
         _v.doughScroll = -1.0;
     }
+    else if (_v.pizza)
+    {
+        _v.pizzaIndex = _index;
+        _v.pizzaScroll = -1.0;
+    }
     else if (_v.bakingList)
     {
-        // One entry: nothing to move.
+        _v.bakingIndex = _index;
+        _v.bakingScroll = -1.0;
     }
     else if (_v.musicList)
     {
@@ -4724,7 +4753,8 @@ std::string footerRow(const View &_v)
         r.add(" help ", DIM);
         return r.finish(_v.cols);
     }
-    if ((_v.choosingActivity || _v.timerList || _v.bakingList || _v.sourdough || _v.musicList) &&
+    if ((_v.choosingActivity || _v.timerList || _v.bakingList || _v.sourdough || _v.pizza ||
+         _v.musicList) &&
         _v.overlay == Overlay::None && !_v.commandActive)
     {
         Row r(_v.mode);
@@ -4799,6 +4829,13 @@ std::string footerRow(const View &_v)
             }
             r.add("Left Right", KEY);
             r.add(" volume   ", TEXT);
+        }
+        else if (_v.pizza)
+        {
+            // Enter, Space and a tap do nothing here: a floury hand on the
+            // touch screen doesn't change the recipe.
+            r.add("Left Right", KEY);
+            r.add(" change   ", TEXT);
         }
         else
         {
@@ -4886,6 +4923,7 @@ std::vector<std::string> bodyFor(const View &_v, int cols, int bodyRows)
                : _v.musicList      ? musicBody(_v, cols, bodyRows)
                : _v.scale          ? scaleBody(_v, cols, bodyRows)
                : _v.sourdough      ? sourdoughBody(_v, cols, bodyRows)
+               : _v.pizza          ? pizzaBody(_v, cols, bodyRows)
                : _v.choosingMode   ? modeBody(_v, cols, bodyRows)
                : _v.choosingSize   ? sizeBody(_v, cols, bodyRows)
                : !_v.card.empty()  ? cardBody(_v, cols, bodyRows)

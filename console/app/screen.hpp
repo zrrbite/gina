@@ -14,6 +14,7 @@
 #include "gina/tap.hpp"
 #include "gina/zone.hpp"
 #include "kitchen/music.hpp"
+#include "kitchen/pizza.hpp"
 #include "kitchen/sourdough.hpp"
 #include "kitchen/timers.hpp"
 #include "saver.hpp"
@@ -189,11 +190,18 @@ struct View
     bool timerMode = false;
     std::string kitchenTitle = "TIMER"; // TIMER, BAKING or MUSIC
     // Baking (docs: the baking mode).
-    bool bakingList = false; // WHAT ARE WE BAKING?: SOURDOUGH
-    bool sourdough = false;  // the recipe and its steps
-    int doughIndex = 0;      // 0 FLOUR, 1 WATER, then 2 + kitchen::BakeStep
+    bool bakingList = false;    // WHAT ARE WE BAKING?: SOURDOUGH or PIZZA
+    int bakingIndex = 0;        // 0 SOURDOUGH, 1 PIZZA
+    double bakingScroll = -1.0; // as sizeScroll
+    bool sourdough = false;     // the recipe and its steps
+    int doughIndex = 0;         // 0 FLOUR, 1 WATER, then 2 + kitchen::BakeStep
     double doughScroll = -1.0;
     kitchen::Bake bake;
+    // PIZZA (docs: the pizza mode): the recipe and the lines that set it.
+    bool pizza = false;
+    int pizzaIndex = 0; // 0 BALLS, 1 WEIGHT, 2 WATER, 3 RISING
+    double pizzaScroll = -1.0;
+    kitchen::Pizza pizzaDough;
     // MUSIC (docs/superpowers/specs/2026-12-20-music-design.md).
     bool musicList = false; // WHAT ARE WE PLAYING?: the favorites, then STOP
     std::vector<kitchen::Favorite> favorites;

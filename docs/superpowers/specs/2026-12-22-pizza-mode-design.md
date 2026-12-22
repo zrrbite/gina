@@ -160,7 +160,8 @@ The top bar says BAKING and shows the running timers. The screensaver, the
 screen going off (back to COFFEE's first screen), a pour on the Gina
 bringing up the brew screen, the season's snow on the list: as on
 SOURDOUGH. At Christmas, left and right on PIZZA change the line and never
-start the catching game. The help and the README gain PIZZA.
+start the catching game. The help's line for left and right says
+"BAKING's amounts", for both recipes; the README gains PIZZA.
 
 ## Left to the builder
 
