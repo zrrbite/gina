@@ -4677,6 +4677,17 @@ static void testTheRecipesColumnNeverShrinksTheList()
     const auto shorter = gina::render(v);
     CHECK(contains(shorter, line));
     CHECK(!columnHas(shorter, "500", "g flour"));
+    // Nor does it cost a name among numbers its own size. PIZZA's HYBRID is
+    // at size 2 on 90 columns, where the numbers fit beside the column and
+    // the name would have to go down to 1.
+    View p = pizza();
+    p.pizzaIndex = 3; // RISING
+    CHECK(columnHas(gina::render(p), "543", "g flour"));
+    p.cols = 90;
+    const auto tight = gina::render(p);
+    CHECK(containsBig(tight, "HYBRID", 2));
+    CHECK(contains(tight, "543 g flour \xC2\xB7 337 g water"));
+    CHECK(!columnHas(tight, "543", "g flour"));
 }
 
 // Beside the column or under the line, every row is the screen's width.
@@ -4812,6 +4823,25 @@ static void testPizzasWaterSaysWhatTheDoughComesTo()
     const auto dry = gina::render(v);
     CHECK(contains(dry, "water \xC2\xB7 398 g"));
     CHECK(!contains(dry, "counting"));
+}
+
+// The numbers set the list's size, whatever the rising is called: its name
+// is drawn a size down when that is what fits.
+static void testPizzasNumbersAreAlwaysBig()
+{
+    for (const kitchen::Rising r :
+         {kitchen::Rising::Sourdough, kitchen::Rising::DryYeast, kitchen::Rising::Hybrid})
+    {
+        View v = pizza();
+        v.pizzaDough.rising = r;
+        v.pizzaIndex = 1; // WEIGHT
+        CHECK(bigScale(gina::render(v), "265 g") == 2);
+        v.pizzaIndex = 3; // RISING
+        const auto rows = gina::render(v);
+        const std::string name = kitchen::risingName(r);
+        CHECK(bigScale(rows, name) == (r == kitchen::Rising::Hybrid ? 2 : 1));
+        checkSize(v);
+    }
 }
 
 // The season dresses PIZZA as it does SOURDOUGH: snow settles on it while
@@ -5382,6 +5412,7 @@ int main()
     testTheRecipesColumnNeverShrinksTheList();
     testPizzasSharesAreLinesToSet();
     testPizzasWaterSaysWhatTheDoughComesTo();
+    testPizzasNumbersAreAlwaysBig();
     testTheRecipesColumnFitsEveryScreen();
     testPizzasHintIsTheArrows();
     testOneBallIsABall();

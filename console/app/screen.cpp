@@ -911,6 +911,9 @@ struct RollItem
     std::string big;   // in the huge font
     std::string label; // under it
     bool dim = false;  // grey even when chosen: a recent timer, as on a phone
+    // A name among numbers (PIZZA's rising): it doesn't set the list's size,
+    // and is drawn smaller where it is too wide for it.
+    bool fitted = false;
 };
 
 // The size a list's chosen entry is drawn at: as big as a third of the
@@ -922,12 +925,19 @@ int rollScale(const std::vector<RollItem> &_items, int _cols, int _rows, int _ed
     for (const RollItem &it : _items)
     {
         // As drawn, not in bytes: Æ, Ø and Å take two.
-        if (hugeWidth(it.big, 1) > hugeWidth(widest, 1))
+        if (!it.fitted && hugeWidth(it.big, 1) > hugeWidth(widest, 1))
         {
             widest = it.big;
         }
     }
     return std::min(3, hugeScaleFor(widest, _cols - _edge, _rows / 3));
+}
+
+// The size one entry is drawn at in a list of size _scale: the list's, or
+// for a fitted name the biggest up to it that fits.
+int entryScale(const RollItem &_it, int _scale, int _cols, int _rows, int _edge)
+{
+    return _it.fitted ? std::min(_scale, hugeScaleFor(_it.big, _cols - _edge, _rows / 3)) : _scale;
 }
 
 std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
@@ -984,8 +994,8 @@ std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
             return;
         }
         const RollItem &it = _items[static_cast<std::size_t>(_k)];
-        const int scale = _big ? big : small;
-        const int h = _big ? bigRows : smallRows;
+        const int scale = entryScale(it, _big ? big : small, _cols, _rows, _edge);
+        const int h = scale > 0 ? hugeRows(scale) : 1;
         const bool chosen = _k == _index;
         const std::vector<std::string> glyphs =
             scale > 0 ? hugeNumber(it.big, scale)
@@ -1178,8 +1188,15 @@ std::vector<std::string> listWithRecipe(const View &_v, int _cols, int _rows,
     const std::vector<std::string> column =
         inside > 0 ? recipeColumn(_v, _parts, side, _rows) : std::vector<std::string>{};
     const int alone = rollScale(_items, _cols, _rows, 8);
-    const bool onItsLine =
-        column.empty() || alone < 1 || rollScale(_items, inside, _rows, EDGE) < alone;
+    const int beside = rollScale(_items, inside, _rows, EDGE);
+    // Nor a name in it its own.
+    bool smaller = beside < alone;
+    for (const RollItem &it : _items)
+    {
+        smaller = smaller || entryScale(it, beside, inside, _rows, EDGE) <
+                                 entryScale(it, alone, _cols, _rows, 8);
+    }
+    const bool onItsLine = column.empty() || alone < 1 || smaller;
     if (_listFrom != nullptr)
     {
         *_listFrom = onItsLine ? 0 : side;
@@ -1476,7 +1493,8 @@ std::vector<std::string> pizzaBody(const View &_v, int _cols, int _rows, int *_l
             break;
         }
         case kitchen::PizzaLine::Rising:
-            items.push_back({kitchen::risingName(p.rising), kitchen::risingAdds(p)});
+            // The numbers set the list's size, not the name.
+            items.push_back({kitchen::risingName(p.rising), kitchen::risingAdds(p), false, true});
             break;
         case kitchen::PizzaLine::Sourdough:
             items.push_back(
