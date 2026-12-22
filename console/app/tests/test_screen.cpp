@@ -4713,7 +4713,9 @@ static void testTheRecipesColumnFitsEveryScreen()
 // the hint offers neither.
 static void testPizzasHintIsTheArrows()
 {
-    for (int line = 0; line < kitchen::PIZZA_LINES; ++line)
+    const int lines = static_cast<int>(kitchen::pizzaLines(pizza().pizzaDough).size());
+    CHECK(lines == 7); // the hybrid: every line there is
+    for (int line = 0; line < lines; ++line)
     {
         View v = pizza();
         v.pizzaIndex = line;
@@ -4747,7 +4749,7 @@ static void testPizzaFitsSmallScreens()
     {
         v.cols = size.first;
         v.rows = size.second;
-        for (int line = 0; line < kitchen::PIZZA_LINES; ++line)
+        for (int line = 0; line < 7; ++line)
         {
             v.pizzaIndex = line;
             checkSize(v);
@@ -4758,6 +4760,43 @@ static void testPizzaFitsSmallScreens()
     v.rows = 24;
     CHECK(contains(gina::render(v), "5459 g flour \xC2\xB7 2729 g water \xC2\xB7 1638 g sourdough "
                                     "\xC2\xB7 10.9 g dry yeast \xC2\xB7 164 g salt"));
+}
+
+// Under RISING: what it uses of the flour, and the salt, each a line to set
+// with its percent big and its weight under it.
+static void testPizzasSharesAreLinesToSet()
+{
+    View v = pizza(); // the hybrid
+    const auto at = [&](int _line)
+    {
+        v.pizzaIndex = _line;
+        return gina::render(v);
+    };
+    CHECK(bigScale(at(4), "30 %") > 0);
+    CHECK(contains(at(4), "sourdough \xC2\xB7 163 g"));
+    CHECK(bigScale(at(5), "0.20 %") > 0);
+    CHECK(contains(at(5), "dry yeast \xC2\xB7 1.1 g"));
+    CHECK(bigScale(at(6), "3.0 %") > 0);
+    CHECK(contains(at(6), "salt \xC2\xB7 16 g"));
+    // Only what the rising uses.
+    v.pizzaDough.rising = kitchen::Rising::Sourdough;
+    CHECK(bigScale(at(4), "20 %") > 0);
+    CHECK(contains(at(4), "sourdough \xC2\xB7 115 g"));
+    CHECK(bigScale(at(5), "3.0 %") > 0);
+    CHECK(!contains(at(5), "dry yeast"));
+    v.pizzaDough.rising = kitchen::Rising::DryYeast;
+    CHECK(bigScale(at(4), "0.30 %") > 0);
+    CHECK(contains(at(4), "dry yeast \xC2\xB7 1.9 g"));
+    CHECK(bigScale(at(5), "3.0 %") > 0);
+    // Its own shares, as set.
+    v.pizzaDough.dryYeastShare = 6;
+    v.pizzaDough.saltShare = 280;
+    CHECK(bigScale(at(4), "0.06 %") > 0);
+    CHECK(contains(at(4), "dry yeast \xC2\xB7 0.39 g"));
+    CHECK(bigScale(at(5), "2.8 %") > 0);
+    // A cursor past the last line (the hybrid has one more) stands on the last.
+    CHECK(bigScale(at(6), "2.8 %") > 0);
+    checkSize(v);
 }
 
 // The season dresses PIZZA as it does SOURDOUGH: snow settles on it while
@@ -4804,7 +4843,8 @@ static void testTheSnowLiesOnTheListNotOnTheRecipe()
     {
         View v = pizza();
         v.pizzaDough.rising = r;
-        recipes.push_back({v, kitchen::PIZZA_LINES, kitchen::pizzaParts(v.pizzaDough)});
+        recipes.push_back({v, static_cast<int>(kitchen::pizzaLines(v.pizzaDough).size()),
+                           kitchen::pizzaParts(v.pizzaDough)});
     }
     for (const Recipe &recipe : recipes)
     {
@@ -5325,6 +5365,7 @@ int main()
     testTheBakingListHasPizza();
     testPizzaShowsTheRecipeAndItsLines();
     testTheRecipesColumnNeverShrinksTheList();
+    testPizzasSharesAreLinesToSet();
     testTheRecipesColumnFitsEveryScreen();
     testPizzasHintIsTheArrows();
     testOneBallIsABall();

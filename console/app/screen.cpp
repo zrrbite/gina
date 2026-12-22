@@ -1429,22 +1429,64 @@ std::vector<std::string> sourdoughBody(const View &_v, int _cols, int _rows, int
 }
 
 // PIZZA: the balls, the weight of each, the water and the rising to set,
-// and the recipe they make always in view, as SOURDOUGH's amounts are
-// (docs/superpowers/specs/2026-12-22-pizza-mode-design.md).
+// then what the rising uses of the flour and the salt, and the recipe they
+// make always in view, as SOURDOUGH's amounts are
+// (docs/superpowers/specs/2026-12-22-pizza-mode-design.md and
+// 2026-12-22-shine-column-and-shares-design.md).
 std::vector<std::string> pizzaBody(const View &_v, int _cols, int _rows, int *_listFrom)
 {
     const std::string dot = " \xC2\xB7 ";
     const kitchen::Pizza &p = _v.pizzaDough;
-    const std::vector<RollItem> items = {
-        {std::to_string(p.balls), p.balls == 1 ? "ball" : "balls"},
-        {std::to_string(p.ballG) + " g",
-         "each" + dot + std::to_string(kitchen::doughG(p)) + " g of dough"},
-        {std::to_string(p.waterPct) + " %",
-         "water" + dot + std::to_string(kitchen::pizzaAmounts(p).waterG) + " g"},
-        {kitchen::risingName(p.rising), kitchen::risingAdds(p)},
+    // A share's line says its weight as the recipe does: from the same list.
+    const std::vector<kitchen::Part> parts = kitchen::pizzaParts(p);
+    const auto weighs = [&](const std::string &_name)
+    {
+        for (const kitchen::Part &part : parts)
+        {
+            if (part.name == _name)
+            {
+                return _name + dot + part.grams + " g";
+            }
+        }
+        return _name;
     };
-    return listWithRecipe(_v, _cols, _rows, items, _v.pizzaIndex, _v.pizzaScroll, "PIZZA",
-                          kitchen::pizzaParts(p), _listFrom);
+    std::vector<RollItem> items;
+    for (const kitchen::PizzaLine line : kitchen::pizzaLines(p))
+    {
+        switch (line)
+        {
+        case kitchen::PizzaLine::Balls:
+            items.push_back({std::to_string(p.balls), p.balls == 1 ? "ball" : "balls"});
+            break;
+        case kitchen::PizzaLine::Weight:
+            items.push_back({std::to_string(p.ballG) + " g",
+                             "each" + dot + std::to_string(kitchen::doughG(p)) + " g of dough"});
+            break;
+        case kitchen::PizzaLine::Water:
+            items.push_back({std::to_string(p.waterPct) + " %", weighs("water")});
+            break;
+        case kitchen::PizzaLine::Rising:
+            items.push_back({kitchen::risingName(p.rising), kitchen::risingAdds(p)});
+            break;
+        case kitchen::PizzaLine::Sourdough:
+            items.push_back(
+                {kitchen::shareText(kitchen::sourdoughOf(p), 0) + " %", weighs("sourdough")});
+            break;
+        case kitchen::PizzaLine::DryYeast:
+            items.push_back(
+                {kitchen::shareText(kitchen::dryYeastOf(p), 2) + " %", weighs("dry yeast")});
+            break;
+        case kitchen::PizzaLine::Salt:
+            items.push_back({kitchen::shareText(p.saltShare, 1) + " %", weighs("salt")});
+            break;
+        }
+    }
+    // The hybrid has a line more than the others: a cursor left past the
+    // end stands on the last.
+    const int last = static_cast<int>(items.size()) - 1;
+    return listWithRecipe(_v, _cols, _rows, items, std::clamp(_v.pizzaIndex, 0, last),
+                          std::min(_v.pizzaScroll, static_cast<double>(last)), "PIZZA", parts,
+                          _listFrom);
 }
 
 // A timer has ended: its name, as big as it goes, over whatever was open.

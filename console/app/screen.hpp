@@ -199,7 +199,7 @@ struct View
     kitchen::Bake bake;
     // PIZZA (docs: the pizza mode): the recipe and the lines that set it.
     bool pizza = false;
-    int pizzaIndex = 0; // 0 BALLS, 1 WEIGHT, 2 WATER, 3 RISING
+    int pizzaIndex = 0; // which of kitchen::pizzaLines(): 0 BALLS ... 3 RISING, then its shares
     double pizzaScroll = -1.0;
     kitchen::Pizza pizzaDough;
     // MUSIC (docs/superpowers/specs/2026-12-20-music-design.md).

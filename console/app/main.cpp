@@ -2379,8 +2379,9 @@ private:
         if (_arrow == textkit::ArrowKey::UP || _arrow == textkit::ArrowKey::DOWN)
         {
             const int was = pizzaIndex_;
-            pizzaIndex_ = std::clamp(pizzaIndex_ + (_arrow == textkit::ArrowKey::UP ? -1 : 1), 0,
-                                     kitchen::PIZZA_LINES - 1);
+            const int lines = static_cast<int>(kitchen::pizzaLines(pizzaDough_).size());
+            pizzaIndex_ =
+                std::clamp(pizzaIndex_ + (_arrow == textkit::ArrowKey::UP ? -1 : 1), 0, lines - 1);
             if (pizzaIndex_ != was)
             {
                 listMoved(was, _now);
@@ -3819,7 +3820,7 @@ private:
     std::string bakePath_;
     // PIZZA (kitchen/pizza.hpp): the dough ball calculator.
     bool pizza_ = false;
-    int pizzaIndex_ = 0; // 0 BALLS, 1 WEIGHT, 2 WATER, 3 RISING
+    int pizzaIndex_ = 0; // which of kitchen::pizzaLines(): 0 BALLS ... 3 RISING, then its shares
     double pizzaScroll_ = 0.0;
     kitchen::Pizza pizzaDough_;
     std::string pizzaPath_;
