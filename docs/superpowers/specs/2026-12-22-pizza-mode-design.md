@@ -3,6 +3,15 @@
 Design, 2026-12-22, from a conversation with Martin. Where something is my
 call rather than Martin's, it says so.
 
+**Changed since, the same day**
+([the shine, the recipe's column and PIZZA's shares](2026-12-22-shine-column-and-shares-design.md)):
+the recipe is a column down the left side where there is room for it; the
+shares of the sourdough, the dry yeast and the salt are lines to set, each
+rising with its own; WATER's line says what the dough comes to with the
+sourdough counted; the numbers set the list's size; and a recipe holds its
+screen for 20 minutes. The rest of this note is as it was written, with a
+pointer where it is no longer so.
+
 ## Intent
 
 BAKING has one recipe, SOURDOUGH. A second, PIZZA, is a dough ball
@@ -32,7 +41,7 @@ flour follows too.
 - PIZZA on WHAT ARE WE BAKING?, under SOURDOUGH.
 - The PIZZA screen: the recipe on one line that stays at the top, as
   SOURDOUGH's does, and under it the things to set, changed with the
-  arrows.
+  arrows. (Since: a column down the left side, on both, where it fits.)
 - The recipe survives a restart, a deploy's included, and the console
   starts on PIZZA when that was up last.
 
@@ -41,7 +50,8 @@ flour follows too.
 - Steps and their timers. SOURDOUGH has them; PIZZA is the calculator. A
   timer for the dough is TIMER's, or `/timer` from any screen.
 - Changing the shares (the sourdough, the dry yeast, the salt) on the
-  screen. They are fixed, as SOURDOUGH's 20 % and 2 % are.
+  screen. They are fixed, as SOURDOUGH's 20 % and 2 % are. (Since: PIZZA's
+  are lines to set, and the numbers below are where they start.)
 - Working the yeast out from a time and a temperature.
 - Oil or sugar.
 - Typed commands. The arrows reach every value. `/flour` and `/water` stay

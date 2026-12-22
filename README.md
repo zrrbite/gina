@@ -92,7 +92,7 @@ where bullet-ble is.
 | `h` (or `?`) | help: every key and command |
 | `v` | verbose: every word on the brew screen, or back to just the numbers |
 | ↑ ↓ | choose on a list: what's on (coffee, the timer, baking, music or the scale), who is brewing, the size, a timer, a recipe, SOURDOUGH's or PIZZA's line |
-| ← → | on the timer list, NEW TIMER's time; on SOURDOUGH, the flour (50 g) and the water (1 %); on PIZZA, the line chosen (a ball, 5 g, 1 %, the next rising); on MUSIC, quieter and louder. At Christmas, before a brew (the size screen, or a finished brew's): the catching game below. Otherwise the same as ↑ ↓ |
+| ← → | on the timer list, NEW TIMER's time; on SOURDOUGH, the flour (50 g) and the water (1 %); on PIZZA, the line chosen (a ball, 5 g, 1 %, the next rising, a step of a share); on MUSIC, quieter and louder. At Christmas, before a brew (the size screen, or a finished brew's): the catching game below. Otherwise the same as ↑ ↓ |
 | Esc | back: close what's open, cancel a command, or, before the clock runs, one screen back. On coffee's first screen: up to WHAT'S ON? (coffee, the timer, baking, music or the scale); there, sleep (screen off, the Gina let go), or the screensaver while a timer runs. A size chosen after that starts a new brew: coffee locked before is let go and weighed again |
 | Backspace | on the timer list, remove a running timer or a recent one, or stop the stopwatch; on SOURDOUGH, remove the running step |
 | `/` | a command: `/tare`, `/start`, `/stop`, `/profile [n\|name]`, `/settings`, `/set <key> <value>`, `/check <g>`, `/calibrate [g]`, `/timer <minutes> <title> [dk\|en][: message]`, `/stopwatch [name]`, `/flour <g>`, `/water <%>`, `/ntfy test`, `/sonos test`, `/music [n\|name\|stop\|louder\|quieter]`, `/quit` |
@@ -114,7 +114,10 @@ console's messages. A typed `/command` is answered on either screen. The
 screensaver switches back to the quiet screen, so a stray `v` doesn't stay
 on. While the clock runs the quiet screen moves: a stripe of light sweeps
 across the big digits, and a dim swirl turns behind them, faster as the
-water goes in faster.
+water goes in faster. On a list the chosen entry has a sheen of its own:
+yellow, pink, cyan and blue side by side, crossing its letters at a slant
+every three seconds. (White on white letters, as it first was, doesn't show
+on the Pi's 16-colour console.)
 
 **Who is brewing can come first** (`/set guide on`; off by default, and
 then every brew starts at the sizes). With it on, every brew starts with
@@ -172,7 +175,7 @@ on-time streak. A finished brew also shows the best run and the pour
 closest to the goal.
 
 **The screensaver** (after `saver-after` minutes, 2; not while a timer
-runs) follows the season.
+runs, nor over a recipe in its first 20 quiet minutes) follows the season.
 From 25 November to New Year's Day it is a Christmas scene: the snowy
 forest every screen has then, with three reindeer walking across in front
 of it, each stopping now and then to graze, and Santa's sleigh over it all
@@ -302,7 +305,11 @@ the screensaver doesn't come on by itself (Esc on WHAT'S ON? still puts it
 up). The countdown is in the top bar, and in the season the snow falls
 behind it: screensaver enough. The Gina is still let go after `saver-after`
 minutes, as she is under the screensaver (`saver-disconnect`), so a long
-timer doesn't flatten her battery; a key or a tap brings her back. Running
+timer doesn't flatten her battery; a key or a tap brings her back. A recipe
+on the screen (SOURDOUGH or PIZZA) holds it the same way without a timer,
+for 20 minutes after the last key or tap (or weight moving on the Gina,
+while she is still connected): long enough to weigh the dough
+out before the screensaver hides it. Running
 and recent
 timers are kept in `~/.config/gina/timers` and `recent-timers`, so a
 restart picks them up; one that ended meanwhile is shown as having ended
@@ -313,8 +320,13 @@ while the console was off. The console starts in the mode it was last in
 and PIZZA. SOURDOUGH works out a loaf in baker's percentages: type the
 flour in grams and the water in percent, and the water in grams, the
 sourdough (20 % of the flour) and the salt (2 %) follow, rounded to the
-gram, on a line that stays at the top:
+gram. The recipe stays in view down the left side of the screen, an
+ingredient under the other, its grams in digits three rows tall and
+`g flour` under them. Where that would cost the list its size, or the
+ingredients don't all fit under each other (an 80-column terminal, or one
+with few rows), it is a line under the headline instead:
 `500 g flour · 375 g water · 100 g sourdough · 10 g salt`.
+At Christmas the snow settles on the list, never on the amounts.
 Everything is a share of the flour typed; the sourdough's own flour and
 water aren't counted. On FLOUR or WATER, ← → change it (to the next 50 g,
 a percent at a time) and Enter types it; `/flour 650` and `/water 78` work
@@ -333,20 +345,38 @@ ends by itself. The recipe and the bake under way are kept in
 `~/.config/gina/sourdough`.
 
 PIZZA goes the other way, from the dough to the flour: so many balls of
-such a weight, at a hydration. ↑↓ choose BALLS, WEIGHT, WATER or RISING and
-← → change the one chosen: a ball at a time (1 to 20), 5 g (100 to 500 g),
-a percent (50 to 100 %), and the rising round its three: SOURDOUGH (liquid
-sourdough, 20 % of the flour), DRY YEAST (instant dry yeast, 0.3 %) or
-HYBRID (both: 30 % and 0.2 %). The recipe stays at the top:
-`543 g flour · 337 g water · 163 g sourdough · 1.1 g dry yeast · 16 g salt`
+such a weight, at a hydration. ↑↓ choose a line and ← → change the one
+chosen:
+
+| Line | ← → | From, to |
+|---|---|---|
+| BALLS | a ball | 1 to 20 |
+| WEIGHT | 5 g | 100 to 500 g |
+| WATER | 1 % | 50 to 100 % |
+| RISING | the next of its three | SOURDOUGH (liquid sourdough), DRY YEAST (instant dry yeast), HYBRID (both) |
+| SOURDOUGH | 1 % | 5 to 50 %; starts at 20 %, in the hybrid at 30 % |
+| DRY YEAST | 0.05 %, and 0.01 % below 0.1 % | 0.05 to 1 %; starts at 0.3 %, in the hybrid at 0.2 % |
+| SALT | 0.1 % | 1.5 to 4 %; starts at 3 % |
+
+Only what the rising uses is on the list (SOURDOUGH has no DRY YEAST line),
+and each rising remembers its own shares: the hybrid's sourdough is not
+SOURDOUGH's. The numbers are as big as the screen allows whatever the
+rising is called; its name is drawn a size smaller where it has to be. The
+recipe stays in view down the left side, as SOURDOUGH's does:
+543 g flour, 337 g water, 163 g sourdough, 1.1 g dry yeast and 16 g salt
 is four balls of 265 g at 62 %, the hybrid. As on SOURDOUGH, everything is
-a share of the flour weighed, the salt 3 %, and the sourdough's own flour
-and water aren't counted: the flour is the dough divided by one plus all
-the shares, the dry yeast is given to a tenth of a gram. Enter, Space and a
-tap do nothing there, so a floury hand on the screen changes no recipe.
+a share of the flour weighed, and the sourdough's own flour and water
+aren't counted: the flour is the dough divided by one plus all the shares.
+WATER's line says what that comes to in the dough, counting the sourdough
+as half flour and half water: `water · 355 g · 65 % counting the
+sourdough`. The dry yeast is given to a tenth of a gram, and under a gram
+to a hundredth (`0.39 g`, the little a two-day dough takes). Enter, Space
+and a tap do nothing there, so a floury hand on the screen changes no
+recipe.
 `/flour` and `/water` are SOURDOUGH's: typed on PIZZA they change nothing,
 and the answer names the arrows. It has no steps: a timer for the dough is TIMER's, or `/timer` from any
-screen. The recipe is kept in `~/.config/gina/pizza`.
+screen. The recipe is kept in `~/.config/gina/pizza`, a line a value
+(`balls = 4`, `salt = 3.0`, `hybrid dry yeast = 0.20`).
 
 **A push to your phone.** A timer that ends also goes to the phone through
 [ntfy](https://ntfy.sh), over the internet, not Bluetooth (the Pi's
@@ -468,7 +498,9 @@ runs as its own service, `console/pi/gina-timers.service`;
 
 **The screen timeout.** After `sleep-after` minutes unused the backlight goes
 off and the console lets go of the Gina, to save her battery. A key or a tap
-wakes it, and does nothing else.
+wakes it, and does nothing else. Not while a timer or the stopwatch runs,
+and with SOURDOUGH or PIZZA up only after 20 quiet minutes (see the timer
+and Baking above).
 A brew left 10 quiet minutes ends as abandoned.
 
 **Checking the scale.** Tare with the Gina empty, put a known weight on, and
