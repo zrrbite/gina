@@ -135,3 +135,26 @@ CHECK(kitchen::pizzaLine(p) == "543 g flour · 337 g water · 163 g sourdough ·
 - [ ] **Step 3: Implement.** `pizza_` is cleared wherever `sourdough_` is, and listed wherever `sourdough_` is listed (`mayPlay`, the screensaver's start, the snow's rest, `timerMode`). `timerGate` returns true on PIZZA without doing anything. The README's Baking paragraph and key table gain PIZZA.
 - [ ] **Step 4: Run them again, and the whole suite.** Expected: as written in Step 1; 38/38.
 - [ ] **Step 5: Commit** `PIZZA: the dough ball calculator, on WHAT ARE WE BAKING?`.
+
+---
+
+## As built
+
+What changed while building, and after the review of the whole branch:
+
+- **The help** says "NEW TIMER's time, BAKING's amounts", not PIZZA by
+  name: with SOURDOUGH and PIZZA both named, the line was 109 columns on a
+  100-column screen. The test is `testHelpCoversBakingsAmounts`, not
+  `testHelpNamesPizza`.
+- **The scripted runs** use the demo's clock at a quarter speed (and at its
+  own speed for the one with coffee on the scale), not `--speed 40`: the
+  demo's coffee locks its dose at about 8 s and its pour takes the screen
+  at 12.7 s, so at 40 times the speed PIZZA is gone before the keys land.
+  Only the run that needs a finished brew uses `--speed 40`.
+- **WHAT ARE WE BAKING?** opens, from WHAT'S ON?, on the recipe that was up
+  last (the spec said only where Esc lands; it now says this too).
+- **`/flour` and `/water` typed on PIZZA** are refused with "the arrows set
+  PIZZA; /water is SOURDOUGH's". Found by the review: they changed
+  SOURDOUGH's recipe from a screen that shows a water of its own. The spec
+  now says so under Non-goals.
+
