@@ -15,8 +15,6 @@ int share(int _flourG, int _pct)
     return static_cast<int>(std::lround(_flourG * _pct / 100.0));
 }
 
-const char *const DOT = " \xC2\xB7 ";
-
 // The file's words for a step, lower case as the settings' are.
 const char *fileWord(BakeStep _s)
 {
@@ -32,17 +30,6 @@ const char *fileWord(BakeStep _s)
         return "cold retard";
     }
     return "none";
-}
-
-std::string trimmed(const std::string &_s)
-{
-    const std::size_t a = _s.find_first_not_of(" \t\r");
-    if (a == std::string::npos)
-    {
-        return "";
-    }
-    const std::size_t b = _s.find_last_not_of(" \t\r");
-    return _s.substr(a, b - a + 1);
 }
 
 // A whole number of at most _digits digits, nothing else.
@@ -63,12 +50,18 @@ Amounts amounts(int _flourG, int _waterPct)
     return {share(_flourG, _waterPct), share(_flourG, SOURDOUGH_PCT), share(_flourG, SALT_PCT)};
 }
 
-std::string amountsLine(int _flourG, int _waterPct)
+std::vector<Part> amountsParts(int _flourG, int _waterPct)
 {
     const Amounts a = amounts(_flourG, _waterPct);
-    return std::to_string(_flourG) + " g flour" + DOT + std::to_string(a.waterG) + " g water" +
-           DOT + std::to_string(a.sourdoughG) + " g sourdough" + DOT + std::to_string(a.saltG) +
-           " g salt";
+    return {{std::to_string(_flourG), "flour"},
+            {std::to_string(a.waterG), "water"},
+            {std::to_string(a.sourdoughG), "sourdough"},
+            {std::to_string(a.saltG), "salt"}};
+}
+
+std::string amountsLine(int _flourG, int _waterPct)
+{
+    return partsLine(amountsParts(_flourG, _waterPct));
 }
 
 int adjustFlour(int _g, int _dir)

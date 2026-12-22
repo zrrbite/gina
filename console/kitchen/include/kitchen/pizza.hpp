@@ -11,7 +11,10 @@
  *   flour = dough / (1 + water + sourdough + dry yeast + salt)
  */
 
+#include "kitchen/recipe.hpp"
+
 #include <string>
+#include <vector>
 
 namespace kitchen
 {
@@ -63,6 +66,9 @@ struct PizzaAmounts
 
 int doughG(const Pizza &_p); // the balls times the weight of each
 PizzaAmounts pizzaAmounts(const Pizza &_p);
+// The recipe, an ingredient at a time: the flour, the water, what the
+// rising uses of the sourdough and the dry yeast, and the salt.
+std::vector<Part> pizzaParts(const Pizza &_p);
 // "543 g flour · 337 g water · 163 g sourdough · 1.1 g dry yeast · 16 g salt",
 // without what the rising doesn't use.
 std::string pizzaLine(const Pizza &_p);

@@ -14,6 +14,16 @@ static void testTheAmountsAreSharesOfTheFlour()
           "500 g flour \xC2\xB7 375 g water \xC2\xB7 100 g sourdough \xC2\xB7 10 g salt");
 }
 
+// The recipe an ingredient at a time, as the screen's column has it.
+static void testTheAmountsAreAlsoAListOfParts()
+{
+    const std::vector<kitchen::Part> parts = kitchen::amountsParts(500, 75);
+    CHECK(parts.size() == 4);
+    CHECK(kitchen::partsLine(parts) == kitchen::amountsLine(500, 75));
+    CHECK(parts.size() == 4 && parts[0].grams == "500" && parts[0].name == "flour");
+    CHECK(parts.size() == 4 && parts[3].grams == "10" && parts[3].name == "salt");
+}
+
 static void testTheAmountsRoundToWholeGrams()
 {
     const kitchen::Amounts a = kitchen::amounts(333, 75);
@@ -149,6 +159,7 @@ static void testTheBakeFileRoundTrips()
 int main()
 {
     testTheAmountsAreSharesOfTheFlour();
+    testTheAmountsAreAlsoAListOfParts();
     testTheAmountsRoundToWholeGrams();
     testTheArrowsStepAndStop();
     testATypedAmountIsAWholeNumberInRange();

@@ -9,6 +9,7 @@
  * after a restart.
  */
 
+#include "kitchen/recipe.hpp"
 #include "kitchen/timers.hpp"
 
 #include <cstddef>
@@ -37,6 +38,9 @@ struct Amounts
     int saltG = 0;
 };
 Amounts amounts(int _flourG, int _waterPct);
+// The recipe, an ingredient at a time: the flour, the water, the sourdough
+// and the salt.
+std::vector<Part> amountsParts(int _flourG, int _waterPct);
 // "500 g flour · 375 g water · 100 g sourdough · 10 g salt"
 std::string amountsLine(int _flourG, int _waterPct);
 // One arrow press: to the next multiple of 50 g that way (333 goes to 350 or

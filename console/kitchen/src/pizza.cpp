@@ -12,8 +12,6 @@ namespace kitchen
 namespace
 {
 
-const char *const DOT = " \xC2\xB7 ";
-
 // What a rising puts in, as shares of the flour in hundredths of a percent.
 struct Leaven
 {
@@ -50,21 +48,10 @@ const char *fileWord(Rising _r)
     return "sourdough";
 }
 
-std::string trimmed(const std::string &_s)
-{
-    const std::size_t a = _s.find_first_not_of(" \t\r");
-    if (a == std::string::npos)
-    {
-        return "";
-    }
-    const std::size_t b = _s.find_last_not_of(" \t\r");
-    return _s.substr(a, b - a + 1);
-}
-
-// Tenths of a gram, as "1.1 g".
+// Tenths of a gram, as "1.1".
 std::string tenthsOfAGram(int _dg)
 {
-    return std::to_string(_dg / 10) + "." + std::to_string(_dg % 10) + " g";
+    return std::to_string(_dg / 10) + "." + std::to_string(_dg % 10);
 }
 
 // To the next multiple of _step that way.
@@ -107,27 +94,49 @@ PizzaAmounts pizzaAmounts(const Pizza &_p)
     return a;
 }
 
-std::string risingAdds(const Pizza &_p)
+namespace
+{
+
+// What the rising puts in: the sourdough, the dry yeast, or both.
+std::vector<Part> leavenParts(const Pizza &_p)
 {
     const PizzaAmounts a = pizzaAmounts(_p);
     const Leaven leaven = leavenOf(_p.rising);
-    std::string out;
+    std::vector<Part> out;
     if (leaven.sourdough > 0)
     {
-        out = std::to_string(a.sourdoughG) + " g sourdough";
+        out.push_back({std::to_string(a.sourdoughG), "sourdough"});
     }
     if (leaven.dryYeast > 0)
     {
-        out += (out.empty() ? "" : DOT) + tenthsOfAGram(a.yeastDg) + " dry yeast";
+        out.push_back({tenthsOfAGram(a.yeastDg), "dry yeast"});
     }
+    return out;
+}
+
+} // namespace
+
+std::string risingAdds(const Pizza &_p)
+{
+    return partsLine(leavenParts(_p));
+}
+
+std::vector<Part> pizzaParts(const Pizza &_p)
+{
+    const PizzaAmounts a = pizzaAmounts(_p);
+    std::vector<Part> out = {{std::to_string(a.flourG), "flour"},
+                             {std::to_string(a.waterG), "water"}};
+    for (const Part &part : leavenParts(_p))
+    {
+        out.push_back(part);
+    }
+    out.push_back({std::to_string(a.saltG), "salt"});
     return out;
 }
 
 std::string pizzaLine(const Pizza &_p)
 {
-    const PizzaAmounts a = pizzaAmounts(_p);
-    return std::to_string(a.flourG) + " g flour" + DOT + std::to_string(a.waterG) + " g water" +
-           DOT + risingAdds(_p) + DOT + std::to_string(a.saltG) + " g salt";
+    return partsLine(pizzaParts(_p));
 }
 
 std::string risingName(Rising _r)

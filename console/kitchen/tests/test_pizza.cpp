@@ -38,6 +38,30 @@ static void testTheRecipeIsSharesOfTheFlour()
                                        DOT + "1.1 g dry yeast" + DOT + "16 g salt");
 }
 
+// The recipe an ingredient at a time, as the screen's column has it: only
+// what the rising uses, the yeast in tenths of a gram.
+static void testTheRecipeIsAlsoAListOfParts()
+{
+    const auto text = [](const Pizza &_p)
+    {
+        std::string out;
+        for (const kitchen::Part &part : kitchen::pizzaParts(_p))
+        {
+            out += part.grams + "=" + part.name + ";";
+        }
+        return out;
+    };
+    CHECK(text({4, 265, 62, Rising::Sourdough}) == "573=flour;355=water;115=sourdough;17=salt;");
+    CHECK(text({4, 265, 62, Rising::DryYeast}) == "641=flour;398=water;1.9=dry yeast;19=salt;");
+    CHECK(text({4, 265, 62, Rising::Hybrid}) ==
+          "543=flour;337=water;163=sourdough;1.1=dry yeast;16=salt;");
+    for (const Rising r : {Rising::Sourdough, Rising::DryYeast, Rising::Hybrid})
+    {
+        const Pizza p{7, 240, 68, r};
+        CHECK(kitchen::partsLine(kitchen::pizzaParts(p)) == kitchen::pizzaLine(p));
+    }
+}
+
 // The moderate recipe of the fermentation notes: 550 g flour, 340 g water,
 // 165 g liquid levain, 1.1 g instant dry yeast, 16 g salt, in four balls.
 static void testTheHybridIsTheNotesRecipe()
@@ -170,6 +194,7 @@ static void testABrokenFileReadsAsTheStartingValues()
 int main()
 {
     testTheRecipeIsSharesOfTheFlour();
+    testTheRecipeIsAlsoAListOfParts();
     testTheHybridIsTheNotesRecipe();
     testARisingLeavesOutWhatItDoesNotUse();
     testTheSmallestAndTheLargestDough();
