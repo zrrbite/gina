@@ -107,7 +107,9 @@ sourdough-science repo (`docs/22-practical-ratios-and-formulas.md`).
 **WHAT ARE WE BAKING?** has two items: SOURDOUGH, "by baker's
 percentages", and PIZZA, "by the dough ball". Up and down choose; Enter or
 Space opens the one chosen. Esc on PIZZA comes back here with PIZZA chosen,
-Esc on SOURDOUGH with SOURDOUGH chosen.
+Esc on SOURDOUGH with SOURDOUGH chosen. From WHAT'S ON? it opens on the
+recipe that was up last, however that one came up (the list, the screen the
+console started on, a bake step's done screen) and however it was left.
 
 **PIZZA:** headline "PIZZA"; under it the recipe, always in view:
 `543 g flour · 337 g water · 163 g sourdough · 1.1 g dry yeast · 16 g salt`

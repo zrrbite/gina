@@ -90,8 +90,8 @@ where bullet-ble is.
 | `b`, held | batteries, for as long as the key is down: the scale's, and any AirPods heard nearby in the last 10 minutes (left, right and the case, and whether they're charging). AirPods say their battery to everyone while their case is open, so the console only listens, and keeps nothing. With none heard, the scale's figure and a bar across the whole screen. The title row has only a small bar. [Design](docs/superpowers/specs/2026-12-08-battery-monitor-design.md) |
 | `h` (or `?`) | help: every key and command |
 | `v` | verbose: every word on the brew screen, or back to just the numbers |
-| ↑ ↓ | choose on a list: what's on (coffee, the timer, baking, music or the scale), who is brewing, the size, a timer, SOURDOUGH's line |
-| ← → | on the timer list, NEW TIMER's time; on SOURDOUGH, the flour (50 g) and the water (1 %); on MUSIC, quieter and louder. At Christmas, before a brew (the size screen, or a finished brew's): the catching game below. Otherwise the same as ↑ ↓ |
+| ↑ ↓ | choose on a list: what's on (coffee, the timer, baking, music or the scale), who is brewing, the size, a timer, a recipe, SOURDOUGH's or PIZZA's line |
+| ← → | on the timer list, NEW TIMER's time; on SOURDOUGH, the flour (50 g) and the water (1 %); on PIZZA, the line chosen (a ball, 5 g, 1 %, the next rising); on MUSIC, quieter and louder. At Christmas, before a brew (the size screen, or a finished brew's): the catching game below. Otherwise the same as ↑ ↓ |
 | Esc | back: close what's open, cancel a command, or, before the clock runs, one screen back. On coffee's first screen: up to WHAT'S ON? (coffee, the timer, baking, music or the scale); there, sleep (screen off, the Gina let go), or the screensaver while a timer runs. A size chosen after that starts a new brew: coffee locked before is let go and weighed again |
 | Backspace | on the timer list, remove a running timer or a recent one, or stop the stopwatch; on SOURDOUGH, remove the running step |
 | `/` | a command: `/tare`, `/start`, `/stop`, `/profile [n\|name]`, `/settings`, `/set <key> <value>`, `/check <g>`, `/calibrate [g]`, `/timer <minutes> <title> [dk\|en][: message]`, `/stopwatch [name]`, `/flour <g>`, `/water <%>`, `/ntfy test`, `/sonos test`, `/music [n\|name\|stop\|louder\|quieter]`, `/quit` |
@@ -308,11 +308,12 @@ restart picks them up; one that ended meanwhile is shown as having ended
 while the console was off. The console starts in the mode it was last in
 (`~/.config/gina/activity`).
 
-**Baking.** BAKING, on WHAT'S ON?, opens WHAT ARE WE BAKING?, and its
-SOURDOUGH works out a loaf in baker's percentages: type the flour in grams
-and the water in percent, and the water in grams, the sourdough (20 % of
-the flour) and the salt (2 %) follow, rounded to the gram, on a line that
-stays at the top: `500 g flour · 375 g water · 100 g sourdough · 10 g salt`.
+**Baking.** BAKING, on WHAT'S ON?, opens WHAT ARE WE BAKING?: SOURDOUGH
+and PIZZA. SOURDOUGH works out a loaf in baker's percentages: type the
+flour in grams and the water in percent, and the water in grams, the
+sourdough (20 % of the flour) and the salt (2 %) follow, rounded to the
+gram, on a line that stays at the top:
+`500 g flour · 375 g water · 100 g sourdough · 10 g salt`.
 Everything is a share of the flour typed; the sourdough's own flour and
 water aren't counted. On FLOUR or WATER, ← → change it (to the next 50 g,
 a percent at a time) and Enter types it; `/flour 650` and `/water 78` work
@@ -329,6 +330,21 @@ one press away. COLD RETARD ends the bake, and a fold still running with
 it: no timer, the fridge doesn't ring. A bake with no step for 12 hours
 ends by itself. The recipe and the bake under way are kept in
 `~/.config/gina/sourdough`.
+
+PIZZA goes the other way, from the dough to the flour: so many balls of
+such a weight, at a hydration. ↑↓ choose BALLS, WEIGHT, WATER or RISING and
+← → change the one chosen: a ball at a time (1 to 20), 5 g (100 to 500 g),
+a percent (50 to 100 %), and the rising round its three: SOURDOUGH (liquid
+sourdough, 20 % of the flour), DRY YEAST (instant dry yeast, 0.3 %) or
+HYBRID (both: 30 % and 0.2 %). The recipe stays at the top:
+`543 g flour · 337 g water · 163 g sourdough · 1.1 g dry yeast · 16 g salt`
+is four balls of 265 g at 62 %, the hybrid. As on SOURDOUGH, everything is
+a share of the flour weighed, the salt 3 %, and the sourdough's own flour
+and water aren't counted: the flour is the dough divided by one plus all
+the shares, the dry yeast is given to a tenth of a gram. Enter, Space and a
+tap do nothing there, so a floury hand on the screen changes no recipe. It
+has no steps: a timer for the dough is TIMER's, or `/timer` from any
+screen. The recipe is kept in `~/.config/gina/pizza`.
 
 **A push to your phone.** A timer that ends also goes to the phone through
 [ntfy](https://ntfy.sh), over the internet, not Bluetooth (the Pi's

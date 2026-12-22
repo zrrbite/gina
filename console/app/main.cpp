@@ -31,6 +31,7 @@
 #include "gina/tap.hpp"
 #include "kitchen/music.hpp"
 #include "kitchen/ntfy.hpp"
+#include "kitchen/pizza.hpp"
 #include "kitchen/sourdough.hpp"
 #include "kitchen/timers.hpp"
 #include "kitchen/voice.hpp"
@@ -499,6 +500,11 @@ public:
         {
             bake_ = kitchen::parseBake(text);
         }
+        pizzaPath_ = (dir / "pizza").string();
+        if (readFile(pizzaPath_, text))
+        {
+            pizzaDough_ = kitchen::parsePizza(text);
+        }
         if (readFile(timersPath_, text))
         {
             timers_.set(kitchen::parseTimers(text));
@@ -521,9 +527,13 @@ public:
         {
             openSourdough();
         }
+        else if (activity.rfind("pizza", 0) == 0)
+        {
+            openPizza();
+        }
         else if (activity.rfind("baking", 0) == 0)
         {
-            openBaking();
+            openBaking(0);
         }
         else if (activity.rfind("music", 0) == 0)
         {
@@ -767,9 +777,19 @@ public:
                         {
                             doughArrow(arrow, _now);
                         }
+                        else if (pizza_)
+                        {
+                            pizzaArrow(arrow, _now);
+                        }
                         else if (bakingList_)
                         {
-                            // One entry: nothing to move to.
+                            // SOURDOUGH or PIZZA.
+                            const int was = bakingIndex_;
+                            bakingIndex_ = std::clamp(bakingIndex_ + (back ? -1 : 1), 0, 1);
+                            if (bakingIndex_ != was)
+                            {
+                                listMoved(was, _now);
+                            }
                         }
                         else if (musicList_)
                         {
@@ -880,11 +900,12 @@ public:
             const bool atRest = choosingActivity_ ? activityScroll_ == activityIndex_
                                 : timerList_      ? timerScroll_ == timerIndex_
                                 : sourdough_      ? doughScroll_ == doughIndex_
-                                : bakingList_     ? true
+                                : pizza_          ? pizzaScroll_ == pizzaIndex_
+                                : bakingList_     ? bakingScroll_ == bakingIndex_
                                 : musicList_      ? musicScroll_ == musicIndex_
                                                   : sizeScroll_ == sizeIndex_;
             if (!choosing_ && !choosingActivity_ && !timerList_ && !bakingList_ && !sourdough_ &&
-                !musicList_)
+                !pizza_ && !musicList_)
             {
                 sizeStillSince_ = -1.0;
                 shakenIndex_ = -1;
@@ -923,6 +944,16 @@ public:
             {
                 doughScroll_ = doughIndex_;
             }
+            pizzaScroll_ += (pizzaIndex_ - pizzaScroll_) * std::min(1.0, dt * 14.0);
+            if (std::fabs(pizzaIndex_ - pizzaScroll_) < 0.02)
+            {
+                pizzaScroll_ = pizzaIndex_;
+            }
+            bakingScroll_ += (bakingIndex_ - bakingScroll_) * std::min(1.0, dt * 14.0);
+            if (std::fabs(bakingIndex_ - bakingScroll_) < 0.02)
+            {
+                bakingScroll_ = bakingIndex_;
+            }
             musicScroll_ += (musicIndex_ - musicScroll_) * std::min(1.0, dt * 14.0);
             if (std::fabs(musicIndex_ - musicScroll_) < 0.02)
             {
@@ -942,6 +973,7 @@ public:
             bakingList_ = false;
             musicList_ = false;
             sourdough_ = false;
+            pizza_ = false;
             if (!brewSeen_ && overlay_ != Overlay::Calibrate)
             {
                 overlay_ = Overlay::None; // the brew screen, whatever was open
@@ -1049,6 +1081,7 @@ public:
         bakingList_ = false;
         musicList_ = false;
         sourdough_ = false;
+        pizza_ = false;
         choosingMode_ = settings_.guide;
         modeIndex_ = 0;
         modeScroll_ = 0.0;
@@ -1290,9 +1323,15 @@ public:
         v.activityIndex = activityIndex_;
         v.activityScroll = activityScroll_;
         v.scale = scale_;
-        v.timerMode = timerList_ || bakingList_ || sourdough_ || musicList_;
+        v.timerMode = timerList_ || bakingList_ || sourdough_ || pizza_ || musicList_;
         v.kitchenTitle = timerList_ ? "TIMER" : musicList_ ? "MUSIC" : "BAKING";
         v.bakingList = bakingList_;
+        v.bakingIndex = bakingIndex_;
+        v.bakingScroll = bakingScroll_;
+        v.pizza = pizza_;
+        v.pizzaIndex = pizzaIndex_;
+        v.pizzaScroll = pizzaScroll_;
+        v.pizzaDough = pizzaDough_;
         v.musicList = musicList_;
         v.favorites = favorites_;
         v.musicLooking = musicLooking_;
@@ -1465,7 +1504,7 @@ private:
     {
         // Not on the timer list: its left and right set the time.
         const bool between = choosing_ || choosingActivity_ || session_.phase() == Phase::Done;
-        return between && !timerList_ && !bakingList_ && !sourdough_ && !musicList_ &&
+        return between && !timerList_ && !bakingList_ && !sourdough_ && !pizza_ && !musicList_ &&
                !doneShowing() && !choosingMode_ && overlay_ == Overlay::None && !commandActive_ &&
                !sleep_.saving() && termCols_ >= 40 && termRows_ >= 16 &&
                seasonNow() == Season::Christmas;
@@ -1613,8 +1652,8 @@ private:
         commandActive_ = false;
         command_.clear();
         verbose_ = false; // a stray v doesn't keep the words on for good
-        if (!timerList_ && !choosingActivity_ && !bakingList_ && !sourdough_ && !musicList_ &&
-            !scale_)
+        if (!timerList_ && !choosingActivity_ && !bakingList_ && !sourdough_ && !pizza_ &&
+            !musicList_ && !scale_)
         {
             chooseSize(); // whoever comes next picks their own size
         }
@@ -2033,6 +2072,7 @@ private:
         bakingList_ = false;
         musicList_ = false;
         sourdough_ = false;
+        pizza_ = false;
         choosing_ = false;
         choosingMode_ = false;
         card_ = -1;
@@ -2051,6 +2091,7 @@ private:
         bakingList_ = false;
         musicList_ = false;
         sourdough_ = false;
+        pizza_ = false;
         scale_ = false;
         timerList_ = true;
         // On NEW TIMER: the running ones are above, the recents and steps below.
@@ -2058,20 +2099,23 @@ private:
         timerScroll_ = timerIndex_;
     }
 
-    // Baking's recipes: SOURDOUGH, for now.
-    void openBaking()
+    // Baking's recipes, the marker on _index: 0 SOURDOUGH, 1 PIZZA.
+    void openBaking(int _index)
     {
         sizeStillSince_ = -1.0;
         shakenIndex_ = -1;
         choosingActivity_ = false;
         timerList_ = false;
         sourdough_ = false;
+        pizza_ = false;
         choosing_ = false;
         choosingMode_ = false;
         card_ = -1;
         musicList_ = false;
         scale_ = false;
         bakingList_ = true;
+        bakingIndex_ = std::clamp(_index, 0, 1);
+        bakingScroll_ = bakingIndex_;
         saveActivity("baking");
     }
 
@@ -2085,6 +2129,7 @@ private:
         timerList_ = false;
         bakingList_ = false;
         sourdough_ = false;
+        pizza_ = false;
         choosing_ = false;
         choosingMode_ = false;
         card_ = -1;
@@ -2106,6 +2151,7 @@ private:
         bakingList_ = false;
         musicList_ = false;
         sourdough_ = false;
+        pizza_ = false;
         choosing_ = false;
         choosingMode_ = false;
         card_ = -1;
@@ -2138,11 +2184,13 @@ private:
         timerList_ = false;
         bakingList_ = false;
         musicList_ = false;
+        pizza_ = false;
         choosing_ = false;
         choosingMode_ = false;
         card_ = -1;
         scale_ = false;
         sourdough_ = true;
+        bakingIndex_ = 0; // WHAT ARE WE BAKING? opens on it next
         if (kitchen::expireBake(bake_, kitchen::bakeTimer(timers_.all()).has_value(), unixNow()))
         {
             saveBake(); // forgotten in the fridge: the next bake starts on FLOUR
@@ -2299,6 +2347,55 @@ private:
         writeText(bakePath_, kitchen::formatBake(bake_));
     }
 
+    // PIZZA: the dough ball calculator, its cursor on BALLS.
+    void openPizza()
+    {
+        sizeStillSince_ = -1.0;
+        shakenIndex_ = -1;
+        choosingActivity_ = false;
+        timerList_ = false;
+        bakingList_ = false;
+        musicList_ = false;
+        sourdough_ = false;
+        choosing_ = false;
+        choosingMode_ = false;
+        card_ = -1;
+        scale_ = false;
+        pizza_ = true;
+        bakingIndex_ = 1; // WHAT ARE WE BAKING? opens on it next
+        pizzaIndex_ = 0;
+        pizzaScroll_ = 0.0;
+        saveActivity("pizza");
+    }
+
+    // Up and down choose a line; left and right change it, and the recipe
+    // with it. Nothing else does: Enter, Space and a tap leave PIZZA alone.
+    void pizzaArrow(textkit::ArrowKey _arrow, double _now)
+    {
+        if (_arrow == textkit::ArrowKey::UP || _arrow == textkit::ArrowKey::DOWN)
+        {
+            const int was = pizzaIndex_;
+            pizzaIndex_ = std::clamp(pizzaIndex_ + (_arrow == textkit::ArrowKey::UP ? -1 : 1), 0,
+                                     kitchen::PIZZA_LINES - 1);
+            if (pizzaIndex_ != was)
+            {
+                listMoved(was, _now);
+            }
+            return;
+        }
+        const std::string was = kitchen::formatPizza(pizzaDough_);
+        kitchen::adjustPizza(pizzaDough_, pizzaIndex_, _arrow == textkit::ArrowKey::RIGHT ? 1 : -1);
+        if (kitchen::formatPizza(pizzaDough_) != was) // at an end of its range: nothing to keep
+        {
+            savePizza();
+        }
+    }
+
+    void savePizza()
+    {
+        writeText(pizzaPath_, kitchen::formatPizza(pizzaDough_));
+    }
+
     kitchen::TimerSlot slotNow() const
     {
         return kitchen::timerSlot(static_cast<std::size_t>(std::max(0, timerIndex_)),
@@ -2346,7 +2443,7 @@ private:
             }
             else if (activityIndex_ == 2)
             {
-                openBaking();
+                openBaking(bakingIndex_); // on the recipe it was on last
             }
             else if (activityIndex_ == 3)
             {
@@ -2373,8 +2470,19 @@ private:
         }
         if (bakingList_)
         {
-            openSourdough();
+            if (bakingIndex_ == 1)
+            {
+                openPizza();
+            }
+            else
+            {
+                openSourdough();
+            }
             return true;
+        }
+        if (pizza_)
+        {
+            return true; // nothing to confirm: a tap changes no recipe, and isn't coffee's
         }
         if (musicList_)
         {
@@ -3282,7 +3390,11 @@ private:
             }
             else if (sourdough_)
             {
-                openBaking();
+                openBaking(0);
+            }
+            else if (pizza_)
+            {
+                openBaking(1);
             }
             else if (bakingList_)
             {
@@ -3684,12 +3796,20 @@ private:
     int timerIndex_ = 0;
     double timerScroll_ = 0.0;
     // Baking (kitchen/sourdough.hpp): the steps' timers are timers_'s.
-    bool bakingList_ = false; // WHAT ARE WE BAKING?
-    bool sourdough_ = false;  // the recipe and its steps
+    bool bakingList_ = false;   // WHAT ARE WE BAKING?
+    int bakingIndex_ = 0;       // 0 SOURDOUGH, 1 PIZZA
+    double bakingScroll_ = 0.0; // as sizeScroll_
+    bool sourdough_ = false;    // the recipe and its steps
     int doughIndex_ = 0;      // 0 FLOUR, 1 WATER, then 2 + kitchen::BakeStep
     double doughScroll_ = 0.0;
     kitchen::Bake bake_;
     std::string bakePath_;
+    // PIZZA (kitchen/pizza.hpp): the dough ball calculator.
+    bool pizza_ = false;
+    int pizzaIndex_ = 0; // 0 BALLS, 1 WEIGHT, 2 WATER, 3 RISING
+    double pizzaScroll_ = 0.0;
+    kitchen::Pizza pizzaDough_;
+    std::string pizzaPath_;
     int newMinutes_ = 25; // NEW TIMER's time, as the arrows left it
     kitchen::Timers timers_;
     std::vector<kitchen::RecentTimer> recents_;
