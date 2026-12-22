@@ -44,7 +44,10 @@ flour follows too.
   screen. They are fixed, as SOURDOUGH's 20 % and 2 % are.
 - Working the yeast out from a time and a temperature.
 - Oil or sugar.
-- Typed commands. The arrows reach every value.
+- Typed commands. The arrows reach every value. `/flour` and `/water` stay
+  SOURDOUGH's, and typed on PIZZA they are refused with a line that names
+  the arrows: PIZZA shows a water of its own, and a `/water` typed there
+  would change the loaf unseen and leave the pizza as it was.
 - Weighing the ingredients on the scale.
 
 ## Anti-goals

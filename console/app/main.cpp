@@ -3582,8 +3582,17 @@ private:
         case Cmd::Flour:
         case Cmd::Water:
         {
-            // SOURDOUGH's recipe, from any screen.
+            // SOURDOUGH's recipe, from any screen but PIZZA. PIZZA has a
+            // water of its own, set with the arrows: a /water typed there
+            // would change the loaf unseen and leave the pizza as it was.
             const bool flour = _cmd.cmd == Cmd::Flour;
+            if (pizza_)
+            {
+                say(std::string("the arrows set PIZZA; ") + (flour ? "/flour" : "/water") +
+                        " is SOURDOUGH's",
+                    true);
+                break;
+            }
             const int lo = flour ? kitchen::FLOUR_MIN_G : kitchen::WATER_MIN_PCT;
             const int hi = flour ? kitchen::FLOUR_MAX_G : kitchen::WATER_MAX_PCT;
             const std::optional<int> asked = kitchen::parseAmount(

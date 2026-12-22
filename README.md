@@ -317,7 +317,7 @@ gram, on a line that stays at the top:
 Everything is a share of the flour typed; the sourdough's own flour and
 water aren't counted. On FLOUR or WATER, ← → change it (to the next 50 g,
 a percent at a time) and Enter types it; `/flour 650` and `/water 78` work
-from any screen. Under them, the steps: PREFERMENT (20 min), FIRST STRETCH
+from any screen but PIZZA. Under them, the steps: PREFERMENT (20 min), FIRST STRETCH
 (30 min), COIL FOLD (an hour, as often as it takes) and COLD RETARD. Enter
 on a step starts its timer, an ordinary one, among TIMERS' and in the top
 bar, with the push and the alarm, though not among the recents. One step
@@ -342,8 +342,9 @@ is four balls of 265 g at 62 %, the hybrid. As on SOURDOUGH, everything is
 a share of the flour weighed, the salt 3 %, and the sourdough's own flour
 and water aren't counted: the flour is the dough divided by one plus all
 the shares, the dry yeast is given to a tenth of a gram. Enter, Space and a
-tap do nothing there, so a floury hand on the screen changes no recipe. It
-has no steps: a timer for the dough is TIMER's, or `/timer` from any
+tap do nothing there, so a floury hand on the screen changes no recipe.
+`/flour` and `/water` are SOURDOUGH's: typed on PIZZA they change nothing,
+and the answer names the arrows. It has no steps: a timer for the dough is TIMER's, or `/timer` from any
 screen. The recipe is kept in `~/.config/gina/pizza`.
 
 **A push to your phone.** A timer that ends also goes to the phone through
