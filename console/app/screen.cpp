@@ -1463,8 +1463,18 @@ std::vector<std::string> pizzaBody(const View &_v, int _cols, int _rows, int *_l
                              "each" + dot + std::to_string(kitchen::doughG(p)) + " g of dough"});
             break;
         case kitchen::PizzaLine::Water:
-            items.push_back({std::to_string(p.waterPct) + " %", weighs("water")});
+        {
+            // A share of the flour weighed. The sourdough brings water and
+            // flour of its own: what the dough comes to with them.
+            std::string label = weighs("water");
+            if (kitchen::sourdoughOf(p) > 0)
+            {
+                label += dot + std::to_string(kitchen::doughHydrationPct(p)) +
+                         " % counting the sourdough";
+            }
+            items.push_back({std::to_string(p.waterPct) + " %", label});
             break;
+        }
         case kitchen::PizzaLine::Rising:
             items.push_back({kitchen::risingName(p.rising), kitchen::risingAdds(p)});
             break;

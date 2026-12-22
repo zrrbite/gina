@@ -178,6 +178,13 @@ std::string shareText(int _share, int _decimals)
     return out;
 }
 
+int doughHydrationPct(const Pizza &_p)
+{
+    // Liquid sourdough: half of it flour, half water.
+    const double own = sourdoughOf(_p) / 2.0;
+    return static_cast<int>(std::lround((_p.waterPct * 100.0 + own) / (10000.0 + own) * 100.0));
+}
+
 int doughG(const Pizza &_p)
 {
     return _p.balls * _p.ballG;

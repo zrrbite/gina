@@ -4799,6 +4799,21 @@ static void testPizzasSharesAreLinesToSet()
     checkSize(v);
 }
 
+// The water is a share of the flour weighed. With sourdough in the dough
+// the line also says what the dough comes to.
+static void testPizzasWaterSaysWhatTheDoughComesTo()
+{
+    View v = pizza(); // the hybrid: 30 % of sourdough
+    v.pizzaIndex = 2;
+    CHECK(contains(gina::render(v), "water \xC2\xB7 337 g \xC2\xB7 67 % counting the sourdough"));
+    v.pizzaDough.rising = kitchen::Rising::Sourdough;
+    CHECK(contains(gina::render(v), "water \xC2\xB7 355 g \xC2\xB7 65 % counting the sourdough"));
+    v.pizzaDough.rising = kitchen::Rising::DryYeast;
+    const auto dry = gina::render(v);
+    CHECK(contains(dry, "water \xC2\xB7 398 g"));
+    CHECK(!contains(dry, "counting"));
+}
+
 // The season dresses PIZZA as it does SOURDOUGH: snow settles on it while
 // it stands still, and left and right are never the catching game's there.
 static void testSnowSettlesOnPizza()
@@ -5366,6 +5381,7 @@ int main()
     testPizzaShowsTheRecipeAndItsLines();
     testTheRecipesColumnNeverShrinksTheList();
     testPizzasSharesAreLinesToSet();
+    testPizzasWaterSaysWhatTheDoughComesTo();
     testTheRecipesColumnFitsEveryScreen();
     testPizzasHintIsTheArrows();
     testOneBallIsABall();

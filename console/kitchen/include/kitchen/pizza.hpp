@@ -95,6 +95,9 @@ int dryYeastOf(const Pizza &_p);
 // it takes to be exact: "20", "3.0", "0.30"; "20.5" for 2050 typed into
 // the file.
 std::string shareText(int _share, int _decimals);
+// What the dough comes to with the sourdough's own flour and water
+// counted, half of it each: 62 % of water and 20 % of sourdough is 65 %.
+int doughHydrationPct(const Pizza &_p);
 
 // The recipe: whole grams, rounded to the nearest, and the dry yeast in
 // tenths of a gram (it is a gram or two) and in hundredths (for the little

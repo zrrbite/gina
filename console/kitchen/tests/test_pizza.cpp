@@ -167,6 +167,18 @@ static void testTheSharesAreInTheSums()
     CHECK(kitchen::pizzaAmounts(slow).yeastCg == 39);
 }
 
+// The water is a share of the flour weighed. With sourdough in it the dough
+// is wetter than that: half the sourdough is water, half flour.
+static void testTheDoughIsWetterWithSourdoughInIt()
+{
+    CHECK(kitchen::doughHydrationPct({4, 265, 62, Rising::Sourdough}) == 65);
+    CHECK(kitchen::doughHydrationPct({4, 265, 62, Rising::Hybrid}) == 67);
+    CHECK(kitchen::doughHydrationPct({4, 265, 62, Rising::DryYeast}) == 62);
+    Pizza p{4, 265, 62, Rising::Sourdough};
+    p.sourdoughShare = 5000; // (62 + 25) / (100 + 25)
+    CHECK(kitchen::doughHydrationPct(p) == 70);
+}
+
 static void testAShareIsWrittenAsItsPercent()
 {
     CHECK(kitchen::shareText(2000, 0) == "20");
@@ -432,6 +444,7 @@ int main()
     testTheSmallestAndTheLargestDough();
     testNoDoughHasAPartOfNothingOrALineTooWide();
     testTheSharesAreInTheSums();
+    testTheDoughIsWetterWithSourdoughInIt();
     testAShareIsWrittenAsItsPercent();
     testTheLinesAreWhatTheRisingUses();
     testWhatTheRisingAdds();
