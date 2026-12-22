@@ -109,7 +109,9 @@ public:
     // else: no dose locks, and no pour starts the clock. A locked dose or a
     // finished brew is let go, and the zero is kept; tare() still zeroes.
     // False, and nothing changes, while the clock runs: a brew isn't
-    // SCALE's to end. start() ends the weighing: a brew asked for by hand.
+    // SCALE's to end. While weighing, lockDose() and brew() are refused:
+    // the weight is no brew's. start() ends the weighing: a brew asked for
+    // by hand.
     bool weigh();
     // Brewing again: what is on the scale at _now is the level a pour would
     // rise from.

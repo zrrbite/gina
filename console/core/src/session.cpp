@@ -245,8 +245,8 @@ void Session::tare()
 bool Session::lockDose()
 {
     // An empty scale is not a dose: lock 0 g and any weight at all starts the
-    // clock.
-    if (hasReading_ && phase_ == Phase::WaitingForDose && net() >= config_.minDoseG)
+    // clock. Nor is anything on SCALE.
+    if (hasReading_ && !weighing_ && phase_ == Phase::WaitingForDose && net() >= config_.minDoseG)
     {
         dose_ = net();
         recent_.clear();
@@ -258,9 +258,9 @@ bool Session::lockDose()
 
 BrewStart Session::brew()
 {
-    if (!hasReading_)
+    if (!hasReading_ || weighing_)
     {
-        return BrewStart::NotNow;
+        return BrewStart::NotNow; // on SCALE the weight is no brew's
     }
     switch (phase_)
     {

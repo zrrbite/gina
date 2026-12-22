@@ -646,8 +646,32 @@ static void testStartingByHandEndsTheWeighing()
     CHECK(!s.weighing());
 }
 
+// Coffee's next step, should it be asked for while SCALE is up (a tap that
+// lands under the help does), makes nothing of the weight either: no dose,
+// and no zero of its own.
+static void testWeighingRefusesCoffeesNextStep()
+{
+    Session s;
+    hold(s, 0.0, 0.0, 0.5);
+    CHECK(s.weigh());
+    hold(s, 15.4, 1.0, 4.0);
+    CHECK(s.brew() == gina::BrewStart::NotNow);
+    CHECK(!s.lockDose());
+    CHECK(s.phase() == Phase::WaitingForDose);
+    CHECK(!s.dose().has_value());
+    NEAR(s.net(), 15.4, 0.05);
+    // With nothing weighed, brew() would zero the scale and wait for water.
+    s.tare();
+    hold(s, 15.4, 4.1, 5.0);
+    NEAR(s.net(), 0.0, 0.05);
+    CHECK(s.brew() == gina::BrewStart::NotNow);
+    CHECK(s.phase() == Phase::WaitingForDose);
+    CHECK(s.weighing());
+}
+
 int main()
 {
+    testWeighingRefusesCoffeesNextStep();
     testWeighingLocksNoDose();
     testWeighingStartsNoBrew();
     testWeighLetsGoOfALockedDose();
