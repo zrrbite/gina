@@ -649,6 +649,17 @@ constexpr int SHEEN = 231;  // bright white on the Pi too
 constexpr int SWIRL_A = 60; // the Pi's dark blue
 constexpr int SWIRL_B = 90; // the Pi's dark magenta
 
+// On a list the chosen entry is white already, and through tmux to the Pi's
+// 16-colour console so is the sheen (252 and 231 both come out as its
+// bright white): white on white, it never showed there. So a list's sheen
+// is in colours, as light is on foil: four of them side by side, from the
+// one behind to the one ahead. Each is a pale tint where there are 256
+// colours and one of the Pi's bright ones there (measured through its
+// tmux, 2026-12-22): its yellow, pink, bright cyan and bright blue.
+constexpr int SHEEN_COLOURS[4] = {229, 219, 159, 153};
+// A list's sheen leans at 45 degrees: a cell is twice as tall as wide.
+constexpr double LIST_SHEEN_LEAN = 2.0;
+
 // _s split into its display cells (every glyph here is one column wide).
 std::vector<std::string> cellsOf(const std::string &_s)
 {
@@ -665,7 +676,9 @@ std::vector<std::string> cellsOf(const std::string &_s)
 
 // Where the sheen crosses glyph row _y of _h at _t: a column, or far off
 // between sweeps. A stripe leaning like '/', 1.2 s to cross, every 3 s.
-double sheenAt(double _t, int _y, int _h, int _width)
+// _lean: columns further on for each row up. _reach: how far off either
+// edge it starts and ends, so a wider or flatter one still comes in whole.
+double sheenAt(double _t, int _y, int _h, int _width, double _lean = 0.9, double _reach = 10.0)
 {
     constexpr double PERIOD = 3.0;
     constexpr double SWEEP = 1.2;
@@ -674,18 +687,26 @@ double sheenAt(double _t, int _y, int _h, int _width)
     {
         return -1e9;
     }
-    return -10.0 + (_width + 20.0) * (p / SWEEP) + (_h - 1 - _y) * 0.9;
+    return -_reach + (_width + 2.0 * _reach) * (p / SWEEP) + (_h - 1 - _y) * _lean;
 }
 
-void addSheened(Row &_r, const std::string &_glyphs, int _base, double _centre)
+// _each: a list's sheen, SHEEN_COLOURS side by side with so many columns of
+// each. 0: the white stripe.
+void addSheened(Row &_r, const std::string &_glyphs, int _base, double _centre, int _each = 0)
 {
     std::string run;
     int runColour = _base;
     int x = 0;
     for (const std::string &cell : cellsOf(_glyphs))
     {
-        const double d = std::fabs(x - _centre);
+        const double ahead = x - _centre; // it goes left to right
+        const double d = std::fabs(ahead);
         int c = d < 1.5 ? SHEEN : d < 3.0 ? TEXT : _base;
+        if (_each > 0)
+        {
+            const int band = static_cast<int>(std::floor(ahead / _each)) + 2;
+            c = band >= 0 && band < 4 ? SHEEN_COLOURS[band] : _base;
+        }
         if (cell == " ")
         {
             c = runColour; // a gap joins whatever run it's in
@@ -881,8 +902,9 @@ std::vector<std::string> quietBody(const View &_v, int _cols, int _rows)
 // A rolling list: the chosen entry sits in the middle in big glyphs, the
 // others smaller and dim above and below, each with a line of text under it,
 // and the list rolls (_scroll) to bring the chosen one to the middle. It
-// moves like the brew screen: the sheen crosses the chosen entry, the swirl
-// turns around the list. _headline, when there is one, stays on top.
+// moves like the brew screen: the sheen crosses the chosen entry (in
+// colours, its letters being white), the swirl turns around the list.
+// _headline, when there is one, stays on top.
 struct RollItem
 {
     std::string big;   // in the huge font
@@ -940,6 +962,7 @@ std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
         bool chosen = false;
         int glyphRow = 0;
         int glyphRows = 1;
+        int scale = 0; // of the big glyphs
     };
     std::vector<Piece> pieces(static_cast<std::size_t>(_rows));
     auto place = [&](int _k, bool _big)
@@ -976,6 +999,7 @@ std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
                 p.colour = chosen && !it.dim ? TEXT : DIM;
                 p.glyphRow = i;
                 p.glyphRows = h;
+                p.scale = scale;
             }
             else if (_even)
             {
@@ -1040,8 +1064,19 @@ std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
             addSwirl(r, _v, y, 1, p.left - 2, _cols, _rows);
         }
         r.pad(p.left);
-        if (p.glyphs && p.chosen && _v.animate)
+        if (p.glyphs && p.chosen && _v.animate && p.colour == TEXT)
         {
+            // White letters: the sheen in colours, wider on bigger letters,
+            // and starting far enough off for its lean.
+            const int each = p.scale + 1;
+            const double reach = 2.0 * each + 1.0 + (p.glyphRows - 1) * LIST_SHEEN_LEAN;
+            addSheened(r, p.text, p.colour,
+                       sheenAt(_v.animT, p.glyphRow, p.glyphRows, p.width, LIST_SHEEN_LEAN, reach),
+                       each);
+        }
+        else if (p.glyphs && p.chosen && _v.animate)
+        {
+            // A dim entry is grey: the white stripe shows on it.
             addSheened(r, p.text, p.colour, sheenAt(_v.animT, p.glyphRow, p.glyphRows, p.width));
         }
         else

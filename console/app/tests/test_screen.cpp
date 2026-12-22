@@ -874,12 +874,67 @@ static void testTheSizeScreenMovesToo()
     View v = choosing();
     v.mode = textkit::Mode::ANSI256;
     v.animate = true;
-    v.animT = 0.6; // mid-sweep: the sheen is on the chosen number
+    v.animT = 0.6; // mid-sweep: the sheen is on the chosen number, in its colours
     const auto a = gina::render(v);
-    CHECK(contains(a, colour(231)));
+    CHECK(contains(a, colour(159)));
     v.swirl = 1.0;
     CHECK(gina::render(v) != a); // and the swirl turns
     checkSize(v);
+}
+
+// On a list the chosen entry is white, and through tmux to the Pi's
+// 16-colour console so is the sheen: white on white, it never showed there.
+// A list's sheen is four colours side by side, as light is on foil, and
+// each of them is one of the Pi's bright colours.
+static void testAListsSheenIsInColours()
+{
+    // From the one behind to the one ahead, as it goes left to right.
+    const std::vector<int> band = {229, 219, 159, 153};
+    View v = choosing();
+    v.mode = textkit::Mode::ANSI256;
+    v.animate = true;
+    v.animT = 0.6; // mid-sweep
+    const auto lit = gina::render(v);
+    // In every row they keep that order, and each pair is seen side by side.
+    std::vector<bool> seen(band.size() - 1, false);
+    bool ordered = true;
+    for (const std::string &r : lit)
+    {
+        for (std::size_t i = 0; i + 1 < band.size(); ++i)
+        {
+            const std::size_t left = r.find(colour(band[i]));
+            const std::size_t right = r.find(colour(band[i + 1]));
+            if (left != std::string::npos && right != std::string::npos)
+            {
+                seen[i] = true;
+                ordered = ordered && left < right;
+            }
+        }
+    }
+    CHECK(ordered);
+    for (const bool pair : seen)
+    {
+        CHECK(pair);
+    }
+    CHECK(!contains(lit, colour(231))); // and no white stripe: it wouldn't show
+    v.animT = 2.0;                      // between sweeps: plain white again
+    const auto dark = gina::render(v);
+    for (const int c : band)
+    {
+        CHECK(!contains(dark, colour(c)));
+    }
+    // The brew's digits have a colour of their own, and white shows on it:
+    // theirs stays the one white stripe.
+    View q = quiet();
+    q.mode = textkit::Mode::ANSI256;
+    q.animate = true;
+    q.animT = 0.6;
+    const auto brew = gina::render(q);
+    CHECK(contains(brew, colour(231)));
+    for (const int c : band)
+    {
+        CHECK(!contains(brew, colour(c)));
+    }
 }
 
 static void testHelpAndTheSaverComeBeforeTheSizeScreen()
@@ -5224,6 +5279,7 @@ int main()
     testTheChosenSizeStandsOut();
     testTheChosenSizeRollsToTheMiddle();
     testTheSizeScreenMovesToo();
+    testAListsSheenIsInColours();
     testHelpAndTheSaverComeBeforeTheSizeScreen();
     testTheFirstScreenAsksWhoIsBrewing();
     testTheGuidesSizeScreenSpellsItOut();
