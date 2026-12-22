@@ -1350,10 +1350,9 @@ std::vector<std::string> timerBody(const View &_v, int _cols, int _rows)
 // Baking's recipes: SOURDOUGH and PIZZA.
 std::vector<std::string> bakingBody(const View &_v, int _cols, int _rows)
 {
-    const std::vector<RollItem> items = {
-        {"SOURDOUGH", "by baker's percentages"},
-        {"PIZZA", "by the dough ball"},
-    };
+    std::vector<RollItem> items(BAKING_RECIPES);
+    items[BAKING_SOURDOUGH] = {"SOURDOUGH", "by baker's percentages"};
+    items[BAKING_PIZZA] = {"PIZZA", "by the dough ball"};
     return rollingList(_v, _cols, _rows, items, _v.bakingIndex, _v.bakingScroll,
                        "WHAT ARE WE BAKING?");
 }

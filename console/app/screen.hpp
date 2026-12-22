@@ -44,6 +44,11 @@ enum class Overlay
     Telemetry  // the figures about the scale and its link
 };
 
+// WHAT ARE WE BAKING?'s recipes, by their place on the list.
+constexpr int BAKING_SOURDOUGH = 0;
+constexpr int BAKING_PIZZA = 1;
+constexpr int BAKING_RECIPES = 2;
+
 struct View
 {
     int cols = 80;
@@ -191,7 +196,7 @@ struct View
     std::string kitchenTitle = "TIMER"; // TIMER, BAKING or MUSIC
     // Baking (docs: the baking mode).
     bool bakingList = false;    // WHAT ARE WE BAKING?: SOURDOUGH or PIZZA
-    int bakingIndex = 0;        // 0 SOURDOUGH, 1 PIZZA
+    int bakingIndex = 0;        // BAKING_SOURDOUGH or BAKING_PIZZA
     double bakingScroll = -1.0; // as sizeScroll
     bool sourdough = false;     // the recipe and its steps
     int doughIndex = 0;         // 0 FLOUR, 1 WATER, then 2 + kitchen::BakeStep

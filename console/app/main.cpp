@@ -533,7 +533,7 @@ public:
         }
         else if (activity.rfind("baking", 0) == 0)
         {
-            openBaking(0);
+            openBaking(BAKING_SOURDOUGH);
         }
         else if (activity.rfind("music", 0) == 0)
         {
@@ -785,7 +785,8 @@ public:
                         {
                             // SOURDOUGH or PIZZA.
                             const int was = bakingIndex_;
-                            bakingIndex_ = std::clamp(bakingIndex_ + (back ? -1 : 1), 0, 1);
+                            bakingIndex_ =
+                                std::clamp(bakingIndex_ + (back ? -1 : 1), 0, BAKING_RECIPES - 1);
                             if (bakingIndex_ != was)
                             {
                                 listMoved(was, _now);
@@ -2105,7 +2106,7 @@ private:
         timerScroll_ = timerIndex_;
     }
 
-    // Baking's recipes, the marker on _index: 0 SOURDOUGH, 1 PIZZA.
+    // Baking's recipes, the marker on _index: BAKING_SOURDOUGH or BAKING_PIZZA.
     void openBaking(int _index)
     {
         sizeStillSince_ = -1.0;
@@ -2120,7 +2121,7 @@ private:
         musicList_ = false;
         scale_ = false;
         bakingList_ = true;
-        bakingIndex_ = std::clamp(_index, 0, 1);
+        bakingIndex_ = std::clamp(_index, 0, BAKING_RECIPES - 1);
         bakingScroll_ = bakingIndex_;
         saveActivity("baking");
     }
@@ -2196,7 +2197,7 @@ private:
         card_ = -1;
         scale_ = false;
         sourdough_ = true;
-        bakingIndex_ = 0; // WHAT ARE WE BAKING? opens on it next
+        bakingIndex_ = BAKING_SOURDOUGH; // WHAT ARE WE BAKING? opens on it next
         if (kitchen::expireBake(bake_, kitchen::bakeTimer(timers_.all()).has_value(), unixNow()))
         {
             saveBake(); // forgotten in the fridge: the next bake starts on FLOUR
@@ -2368,7 +2369,7 @@ private:
         card_ = -1;
         scale_ = false;
         pizza_ = true;
-        bakingIndex_ = 1; // WHAT ARE WE BAKING? opens on it next
+        bakingIndex_ = BAKING_PIZZA; // WHAT ARE WE BAKING? opens on it next
         pizzaIndex_ = 0;
         pizzaScroll_ = 0.0;
         saveActivity("pizza");
@@ -2477,7 +2478,7 @@ private:
         }
         if (bakingList_)
         {
-            if (bakingIndex_ == 1)
+            if (bakingIndex_ == BAKING_PIZZA)
             {
                 openPizza();
             }
@@ -3397,11 +3398,11 @@ private:
             }
             else if (sourdough_)
             {
-                openBaking(0);
+                openBaking(BAKING_SOURDOUGH);
             }
             else if (pizza_)
             {
-                openBaking(1);
+                openBaking(BAKING_PIZZA);
             }
             else if (bakingList_)
             {
@@ -3813,7 +3814,7 @@ private:
     double timerScroll_ = 0.0;
     // Baking (kitchen/sourdough.hpp): the steps' timers are timers_'s.
     bool bakingList_ = false;   // WHAT ARE WE BAKING?
-    int bakingIndex_ = 0;       // 0 SOURDOUGH, 1 PIZZA
+    int bakingIndex_ = 0;       // BAKING_SOURDOUGH or BAKING_PIZZA
     double bakingScroll_ = 0.0; // as sizeScroll_
     bool sourdough_ = false;    // the recipe and its steps
     int doughIndex_ = 0;      // 0 FLOUR, 1 WATER, then 2 + kitchen::BakeStep
