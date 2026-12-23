@@ -326,7 +326,9 @@ ingredient under the other, its grams in digits three rows tall and
 ingredients don't all fit under each other (an 80-column terminal, or one
 with few rows), it is a line under the headline instead:
 `500 g flour · 375 g water · 100 g sourdough · 10 g salt`.
-At Christmas the snow settles on the list, never on the amounts.
+At Christmas the snow settles on the list, never on the amounts. A number
+that changes where it stands keeps the snow its new top still holds: BALLS
+from 3 to 1, and what lay on the rest of the 3 drops off.
 Everything is a share of the flour typed; the sourdough's own flour and
 water aren't counted. On FLOUR or WATER, ← → change it (to the next 50 g,
 a percent at a time) and Enter types it; `/flour 650` and `/water 78` work

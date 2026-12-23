@@ -2098,6 +2098,7 @@ constexpr double TOY_HOP_S = 0.7;    // the toy's jump out of it
 constexpr double TOY_HOP = 3.0;      // rows, at the top of the jump
 constexpr double SHAKEN_FALL = 40.0; // snow shaken off the sizes: rows a second, a second
 constexpr double SHAKEN_S = 2.0;     // by when it has all gone
+constexpr double LOST_FALL = 30.0;   // snow a number's top no longer holds: it only drops
 
 // A number from _n that looks random and is the same every time: where a
 // star is, when it blinks, which present.
@@ -4265,10 +4266,31 @@ void addCatchGame(Scene &_s, const CatchView &_g)
     addLabel(_s, ground - 4, over, score, ended ? YELLOW : SNOW);
 }
 
+// The snow a number's top no longer holds, _agoS seconds after the number
+// changed: it drops from where it lay, faster and faster and a little to
+// one side, behind what is on the screen, until it is lost in the forest.
+void addFallenOff(Scene &_s, const std::vector<Lying> &_lying, double _agoS)
+{
+    const int bottom = _s.rows() >= 12 && _s.cols() >= 40 ? skyRows(_s) : _s.rows();
+    for (const Lying &l : _lying)
+    {
+        const unsigned h = scramble(static_cast<unsigned>(l.row * 1000 + l.col) + 53u);
+        const double aside = static_cast<double>(static_cast<int>(h % 5) - 2) * 1.5; // cols/s
+        const int row = l.row + static_cast<int>(std::lround(0.5 * LOST_FALL * _agoS * _agoS));
+        const int col = l.col + static_cast<int>(std::lround(aside * _agoS));
+        if (row < bottom)
+        {
+            _s.put(row, col, l.stage >= 2 ? '*' : '.', SNOW);
+        }
+    }
+}
+
 // _listFrom: the column the list starts at, for the snow that settles on it.
+// _lost: the snow a number that changed no longer holds up.
 void addChristmasScene(std::vector<std::string> &_out, int _first,
                        const std::vector<std::string> &_still, const View &_v,
-                       const std::vector<Lying> &_shaken = {}, int _listFrom = 0)
+                       const std::vector<Lying> &_shaken = {}, int _listFrom = 0,
+                       const std::vector<Lying> &_lost = {})
 {
     Scene s(_out, _first, _still);
     const bool room = s.rows() >= 12 && s.cols() >= 40;
@@ -4293,6 +4315,7 @@ void addChristmasScene(std::vector<std::string> &_out, int _first,
     {
         addLying(s, lyingOn(_still, _v.sizeStillS, _listFrom));
         addShakenOff(s, _shaken, _v.shakenAgoS);
+        addFallenOff(s, _lost, _v.changedAgoS);
     }
     if (room)
     {
@@ -5260,7 +5283,29 @@ std::vector<std::string> render(const View &_v)
         int listFrom = 0;
         const std::vector<std::string> stillBody =
             game ? body : bodyFor(still, cols, bodyRows, &listFrom);
-        addChristmasScene(out, 1, stillBody, _v, shaken, listFrom);
+        // A recipe's number changed where it stands: the snow that lay on
+        // the list as it stood, less what still has a top under it.
+        std::vector<Lying> lost;
+        if (onAList(_v) && (_v.sourdough || _v.pizza) && _v.changedAgoS >= 0.0 &&
+            _v.changedAgoS < SHAKEN_S)
+        {
+            View stood = still;
+            stood.bake = _v.changedBake;
+            stood.pizzaDough = _v.changedPizza;
+            int from = 0;
+            const std::vector<std::string> stoodBody = bodyFor(stood, cols, bodyRows, &from);
+            const std::vector<Lying> tops = lyingOn(stillBody, 1e6, listFrom); // every top
+            for (const Lying &l : lyingOn(stoodBody, _v.changedStoodS, from))
+            {
+                const bool held = std::any_of(tops.begin(), tops.end(), [&](const Lying &_t)
+                                              { return _t.row == l.row && _t.col == l.col; });
+                if (!held)
+                {
+                    lost.push_back(l);
+                }
+            }
+        }
+        addChristmasScene(out, 1, stillBody, _v, shaken, listFrom, lost);
     }
     // Fireworks over everything, for all the water in on time.
     for (const Spark &sp : fireworks(cols, rows, _v.fireworksT, 1379, _v.fireworksSmall))

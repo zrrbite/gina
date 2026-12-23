@@ -3285,6 +3285,119 @@ static void testTheSnowFallsOffWhenTheSizeChanges()
     CHECK(snowFalling(gina::render(v)) == round);
 }
 
+// The snow lying on a recipe's list, without the points of its labels.
+static std::vector<int> lyingOnTheList(const View &_v)
+{
+    std::vector<int> at;
+    snowLying(gina::render(_v), &at);
+    View plain = _v;
+    plain.season = gina::Season::None;
+    plain.animate = false;
+    plain.mode = textkit::Mode::NONE;
+    const auto bare = gina::render(plain);
+    std::vector<int> out;
+    for (int a : at)
+    {
+        if (cellsOf(bare[static_cast<std::size_t>(a / 1000)])[static_cast<std::size_t>(a % 1000)] ==
+            " ")
+        {
+            out.push_back(a);
+        }
+    }
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
+// What is in _a and not in _b, both sorted.
+static std::vector<int> without(const std::vector<int> &_a, const std::vector<int> &_b)
+{
+    std::vector<int> out;
+    std::set_difference(_a.begin(), _a.end(), _b.begin(), _b.end(), std::back_inserter(out));
+    return out;
+}
+
+// Martin: "When going from 3 to 1, the top gets smaller and some snow
+// should fall off." A number changed where it stands: the snow on what is
+// gone of its top falls, down out of sight, and what still has a top under
+// it stays where it lay.
+static void testSnowFallsOffTheTopANumberLost()
+{
+    View v = pizza();
+    v.season = gina::Season::Christmas;
+    v.animT = 60.0;
+    v.mode = textkit::Mode::ANSI256;
+    v.pizzaIndex = 0; // BALLS
+    v.pizzaDough.balls = 1;
+    v.sizeStillS = 300.0;
+    View before = v;
+    before.pizzaDough.balls = 3;
+    const auto was = lyingOnTheList(before);
+    const auto now = lyingOnTheList(v);
+    const auto lost = without(was, now);
+    CHECK(!lost.empty());            // a 3's top is wider than a 1's
+    CHECK(lost.size() < was.size()); // and the other numbers kept theirs
+    // Not told of a change, nothing falls.
+    const auto calm = [](const View &_v)
+    {
+        auto f = snowFalling(gina::render(_v));
+        std::sort(f.begin(), f.end());
+        return f;
+    };
+    const auto still = calm(v);
+    // Told: at first the snow is where it lay, on what is gone.
+    v.changedPizza = before.pizzaDough;
+    v.changedBake = v.bake;
+    v.changedStoodS = 300.0;
+    v.changedAgoS = 0.02;
+    CHECK(without(calm(v), still) == lost);
+    CHECK(lyingOnTheList(v) == now); // and the rest lies as it lay
+    // Then it falls.
+    double lowest = -1.0;
+    for (double ago : {0.2, 0.4, 0.6})
+    {
+        v.changedAgoS = ago;
+        const auto falling = without(calm(v), still);
+        CHECK(!falling.empty());
+        double mean = 0.0;
+        for (int f : falling)
+        {
+            mean += f / 1000;
+        }
+        mean /= static_cast<double>(std::max<std::size_t>(1, falling.size()));
+        CHECK(mean > lowest); // down
+        lowest = mean;
+        CHECK(lyingOnTheList(v) == now);
+    }
+    v.changedAgoS = 3.0;
+    CHECK(without(calm(v), still).empty()); // gone
+    // Nothing had settled yet: nothing falls.
+    v.changedAgoS = 0.2;
+    v.changedStoodS = 0.5;
+    CHECK(without(calm(v), still).empty());
+    // A change that takes nothing from a top (the same number): nothing falls.
+    v.changedStoodS = 300.0;
+    v.changedPizza = v.pizzaDough;
+    CHECK(without(calm(v), still).empty());
+    // SOURDOUGH's numbers too: the flour from 1000 g to 900 g.
+    View s = sourdough();
+    s.season = gina::Season::Christmas;
+    s.animT = 60.0;
+    s.mode = textkit::Mode::ANSI256;
+    s.doughIndex = 0;
+    s.bake.flourG = 900;
+    s.sizeStillS = 300.0;
+    View sBefore = s;
+    sBefore.bake.flourG = 1000;
+    const auto sLost = without(lyingOnTheList(sBefore), lyingOnTheList(s));
+    CHECK(!sLost.empty());
+    const auto sStill = calm(s);
+    s.changedBake = sBefore.bake;
+    s.changedPizza = s.pizzaDough;
+    s.changedStoodS = 300.0;
+    s.changedAgoS = 0.02;
+    CHECK(without(calm(s), sStill) == sLost);
+}
+
 // Five seconds after a present lands it opens: a toy jumps out of the box and
 // sits in it, a squishy cat, a teddy, a rubber duck and the like, in colours
 // of its own and a different one each time, so the few lying there all differ.
@@ -5439,6 +5552,7 @@ int main()
     testTheSaverShowsTheCountdowns();
     testSnowSettlesOnTheSizesWhileTheyStandStill();
     testTheSnowFallsOffWhenTheSizeChanges();
+    testSnowFallsOffTheTopANumberLost();
     testTheDayOfDecemberHangsOnAPine();
     testTheStarShinesBrighterEveryDayToChristmasEve();
     testThreeWiseMenRideToTheStar();

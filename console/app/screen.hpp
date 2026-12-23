@@ -171,6 +171,10 @@ struct View
     int shakenIndex = -1;      // where it stood before an arrow moved it; -1: nowhere
     double shakenStoodS = 0.0; // how long it had stood there
     double shakenAgoS = 0.0;   // seconds since that arrow
+    // And when a recipe's number changes where it stands (BALLS from 3 to
+    // 1), the snow on what is gone of its top falls; the rest stays.
+    double changedAgoS = -1.0;  // seconds since a number changed; < 0: none did
+    double changedStoodS = 0.0; // how long the list had stood still by then
     // At New Year an arrow that moves a list sets off fireworks over it.
     double pickedAgoS = 1e9; // seconds since an arrow last moved the sizes or who's brewing
     int picks = 0;           // how many it has, so each move is a show of its own
@@ -207,6 +211,8 @@ struct View
     int pizzaIndex = 0; // which of kitchen::pizzaLines(): 0 BALLS ... 3 RISING, then its shares
     double pizzaScroll = -1.0;
     kitchen::Pizza pizzaDough;
+    kitchen::Bake changedBake;   // SOURDOUGH's numbers before they changed
+    kitchen::Pizza changedPizza; // and PIZZA's
     // MUSIC (docs/superpowers/specs/2026-12-20-music-design.md).
     bool musicList = false; // WHAT ARE WE PLAYING?: the favorites, then STOP
     std::vector<kitchen::Favorite> favorites;
