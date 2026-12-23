@@ -1,9 +1,11 @@
 # The shine, the recipe's column, and PIZZA's shares
 
-> 2026-12-23: the column down the left side is gone. Martin, with it on the
-> Pi: "I don't like the recipe on the left-hand side. Bring back the old one,
-> the top, with a bit larger font." The amounts are across the top now, in the
-> same digits (`README.md`, Baking). The rest of this stands.
+> 2026-12-23: the column down the left side is gone, and so are the bigger
+> digits. Martin, with it on the Pi: "I don't like the recipe on the left-hand
+> side. Bring back the old one, the top, with a bit larger font", and then, of
+> the three-row digits across the top: "The font is too large. Bring back the
+> original font size, like it was." The amounts are the line of plain text
+> under the headline again (`README.md`, Baking). The rest of this stands.
 
 Design, 2026-12-22, from a conversation with Martin after PIZZA went on the
 kitchen's Pi. Where something is my call rather than Martin's, it says so.

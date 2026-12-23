@@ -320,15 +320,10 @@ while the console was off. The console starts in the mode it was last in
 and PIZZA. SOURDOUGH works out a loaf in baker's percentages: type the
 flour in grams and the water in percent, and the water in grams, the
 sourdough (20 % of the flour) and the salt (2 %) follow, rounded to the
-gram. The recipe stays in view across the top, under the headline, an
-ingredient beside the other, its grams in digits three rows tall and
-`g flour` under them. Where that would cost the list its size, or the
-ingredients don't all fit beside each other (a narrow terminal, or one
-with few rows), it is a line under the headline instead:
+gram. The recipe stays in view on a line under the headline:
 `500 g flour · 375 g water · 100 g sourdough · 10 g salt`.
-At Christmas the snow settles on the list, never on the amounts. A number
-that changes where it stands keeps the snow its new top still holds: BALLS
-from 3 to 1, and what lay on the rest of the 3 drops off.
+At Christmas the snow settles on the list, and a number that changes
+throws it off, as an arrow up or down does.
 Everything is a share of the flour typed; the sourdough's own flour and
 water aren't counted. On FLOUR or WATER, ← → change it (to the next 50 g,
 a percent at a time) and Enter types it; `/flour 650` and `/water 78` work
@@ -364,7 +359,7 @@ Only what the rising uses is on the list (SOURDOUGH has no DRY YEAST line),
 and each rising remembers its own shares: the hybrid's sourdough is not
 SOURDOUGH's. The numbers are as big as the screen allows whatever the
 rising is called; its name is drawn a size smaller where it has to be. The
-recipe stays in view across the top, as SOURDOUGH's does:
+recipe stays in view on the line under the headline, as SOURDOUGH's does:
 543 g flour, 337 g water, 163 g sourdough, 1.1 g dry yeast and 16 g salt
 is four balls of 265 g at 62 %, the hybrid. As on SOURDOUGH, everything is
 a share of the flour weighed, and the sourdough's own flour and water

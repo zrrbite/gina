@@ -919,21 +919,25 @@ public:
                 sizeStillSince_ = _now;
             }
             // A recipe's number changed where it stands (an arrow, a typed
-            // amount): the snow on what is gone of its top falls off.
+            // amount): the snow is thrown off the list as an arrow up or
+            // down throws it, from where it lay on the numbers as they were.
             const bool recipeUp = sourdough_ || pizza_;
             const bool sameNumbers =
                 bake_.flourG == shownBake_.flourG && bake_.waterPct == shownBake_.waterPct &&
                 kitchen::formatPizza(pizzaDough_) == kitchen::formatPizza(shownPizza_);
-            if (!recipeUp)
+            if (recipeUp && recipeWasUp_ && !sameNumbers && sizeStillSince_ >= 0.0)
             {
-                changedAt_ = -1.0;
-            }
-            else if (!sameNumbers && recipeWasUp_ && sizeStillSince_ >= 0.0)
-            {
-                changedBake_ = shownBake_;
-                changedPizza_ = shownPizza_;
-                changedStoodS_ = _now - sizeStillSince_;
-                changedAt_ = _now;
+                // No flake lands in the first two seconds: a number that
+                // is held down keeps the snow of its first step in the air.
+                if (_now - sizeStillSince_ >= 2.0 || _now - shakenAt_ >= 2.0)
+                {
+                    shakenIndex_ = sourdough_ ? doughIndex_ : pizzaIndex_;
+                    shakenStoodS_ = _now - sizeStillSince_;
+                    shakenAt_ = _now;
+                    shakenBake_ = shownBake_;
+                    shakenPizza_ = shownPizza_;
+                }
+                sizeStillSince_ = _now; // and settles again from nothing
             }
             shownBake_ = bake_;
             shownPizza_ = pizzaDough_;
@@ -1334,10 +1338,8 @@ public:
         v.shakenIndex = shakenIndex_;
         v.shakenStoodS = shakenStoodS_;
         v.shakenAgoS = _now - shakenAt_;
-        v.changedAgoS = changedAt_ >= 0.0 ? _now - changedAt_ : -1.0;
-        v.changedStoodS = changedStoodS_;
-        v.changedBake = changedBake_;
-        v.changedPizza = changedPizza_;
+        v.shakenBake = shakenBake_;
+        v.shakenPizza = shakenPizza_;
         v.pickedAgoS = picks_ > 0 ? _now - pickedAt_ : 1e9;
         v.picks = picks_;
         static const char *const BLURBS[] = {"one big mug", "a mug and a half", "two big mugs",
@@ -2090,9 +2092,10 @@ private:
             shakenIndex_ = _was;
             shakenStoodS_ = _now - sizeStillSince_;
             shakenAt_ = _now;
+            shakenBake_.reset(); // the numbers are as they stood
+            shakenPizza_.reset();
         }
         sizeStillSince_ = -1.0;
-        changedAt_ = -1.0; // the shake takes it all
         picked(_now);
     }
 
@@ -3892,15 +3895,13 @@ private:
     int shakenIndex_ = -1;         // where it stood when an arrow last moved it
     double shakenStoodS_ = 0.0;    // and for how long
     double shakenAt_ = 0.0;
-    // A recipe's numbers as last shown, and as they stood before they last
-    // changed under the snow: what is gone of a number's top drops its snow.
+    // A recipe's numbers as last shown, and as they stood when it was one
+    // of them changing that threw the snow off.
     kitchen::Bake shownBake_;
     kitchen::Pizza shownPizza_;
     bool recipeWasUp_ = false;
-    kitchen::Bake changedBake_;
-    kitchen::Pizza changedPizza_;
-    double changedStoodS_ = 0.0;
-    double changedAt_ = -1.0; // < 0: nothing is falling
+    std::optional<kitchen::Bake> shakenBake_;
+    std::optional<kitchen::Pizza> shakenPizza_;
     double pickedAt_ = 0.0; // an arrow last moved the sizes or who's brewing
     int picks_ = 0;
     double lastPollT_ = -1.0; // for the swirl's speed
