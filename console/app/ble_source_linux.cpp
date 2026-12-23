@@ -685,6 +685,13 @@ private:
                 break;
             }
             busy = busy || errno == EBUSY;
+            if (!linkWanted())
+            {
+                // Let go in the middle of it. No second attempt as the other
+                // kind of address: the kernel would start one for the console
+                // to give up at once, and nothing went wrong to report.
+                return false;
+            }
         }
         if (fd < 0)
         {
