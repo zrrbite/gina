@@ -4626,30 +4626,49 @@ static void testHelpHasMusic()
     CHECK(contains(rows, "/quit")); // still all of it on the screen
 }
 
-// The recipe's column, down the left side: is _grams there in digits three
-// rows tall, with _label under them, both from the same column at the edge?
-static bool columnHas(const std::vector<std::string> &_rows, const std::string &_grams,
-                      const std::string &_label)
+// The row of the screen a recipe's band has _label on, under the headline
+// and over the list; -1: none.
+static int bandRow(const std::vector<std::string> &_rows, const std::string &_label)
 {
-    const std::vector<std::string> digits = textkit::bigDigits(_grams);
-    for (std::size_t y = 3; y < _rows.size(); ++y)
+    for (std::size_t y = 4; y < _rows.size() && y <= 6; ++y)
     {
-        const std::size_t at = _rows[y].find(_label);
-        if (at == std::string::npos || at > 3)
+        if (_rows[y].find(_label) != std::string::npos)
         {
-            continue;
-        }
-        bool above = true;
-        for (std::size_t i = 0; i < 3; ++i)
-        {
-            above = above && _rows[y - 3 + i].compare(at, digits[i].size(), digits[i]) == 0;
-        }
-        if (above)
-        {
-            return true;
+            return static_cast<int>(y);
         }
     }
-    return false;
+    return -1;
+}
+
+// The recipe's band, across the top under the headline: is _grams there in
+// digits three rows tall, with _label under them from the same column?
+// _column, when asked for, is told that column.
+static bool bandHas(const std::vector<std::string> &_rows, const std::string &_grams,
+                    const std::string &_label, int *_column = nullptr)
+{
+    const int y = bandRow(_rows, _label);
+    if (y < 3)
+    {
+        return false;
+    }
+    const std::string &row = _rows[static_cast<std::size_t>(y)];
+    const std::size_t col = cellsOf(row.substr(0, row.find(_label))).size();
+    if (_column != nullptr)
+    {
+        *_column = static_cast<int>(col);
+    }
+    const std::vector<std::string> digits = textkit::bigDigits(_grams);
+    for (std::size_t i = 0; i < 3; ++i)
+    {
+        const auto above = cellsOf(_rows[static_cast<std::size_t>(y) - 3 + i]);
+        const auto want = cellsOf(digits[i]);
+        if (col + want.size() > above.size() ||
+            !std::equal(want.begin(), want.end(), above.begin() + static_cast<std::ptrdiff_t>(col)))
+        {
+            return false;
+        }
+    }
+    return true;
 }
 
 static void testSourdoughShowsTheAmountsAndTheSteps()
@@ -4659,12 +4678,23 @@ static void testSourdoughShowsTheAmountsAndTheSteps()
     v.doughIndex = 1; // WATER
     const auto rows = gina::render(v);
     CHECK(contains(rows, "SOURDOUGH"));
-    // The recipe, an ingredient a line down the left side, and not also
-    // on a line of its own.
-    CHECK(columnHas(rows, "500", "g flour"));
-    CHECK(columnHas(rows, "375", "g water"));
-    CHECK(columnHas(rows, "100", "g sourdough"));
-    CHECK(columnHas(rows, "10", "g salt"));
+    // Martin: "I don't like the recipe on the left-hand side. Bring back
+    // the old one, the top, with a bit larger font." The recipe, across the
+    // top under the headline, an ingredient beside the other, its grams in
+    // digits three rows tall; and not also on a line of its own.
+    int flour = 0;
+    int water = 0;
+    int dough = 0;
+    int salt = 0;
+    CHECK(bandHas(rows, "500", "g flour", &flour));
+    CHECK(bandHas(rows, "375", "g water", &water));
+    CHECK(bandHas(rows, "100", "g sourdough", &dough));
+    CHECK(bandHas(rows, "10", "g salt", &salt));
+    CHECK(flour < water && water < dough && dough < salt); // as the line reads
+    CHECK(bandRow(rows, "g flour") == bandRow(rows, "g salt"));
+    // In the middle of the screen: as much clear to its left as to its right.
+    const int last = std::max(6, textkit::displayWidth(textkit::bigDigits("10").front()));
+    CHECK(std::abs(flour - (100 - salt - last)) <= 1);
     CHECK(!contains(rows, "500 g flour"));
     CHECK(contains(rows, "water \xC2\xB7 375 g"));
     CHECK(contains(rows, "flour"));
@@ -4741,12 +4771,12 @@ static void testPizzaShowsTheRecipeAndItsLines()
     v.pizzaIndex = 1; // WEIGHT
     const auto rows = gina::render(v);
     CHECK(contains(rows, "PIZZA"));
-    // The recipe, an ingredient a line down the left side.
-    CHECK(columnHas(rows, "543", "g flour"));
-    CHECK(columnHas(rows, "337", "g water"));
-    CHECK(columnHas(rows, "163", "g sourdough"));
-    CHECK(columnHas(rows, "1.1", "g dry yeast"));
-    CHECK(columnHas(rows, "16", "g salt"));
+    // The recipe, across the top.
+    CHECK(bandHas(rows, "543", "g flour"));
+    CHECK(bandHas(rows, "337", "g water"));
+    CHECK(bandHas(rows, "163", "g sourdough"));
+    CHECK(bandHas(rows, "1.1", "g dry yeast"));
+    CHECK(bandHas(rows, "16", "g salt"));
     CHECK(!contains(rows, "543 g flour"));
     CHECK(contains(rows, "each \xC2\xB7 1060 g of dough"));
     CHECK(contains(rows, "balls"));
@@ -4760,51 +4790,53 @@ static void testPizzaShowsTheRecipeAndItsLines()
     v.pizzaDough.rising = kitchen::Rising::DryYeast;
     const auto dry = gina::render(v);
     CHECK(bigScale(dry, "DRY YEAST") > 0);
-    CHECK(columnHas(dry, "641", "g flour"));
-    CHECK(columnHas(dry, "398", "g water"));
-    CHECK(columnHas(dry, "1.9", "g dry yeast"));
-    CHECK(columnHas(dry, "19", "g salt"));
+    CHECK(bandHas(dry, "641", "g flour"));
+    CHECK(bandHas(dry, "398", "g water"));
+    CHECK(bandHas(dry, "1.9", "g dry yeast"));
+    CHECK(bandHas(dry, "19", "g salt"));
     CHECK(!contains(dry, "sourdough"));
 }
 
-// The column takes its room from the list's margins, never from its
-// letters: where the list would have to go a size down to make room, the
-// recipe stays on its line under the headline, as it was before.
-static void testTheRecipesColumnNeverShrinksTheList()
+// The band takes rows from over the list, never the size of its letters:
+// where the list would have to go a size down to make room, or the band is
+// wider than the screen, the recipe is the line under the headline, as it
+// was before.
+static void testTheRecipesBandNeverShrinksTheList()
 {
     const std::string line =
         "500 g flour \xC2\xB7 375 g water \xC2\xB7 100 g sourdough \xC2\xB7 10 g salt";
     View v = sourdough();
     v.doughIndex = 3; // FIRST STRETCH, the widest
     const auto wide = gina::render(v);
-    CHECK(columnHas(wide, "500", "g flour"));
+    CHECK(bandHas(wide, "500", "g flour"));
     CHECK(containsBig(wide, "FIRST STRETCH", 1));
-    v.cols = 90; // room for the letters, not for the column too
+    CHECK(!contains(wide, line));
+    v.cols = 90; // it needs no room beside the letters
     const auto narrower = gina::render(v);
     CHECK(containsBig(narrower, "FIRST STRETCH", 1));
-    CHECK(contains(narrower, line));
-    CHECK(!columnHas(narrower, "500", "g flour"));
-    // Too few rows for every ingredient: the line.
+    CHECK(bandHas(narrower, "500", "g flour"));
+    // Too few rows for the band and the list at its size: the line.
     v.cols = 100;
     v.rows = 18;
     const auto shorter = gina::render(v);
     CHECK(contains(shorter, line));
-    CHECK(!columnHas(shorter, "500", "g flour"));
-    // Nor does it cost a name among numbers its own size. PIZZA's HYBRID is
-    // at size 2 on 90 columns, where the numbers fit beside the column and
-    // the name would have to go down to 1.
+    CHECK(!bandHas(shorter, "500", "g flour"));
+    // The numbers keep their size under the band: PIZZA's are at size 2.
     View p = pizza();
-    p.pizzaIndex = 3; // RISING
-    CHECK(columnHas(gina::render(p), "543", "g flour"));
-    p.cols = 90;
+    p.pizzaIndex = 0; // BALLS
+    const auto balls = gina::render(p);
+    CHECK(bandHas(balls, "543", "g flour"));
+    CHECK(containsBig(balls, "4", 2));
+    // Five ingredients are wider than 60 columns: the line.
+    p.cols = 60;
+    p.rows = 30;
     const auto tight = gina::render(p);
-    CHECK(containsBig(tight, "HYBRID", 2));
+    CHECK(!bandHas(tight, "543", "g flour"));
     CHECK(contains(tight, "543 g flour \xC2\xB7 337 g water"));
-    CHECK(!columnHas(tight, "543", "g flour"));
 }
 
-// Beside the column or under the line, every row is the screen's width.
-static void testTheRecipesColumnFitsEveryScreen()
+// Under the band or under the line, every row is the screen's width.
+static void testTheRecipesBandFitsEveryScreen()
 {
     for (const auto &size : {std::pair<int, int>{100, 30},
                              {120, 40},
@@ -4978,10 +5010,10 @@ static void testSnowSettlesOnPizza()
     CHECK(!contains(gina::render(v), "catch the presents"));
 }
 
-// Beside a recipe's amounts the snow settles on the list, as it does on a
+// Under a recipe's amounts the snow settles on the list, as it does on a
 // list alone, and never on the amounts: they are there to be read. The same
 // for the snow an arrow shakes off. On the kitchen's screen, where the
-// amounts are a column down the left side, on every line of both recipes.
+// amounts are a band across the top, on every line of both recipes.
 static void testTheSnowLiesOnTheListNotOnTheRecipe()
 {
     struct Recipe
@@ -5006,16 +5038,10 @@ static void testTheSnowLiesOnTheListNotOnTheRecipe()
     }
     for (const Recipe &recipe : recipes)
     {
-        // The columns the amounts' digits and names take, from the left edge.
-        int ends = 1;
-        for (const kitchen::Part &part : recipe.parts)
-        {
-            ends =
-                std::max(ends, 1 + textkit::displayWidth(textkit::bigDigits(part.grams).front()));
-            ends = std::max(ends, 1 + textkit::displayWidth("g " + part.name));
-        }
-        CHECK(columnHas(gina::render(recipe.v), recipe.parts.front().grams,
-                        "g " + recipe.parts.front().name)); // the column is up
+        // The row the amounts' names are on: the band is up, and ends there.
+        const std::string first = "g " + recipe.parts.front().name;
+        CHECK(bandHas(gina::render(recipe.v), recipe.parts.front().grams, first));
+        const int ends = bandRow(gina::render(recipe.v), first);
         for (int line = 0; line < recipe.lines; ++line)
         {
             View v = recipe.v;
@@ -5041,8 +5067,8 @@ static void testTheSnowLiesOnTheListNotOnTheRecipe()
                 {
                     continue; // a label's own point, as bright as the snow
                 }
-                CHECK(a % 1000 >= ends); // never on the amounts
-                onTheList += a % 1000 >= ends ? 1 : 0;
+                CHECK(a / 1000 > ends); // never on the amounts
+                onTheList += a / 1000 > ends ? 1 : 0;
                 const std::string below = cellsOf(bare[row + 1])[col];
                 CHECK(below == "\xE2\x96\x88" || below == "\xE2\x96\x80"); // █ or ▀: a glyph's top
             }
@@ -5055,7 +5081,7 @@ static void testTheSnowLiesOnTheListNotOnTheRecipe()
             const auto falling = snowFalling(gina::render(v));
             CHECK(!falling.empty());
             CHECK(std::all_of(falling.begin(), falling.end(),
-                              [&](int _f) { return _f % 1000 >= ends; }));
+                              [&](int _f) { return _f / 1000 > ends; }));
         }
     }
 }
@@ -5522,11 +5548,11 @@ int main()
     testHelpNamesTheDough();
     testTheBakingListHasPizza();
     testPizzaShowsTheRecipeAndItsLines();
-    testTheRecipesColumnNeverShrinksTheList();
+    testTheRecipesBandNeverShrinksTheList();
     testPizzasSharesAreLinesToSet();
     testPizzasWaterSaysWhatTheDoughComesTo();
     testPizzasNumbersAreAlwaysBig();
-    testTheRecipesColumnFitsEveryScreen();
+    testTheRecipesBandFitsEveryScreen();
     testPizzasHintIsTheArrows();
     testOneBallIsABall();
     testPizzaFitsSmallScreens();
