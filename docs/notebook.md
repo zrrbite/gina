@@ -4,6 +4,65 @@ Dated record of every experiment: what was done, what was seen, what it
 showed. Newest first. Conclusions are collected in [protocol.md](protocol.md);
 raw data is in [`captures/`](../captures).
 
+## 2026-12-23: a link the Pi's kernel kept
+
+### What was seen
+
+Martin: the Gina's blue light stayed on with the console asleep. On the Pi at
+16:50, the console's screen off since 16:35 (its trace: `screen off (Esc on
+the first screen)`):
+
+| Looked at | Seen |
+|---|---|
+| the console's open sockets (`/proc/<pid>/fd`) | none: it had let go |
+| `hcitool con` | one Low Energy link, to the Gina's address, state 1 (connected) |
+| the kernel's L2CAP channels (debugfs `bluetooth/l2cap`) | the kernel's own security channel on that link and no Attribute Protocol channel: no program held it |
+| `bluetoothd` | masked, not running |
+| data packets received (`hciconfig`, twice, 5 s apart) | 50: the Gina was still sending weight, ten a second |
+| when the kernel made the link (debugfs `bluetooth/hci0/<handle>`) | 14:03:19, two and three quarter hours and seven let-gos earlier |
+| the kernel's log | nothing since 2026-12-21 |
+
+The console's trace around 14:03:19 (the middle line is the kernel's):
+
+| Time | What |
+|---|---|
+| 14:01:48 | `screensaver on`: the Gina let go |
+| 14:03:13 | `woken by input`: connecting again |
+| 14:03:19 | the link comes up in the kernel |
+| 14:03:22 | `screen off (Esc on the first screen)`: let go, with no battery read yet, so the console's connect had not finished |
+| 14:03:24 | `woken by input` |
+| 14:03:25 | battery read: connected in a second, on the link that was already up |
+
+Every wake after that reached the battery read in about a second. The wakes
+before it, each after a let-go that worked, took 3.5 to 6 s.
+
+### What it showed
+
+- The console let go and the kernel kept the link. It was born when the
+  console let go in the middle of an attempt, three seconds after the Gina
+  answered, and connected again two seconds later.
+- It happens without bluetoothd too. The 0 of 18 measured on 2026-11-30
+  (`console/pi/README.md`) was not never.
+- The Gina doesn't drop a link nobody reads: she stayed connected and
+  sending for hours, her battery going from 62 % to 60 % in two and a half.
+- A second attempt was made in that window. The kernel's list of addresses
+  to listen for (debugfs `white_list`) held the Gina's as a public address,
+  and hers is a random one, which connects at the first try: so the last scan
+  the kernel set up for a connect was for the console's second try, as a
+  public address. The first attempt had 8 s from 14:03:14 at the earliest and
+  the Esc came at 14:03:22.85, so the trace doesn't say whether the first ran
+  out or the Esc cut it short. Cut short, the console went on to the second
+  try all the same, for the kernel to start and the console to drop at once.
+- Not shown: which step leaves the kernel holding the link. It was listed as
+  connected, not as closing, so the kernel never tried to drop it.
+
+### What was changed
+
+The console looks at the kernel's links 3 s after letting go and every 5 s
+for half a minute, and ends one to the scale that is still up
+(`console/app/links.hpp`); the trace says so. And it makes no second attempt
+once it has let go.
+
 ## 2026-11-28: first contact
 
 ### Prior art

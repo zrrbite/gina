@@ -621,6 +621,9 @@ public:
                                (e.text == "read" ? "read" : "notified") + "), showing " +
                                std::to_string(battery_.percent(e.t)) + " %");
                 break;
+            case Event::Kind::Leftover:
+                trace(e.t, "ended a link to the scale that the kernel had kept");
+                break;
             case Event::Kind::Heard:
                 // Not traced: what is heard stays in memory, for ten minutes.
                 if (const auto p = decodePods(e.bytes.data(), e.bytes.size()))

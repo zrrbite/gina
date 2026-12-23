@@ -41,8 +41,10 @@
 #include "gina/decode.hpp"
 #include "gina/nearby.hpp"
 #include "gina/scales.hpp"
+#include "links.hpp"
 #include "source.hpp"
 
+#include <algorithm>
 #include <atomic>
 #include <bluetooth/bluetooth.h>
 #include <bluetooth/hci.h>
@@ -53,6 +55,7 @@
 #include <map>
 #include <mutex>
 #include <poll.h>
+#include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <thread>
 #include <unistd.h>
@@ -70,6 +73,8 @@ constexpr int RETRY_MS = 2000;
 constexpr uint8_t PROP_WRITE = 0x08;
 constexpr uint8_t PROP_NOTIFY = 0x10;
 constexpr uint8_t WRITE_CMD = 0x52; // a write that isn't answered
+constexpr uint8_t LOW_ENERGY = 0x80; // the kernel's own number for a Low Energy link
+constexpr uint16_t MOST_LINKS = 16;  // more than the controller holds at once
 
 // A characteristic's UUID as written: four hex digits, or all thirty-two.
 std::string uuidText(const att::Characteristic &_c)
@@ -229,9 +234,11 @@ private:
         {
             if (!active_)
             {
+                endLeftover();
                 pause(200);
                 continue;
             }
+            idle_ = false;
             if (scanning_)
             {
                 // No new link while the list is up: the scanner has the radio.
@@ -249,6 +256,9 @@ private:
             }
             if (wanted != address_)
             {
+                // The old scale's link is ended here and now, the kernel's
+                // two seconds not waited for, so it can't be left up.
+                endLinkTo(address_);
                 address_ = wanted;
                 preferredType_ = BDADDR_LE_RANDOM; // another scale: nothing known
             }
@@ -284,6 +294,112 @@ private:
             {
                 std::this_thread::sleep_for(std::chrono::milliseconds(100));
             }
+        }
+    }
+
+    // The links the kernel has up, as `hcitool con` lists them. Anyone may
+    // ask: it takes no capability and no bound socket.
+    static std::vector<links::Link> kernelLinks()
+    {
+        std::vector<links::Link> out;
+        const int fd = ::socket(AF_BLUETOOTH, SOCK_RAW | SOCK_CLOEXEC, BTPROTO_HCI);
+        if (fd < 0)
+        {
+            return out;
+        }
+        // The request is a header and then room for the answers.
+        std::vector<uint8_t> room(sizeof(hci_conn_list_req) + MOST_LINKS * sizeof(hci_conn_info));
+        auto *list = reinterpret_cast<hci_conn_list_req *>(room.data());
+        list->dev_id = 0; // hci0, the adapter the link uses
+        list->conn_num = MOST_LINKS;
+        if (::ioctl(fd, HCIGETCONNLIST, list) == 0)
+        {
+            const auto *info = reinterpret_cast<const hci_conn_info *>(room.data() + sizeof *list);
+            for (uint16_t i = 0; i < list->conn_num && i < MOST_LINKS; ++i)
+            {
+                links::Link l;
+                l.handle = info[i].handle;
+                std::memcpy(l.address.data(), info[i].bdaddr.b, l.address.size());
+                l.lowEnergy = info[i].type == LOW_ENERGY;
+                out.push_back(l);
+            }
+        }
+        ::close(fd);
+        return out;
+    }
+
+    // Ends the link with _handle as `hcitool ledc` does, with an HCI command
+    // straight to the controller; the kernel hears the link end like any
+    // other. It takes the capability the scan takes (CAP_NET_RAW).
+    static bool endLink(uint16_t _handle)
+    {
+        const int fd = ::socket(AF_BLUETOOTH, SOCK_RAW | SOCK_CLOEXEC, BTPROTO_HCI);
+        if (fd < 0)
+        {
+            return false;
+        }
+        sockaddr_hci local{};
+        local.hci_family = AF_BLUETOOTH;
+        local.hci_dev = 0;
+        local.hci_channel = HCI_CHANNEL_RAW;
+        const std::vector<uint8_t> cmd = links::disconnect(_handle);
+        const bool sent = ::bind(fd, reinterpret_cast<sockaddr *>(&local), sizeof local) == 0 &&
+                          ::write(fd, cmd.data(), cmd.size()) == static_cast<ssize_t>(cmd.size());
+        ::close(fd);
+        return sent;
+    }
+
+    // Whether a link to the scale at _address was up, and is now being ended.
+    // False too when it is up and couldn't be ended.
+    bool endLinkTo(const std::string &_address)
+    {
+        const auto addr = att::addressFromString(_address);
+        if (!addr)
+        {
+            return false;
+        }
+        const auto handle = links::linkTo(kernelLinks(), *addr);
+        if (!handle)
+        {
+            return false;
+        }
+        if (endLink(*handle))
+        {
+            return true;
+        }
+        if (!saidCantEnd_)
+        {
+            saidCantEnd_ = true;
+            status("a link to the scale is still up, and this console isn't allowed to end it: "
+                   "see console/pi/README.md, \"Without bluetoothd\"");
+        }
+        return false;
+    }
+
+    // Let go: the kernel should drop the link two seconds after the socket
+    // closed. Now and then it doesn't (links.hpp), and the scale stays
+    // connected, lit and sending weight to nobody. So the worker looks a few
+    // times while it has nothing else to do, and ends what is still there.
+    void endLeftover()
+    {
+        const auto now = std::chrono::steady_clock::now();
+        if (!idle_)
+        {
+            idle_ = true;
+            idleSince_ = now;
+            lookedMs_ = -1;
+        }
+        const auto since =
+            std::chrono::duration_cast<std::chrono::milliseconds>(now - idleSince_).count();
+        const int sinceMs = static_cast<int>(std::min<long long>(since, 3600000));
+        if (!links::lookDue(sinceMs, lookedMs_))
+        {
+            return;
+        }
+        lookedMs_ = sinceMs;
+        if (endLinkTo(address_))
+        {
+            queue_.push({Event::Kind::Leftover, 0, "", 0.0});
         }
     }
 
@@ -826,6 +942,10 @@ private:
     std::atomic<bool> connecting_{false}; // the worker is connecting, or about to
     std::atomic<bool> scanOn_{false};     // the scanner is scanning, or about to
     std::string address_;                 // worker thread only: the one it is on
+    bool idle_ = false;                   // worker thread only: let go, nothing to do
+    std::chrono::steady_clock::time_point idleSince_; // when that began
+    int lookedMs_ = -1;        // its last look for a leftover link; -1: not yet
+    bool saidCantEnd_ = false; // said once: it may not end a leftover link
     uint8_t preferredType_ = BDADDR_LE_RANDOM;
     std::atomic<bool> running_{true};
     std::atomic<bool> active_{true}; // false while the screen sleeps

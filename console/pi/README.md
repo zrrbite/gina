@@ -93,3 +93,14 @@ connects still worked.
 The cost: nothing else on the Pi can use Bluetooth through the system
 service (pairing a keyboard or a speaker, say) while it is off.
 
+The kernel can keep a link by itself too. On 2026-12-23, with bluetoothd
+masked, the console let go in the middle of an attempt just after the Gina
+had answered, and the link stayed up with no program holding it: her light
+on and her weight still coming, ten times a second, for hours
+(`docs/notebook.md`). So the console checks: 3 s after letting go, and every
+5 s for half a minute, it looks at the kernel's links, and ends one to the
+scale that is still there. The trace then says `ended a link to the scale
+that the kernel had kept`. Ending it takes `CAP_NET_RAW`, which the unit
+grants for scanning; a console without it says so on its status line, and
+`sudo hcitool ledc <handle>` does it by hand.
+

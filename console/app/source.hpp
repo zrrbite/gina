@@ -31,8 +31,10 @@ struct Event
                      // empty for a level the Gina notified
         Found,       // while scanning: a compatible scale advertised. text: its
                      // name, id: what choose() takes to connect to it
-        Heard        // while listening: AirPods said their battery. bytes:
+        Heard,       // while listening: AirPods said their battery. bytes:
                      // Apple's manufacturer data after the company ID
+        Leftover     // let go, and the kernel had kept the link all the same:
+                     // the source ended it (links.hpp)
     };
     Event() = default;
     Event(Kind _kind, uint32_t _value, std::string _text, double _t = 0.0, std::string _id = {})

@@ -155,7 +155,9 @@ grams = (raw − zero) × 1000 / calibration
   not use them at all.
 - Do the glitch samples mean anything?
 - Does the Gina drop the connection when idle? (She doesn't advertise while
-  connected, and accepts only one connection.)
+  connected, and accepts only one connection.) Not in two and three quarter
+  hours: on 2026-12-23 a link nobody read stayed up that long, the Gina
+  sending weight all the while ([notebook](notebook.md)).
 - What does the raw zero represent? 26944 counts is about 1240 g at the
   inferred calibration, which could be the weight of the parts resting on the
   load cell, or just an ADC offset.

@@ -497,7 +497,9 @@ runs as its own service, `console/pi/gina-timers.service`;
 `python3 tools/timer_page.py --selftest` checks it.
 
 **The screen timeout.** After `sleep-after` minutes unused the backlight goes
-off and the console lets go of the Gina, to save her battery. A key or a tap
+off and the console lets go of the Gina, to save her battery. On the Pi it
+then checks that the link is really down, and ends it if not
+(`console/pi/README.md`, "Without bluetoothd"). A key or a tap
 wakes it, and does nothing else. Not while a timer or the stopwatch runs,
 and with SOURDOUGH or PIZZA up only after 20 quiet minutes (see the timer
 and Baking above).
