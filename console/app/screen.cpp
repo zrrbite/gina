@@ -3937,16 +3937,14 @@ struct Lying
     int stage;
 };
 
-std::vector<Lying> lyingOn(const std::vector<std::string> &_still, double _stoodS)
+// The cells snow can lie in: over each cell of a glyph's top, as row * 1000
+// + col, in order.
+std::vector<int> topsOf(const std::vector<std::string> &_still)
 {
     static const std::string FULL = "\xE2\x96\x88";  // █
     static const std::string UPPER = "\xE2\x96\x80"; // ▀
     static const std::string LOWER = "\xE2\x96\x84"; // ▄
-    std::vector<Lying> out;
-    if (_stoodS <= 0.0)
-    {
-        return out;
-    }
+    std::vector<int> out;
     std::vector<std::vector<Cell>> rows;
     for (const std::string &r : _still)
     {
@@ -3965,24 +3963,115 @@ std::vector<Lying> lyingOn(const std::vector<std::string> &_still, double _stood
         for (std::size_t c = 0; c < rows[r].size() && c < above.size(); ++c)
         {
             const std::string &g = rows[r][c].glyph;
-            if ((g != FULL && g != UPPER) || above[c].glyph != " ")
+            if ((g == FULL || g == UPPER) && above[c].glyph == " ")
             {
-                continue;
+                out.push_back((static_cast<int>(r) - 1) * 1000 + static_cast<int>(c));
             }
-            const unsigned h = scramble(static_cast<unsigned>(r * 1000 + c) + 31u);
-            const double flake = 2.0 + static_cast<double>(h % 120) / 10.0;
-            const double layer = flake + 6.0 + static_cast<double>((h >> 8) % 200) / 10.0;
-            const double drift = (h >> 16) % 3 == 0
-                                     ? layer + 25.0 + static_cast<double>((h >> 18) % 600) / 10.0
-                                     : 1e9;
-            const int stage = _stoodS >= drift   ? 3
-                              : _stoodS >= layer ? 2
-                              : _stoodS >= flake ? 1
-                                                 : 0;
-            if (stage > 0)
+        }
+    }
+    return out;
+}
+
+// How much lies in the cell _at once the glyph under it has stood _stoodS:
+// 0 none, 1 a flake, 2 a layer, 3 a drift.
+int snowStage(int _at, double _stoodS)
+{
+    // The times are from where the glyph's own cell is, a row down.
+    const unsigned h = scramble(static_cast<unsigned>(_at + 1000) + 31u);
+    const double flake = 2.0 + static_cast<double>(h % 120) / 10.0;
+    const double layer = flake + 6.0 + static_cast<double>((h >> 8) % 200) / 10.0;
+    const double drift =
+        (h >> 16) % 3 == 0 ? layer + 25.0 + static_cast<double>((h >> 18) % 600) / 10.0 : 1e9;
+    return _stoodS >= drift ? 3 : _stoodS >= layer ? 2 : _stoodS >= flake ? 1 : 0;
+}
+
+std::vector<Lying> lyingOn(const std::vector<std::string> &_still, double _stoodS)
+{
+    std::vector<Lying> out;
+    if (_stoodS <= 0.0)
+    {
+        return out;
+    }
+    for (const int at : topsOf(_still))
+    {
+        const int stage = snowStage(at, _stoodS);
+        if (stage > 0)
+        {
+            out.push_back({at / 1000, at % 1000, stage});
+        }
+    }
+    return out;
+}
+
+// The snow on a list whose numbers changed where it stands. _were: the
+// list as it stood before each change, the latest first, and how long ago
+// that change was. Martin: "83 to 81 ... all snow on 8 should stay and a
+// little snow should stay on the 1 with a few cols of snow being wiped".
+// A cell's snow has lain since the cell last became a top: over a top that
+// every change left a top it is as old as the standstill, over a new one
+// as old as the change that brought it. The snow over a top that a change
+// took away is thrown off then.
+struct ListSnow
+{
+    std::vector<Lying> lying;
+    std::vector<std::pair<std::vector<Lying>, double>> thrown; // and how long ago
+};
+
+ListSnow snowOn(const std::vector<std::string> &_still, double _stoodS,
+                const std::vector<std::pair<std::vector<std::string>, double>> &_were)
+{
+    ListSnow out;
+    if (_stoodS <= 0.0)
+    {
+        return out;
+    }
+    // tops[0]: now. tops[k]: before the k-th change back, which was
+    // ended[k] ago (ended[0]: now).
+    std::vector<std::vector<int>> tops{topsOf(_still)};
+    std::vector<double> ended{0.0};
+    for (const auto &[body, agoS] : _were)
+    {
+        if (agoS >= _stoodS)
+        {
+            break; // from before the list stood still: that snow is off
+        }
+        tops.push_back(topsOf(body));
+        ended.push_back(agoS);
+    }
+    // How long the cell _at had been a top when the list was as tops[_k].
+    const auto stood = [&](int _at, std::size_t _k)
+    {
+        for (std::size_t j = _k + 1; j < tops.size(); ++j)
+        {
+            if (!std::binary_search(tops[j].begin(), tops[j].end(), _at))
             {
-                out.push_back({static_cast<int>(r) - 1, static_cast<int>(c), stage});
+                return ended[j] - ended[_k];
             }
+        }
+        return _stoodS - ended[_k];
+    };
+    for (const int at : tops[0])
+    {
+        const int stage = snowStage(at, stood(at, 0));
+        if (stage > 0)
+        {
+            out.lying.push_back({at / 1000, at % 1000, stage});
+        }
+    }
+    for (std::size_t k = 1; k < tops.size() && ended[k] < SHAKEN_S; ++k)
+    {
+        std::vector<Lying> off;
+        for (const int at : tops[k])
+        {
+            const int stage = snowStage(at, stood(at, k));
+            if (stage > 0 && !std::binary_search(tops[k - 1].begin(), tops[k - 1].end(), at))
+            {
+                off.push_back({at / 1000, at % 1000, stage});
+            }
+        }
+        if (!off.empty())
+        {
+            out.thrown.emplace_back(std::move(off), ended[k]);
         }
     }
     return out;
@@ -4167,7 +4256,8 @@ void addCatchGame(Scene &_s, const CatchView &_g)
 
 void addChristmasScene(std::vector<std::string> &_out, int _first,
                        const std::vector<std::string> &_still, const View &_v,
-                       const std::vector<Lying> &_shaken = {})
+                       const std::vector<Lying> &_shaken = {},
+                       const std::vector<std::pair<std::vector<std::string>, double>> &_were = {})
 {
     Scene s(_out, _first, _still);
     const bool room = s.rows() >= 12 && s.cols() >= 40;
@@ -4190,7 +4280,12 @@ void addChristmasScene(std::vector<std::string> &_out, int _first,
     }
     if (onAList(_v))
     {
-        addLying(s, lyingOn(_still, _v.sizeStillS));
+        const ListSnow snow = snowOn(_still, _v.sizeStillS, _were);
+        addLying(s, snow.lying);
+        for (const auto &[off, agoS] : snow.thrown)
+        {
+            addShakenOff(s, off, agoS);
+        }
         addShakenOff(s, _shaken, _v.shakenAgoS);
     }
     if (room)
@@ -5140,25 +5235,27 @@ std::vector<std::string> render(const View &_v)
     {
         View still = _v;
         still.animate = false;
-        // The snow an arrow shook off the sizes lay on the list as it stood:
-        // on the entry it stood on, and on a recipe's numbers as they were
-        // when it was one of them that changed.
+        // The snow an arrow shook off the sizes lay on the list as it stood.
         std::vector<Lying> shaken;
         if (onAList(_v) && _v.shakenIndex >= 0 && _v.shakenAgoS < SHAKEN_S)
         {
             View stood = still;
             standAt(stood, _v.shakenIndex);
-            if (_v.shakenBake)
-            {
-                stood.bake = *_v.shakenBake;
-            }
-            if (_v.shakenPizza)
-            {
-                stood.pizzaDough = *_v.shakenPizza;
-            }
             shaken = lyingOn(bodyFor(stood, cols, bodyRows), _v.shakenStoodS);
         }
-        addChristmasScene(out, 1, game ? body : bodyFor(still, cols, bodyRows), _v, shaken);
+        // A recipe's list as it stood before each change of its numbers.
+        std::vector<std::pair<std::vector<std::string>, double>> were;
+        if (onAList(_v) && (_v.sourdough || _v.pizza))
+        {
+            for (const View::NumbersWere &w : _v.numbersWere)
+            {
+                View stood = still;
+                stood.bake = w.bake;
+                stood.pizzaDough = w.pizza;
+                were.emplace_back(bodyFor(stood, cols, bodyRows), w.agoS);
+            }
+        }
+        addChristmasScene(out, 1, game ? body : bodyFor(still, cols, bodyRows), _v, shaken, were);
     }
     // Fireworks over everything, for all the water in on time.
     for (const Spark &sp : fireworks(cols, rows, _v.fireworksT, 1379, _v.fireworksSmall))

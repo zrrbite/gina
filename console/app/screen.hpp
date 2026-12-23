@@ -208,9 +208,16 @@ struct View
     double pizzaScroll = -1.0;
     kitchen::Pizza pizzaDough;
     // A recipe's number that changes where it stands (BALLS from 3 to 1)
-    // shakes the snow off as an arrow does: the numbers as they stood then.
-    std::optional<kitchen::Bake> shakenBake;
-    std::optional<kitchen::Pizza> shakenPizza;
+    // keeps the snow over what is still a top, throws off the snow over
+    // what is gone, and starts bare where a top is new. For that: the
+    // numbers as they stood before each change, the latest first.
+    struct NumbersWere
+    {
+        kitchen::Bake bake;
+        kitchen::Pizza pizza;
+        double agoS = 0.0; // seconds since they changed
+    };
+    std::vector<NumbersWere> numbersWere;
     // MUSIC (docs/superpowers/specs/2026-12-20-music-design.md).
     bool musicList = false; // WHAT ARE WE PLAYING?: the favorites, then STOP
     std::vector<kitchen::Favorite> favorites;

@@ -3315,11 +3315,21 @@ static std::vector<int> without(const std::vector<int> &_a, const std::vector<in
     return out;
 }
 
-// Martin: "the snow should get thrown off when the numbers change, like
-// when we go up and down". A number changed where it stands: all the snow
-// on the list is thrown off, from where it lay on the numbers as they
-// stood, and settles again from nothing.
-static void testANumberThatChangesThrowsTheSnowOff()
+// What is in both _a and _b, both sorted.
+static std::vector<int> inBoth(const std::vector<int> &_a, const std::vector<int> &_b)
+{
+    std::vector<int> out;
+    std::set_intersection(_a.begin(), _a.end(), _b.begin(), _b.end(), std::back_inserter(out));
+    return out;
+}
+
+// Martin: "from 3 to 1 should wipe away any snow that wont fit on the 1.
+// Right now, it removes all snow from all numbers, like 83 to 81 removes
+// all snow where all snow on 8 should stay and a little snow should stay on
+// the 1 with a few cols of snow being wiped". A number changed where it
+// stands: the snow over a top that is still a top stays as it lay, the
+// snow over what is gone is thrown off, and a top that is new starts bare.
+static void testANumberThatChangesKeepsTheSnowThatStillHasATop()
 {
     const auto calm = [](const View &_v)
     {
@@ -3327,58 +3337,78 @@ static void testANumberThatChangesThrowsTheSnowOff()
         std::sort(f.begin(), f.end());
         return f;
     };
-    View v = pizza();
-    v.season = gina::Season::Christmas;
-    v.animT = 60.0;
-    v.mode = textkit::Mode::ANSI256;
-    v.pizzaIndex = 0; // BALLS
-    v.pizzaDough.balls = 1;
-    View before = v;
-    before.pizzaDough.balls = 3;
-    before.sizeStillS = 300.0;
-    const auto was = lyingOnTheList(before); // on the 3 and its neighbours
-    View settled = v;
-    settled.sizeStillS = 300.0;
-    const auto would = lyingOnTheList(settled); // on the 1
-    CHECK(!was.empty());
-    CHECK(was != would);
-    v.sizeStillS = 0.0; // thrown off: none lies
+    // PIZZA's water at _pct, long settled.
+    const auto water = [](int _pct)
+    {
+        View v = pizza();
+        v.season = gina::Season::Christmas;
+        v.animT = 60.0;
+        v.mode = textkit::Mode::ANSI256;
+        v.pizzaIndex = 2; // WATER
+        v.pizzaDough = {3, 265, _pct, kitchen::Rising::Sourdough};
+        v.sizeStillS = 300.0;
+        return v;
+    };
+    const auto were = [](const View &_before, double _agoS)
+    { return gina::View::NumbersWere{_before.bake, _before.pizzaDough, _agoS}; };
+    const auto on83 = lyingOnTheList(water(83));
+    const auto on82 = lyingOnTheList(water(82));
+    const auto on81 = lyingOnTheList(water(81));
+    const auto gone = without(on83, on81); // over the 3's top, beside the 1's
+    CHECK(!gone.empty());
+    CHECK(gone.size() < on83.size() / 2); // the 8's, and the neighbours', are not in it
+    CHECK(without(on81, on83).empty());   // the 1's top is inside the 3's
+
+    // 83 to 81. Just then: what is gone is in the air, from where it lay.
+    View v = water(81);
     const auto still = calm(v);
-    v.shakenIndex = 0;
-    v.shakenStoodS = 300.0;
-    v.shakenAgoS = 0.001; // not off yet
-    v.shakenPizza = before.pizzaDough;
-    CHECK(without(calm(v), still) == was); // all of it, from where it lay on the 3
-    CHECK(lyingOnTheList(v).empty());
-    // Not told how the numbers stood, it would come off the 1.
-    v.shakenPizza.reset();
-    CHECK(without(calm(v), still) == would);
-    v.shakenPizza = before.pizzaDough;
-    // It flies, and is gone.
-    v.shakenAgoS = 0.3;
+    v.numbersWere = {were(water(83), 0.001)};
+    CHECK(without(calm(v), still) == gone);
+    // It flies, and is gone. The rest never moved: on the 8, and on the 1.
+    v.numbersWere = {were(water(83), 0.3)};
     CHECK(!without(calm(v), still).empty());
-    CHECK(without(calm(v), still) != was);
-    v.shakenAgoS = 3.0;
+    CHECK(without(calm(v), still) != gone);
+    v.numbersWere = {were(water(83), 3.0)};
     CHECK(without(calm(v), still).empty());
+    CHECK(lyingOnTheList(v) == on81);
+    CHECK(snowLying(gina::render(v)) == snowLying(gina::render(water(81))));
+
+    // 81 to 83: nothing is thrown, and the wider top's new cells are bare
+    // until the snow has had its time on them.
+    View wider = water(83);
+    const auto widerStill = calm(wider);
+    wider.numbersWere = {were(water(81), 0.001)};
+    CHECK(without(calm(wider), widerStill).empty());
+    wider.numbersWere = {were(water(81), 1.0)};
+    CHECK(lyingOnTheList(wider) == on81);
+    wider.numbersWere = {were(water(81), 200.0)};
+    CHECK(lyingOnTheList(wider) == on83);
+
+    // 81, 83, 82, a step a second: a cell of the 2's top that came with the
+    // 3 has had a second and a half, not five minutes.
+    View stepped = water(82);
+    stepped.numbersWere = {were(water(83), 0.5), were(water(81), 1.5)};
+    CHECK(inBoth(on82, on83) != inBoth(on82, on81));
+    CHECK(lyingOnTheList(stepped) == inBoth(on82, on81));
+
     // SOURDOUGH's numbers too: the flour from 1000 g to 900 g.
     View s = sourdough();
     s.season = gina::Season::Christmas;
     s.animT = 60.0;
     s.mode = textkit::Mode::ANSI256;
     s.doughIndex = 0;
+    s.sizeStillS = 300.0;
     s.bake.flourG = 900;
     View sBefore = s;
     sBefore.bake.flourG = 1000;
-    sBefore.sizeStillS = 300.0;
     const auto sWas = lyingOnTheList(sBefore);
-    s.sizeStillS = 0.0;
+    const auto sNow = lyingOnTheList(s);
     const auto sStill = calm(s);
-    s.shakenIndex = 0;
-    s.shakenStoodS = 300.0;
-    s.shakenAgoS = 0.001;
-    s.shakenBake = sBefore.bake;
-    CHECK(!sWas.empty());
-    CHECK(without(calm(s), sStill) == sWas);
+    s.numbersWere = {were(sBefore, 0.001)};
+    CHECK(!without(sWas, sNow).empty());
+    CHECK(without(calm(s), sStill) == without(sWas, sNow));
+    s.numbersWere = {were(sBefore, 3.0)};
+    CHECK(lyingOnTheList(s) == inBoth(sWas, sNow));
 }
 
 // Five seconds after a present lands it opens: a toy jumps out of the box and
@@ -5484,7 +5514,7 @@ int main()
     testTheSaverShowsTheCountdowns();
     testSnowSettlesOnTheSizesWhileTheyStandStill();
     testTheSnowFallsOffWhenTheSizeChanges();
-    testANumberThatChangesThrowsTheSnowOff();
+    testANumberThatChangesKeepsTheSnowThatStillHasATop();
     testTheDayOfDecemberHangsOnAPine();
     testTheStarShinesBrighterEveryDayToChristmasEve();
     testThreeWiseMenRideToTheStar();

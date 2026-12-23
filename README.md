@@ -322,8 +322,9 @@ flour in grams and the water in percent, and the water in grams, the
 sourdough (20 % of the flour) and the salt (2 %) follow, rounded to the
 gram. The recipe stays in view on a line under the headline:
 `500 g flour · 375 g water · 100 g sourdough · 10 g salt`.
-At Christmas the snow settles on the list, and a number that changes
-throws it off, as an arrow up or down does.
+At Christmas the snow settles on the list. A number that changes keeps the
+snow over what is still its top (83 to 81: all of it on the 8, two columns
+of it on the 1), throws the rest off, and starts bare where its top is new.
 Everything is a share of the flour typed; the sourdough's own flour and
 water aren't counted. On FLOUR or WATER, ← → change it (to the next 50 g,
 a percent at a time) and Enter types it; `/flour 650` and `/water 78` work

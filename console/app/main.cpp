@@ -919,25 +919,29 @@ public:
                 sizeStillSince_ = _now;
             }
             // A recipe's number changed where it stands (an arrow, a typed
-            // amount): the snow is thrown off the list as an arrow up or
-            // down throws it, from where it lay on the numbers as they were.
+            // amount): the snow stays where the number's top stays, and for
+            // that the screen is told how the numbers stood before.
             const bool recipeUp = sourdough_ || pizza_;
             const bool sameNumbers =
                 bake_.flourG == shownBake_.flourG && bake_.waterPct == shownBake_.waterPct &&
                 kitchen::formatPizza(pizzaDough_) == kitchen::formatPizza(shownPizza_);
-            if (recipeUp && recipeWasUp_ && !sameNumbers && sizeStillSince_ >= 0.0)
+            if (!recipeUp || sizeStillSince_ < 0.0)
             {
-                // No flake lands in the first two seconds: a number that
-                // is held down keeps the snow of its first step in the air.
-                if (_now - sizeStillSince_ >= 2.0 || _now - shakenAt_ >= 2.0)
+                numbersWere_.clear(); // off the recipe, or the list moved: all of it fell
+            }
+            else if (recipeWasUp_ && !sameNumbers)
+            {
+                numbersWere_.push_front({shownBake_, shownPizza_, _now});
+                if (numbersWere_.size() > NUMBERS_KEPT)
                 {
-                    shakenIndex_ = sourdough_ ? doughIndex_ : pizzaIndex_;
-                    shakenStoodS_ = _now - sizeStillSince_;
-                    shakenAt_ = _now;
-                    shakenBake_ = shownBake_;
-                    shakenPizza_ = shownPizza_;
+                    numbersWere_.pop_back();
                 }
-                sizeStillSince_ = _now; // and settles again from nothing
+            }
+            // Past the longest the snow takes to pile up, how the numbers
+            // stood no longer shows.
+            while (!numbersWere_.empty() && _now - numbersWere_.back().agoS > SNOW_PILED_S)
+            {
+                numbersWere_.pop_back();
             }
             shownBake_ = bake_;
             shownPizza_ = pizzaDough_;
@@ -1338,8 +1342,10 @@ public:
         v.shakenIndex = shakenIndex_;
         v.shakenStoodS = shakenStoodS_;
         v.shakenAgoS = _now - shakenAt_;
-        v.shakenBake = shakenBake_;
-        v.shakenPizza = shakenPizza_;
+        for (const View::NumbersWere &w : numbersWere_)
+        {
+            v.numbersWere.push_back({w.bake, w.pizza, _now - w.agoS});
+        }
         v.pickedAgoS = picks_ > 0 ? _now - pickedAt_ : 1e9;
         v.picks = picks_;
         static const char *const BLURBS[] = {"one big mug", "a mug and a half", "two big mugs",
@@ -2092,8 +2098,6 @@ private:
             shakenIndex_ = _was;
             shakenStoodS_ = _now - sizeStillSince_;
             shakenAt_ = _now;
-            shakenBake_.reset(); // the numbers are as they stood
-            shakenPizza_.reset();
         }
         sizeStillSince_ = -1.0;
         picked(_now);
@@ -3895,13 +3899,15 @@ private:
     int shakenIndex_ = -1;         // where it stood when an arrow last moved it
     double shakenStoodS_ = 0.0;    // and for how long
     double shakenAt_ = 0.0;
-    // A recipe's numbers as last shown, and as they stood when it was one
-    // of them changing that threw the snow off.
+    // A recipe's numbers as last shown, and as they stood before each
+    // change while its list stood still, the latest first. agoS holds the
+    // time of the change here, not its age.
     kitchen::Bake shownBake_;
     kitchen::Pizza shownPizza_;
     bool recipeWasUp_ = false;
-    std::optional<kitchen::Bake> shakenBake_;
-    std::optional<kitchen::Pizza> shakenPizza_;
+    std::deque<View::NumbersWere> numbersWere_;
+    static constexpr std::size_t NUMBERS_KEPT = 8;
+    static constexpr double SNOW_PILED_S = 130.0; // a drift is there within 125 s
     double pickedAt_ = 0.0; // an arrow last moved the sizes or who's brewing
     int picks_ = 0;
     double lastPollT_ = -1.0; // for the swirl's speed
