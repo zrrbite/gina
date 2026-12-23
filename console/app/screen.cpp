@@ -652,12 +652,14 @@ constexpr int SWIRL_B = 90; // the Pi's dark magenta
 
 // On a list the chosen entry is white already, and through tmux to the Pi's
 // 16-colour console so is the sheen (252 and 231 both come out as its
-// bright white): white on white, it never showed there. So a list's sheen
-// is in colours, as light is on foil: four of them side by side, from the
-// one behind to the one ahead. Each is a pale tint where there are 256
-// colours and one of the Pi's bright ones there (measured through its
-// tmux, 2026-12-22): its yellow, pink, bright cyan and bright blue.
-constexpr int SHEEN_COLOURS[4] = {229, 219, 159, 153};
+// bright white): white on white, it never showed there. For a day it was
+// four colours side by side; Martin: "the moving sheen seems to be
+// blueish? Maybe it would be better if it was a shade color, like grey".
+// So a list's sheen is a shade: light grey, dark grey twice as wide, light
+// grey. Each is a grey of the Pi's console too (measured through its tmux,
+// 2026-12-23: 244 to 248 come out as its light grey, 238 to 242 as its
+// dark one, 250 and up as bright white).
+constexpr int SHEEN_COLOURS[4] = {248, 242, 242, 248};
 // A list's sheen leans at 45 degrees: a cell is twice as tall as wide.
 constexpr double LIST_SHEEN_LEAN = 2.0;
 
@@ -1087,7 +1089,7 @@ std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
         r.pad(p.left);
         if (p.glyphs && p.chosen && _v.animate && p.colour == TEXT)
         {
-            // White letters: the sheen in colours, wider on bigger letters,
+            // White letters: the sheen is a shade, wider on bigger letters,
             // and starting far enough off for its lean.
             const int each = p.scale + 1;
             const double reach = 2.0 * each + 1.0 + (p.glyphRows - 1) * LIST_SHEEN_LEAN;

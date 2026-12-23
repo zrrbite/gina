@@ -32,7 +32,13 @@ bright white. Measured, not guessed: every colour number was printed
 through the Pi's own tmux 2.8 with `TERM=linux` (a separate tmux server,
 nothing on the kitchen's screen) and what it sent was read back.
 
-**What it is now (my call on the look).** On a list the stripe is four
+> 2026-12-23: the colours are gone. Martin, with them on the Pi: "the moving
+> sheen seems to be blueish? Maybe it would be better if it was a shade
+> color, like grey". The stripe is now light grey, dark grey, light grey
+> (248, 242, 242, 248: the Pi's two greys, measured the same way). Its
+> lean, width and pace are as below.
+
+**What it was for a day (my call on the look).** On a list the stripe is four
 colours side by side, as light is on foil: yellow, pink, cyan and blue.
 The numbers are pale tints where there are 256 colours (229, 219, 159, 153)
 and come out as the Pi's four bright ones. It leans at 45 degrees, is wider

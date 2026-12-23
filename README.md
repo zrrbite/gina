@@ -115,7 +115,7 @@ screensaver switches back to the quiet screen, so a stray `v` doesn't stay
 on. While the clock runs the quiet screen moves: a stripe of light sweeps
 across the big digits, and a dim swirl turns behind them, faster as the
 water goes in faster. On a list the chosen entry has a sheen of its own:
-yellow, pink, cyan and blue side by side, crossing its letters at a slant
+a shade of grey, darker in its middle, crossing its letters at a slant
 every three seconds. (White on white letters, as it first was, doesn't show
 on the Pi's 16-colour console.)
 
