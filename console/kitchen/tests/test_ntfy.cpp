@@ -39,6 +39,23 @@ static void testAStoppedStopwatchSaysItsTotal()
     CHECK(p.tags == "stopwatch");
 }
 
+// A muted timer's start says so: it is the phone alone that will be told.
+// Its end is the push any timer's is, at the priority that rings the phone.
+static void testAMutedTimersPushes()
+{
+    kitchen::Timer t{"FOLD", 1800, 0.0};
+    t.muted = true;
+    const NtfyPush started = kitchen::ntfyStarted("https://ntfy.sh", "kitchen-abc", t, "14:35");
+    CHECK(started.body == "30 min, done at 14:35, muted: only this phone is told");
+    CHECK(started.priority == "low");
+    kitchen::TimerDone d{"FOLD", 1800, 0.0, false};
+    d.muted = true;
+    const NtfyPush done = kitchen::ntfyDone("https://ntfy.sh", "kitchen-abc", d, "14:05");
+    CHECK(done.title == "FOLD done");
+    CHECK(done.body == "30 min, started 14:05");
+    CHECK(done.priority == "high");
+}
+
 static void testAStartIsAQuietPush()
 {
     const NtfyPush p =
@@ -83,5 +100,6 @@ int main()
     testATestPush();
     testTheServerKeepsOneSlash();
     testThePushSaysTheMessage();
+    testAMutedTimersPushes();
     return ginatest::summary("ntfy");
 }

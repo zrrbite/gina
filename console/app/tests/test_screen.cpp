@@ -4203,6 +4203,39 @@ static void testTheActivityListComesFirst()
     CHECK(rows.back().find("Esc sleep") != std::string::npos);
 }
 
+// A muted timer says so wherever it is: running, among the recent ones, and
+// when it ends, where the silence would otherwise look like a fault.
+static void testAMutedTimerSaysSo()
+{
+    View v = timerList();
+    v.timers = {{"BULK", 10800, 9660.0}, {"PIZZA", 1200, 9900.0}};
+    v.timers[1].muted = true;
+    v.recents = {{"OVEN", 40}, {"FOLD", 45}};
+    v.recents[1].muted = true;
+    for (int at = 0; at < 6; ++at)
+    {
+        v.timerIndex = at;
+        const auto rows = gina::render(v);
+        if (contains(rows, "BULK \xC2\xB7 3 h"))
+        {
+            CHECK(!contains(rows, "BULK \xC2\xB7 3 h \xC2\xB7 muted"));
+        }
+        if (contains(rows, "OVEN \xC2\xB7 40 min"))
+        {
+            CHECK(!contains(rows, "OVEN \xC2\xB7 40 min \xC2\xB7 muted"));
+        }
+    }
+    v.timerIndex = 1; // PIZZA
+    CHECK(contains(gina::render(v), "PIZZA \xC2\xB7 20 min \xC2\xB7 muted"));
+    v.timerIndex = 5; // FOLD, the last
+    CHECK(contains(gina::render(v), "FOLD \xC2\xB7 45 min \xC2\xB7 muted"));
+    View d = doneScreen();
+    CHECK(!contains(gina::render(d), "muted"));
+    d.done.muted = true;
+    CHECK(contains(gina::render(d), "30 min, started 14:05 \xC2\xB7 muted"));
+    checkSize(d);
+}
+
 // Martin: the steps leave the timer mode for a baking mode of their own.
 // What's left: a time of your own, the stopwatch and the recent ones.
 static void testTheTimerListHasNoSteps()
@@ -5501,6 +5534,7 @@ int main()
     testCatchThePresentsOnTheActivityList();
     testTheActivityListComesFirst();
     testTheTimerListHasNoSteps();
+    testAMutedTimerSaysSo();
     testANewTimerOfYourOwnIsOnTheList();
     testAStopwatchCountsUpEverywhere();
     testARunningTimerCountsDownOnTheList();

@@ -466,6 +466,69 @@ static void testTheVoiceWordFirstOrLast()
     CHECK(!timerRequest({"5", "foccacia"}).voice);
 }
 
+// Martin: "you can make timers that are muted, e.g. do not play a sound,
+// but only notify via ntfy". The word mute, first or last in the name as
+// the voice's word is, makes one; it is kept with the timer in its file,
+// through to its end, and with a recent one.
+static void testAMutedTimer()
+{
+    using kitchen::timerRequest;
+    using kitchen::Voice;
+    const kitchen::TimerRequest a = timerRequest({"20", "mute", "pizza"});
+    CHECK(a.minutes == 20 && a.title == "pizza" && a.muted);
+    CHECK(timerRequest({"20", "pizza", "mute"}).muted);
+    CHECK(timerRequest({"20", "pizza", "mute"}).title == "pizza");
+    CHECK(timerRequest({"20", "MUTED", "pizza"}).muted);
+    // With the voice's word, in either order, at either end.
+    const kitchen::TimerRequest b = timerRequest({"20", "mute", "dk", "skole:", "Nu", "skal", "I"});
+    CHECK(b.muted && b.voice == Voice::Danish && b.title == "skole" && b.message == "Nu skal I");
+    const kitchen::TimerRequest c = timerRequest({"20", "skole", "dk", "mute"});
+    CHECK(c.muted && c.voice == Voice::Danish && c.title == "skole");
+    const kitchen::TimerRequest d = timerRequest({"20", "en", "pizza", "mute"});
+    CHECK(d.muted && d.voice == Voice::English && d.title == "pizza");
+    // Alone it is a muted TIMER; in the middle of a name, or in the
+    // message, it is a word like any other.
+    const kitchen::TimerRequest e = timerRequest({"5", "mute"});
+    CHECK(e.muted && e.title.empty());
+    const kitchen::TimerRequest f = timerRequest({"5", "the", "mute", "swan"});
+    CHECK(!f.muted && f.title == "the mute swan");
+    const kitchen::TimerRequest g = timerRequest({"5", "te:", "mute", "the", "tv"});
+    CHECK(!g.muted && g.message == "mute the tv");
+    CHECK(!timerRequest({"5", "pizza"}).muted);
+
+    // Kept while it runs and when it ends.
+    kitchen::Timers t;
+    t.start("PIZZA", 1200, 1000.0, nullptr, "", std::nullopt, true);
+    t.start("FOLD", 600, 1000.0);
+    CHECK(!t.all()[0].muted && t.all()[1].muted); // FOLD first: it ends sooner
+    // In the file: after the name, before the voice.
+    kitchen::Timer skole{"SKOLE", 1200, 5000.0, "Nu skal I", Voice::Danish};
+    skole.muted = true;
+    const std::string file = kitchen::formatTimers({t.all()[0], t.all()[1], skole});
+    CHECK(file.find("\n600 1600 FOLD\n") != std::string::npos);
+    CHECK(file.find("\n1200 2200 PIZZA [mute]\n") != std::string::npos);
+    CHECK(file.find("\n1200 5000 SKOLE [mute] [dk]: Nu skal I\n") != std::string::npos);
+    const auto back = kitchen::parseTimers(file);
+    CHECK(back.size() == 3 && !back[0].muted && back[1].step == "PIZZA" && back[1].muted &&
+          back[2].step == "SKOLE" && back[2].muted && back[2].voice == Voice::Danish &&
+          back[2].message == "Nu skal I");
+    const auto swapped = kitchen::parseTimers("60 1000 FOLD [en] [mute]\n");
+    CHECK(swapped.size() == 1 && swapped[0].step == "FOLD" && swapped[0].muted &&
+          swapped[0].voice == Voice::English);
+    const auto ended = t.due(3000.0);
+    CHECK(ended.size() == 2 && !ended[0].muted && ended[1].muted);
+
+    // A recent one starts muted again.
+    kitchen::RecentTimer r{"PIZZA", 20};
+    r.muted = true;
+    const auto recents = kitchen::addRecent({{"FOLD", 45}}, r);
+    CHECK(recents[0].muted && !recents[1].muted);
+    const std::string rfile = kitchen::formatRecents(recents);
+    CHECK(rfile.find("\n20 PIZZA [mute]\n") != std::string::npos);
+    const auto rback = kitchen::parseRecents(rfile);
+    CHECK(rback.size() == 2 && rback[0].title == "PIZZA" && rback[0].muted && !rback[1].muted);
+}
+
 int main()
 {
     testATimeOfYourOwnIsTheOneMeant();
@@ -499,5 +562,6 @@ int main()
     testDkOrEnSaysTheVoice();
     testTheColonNeedsNoSpace();
     testTheVoiceWordFirstOrLast();
+    testAMutedTimer();
     return ginatest::summary("timers");
 }

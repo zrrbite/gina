@@ -20,7 +20,7 @@ static void sortSoonestFirst(std::vector<Timer> &_t)
 }
 
 TimerStart Timers::start(const std::string &_step, int _lengthS, double _now, std::size_t *_at,
-                         const std::string &_message, std::optional<Voice> _voice)
+                         const std::string &_message, std::optional<Voice> _voice, bool _muted)
 {
     if (timers_.size() >= MAX)
     {
@@ -34,7 +34,7 @@ TimerStart Timers::start(const std::string &_step, int _lengthS, double _now, st
     {
         *_at = static_cast<std::size_t>(at - timers_.begin());
     }
-    timers_.insert(at, {_step, _lengthS, ends, _message, _voice});
+    timers_.insert(at, {_step, _lengthS, ends, _message, _voice, _muted});
     return TimerStart::Started;
 }
 
@@ -360,23 +360,46 @@ static std::optional<Voice> markerVoice(const std::string &_word)
     return std::nullopt;
 }
 
-// After a step in the files: " [dk]", " [en]", or nothing.
-static std::string marker(const std::optional<Voice> &_voice)
+// The word that mutes a timer, typed or in a file: "mute" or "muted".
+static bool markerMuted(const std::string &_word)
 {
-    return !_voice ? "" : *_voice == Voice::Danish ? " [dk]" : " [en]";
+    const std::string w = lowerCase(_word);
+    return w == "mute" || w == "muted";
 }
 
-// "<step> [dk]" back apart, once the message is off it.
-static void splitVoice(std::string &_step, std::optional<Voice> &_voice)
+// After a step in the files: " [mute]" if it is muted, then " [dk]" or
+// " [en]" if a voice was asked for.
+static std::string marker(const std::optional<Voice> &_voice, bool _muted)
 {
-    const std::size_t open = _step.rfind(" [");
-    if (open == std::string::npos || _step.back() != ']')
+    return std::string(_muted ? " [mute]" : "") + (!_voice                    ? ""
+                                                   : *_voice == Voice::Danish ? " [dk]"
+                                                                              : " [en]");
+}
+
+// "<step> [mute] [dk]" back apart, once the message is off it: the
+// brackets at its end, in either order, each once.
+static void splitMarkers(std::string &_step, std::optional<Voice> &_voice, bool &_muted)
+{
+    for (int k = 0; k < 2; ++k)
     {
-        return;
-    }
-    _voice = markerVoice(_step.substr(open + 2, _step.size() - open - 3));
-    if (_voice)
-    {
+        const std::size_t open = _step.rfind(" [");
+        if (open == std::string::npos || _step.back() != ']')
+        {
+            return;
+        }
+        const std::string word = _step.substr(open + 2, _step.size() - open - 3);
+        if (!_muted && markerMuted(word))
+        {
+            _muted = true;
+        }
+        else if (!_voice && markerVoice(word))
+        {
+            _voice = markerVoice(word);
+        }
+        else
+        {
+            return;
+        }
         _step.erase(open);
     }
 }
@@ -406,7 +429,8 @@ std::string formatTimers(const std::vector<Timer> &_timers)
     for (const Timer &t : _timers)
     {
         out += std::to_string(t.lengthS) + " " + std::to_string(std::llround(t.endsAt)) + " " +
-               t.step + marker(t.voice) + (t.message.empty() ? "" : ": " + t.message) + "\n";
+               t.step + marker(t.voice, t.muted) + (t.message.empty() ? "" : ": " + t.message) +
+               "\n";
     }
     return out;
 }
@@ -435,7 +459,7 @@ std::vector<Timer> parseTimers(const std::string &_text)
             t.step.pop_back();
         }
         splitMessage(t.step, t.message);
-        splitVoice(t.step, t.voice);
+        splitMarkers(t.step, t.voice, t.muted);
         if (t.step.empty())
         {
             continue;
@@ -464,7 +488,7 @@ std::string formatRecents(const std::vector<RecentTimer> &_recents)
     std::string out = "# recent timers: minutes title\n";
     for (const RecentTimer &r : _recents)
     {
-        out += std::to_string(r.minutes) + " " + r.title + marker(r.voice) +
+        out += std::to_string(r.minutes) + " " + r.title + marker(r.voice, r.muted) +
                (r.message.empty() ? "" : ": " + r.message) + "\n";
     }
     return out;
@@ -493,7 +517,7 @@ std::vector<RecentTimer> parseRecents(const std::string &_text)
             r.title.pop_back();
         }
         splitMessage(r.title, r.message);
-        splitVoice(r.title, r.voice);
+        splitMarkers(r.title, r.voice, r.muted);
         if (!r.title.empty())
         {
             out.push_back(r);
@@ -563,16 +587,28 @@ TimerRequest timerRequest(const std::vector<std::string> &_args)
         break;
     }
     // The voice's word, first in the name or last ("da foccacia",
-    // "foccacia dk"); only one is taken.
-    if (!title.empty() && markerVoice(title.front()))
+    // "foccacia dk"), and the word that mutes it ("mute pizza", "skole dk
+    // mute"): one of each is taken, from either end, in either order.
+    for (int k = 0; k < 2 && !title.empty(); ++k)
     {
-        r.voice = markerVoice(title.front());
-        title.erase(title.begin());
-    }
-    else if (!title.empty() && markerVoice(title.back()))
-    {
-        r.voice = markerVoice(title.back());
-        title.pop_back();
+        const bool first =
+            (!r.muted && markerMuted(title.front())) || (!r.voice && markerVoice(title.front()));
+        const bool last =
+            (!r.muted && markerMuted(title.back())) || (!r.voice && markerVoice(title.back()));
+        if (!first && !last)
+        {
+            break;
+        }
+        const std::string word = first ? title.front() : title.back();
+        if (!r.muted && markerMuted(word))
+        {
+            r.muted = true;
+        }
+        else
+        {
+            r.voice = markerVoice(word);
+        }
+        title.erase(first ? title.begin() : title.end() - 1);
     }
     for (const std::string &w : title)
     {

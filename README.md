@@ -95,7 +95,7 @@ where bullet-ble is.
 | ← → | on the timer list, NEW TIMER's time; on SOURDOUGH, the flour (50 g) and the water (1 %); on PIZZA, the line chosen (a ball, 5 g, 1 %, the next rising, a step of a share); on MUSIC, quieter and louder. At Christmas, before a brew (the size screen, or a finished brew's): the catching game below. Otherwise the same as ↑ ↓ |
 | Esc | back: close what's open, cancel a command, or, before the clock runs, one screen back. On coffee's first screen: up to WHAT'S ON? (coffee, the timer, baking, music or the scale); there, sleep (screen off, the Gina let go), or the screensaver while a timer runs. A size chosen after that starts a new brew: coffee locked before is let go and weighed again |
 | Backspace | on the timer list, remove a running timer or a recent one, or stop the stopwatch; on SOURDOUGH, remove the running step |
-| `/` | a command: `/tare`, `/start`, `/stop`, `/profile [n\|name]`, `/settings`, `/set <key> <value>`, `/check <g>`, `/calibrate [g]`, `/timer <minutes> <title> [dk\|en][: message]`, `/stopwatch [name]`, `/flour <g>`, `/water <%>`, `/ntfy test`, `/sonos test`, `/music [n\|name\|stop\|louder\|quieter]`, `/quit` |
+| `/` | a command: `/tare`, `/start`, `/stop`, `/profile [n\|name]`, `/settings`, `/set <key> <value>`, `/check <g>`, `/calibrate [g]`, `/timer <minutes> [mute] <title> [dk\|en][: message]`, `/stopwatch [name]`, `/flour <g>`, `/water <%>`, `/ntfy test`, `/sonos test`, `/music [n\|name\|stop\|louder\|quieter]`, `/quit` |
 | a tap (`--touch`) | the same as Space |
 
 There's no `q` to quit: on the Pi's keyboard a stray one would end a
@@ -289,6 +289,13 @@ word picks the voice for that one timer (`/timer 10 da foccacia`, `/timer
 20 skole dk: …`, `/timer 25 pizza en`), and the start line says the
 voice it will be ("SKOLE started: 20 min · Danish voice"). See "The alarm
 says which timer, or what it's for" below.
+`mute` as the title's first or last word makes a muted timer (`/timer 20
+mute pizza`, `/timer 20 skole dk mute`): when it ends the speakers stay
+silent and the push to the phone is all there is, besides the screen. It
+says "muted" on the list, among the recent ones (Enter on one starts it
+muted again) and when it ends, and it stays muted over a restart. With no
+phone set (`/set ntfy <topic>`) the start line says so. On NEW TIMER, Enter
+opens the line with the time filled in: type `mute` there.
 STOPWATCH, under NEW TIMER, counts up instead, to time a whole bake: Enter,
 type its name (`dough`), Enter, or `/stopwatch dough` from anywhere. One at
 a time, not one of the three; it sits at the top of the list and first in
@@ -388,7 +395,8 @@ read and post to it, so pick one nobody would guess (`kitchen-timer-` and some
 random letters). The push is sent by `curl` and never holds the screen up;
 a failed one is said on the screen and written to the trace.
 
-**An alarm on the speakers.** A timer that ends also rings Sonos speakers:
+**An alarm on the speakers.** A timer that ends also rings Sonos speakers
+(not a muted one, above):
 `/set sonos Kitchen, Living Room` (the names the Sonos app gives them, a
 comma between) or `/set sonos all`; `/sonos test` plays it. The alarm is
 three rising notes struck like a marimba, twice (about 2 s), played over

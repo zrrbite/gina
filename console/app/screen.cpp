@@ -1231,7 +1231,8 @@ std::vector<std::string> timerBody(const View &_v, int _cols, int _rows)
     for (const kitchen::Timer &t : _v.timers)
     {
         items.push_back({kitchen::formatLeft(t.endsAt - _v.wallNow),
-                         t.step + dot + kitchen::formatLength(t.lengthS / 60)});
+                         t.step + dot + kitchen::formatLength(t.lengthS / 60) +
+                             (t.muted ? dot + "muted" : "")});
     }
     items.push_back({"NEW TIMER", kitchen::formatLength(_v.newMinutes)});
     if (!_v.stopwatch)
@@ -1240,8 +1241,10 @@ std::vector<std::string> timerBody(const View &_v, int _cols, int _rows)
     }
     for (const kitchen::RecentTimer &r : _v.recents)
     {
-        items.push_back({kitchen::formatLeft(r.minutes * 60.0),
-                         r.title + dot + kitchen::formatLength(r.minutes), true});
+        items.push_back(
+            {kitchen::formatLeft(r.minutes * 60.0),
+             r.title + dot + kitchen::formatLength(r.minutes) + (r.muted ? dot + "muted" : ""),
+             true});
     }
     return rollingList(_v, _cols, _rows, items, _v.timerIndex, _v.timerScroll, "TIMERS", false, 2,
                        true);
@@ -1426,6 +1429,10 @@ std::vector<std::string> doneBody(const View &_v, int _cols, int _rows)
     if (!_v.doneStarted.empty())
     {
         label += ", started " + _v.doneStarted;
+    }
+    if (_v.done.muted)
+    {
+        label += " \xC2\xB7 muted"; // why the speakers are silent
     }
     // Its message under the headline, as the speakers said it.
     return rollingList(_v, _cols, _rows, {{_v.done.step, label}}, 0, 0.0,

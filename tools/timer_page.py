@@ -26,16 +26,23 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
 def name_and_message(text):
-    """"<name> [dk]: <message>", as the console writes a timer: the name and
-    the message ("" if none); the dk or en is the voice's, not shown."""
+    """"<name> [mute] [dk]: <message>", as the console writes a timer: the
+    name, the message ("" if none) and whether it is muted (the speakers stay
+    silent for it); the dk or en is the voice's, not shown."""
     name, _, message = text.partition(":")
-    name = re.sub(r" \[(dk|en)\]$", "", name.strip())
-    return name, message.strip()
+    name, muted = name.strip(), False
+    for _ in range(2):
+        m = re.search(r" \[(dk|en|mute)\]$", name)
+        if not m:
+            break
+        muted = muted or m.group(1) == "mute"
+        name = name[:m.start()]
+    return name, message.strip(), muted
 
 
 def parse_timers(text):
     """The timers file: "<length_s> <ends_at> <step>" a line, soonest first;
-    a step may have " [dk]" and ": <message>" after it."""
+    a step may have " [mute]", " [dk]" and ": <message>" after it."""
     out = []
     for line in text.splitlines():
         if not line or line.startswith("#"):
@@ -47,8 +54,8 @@ def parse_timers(text):
             continue
         if length <= 0 or len(parts) < 3 or not parts[2].strip():
             continue
-        step, message = name_and_message(parts[2])
-        out.append({"step": step, "message": message, "lengthS": length, "endsAt": ends})
+        step, message, muted = name_and_message(parts[2])
+        out.append({"step": step, "message": message, "muted": muted, "lengthS": length, "endsAt": ends})
     return sorted(out, key=lambda t: t["endsAt"])
 
 
@@ -65,8 +72,8 @@ def parse_recents(text):
             continue
         if minutes <= 0 or len(parts) < 2 or not parts[1].strip():
             continue
-        title, message = name_and_message(parts[1])
-        out.append({"title": title, "minutes": minutes, "message": message})
+        title, message, muted = name_and_message(parts[1])
+        out.append({"title": title, "minutes": minutes, "message": message, "muted": muted})
     return out
 
 
@@ -187,7 +194,7 @@ function draw() {
   for (const t of data.timers) {
     const s = t.endsAt - now;
     const label = t.step + (t.message ? " \u00b7 " + t.message : "") + " \u00b7 " +
-                  length(Math.round(t.lengthS / 60)) +
+                  length(Math.round(t.lengthS / 60)) + (t.muted ? " \u00b7 muted" : "") +
                   (s > 0 ? " \u00b7 done at " + clock(t.endsAt) : " \u00b7 done");
     running.append(row(s > 0 ? "" : "done", left(s), label));
   }
@@ -196,7 +203,8 @@ function draw() {
   document.getElementById("recents-head").style.display = data.recents.length ? "" : "none";
   for (const r of data.recents) {
     recents.append(row("recent", left(r.minutes * 60),
-                       r.title + (r.message ? " \u00b7 " + r.message : "") + " \u00b7 " + length(r.minutes)));
+                       r.title + (r.message ? " \u00b7 " + r.message : "") + " \u00b7 " + length(r.minutes) +
+                       (r.muted ? " \u00b7 muted" : "")));
   }
   document.getElementById("stale").textContent =
     fetchedAt && Date.now() - fetchedAt > 30000 ? "Can't reach the kitchen Pi" : "";
@@ -259,19 +267,30 @@ def selftest():
 
     t = parse_timers("# timers: length_s ends_at step\n2700 4000 BENCH REST\nx y\n"
                      "0 50 FOLD\n1800 2800 FOLD\n")
-    check(t == [{"step": "FOLD", "message": "", "lengthS": 1800, "endsAt": 2800},
-                {"step": "BENCH REST", "message": "", "lengthS": 2700, "endsAt": 4000}],
+    check(t == [{"step": "FOLD", "message": "", "muted": False, "lengthS": 1800, "endsAt": 2800},
+                {"step": "BENCH REST", "message": "", "muted": False, "lengthS": 2700, "endsAt": 4000}],
           "timers are read, soonest first, bad lines skipped: %r" % (t,))
     r = parse_recents("# recent\n40 PIZZA OVEN\n0 X\n45 FOLD\n")
-    check(r == [{"title": "PIZZA OVEN", "minutes": 40, "message": ""},
-                {"title": "FOLD", "minutes": 45, "message": ""}],
+    check(r == [{"title": "PIZZA OVEN", "minutes": 40, "message": "", "muted": False},
+                {"title": "FOLD", "minutes": 45, "message": "", "muted": False}],
           "recents are read: %r" % (r,))
     # A timer's message, and the dk or en asked for, after its name.
     t = parse_timers("1200 5000 SKOLE [dk]: Nu skal I gå i skole\n60 900 PIZZA [en]\n")
     check([(x["step"], x["message"]) for x in t] == [("PIZZA", ""), ("SKOLE", "Nu skal I gå i skole")],
           "a message and a voice after the name: %r" % (t,))
     r = parse_recents("20 SKOLE [dk]: Nu skal I gå\n")
-    check(r == [{"title": "SKOLE", "minutes": 20, "message": "Nu skal I gå"}], "a recent's message: %r" % (r,))
+    check(r == [{"title": "SKOLE", "minutes": 20, "message": "Nu skal I gå", "muted": False}],
+          "a recent's message: %r" % (r,))
+    # A muted timer ([mute] after its name, before or after the voice): the
+    # speakers stay silent for it, and the page says so.
+    t = parse_timers("1200 5000 SKOLE [mute] [dk]: Nu skal I\n60 900 PIZZA [mute]\n30 800 FOLD [en] [mute]\n"
+                     "90 950 OVEN\n")
+    check([(x["step"], x["muted"], x["message"]) for x in t] ==
+          [("FOLD", True, ""), ("PIZZA", True, ""), ("OVEN", False, ""), ("SKOLE", True, "Nu skal I")],
+          "muted timers: %r" % (t,))
+    r = parse_recents("20 PIZZA [mute]\n45 FOLD\n")
+    check([(x["title"], x["muted"]) for x in r] == [("PIZZA", True), ("FOLD", False)], "a muted recent: %r" % (r,))
+    check('" \u00b7 muted"' in PAGE, "the page says which are muted")
     w = parse_stopwatch("# stopwatch: started_at name\n900 PIZZA DOUGH\n")
     check(w == {"name": "PIZZA DOUGH", "startedAt": 900}, "the stopwatch is read: %r" % (w,))
     check(parse_stopwatch("# stopwatch: started_at name\n") is None, "no stopwatch: None")

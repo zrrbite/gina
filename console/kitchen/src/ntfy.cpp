@@ -39,6 +39,10 @@ NtfyPush ntfyStarted(const std::string &_server, const std::string &_topic, cons
     p.url = topicUrl(_server, _topic);
     p.title = _t.step + " started";
     p.body = formatLength(_t.lengthS / 60) + ", done at " + _ends;
+    if (_t.muted)
+    {
+        p.body += ", muted: only this phone is told";
+    }
     p.priority = "low";
     p.tags = "hourglass_flowing_sand";
     return p;

@@ -27,7 +27,8 @@ struct NtfyPush
 NtfyPush ntfyDone(const std::string &_server, const std::string &_topic, const TimerDone &_d,
                   const std::string &_started);
 // "FOLD started", "30 min, done at 14:35": quiet (low priority), so the
-// phone shows what runs and until when without ringing for it.
+// phone shows what runs and until when without ringing for it. A muted
+// timer's says so: its end rings the phone and nothing else.
 NtfyPush ntfyStarted(const std::string &_server, const std::string &_topic, const Timer &_t,
                      const std::string &_ends);
 // A stopwatch stopped: "DOUGH: 26 h 14 min", "started 09:12", quietly.

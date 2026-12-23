@@ -2598,7 +2598,7 @@ private:
         if (at.kind == kitchen::TimerSlot::Recent)
         {
             const kitchen::RecentTimer r = recents_[at.i];
-            startTimer(r.title, r.minutes, _now, true, r.message, r.voice);
+            startTimer(r.title, r.minutes, _now, true, r.message, r.voice, r.muted);
         }
         return true;
     }
@@ -2724,12 +2724,14 @@ private:
     // _title by value: it may be a recent's, and the recents change below.
     // _recent: false for a bake's step, which has SOURDOUGH for a home and
     // would push OVEN and the pizza out of the recents. _message: said
-    // instead of "<title> is done"; _voice: the dk or en asked for.
+    // instead of "<title> is done"; _voice: the dk or en asked for; _muted:
+    // the speakers stay silent when it ends, the phone alone is told.
     bool startTimer(std::string _title, int _minutes, double _now, bool _recent = true,
-                    std::string _message = "", std::optional<kitchen::Voice> _voice = std::nullopt)
+                    std::string _message = "", std::optional<kitchen::Voice> _voice = std::nullopt,
+                    bool _muted = false)
     {
         std::size_t at = 0;
-        if (timers_.start(_title, _minutes * 60, unixNow(), &at, _message, _voice) ==
+        if (timers_.start(_title, _minutes * 60, unixNow(), &at, _message, _voice, _muted) ==
             kitchen::TimerStart::Full)
         {
             say("three timers are running: stop one first", true, true);
@@ -2746,16 +2748,28 @@ private:
         saveTimers();
         if (_recent)
         {
-            recents_ = kitchen::addRecent(recents_, {_title, _minutes, _message, _voice});
+            recents_ = kitchen::addRecent(recents_, {_title, _minutes, _message, _voice, _muted});
             saveRecents();
         }
         if (!settings_.ntfy.empty())
         {
-            const kitchen::Timer t{_title, _minutes * 60, unixNow() + _minutes * 60.0, _message,
-                                   _voice};
+            const kitchen::Timer t{_title,   _minutes * 60, unixNow() + _minutes * 60.0,
+                                   _message, _voice,        _muted};
             sendPush(kitchen::ntfyStarted(opts_.ntfyServer, settings_.ntfy, t, clockAt(t.endsAt)));
         }
-        trace(_now, "timer started: " + _title);
+        trace(_now, "timer started: " + _title + (_muted ? " (muted)" : ""));
+        if (_muted)
+        {
+            // Martin: "timers that are muted, e.g. do not play a sound, but
+            // only notify via ntfy". With no topic set there is no phone
+            // to tell: said now, as a problem, while it can be put right.
+            const bool phone = !settings_.ntfy.empty();
+            say(_title + " started: " + kitchen::formatLength(_minutes) +
+                    (phone ? " \xC2\xB7 muted: only the phone is told"
+                           : " \xC2\xB7 muted, and no phone is set: /set ntfy <topic>"),
+                !phone, true);
+            return true;
+        }
         // Which voice it will get, where a voice will say it: the guess can
         // be seen, and put right with dk or en, before it rings.
         const std::string voice = settings_.sonos.empty()
@@ -2798,7 +2812,7 @@ private:
                     doughIndex_ = 2 + static_cast<int>(kitchen::stepAfter(*step));
                 }
             }
-            done_.push_back({t.step, t.lengthS, t.endsAt, late, t.message, t.voice});
+            done_.push_back({t.step, t.lengthS, t.endsAt, late, t.message, t.voice, t.muted});
             trace(_now, "timer done: " + t.step + (late ? " (while the console was off)" : ""));
             pushDone(done_.back());
         }
@@ -2850,6 +2864,11 @@ private:
         {
             sendPush(kitchen::ntfyDone(opts_.ntfyServer, settings_.ntfy, _d,
                                        clockAt(_d.endedAt - _d.lengthS)));
+        }
+        if (_d.muted)
+        {
+            trace(now_, "chime not asked: " + _d.step + " is muted");
+            return;
         }
         const kitchen::Voice v = kitchen::alarmVoice(_d.step, _d.message, _d.voice, defaultVoice());
         chime(kitchen::alarmSentence(_d.step, _d.message, v), v);
@@ -3612,13 +3631,13 @@ private:
                 kitchen::timerTitle(asked.title.empty() ? "timer" : asked.title);
             if (minutes < 1 || minutes > 24 * 60 || title.empty())
             {
-                say("/timer <minutes> <title>, like /timer 40 oven", true);
+                say("/timer <minutes> <title>, like /timer 40 oven, or /timer 40 mute oven", true);
             }
             else
             {
                 // the focus, on the list
                 startTimer(title, minutes, _now, true, kitchen::timerMessage(asked.message),
-                           asked.voice);
+                           asked.voice, asked.muted);
             }
             break;
         }
