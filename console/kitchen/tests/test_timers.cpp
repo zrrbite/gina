@@ -529,6 +529,23 @@ static void testAMutedTimer()
     CHECK(rback.size() == 2 && rback[0].title == "PIZZA" && rback[0].muted && !rback[1].muted);
 }
 
+// Martin: "if you change your mind, you can then press m to mute/unmute
+// ongoing timers". A running timer is muted or unmuted where it stands.
+static void testARunningTimerIsMutedAndUnmuted()
+{
+    kitchen::Timers t;
+    t.start("FOLD", 600, 1000.0);
+    t.start("PIZZA", 1200, 1000.0);
+    CHECK(t.mute(1, true));
+    CHECK(!t.all()[0].muted && t.all()[1].muted && t.all()[1].step == "PIZZA");
+    CHECK(t.all()[1].endsAt == 2200.0); // nothing else about it changed
+    CHECK(t.mute(1, false));
+    CHECK(!t.all()[1].muted);
+    CHECK(!t.mute(2, true)); // there's no third
+    CHECK(t.mute(0, true));
+    CHECK(t.due(1700.0)[0].muted); // and it ends as it was left
+}
+
 int main()
 {
     testATimeOfYourOwnIsTheOneMeant();
@@ -563,5 +580,6 @@ int main()
     testTheColonNeedsNoSpace();
     testTheVoiceWordFirstOrLast();
     testAMutedTimer();
+    testARunningTimerIsMutedAndUnmuted();
     return ginatest::summary("timers");
 }

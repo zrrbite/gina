@@ -59,6 +59,9 @@ public:
                      std::size_t *_at = nullptr, const std::string &_message = "",
                      std::optional<Voice> _voice = std::nullopt, bool _muted = false);
     bool stop(std::size_t _i); // the _i-th of all(); false if there's none
+    // Mutes or unmutes the _i-th of all(), where it stands; false if
+    // there's none.
+    bool mute(std::size_t _i, bool _muted);
     // The timers that have ended by _now, taken out, soonest first.
     std::vector<Timer> due(double _now);
     const std::vector<Timer> &all() const

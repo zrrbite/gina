@@ -38,6 +38,16 @@ TimerStart Timers::start(const std::string &_step, int _lengthS, double _now, st
     return TimerStart::Started;
 }
 
+bool Timers::mute(std::size_t _i, bool _muted)
+{
+    if (_i >= timers_.size())
+    {
+        return false;
+    }
+    timers_[_i].muted = _muted;
+    return true;
+}
+
 bool Timers::stop(std::size_t _i)
 {
     if (_i >= timers_.size())

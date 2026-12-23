@@ -95,6 +95,7 @@ where bullet-ble is.
 | ← → | on the timer list, NEW TIMER's time; on SOURDOUGH, the flour (50 g) and the water (1 %); on PIZZA, the line chosen (a ball, 5 g, 1 %, the next rising, a step of a share); on MUSIC, quieter and louder. At Christmas, before a brew (the size screen, or a finished brew's): the catching game below. Otherwise the same as ↑ ↓ |
 | Esc | back: close what's open, cancel a command, or, before the clock runs, one screen back. On coffee's first screen: up to WHAT'S ON? (coffee, the timer, baking, music or the scale); there, sleep (screen off, the Gina let go), or the screensaver while a timer runs. A size chosen after that starts a new brew: coffee locked before is let go and weighed again |
 | Backspace | on the timer list, remove a running timer or a recent one, or stop the stopwatch; on SOURDOUGH, remove the running step |
+| `m` | on the timer list, mute: on NEW TIMER, whether the next one is muted; on a running timer or a recent one, whether that one is |
 | `/` | a command: `/tare`, `/start`, `/stop`, `/profile [n\|name]`, `/settings`, `/set <key> <value>`, `/check <g>`, `/calibrate [g]`, `/timer <minutes> [mute] <title> [dk\|en][: message]`, `/stopwatch [name]`, `/flour <g>`, `/water <%>`, `/ntfy test`, `/sonos test`, `/music [n\|name\|stop\|louder\|quieter]`, `/quit` |
 | a tap (`--touch`) | the same as Space |
 
@@ -294,8 +295,13 @@ mute pizza`, `/timer 20 skole dk mute`): when it ends the speakers stay
 silent and the push to the phone is all there is, besides the screen. It
 says "muted" on the list, among the recent ones (Enter on one starts it
 muted again) and when it ends, and it stays muted over a restart. With no
-phone set (`/set ntfy <topic>`) the start line says so. On NEW TIMER, Enter
-opens the line with the time filled in: type `mute` there.
+phone set (`/set ntfy <topic>`) the start line says so.
+`m` does it without typing. On NEW TIMER it says whether the next one will
+be muted ("25 min · muted: only the phone is told"), and Enter then opens
+the line with it written in (`/timer 25 mute `); once that timer has
+started, the next new one rings again. On a running timer `m` mutes or
+unmutes it where it stands, a bake's step among them, and on a recent one
+it changes how that one will start. The footer says which `m` will do.
 STOPWATCH, under NEW TIMER, counts up instead, to time a whole bake: Enter,
 type its name (`dough`), Enter, or `/stopwatch dough` from anywhere. One at
 a time, not one of the three; it sits at the top of the list and first in

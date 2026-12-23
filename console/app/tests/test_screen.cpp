@@ -4236,6 +4236,53 @@ static void testAMutedTimerSaysSo()
     checkSize(d);
 }
 
+// Martin: "press m when you start a new timer, which would indicate
+// visaully that you're creating a muted/unmuted timer", and "press m to
+// mute/unmute ongoing timers". NEW TIMER says which it will be, and the
+// footer says what m does on the entry chosen: on NEW TIMER, a running
+// timer and a recent one, not on the stopwatch.
+static void testMMutesOnTheTimerList()
+{
+    View v = timerList();
+    v.timers = {{"BULK", 10800, 9660.0}};
+    v.recents = {{"OVEN", 40}};
+    // BULK, NEW TIMER, STOPWATCH, OVEN.
+    v.timerIndex = 1;
+    auto rows = gina::render(v);
+    CHECK(!contains(rows, "muted"));
+    CHECK(rows.back().find(" mute ") != std::string::npos);
+    CHECK(rows.back().find("unmute") == std::string::npos);
+    v.newMuted = true;
+    rows = gina::render(v);
+    CHECK(contains(rows, "25 min \xC2\xB7 muted: only the phone is told"));
+    CHECK(rows.back().find("unmute") != std::string::npos);
+    checkSize(v);
+    // A running one, as it is.
+    v.timerIndex = 0;
+    CHECK(gina::render(v).back().find(" mute ") != std::string::npos);
+    v.timers[0].muted = true;
+    CHECK(gina::render(v).back().find("unmute") != std::string::npos);
+    checkSize(v);
+    // A recent one.
+    v.timerIndex = 3;
+    CHECK(gina::render(v).back().find(" mute ") != std::string::npos);
+    v.recents[0].muted = true;
+    CHECK(gina::render(v).back().find("unmute") != std::string::npos);
+    checkSize(v);
+    // Not the stopwatch, to start or running.
+    v.timerIndex = 2;
+    CHECK(gina::render(v).back().find("mute") == std::string::npos);
+    v.stopwatch = kitchen::Stopwatch{"DOUGH", 100.0};
+    v.timerIndex = 0;
+    CHECK(gina::render(v).back().find("mute") == std::string::npos);
+    // On a narrower screen the footer still fits.
+    v.stopwatch.reset();
+    v.timerIndex = 0;
+    v.cols = 80;
+    v.rows = 24;
+    checkSize(v);
+}
+
 // Martin: the steps leave the timer mode for a baking mode of their own.
 // What's left: a time of your own, the stopwatch and the recent ones.
 static void testTheTimerListHasNoSteps()
@@ -5534,6 +5581,7 @@ int main()
     testCatchThePresentsOnTheActivityList();
     testTheActivityListComesFirst();
     testTheTimerListHasNoSteps();
+    testMMutesOnTheTimerList();
     testAMutedTimerSaysSo();
     testANewTimerOfYourOwnIsOnTheList();
     testAStopwatchCountsUpEverywhere();

@@ -233,6 +233,7 @@ struct View
     std::optional<kitchen::Stopwatch> stopwatch; // counting up, if one runs
     std::string stopwatchSince;                  // when it started, "09:12"
     int newMinutes = 25;                         // NEW TIMER's time, as the arrows left it
+    bool newMuted = false;                       // and whether m made it a muted one
     double wallNow = 0.0;                        // Unix seconds, for the countdowns
     // The top bar's weather, "5° · overcast"; empty: none (docs/superpowers/
     // specs/2026-12-20-weather-design.md).

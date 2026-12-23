@@ -1234,7 +1234,9 @@ std::vector<std::string> timerBody(const View &_v, int _cols, int _rows)
                          t.step + dot + kitchen::formatLength(t.lengthS / 60) +
                              (t.muted ? dot + "muted" : "")});
     }
-    items.push_back({"NEW TIMER", kitchen::formatLength(_v.newMinutes)});
+    // m on it makes the next one a muted one: said here before it starts.
+    items.push_back({"NEW TIMER", kitchen::formatLength(_v.newMinutes) +
+                                      (_v.newMuted ? dot + "muted: only the phone is told" : "")});
     if (!_v.stopwatch)
     {
         items.push_back({"STOPWATCH", "counts up"});
@@ -5000,6 +5002,15 @@ std::string footerRow(const View &_v)
             {
                 r.add("Backspace", KEY);
                 r.add(" remove   ", TEXT);
+            }
+            // m: the new timer will be a muted one, or this one is from now.
+            if (at.kind == Slot::New || at.kind == Slot::Running || at.kind == Slot::Recent)
+            {
+                const bool muted = at.kind == Slot::New       ? _v.newMuted
+                                   : at.kind == Slot::Running ? _v.timers[at.i].muted
+                                                              : _v.recents[at.i].muted;
+                r.add("m", KEY);
+                r.add(muted ? " unmute   " : " mute   ", TEXT);
             }
         }
         else if (_v.sourdough)

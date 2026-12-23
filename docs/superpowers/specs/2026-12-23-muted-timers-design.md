@@ -17,6 +17,20 @@ Not in this: a way to mute a timer that is already running, a muted step
 of a bake (SOURDOUGH's steps start their timers with Enter, with no line
 to type in), and a mute for everything at once (quiet hours).
 
+> 2026-12-24: the key is in after all. Martin, with the word on the Pi:
+> "instread of having to type mute, lets have a mode where you can press m
+> when you start a new timer, which would indicate visaully that you're
+> creating a muted/unmuted timer, and the resulting text comamnd would then
+> reflect that", and "if you change your mind, you can then press m to
+> mute/unmute ongoing timers". So `m` on the timer list: on NEW TIMER it
+> says whether the next one is muted, shown on the entry, and Enter opens
+> `/timer 25 mute `; on a running timer it flips that one, which also
+> reaches a bake's step; on a recent one it changes how it will start (my
+> addition, so that `m` means the same on every timer in the list). After a
+> timer has started the next new one rings again: a timer that is silent
+> by surprise is the worse mistake. The word still works. Of what was left
+> out below, only the mute for everything at once remains.
+
 ## Approaches
 
 1. **A word in the timer's line** (chosen): `mute`, first or last in the

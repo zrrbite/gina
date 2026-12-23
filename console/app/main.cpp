@@ -1390,6 +1390,7 @@ public:
         v.stopwatch = watch_;
         v.stopwatchSince = watch_ ? clockAt(watch_->startedAt) : "";
         v.newMinutes = newMinutes_;
+        v.newMuted = newMuted_;
         v.wallNow = unixNow();
         v.weather = weatherWhen_.fresh(now_) ? weather_ : "";
         v.showDone = doneShowing();
@@ -2590,9 +2591,10 @@ private:
                 say("three timers are running: stop one first", true, true);
                 return true;
             }
-            // Its time is set; the line to type its name opens with it.
+            // Its time is set; the line to type its name opens with it, and
+            // with "mute" if m made it a muted one.
             commandActive_ = true;
-            command_ = "/timer " + std::to_string(newMinutes_) + " ";
+            command_ = "/timer " + std::to_string(newMinutes_) + (newMuted_ ? " mute " : " ");
             return true;
         }
         if (at.kind == kitchen::TimerSlot::Recent)
@@ -2758,6 +2760,7 @@ private:
             sendPush(kitchen::ntfyStarted(opts_.ntfyServer, settings_.ntfy, t, clockAt(t.endsAt)));
         }
         trace(_now, "timer started: " + _title + (_muted ? " (muted)" : ""));
+        newMuted_ = false; // the next new one rings, unless m says otherwise
         if (_muted)
         {
             // Martin: "timers that are muted, e.g. do not play a sound, but
@@ -2872,6 +2875,57 @@ private:
         }
         const kitchen::Voice v = kitchen::alarmVoice(_d.step, _d.message, _d.voice, defaultVoice());
         chime(kitchen::alarmSentence(_d.step, _d.message, v), v);
+    }
+
+    // Martin: "press m when you start a new timer, which would indicate
+    // visaully that you're creating a muted/unmuted timer, and the resulting
+    // text comamnd would then reflect that", and "if you change your mind,
+    // you can then press m to mute/unmute ongoing timers". m on the timer
+    // list: on NEW TIMER, whether the next one is muted; on a running timer
+    // or a recent one, whether that one is.
+    void muteTimerItem(double _now)
+    {
+        const kitchen::TimerSlot at =
+            kitchen::timerSlot(static_cast<std::size_t>(std::max(0, timerIndex_)),
+                               timers_.all().size(), recents_.size(), watch_.has_value());
+        const bool phone = !settings_.ntfy.empty();
+        const auto told = [&](bool _muted)
+        {
+            return !_muted ? std::string(settings_.sonos.empty() ? "unmuted"
+                                                                 : "unmuted: the speakers ring")
+                   : phone ? std::string("muted: only the phone is told")
+                           : std::string("muted, and no phone is set: /set ntfy <topic>");
+        };
+        if (at.kind == kitchen::TimerSlot::New)
+        {
+            newMuted_ = !newMuted_;
+            say("the new timer is " + told(newMuted_), newMuted_ && !phone, true);
+        }
+        else if (at.kind == kitchen::TimerSlot::Running)
+        {
+            const kitchen::Timer t = timers_.all()[at.i];
+            const bool muted = !t.muted;
+            timers_.mute(at.i, muted);
+            saveTimers();
+            // The recent one it was started from is as this one is now.
+            for (kitchen::RecentTimer &r : recents_)
+            {
+                if (r.title == t.step && r.minutes * 60 == t.lengthS)
+                {
+                    r.muted = muted;
+                }
+            }
+            saveRecents();
+            trace(_now, "timer " + std::string(muted ? "muted: " : "unmuted: ") + t.step);
+            say(t.step + " " + told(muted), muted && !phone, true);
+        }
+        else if (at.kind == kitchen::TimerSlot::Recent)
+        {
+            kitchen::RecentTimer &r = recents_[at.i];
+            r.muted = !r.muted;
+            saveRecents();
+            say(r.title + " " + told(r.muted), r.muted && !phone, true);
+        }
     }
 
     // The speakers' alarm, by tools/sonos_chime.py, not waited for either;
@@ -3494,6 +3548,13 @@ private:
                 removeStep(_now);
             }
             break;
+        case 'm':
+        case 'M':
+            if (timerList_ && overlay_ == Overlay::None)
+            {
+                muteTimerItem(_now);
+            }
+            break;
         case 't':
             tare();
             break;
@@ -3882,6 +3943,7 @@ private:
     kitchen::Pizza pizzaDough_;
     std::string pizzaPath_;
     int newMinutes_ = 25; // NEW TIMER's time, as the arrows left it
+    bool newMuted_ = false; // m on NEW TIMER: the next one is a muted one
     kitchen::Timers timers_;
     std::vector<kitchen::RecentTimer> recents_;
     std::deque<kitchen::TimerDone> done_; // ended, not yet seen
