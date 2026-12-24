@@ -29,6 +29,7 @@
 #include "gina/settings.hpp"
 #include "gina/sleep.hpp"
 #include "gina/tap.hpp"
+#include "keyinput.hpp"
 #include "kitchen/music.hpp"
 #include "kitchen/ntfy.hpp"
 #include "kitchen/pizza.hpp"
@@ -846,24 +847,34 @@ public:
                     continue;
                 }
             }
+            // A whole key: ø is one, and so is Delete, which isn't Esc.
+            const std::size_t length = keyLength(_k, i);
+            const bool unknown = c == '\x1b' && length > 1;
             if (!admit(_now))
             {
-                i += 1; // it woke the screen, and does nothing else
+                i += length; // it woke the screen, and does nothing else
                 continue;
             }
             if (doneShowing())
             {
                 putAwayDone(_now); // any key puts it away, and does nothing else
             }
+            else if (unknown)
+            {
+                // Delete, Home, F5: nothing here is on them.
+            }
             else if (commandActive_)
             {
-                commandKey(c, _now);
+                for (std::size_t k = 0; k < length; ++k)
+                {
+                    commandKey(_k[i + k], _now);
+                }
             }
             else
             {
                 plainKey(c, _now);
             }
-            i += 1;
+            i += length;
         }
         follow(_now);
     }
@@ -3612,7 +3623,7 @@ private:
         {
             if (command_.size() > 1)
             {
-                command_.pop_back();
+                popLetter(command_);
             }
             else
             {
