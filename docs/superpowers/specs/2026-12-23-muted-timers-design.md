@@ -31,6 +31,20 @@ to type in), and a mute for everything at once (quiet hours).
 > by surprise is the worse mistake. The word still works. Of what was left
 > out below, only the mute for everything at once remains.
 
+> 2026-12-24, later: the word under the title is a mark beside it. Martin:
+> "instead of a text below when we mute, lets come up with a graphical way
+> to change the title of the timer we're muting". On the list a muted
+> timer has a speaker with a red cross to the right of its big title, two
+> glyphs of the big font; the title stays where it is, so `m` doesn't make
+> it jump. One that isn't chosen is plain text, and gets the cross alone
+> after its time (the Pi's console font has the multiplication sign, and
+> no bell, note or speaker). Where there is no room beside the big title
+> (NEW TIMER on a screen under 74 columns) the word is back under it.
+> Tried and left: a
+> bell struck through (a smudge at this size) and a red line through the
+> title (it turns a 0 into an 8). The screen when a timer ends, the phone
+> page and the push keep the word.
+
 ## Approaches
 
 1. **A word in the timer's line** (chosen): `mute`, first or last in the
@@ -51,9 +65,10 @@ to type in), and a mute for everything at once (quiet hours).
   title ("the mute swan") or in the message it is a word like any other.
 - In the files it is ` [mute]` after the name, before ` [dk]`:
   `1200 5000 SKOLE [mute] [dk]: Nu skal I`. Read back in either order.
-- It says "muted" wherever the timer is named with its length: the list,
-  the recent ones, the screen when it ends (where silence would otherwise
-  look like a fault), the phone page, and the quiet push at its start
+- It says "muted" wherever the timer is named with its length: the list
+  and the recent ones (as a mark since 2026-12-24, above), the screen when
+  it ends (where silence would otherwise look like a fault), the phone
+  page, and the quiet push at its start
   ("30 min, done at 14:35, muted: only this phone is told").
 - With no ntfy topic set a muted timer has no one to tell. It still
   starts, and the start line says so as a problem: "muted, and no phone

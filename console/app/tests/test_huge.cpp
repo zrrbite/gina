@@ -99,6 +99,35 @@ static void testTheDanishLettersAreDrawn()
     CHECK(gina::hugeNumber("Æ", 1) != gina::hugeNumber("Å", 1));
 }
 
+// A muted timer's mark: a speaker as wide as a digit and a cross of three
+// pixels, both inked, at any scale. A name can't hold either.
+static void testTheMutedMarkIsDrawn()
+{
+    CHECK(gina::hugeWidth(gina::HUGE_SPEAKER, 1) == gina::hugeWidth("8", 1));
+    CHECK(gina::hugeWidth(gina::HUGE_CROSS, 1) == 4);
+    CHECK(gina::hugeWidth(gina::HUGE_CROSS, 3) == 12);
+    for (const char *mark : {gina::HUGE_SPEAKER, gina::HUGE_CROSS})
+    {
+        for (int scale = 1; scale <= 3; ++scale)
+        {
+            int inked = 0;
+            for (const std::string &row : gina::hugeNumber(mark, scale))
+            {
+                inked += row.find("\xE2\x96") != std::string::npos ? 1 : 0;
+                CHECK(textkit::displayWidth(row) == gina::hugeWidth(mark, scale));
+            }
+            CHECK(inked >= 2);
+        }
+    }
+    // The speaker is a block with a cone, the cross three pixels each way.
+    CHECK(gina::hugeNumber(gina::HUGE_SPEAKER, 1)[1] ==
+          "\xE2\x96\x88\xE2\x96\x88\xE2\x96\x88\xE2\x96\x88\xE2\x96\x88 ");
+    CHECK(gina::hugeNumber(gina::HUGE_CROSS, 1)[1] == "\xE2\x96\x80\xE2\x96\x84\xE2\x96\x80 ");
+    const std::string named =
+        std::string("Loud ") + gina::HUGE_SPEAKER + " " + gina::HUGE_CROSS + " 2";
+    CHECK(gina::hugeText(named) == "LOUD 2");
+}
+
 // MUSIC's names in the big font (the review): æøå as ÆØÅ, accents folded,
 // & as +, and nothing the font would leave blank.
 static void testHugeTextIsWhatTheFontDraws()
@@ -114,6 +143,7 @@ static void testHugeTextIsWhatTheFontDraws()
 
 int main()
 {
+    testTheMutedMarkIsDrawn();
     testHugeTextIsWhatTheFontDraws();
     testTheLettersTheScreensNeedAreDrawn();
     testTheDanishLettersAreDrawn();

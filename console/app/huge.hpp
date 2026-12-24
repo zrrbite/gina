@@ -20,6 +20,12 @@ namespace gina
 // Å, and g. Anything else (a space) is a gap.
 constexpr int HUGE_PIXEL_ROWS = 7;
 
+// Two marks it draws too, for a muted timer: a speaker, and the cross that
+// goes after it (the multiplication sign, three pixels wide). A name can't
+// hold either: hugeText() leaves both out.
+constexpr const char *HUGE_SPEAKER = "\xF0\x9F\x94\x88";
+constexpr const char *HUGE_CROSS = "\xC3\x97";
+
 // Display columns _s takes at _scale (each glyph plus one pixel of spacing).
 int hugeWidth(const std::string &_s, int _scale);
 

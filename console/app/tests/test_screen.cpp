@@ -4222,32 +4222,100 @@ static void testTheActivityListComesFirst()
     CHECK(rows.back().find("Esc sleep") != std::string::npos);
 }
 
-// A muted timer says so wherever it is: running, among the recent ones, and
-// when it ends, where the silence would otherwise look like a fault.
-static void testAMutedTimerSaysSo()
+// The middle row of the mark a muted timer has beside its title: a speaker
+// with a cross, in the big font.
+static std::string speakerRow(int _scale)
 {
+    const std::string mark = std::string(gina::HUGE_SPEAKER) + gina::HUGE_CROSS;
+    return gina::hugeNumber(mark, _scale)[static_cast<std::size_t>(gina::hugeRows(_scale) / 2 - 1)];
+}
+
+// Martin: "instead of a text below when we mute, lets come up with a
+// graphical way to change the title of the timer we're muting". The chosen
+// one has a speaker with a cross beside its big title, which stays where it
+// was; the others, in plain text, the cross alone. No word under either.
+// The done screen keeps its word: there the silence would look like a fault.
+static void testAMutedTimerHasASpeakerCrossedOut()
+{
+    const std::string cross = " \xC3\x97";
     View v = timerList();
     v.timers = {{"BULK", 10800, 9660.0}, {"PIZZA", 1200, 9900.0}};
-    v.timers[1].muted = true;
     v.recents = {{"OVEN", 40}, {"FOLD", 45}};
-    v.recents[1].muted = true;
+    const std::string bulk = kitchen::formatLeft(9660.0 - v.wallNow);
+    const std::string pizza = kitchen::formatLeft(9900.0 - v.wallNow);
+    // BULK, PIZZA, NEW TIMER, STOPWATCH, OVEN, FOLD: nothing muted, no mark.
     for (int at = 0; at < 6; ++at)
     {
         v.timerIndex = at;
         const auto rows = gina::render(v);
-        if (contains(rows, "BULK \xC2\xB7 3 h"))
+        CHECK(!contains(rows, speakerRow(1)));
+        CHECK(!contains(rows, cross));
+        CHECK(!contains(rows, "muted"));
+    }
+    v.timerIndex = 1; // PIZZA, chosen
+    const auto plain = gina::render(v);
+    v.timers[1].muted = true;
+    v.recents[1].muted = true;
+    const auto rows = gina::render(v);
+    CHECK(containsBig(rows, std::string(gina::HUGE_SPEAKER) + gina::HUGE_CROSS, 1));
+    CHECK(contains(rows, "PIZZA \xC2\xB7 20 min"));
+    CHECK(!contains(rows, "muted"));
+    // The title is where it was: the mark hangs to its right.
+    int marked = 0;
+    for (std::size_t y = 0; y < rows.size(); ++y)
+    {
+        const std::size_t at = rows[y].find(speakerRow(1));
+        if (at != std::string::npos)
         {
-            CHECK(!contains(rows, "BULK \xC2\xB7 3 h \xC2\xB7 muted"));
-        }
-        if (contains(rows, "OVEN \xC2\xB7 40 min"))
-        {
-            CHECK(!contains(rows, "OVEN \xC2\xB7 40 min \xC2\xB7 muted"));
+            ++marked;
+            CHECK(rows[y].compare(0, at, plain[y], 0, at) == 0);
+            CHECK(rows[y].find_first_not_of(' ') < at); // the title is on this row
         }
     }
-    v.timerIndex = 1; // PIZZA
-    CHECK(contains(gina::render(v), "PIZZA \xC2\xB7 20 min \xC2\xB7 muted"));
-    v.timerIndex = 5; // FOLD, the last
-    CHECK(contains(gina::render(v), "FOLD \xC2\xB7 45 min \xC2\xB7 muted"));
+    CHECK(marked == 1);
+    checkSize(v);
+    // Not chosen: its time in plain text, and the cross after it.
+    v.timerIndex = 0; // BULK
+    const auto beside = gina::render(v);
+    CHECK(contains(beside, pizza + cross));
+    CHECK(!contains(beside, bulk + cross));
+    CHECK(!contains(beside, speakerRow(1)));
+    CHECK(!contains(beside, "muted"));
+    checkSize(v);
+    // A recent one, chosen: grey, and marked the same.
+    v.timerIndex = 5; // FOLD
+    const auto recent = gina::render(v);
+    CHECK(contains(recent, speakerRow(1)));
+    CHECK(contains(recent, "FOLD \xC2\xB7 45 min"));
+    CHECK(!contains(recent, "muted"));
+    v.timerIndex = 4; // OVEN: FOLD is under it
+    CHECK(contains(gina::render(v), kitchen::formatLeft(45 * 60.0) + cross));
+    CHECK(!contains(gina::render(v), kitchen::formatLeft(40 * 60.0) + cross));
+    // In colour the cross is red, big and small.
+    v.mode = textkit::Mode::ANSI256;
+    CHECK(contains(gina::render(v), colour(196) + cross));
+    v.timerIndex = 5;
+    bool red = false;
+    for (const std::string &g : gina::hugeNumber(gina::HUGE_CROSS, 1))
+    {
+        red = red || contains(gina::render(v), colour(196) + g);
+    }
+    CHECK(red);
+    v.mode = textkit::Mode::NONE;
+    // Where there is no room beside the title, the word is back under it.
+    v.timerIndex = 2; // NEW TIMER
+    v.newMuted = true;
+    CHECK(contains(gina::render(v), speakerRow(1)));
+    CHECK(contains(gina::render(v), "25 min"));
+    CHECK(!contains(gina::render(v), "muted"));
+    v.cols = 72;
+    v.rows = 24;
+    const auto narrow = gina::render(v);
+    CHECK(containsBig(narrow, "NEW TIMER", 1));
+    CHECK(!contains(narrow, speakerRow(1)));
+    CHECK(contains(narrow, "25 min \xC2\xB7 muted"));
+    checkSize(v);
+    // When it ends, the word: why the speakers are silent.
     View d = doneScreen();
     CHECK(!contains(gina::render(d), "muted"));
     d.done.muted = true;
@@ -4269,11 +4337,12 @@ static void testMMutesOnTheTimerList()
     v.timerIndex = 1;
     auto rows = gina::render(v);
     CHECK(!contains(rows, "muted"));
+    CHECK(!contains(rows, speakerRow(1)));
     CHECK(rows.back().find(" mute ") != std::string::npos);
     CHECK(rows.back().find("unmute") == std::string::npos);
     v.newMuted = true;
     rows = gina::render(v);
-    CHECK(contains(rows, "25 min \xC2\xB7 muted: only the phone is told"));
+    CHECK(contains(rows, speakerRow(1))); // the mark beside NEW TIMER
     CHECK(rows.back().find("unmute") != std::string::npos);
     checkSize(v);
     // A running one, as it is.
@@ -5619,7 +5688,7 @@ int main()
     testTheActivityListComesFirst();
     testTheTimerListHasNoSteps();
     testMMutesOnTheTimerList();
-    testAMutedTimerSaysSo();
+    testAMutedTimerHasASpeakerCrossedOut();
     testAPhoneNotToldIsSaid();
     testANewTimerOfYourOwnIsOnTheList();
     testAStopwatchCountsUpEverywhere();

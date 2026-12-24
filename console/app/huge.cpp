@@ -10,7 +10,8 @@ namespace gina
 namespace
 {
 
-// 5x7 glyphs, '#' inked. '.', ':' and the gap are two pixels wide.
+// 5x7 glyphs, '#' inked. '.', ':' and the gap are two pixels wide, the
+// cross three.
 struct Glyph
 {
     const char *c; // the letter, in UTF-8
@@ -66,6 +67,9 @@ const Glyph GLYPHS[] = {
     {"Å", {"..#..", ".#.#.", ".###.", "#...#", "#####", "#...#", "#...#"}},
     {"Ø", {".####", "#..##", "#..##", "#.#.#", "##..#", "##..#", "####."}},
     {"Æ", {".####", "#.#..", "#.#..", "#####", "#.#..", "#.#..", "#.###"}},
+    // A muted timer's mark: a speaker, and the cross after it.
+    {HUGE_SPEAKER, {"....#", "...##", "#####", "#####", "#####", "...##", "....#"}},
+    {HUGE_CROSS, {"...", "...", "#.#", ".#.", "#.#", "...", "..."}},
 };
 // clang-format on
 

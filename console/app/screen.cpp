@@ -916,6 +916,10 @@ struct RollItem
     // A name among numbers (PIZZA's rising): it doesn't set the list's size,
     // and is drawn smaller where it is too wide for it.
     bool fitted = false;
+    // A muted timer: a speaker with a cross beside its big letters, the
+    // cross alone after plain text, and where there's no room beside the
+    // letters the word under them.
+    bool muted = false;
 };
 
 // The size a list's chosen entry is drawn at: as big as a third of the
@@ -986,6 +990,11 @@ std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
         int glyphRow = 0;
         int glyphRows = 1;
         int scale = 0; // of the big glyphs
+        // A muted one's mark, after the text: the speaker in the entry's
+        // colour, then the cross in red.
+        std::string speaker;
+        std::string cross;
+        int markWidth = 0;
     };
     std::vector<Piece> pieces(static_cast<std::size_t>(_rows));
     auto place = [&](int _k, bool _big)
@@ -1003,6 +1012,15 @@ std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
             scale > 0 ? hugeNumber(it.big, scale)
                       : std::vector<std::string>{(chosen ? "> " : "  ") + it.big};
         const int w = textkit::displayWidth(glyphs.front());
+        // The mark hangs to the right of the title, which stays where it is.
+        const int markWidth =
+            scale > 0 ? 2 * scale + hugeWidth(HUGE_SPEAKER, scale) + hugeWidth(HUGE_CROSS, scale)
+                      : 2;
+        const bool marked = it.muted && std::max(1, (_cols - w) / 2) + w + markWidth <= _cols;
+        const std::vector<std::string> speaker =
+            marked && scale > 0 ? hugeNumber(HUGE_SPEAKER, scale) : std::vector<std::string>{};
+        const std::vector<std::string> cross =
+            marked && scale > 0 ? hugeNumber(HUGE_CROSS, scale) : std::vector<std::string>{};
         const int top = middle + static_cast<int>(std::lround(d * pitch)) - (h + 1) / 2;
         for (int i = 0; i <= h; ++i) // the glyph rows, then the label
         {
@@ -1023,6 +1041,19 @@ std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
                 p.glyphRow = i;
                 p.glyphRows = h;
                 p.scale = scale;
+                p.speaker.clear();
+                p.cross.clear();
+                p.markWidth = marked ? markWidth : 0;
+                if (marked && scale > 0)
+                {
+                    p.speaker = std::string(static_cast<std::size_t>(2 * scale), ' ') +
+                                speaker[static_cast<std::size_t>(i)];
+                    p.cross = cross[static_cast<std::size_t>(i)];
+                }
+                else if (marked)
+                {
+                    p.cross = std::string(" ") + HUGE_CROSS;
+                }
             }
             else if (_even)
             {
@@ -1043,9 +1074,10 @@ std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
             else
             {
                 p.glyphs = false;
-                p.text = it.label;
-                p.width = textkit::displayWidth(it.label);
+                p.text = it.label + (it.muted && !marked ? " \xC2\xB7 muted" : "");
+                p.width = textkit::displayWidth(p.text);
                 p.colour = _brightLabels ? (chosen ? SHEEN : TEXT) : chosen ? COFFEE : DIM;
+                p.markWidth = 0;
             }
             p.left = std::max(1, (_cols - p.width) / 2);
         }
@@ -1106,9 +1138,14 @@ std::vector<std::string> rollingList(const View &_v, int _cols, int _rows,
         {
             r.add(p.text, p.colour);
         }
+        if (p.markWidth > 0)
+        {
+            r.add(p.speaker, p.colour);
+            r.add(p.cross, RED);
+        }
         if (_v.animate)
         {
-            addSwirl(r, _v, y, p.left + p.width + 3, _cols, _cols, _rows);
+            addSwirl(r, _v, y, p.left + p.width + p.markWidth + 3, _cols, _cols, _rows);
         }
         out.push_back(r.finish(_cols));
     }
@@ -1230,23 +1267,25 @@ std::vector<std::string> timerBody(const View &_v, int _cols, int _rows)
     }
     for (const kitchen::Timer &t : _v.timers)
     {
-        items.push_back({kitchen::formatLeft(t.endsAt - _v.wallNow),
-                         t.step + dot + kitchen::formatLength(t.lengthS / 60) +
-                             (t.muted ? dot + "muted" : "")});
+        RollItem running{kitchen::formatLeft(t.endsAt - _v.wallNow),
+                         t.step + dot + kitchen::formatLength(t.lengthS / 60)};
+        running.muted = t.muted;
+        items.push_back(running);
     }
-    // m on it makes the next one a muted one: said here before it starts.
-    items.push_back({"NEW TIMER", kitchen::formatLength(_v.newMinutes) +
-                                      (_v.newMuted ? dot + "muted: only the phone is told" : "")});
+    // m on it makes the next one a muted one: marked here before it starts.
+    RollItem fresh{"NEW TIMER", kitchen::formatLength(_v.newMinutes)};
+    fresh.muted = _v.newMuted;
+    items.push_back(fresh);
     if (!_v.stopwatch)
     {
         items.push_back({"STOPWATCH", "counts up"});
     }
     for (const kitchen::RecentTimer &r : _v.recents)
     {
-        items.push_back(
-            {kitchen::formatLeft(r.minutes * 60.0),
-             r.title + dot + kitchen::formatLength(r.minutes) + (r.muted ? dot + "muted" : ""),
-             true});
+        RollItem recent{kitchen::formatLeft(r.minutes * 60.0),
+                        r.title + dot + kitchen::formatLength(r.minutes), true};
+        recent.muted = r.muted;
+        items.push_back(recent);
     }
     return rollingList(_v, _cols, _rows, items, _v.timerIndex, _v.timerScroll, "TIMERS", false, 2,
                        true);

@@ -292,16 +292,18 @@ voice it will be ("SKOLE started: 20 min · Danish voice"). See "The alarm
 says which timer, or what it's for" below.
 `mute` as the title's first or last word makes a muted timer (`/timer 20
 mute pizza`, `/timer 20 skole dk mute`): when it ends the speakers stay
-silent and the push to the phone is all there is, besides the screen. It
-says "muted" on the list, among the recent ones (Enter on one starts it
-muted again) and when it ends, and it stays muted over a restart. With no
-phone set (`/set ntfy <topic>`) the start line says so.
+silent and the push to the phone is all there is, besides the screen. On
+the list it has a speaker with a red cross beside its big time, and when
+it isn't the chosen one the cross alone after its time; the same among
+the recent ones (Enter on one starts it muted again). The screen when it
+ends says "muted", and it stays muted over a restart. With no phone set
+(`/set ntfy <topic>`) the start line says so.
 When any timer's end doesn't get through to the phone, it is tried again for
 about ten minutes, and the screen that says it ended says so too.
-`m` does it without typing. On NEW TIMER it says whether the next one will
-be muted ("25 min · muted: only the phone is told"), and Enter then opens
-the line with it written in (`/timer 25 mute `); once that timer has
-started, the next new one rings again. On a running timer `m` mutes or
+`m` does it without typing. On NEW TIMER it puts the speaker and cross
+beside NEW TIMER (the next one will be muted), and Enter then opens the
+line with it written in (`/timer 25 mute `); once that timer has started,
+the next new one rings again. On a running timer `m` mutes or
 unmutes it where it stands, a bake's step among them, and on a recent one
 it changes how that one will start. The footer says which `m` will do.
 STOPWATCH, under NEW TIMER, counts up instead, to time a whole bake: Enter,
