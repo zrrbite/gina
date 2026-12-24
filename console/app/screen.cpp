@@ -3735,7 +3735,7 @@ constexpr const char *WALK[WALK_STEPS][2] = {
     {"/|", "|\\"}, {"||", "||"}, {"|\\", "/|"}, {"||", "||"}};
 
 // A camel and its rider, its top-left at (_top, _left), at _step of its walk
-// (-1: standing), in _robe.
+// (-1: standing), in _robe; -1: nobody rides it, and its hump is its own.
 std::vector<Scene::Stroke> camel(int _top, int _left, int _step, int _robe)
 {
     const auto &legs = _step < 0 ? WALK[1] : WALK[_step % WALK_STEPS];
@@ -3762,17 +3762,56 @@ std::vector<Scene::Stroke> camel(int _top, int _left, int _step, int _robe)
                 continue;
             }
             const char k = keys[r][c];
-            const int colour = k == 'Y' ? YELLOW : k == 'W' ? SNOW : k == 'K' ? _robe : COFFEE;
-            out.push_back({_top + r, _left + static_cast<int>(c), rows[r][c], colour});
+            const bool rider = k == 'Y' || (k == 'W' && r == 1);
+            if (_robe < 0 && rider)
+            {
+                continue;
+            }
+            const int colour = k == 'Y'                 ? YELLOW
+                               : k == 'W'               ? SNOW
+                               : k == 'K' && _robe >= 0 ? _robe
+                                                        : COFFEE;
+            const char glyph = _robe < 0 && rows[r][c] == '#' ? '^' : rows[r][c];
+            out.push_back({_top + r, _left + static_cast<int>(c), glyph, colour});
         }
+    }
+    return out;
+}
+
+// The wise men on foot, side by side: Martin wanted them close to the baby.
+// Each his crown, his face and his robe.
+//
+//   w  w  w
+//   o  o  o
+//  /#\/#\/#\ .
+constexpr int KING_ROWS = 3;
+constexpr int KING_W = 3;
+
+std::vector<Scene::Stroke> kingsOnFoot(int _top, int _left)
+{
+    std::vector<Scene::Stroke> out;
+    for (int k = 0; k < KINGS; ++k)
+    {
+        const int left = _left + KING_W * k;
+        const int robe = ROBES[k];
+        for (int r = 0; r < KING_ROWS - 1; ++r) // no tree or deer between them
+        {
+            out.push_back({_top + r, left, ' ', -1});
+            out.push_back({_top + r, left + 2, ' ', -1});
+        }
+        out.push_back({_top, left + 1, 'w', YELLOW});
+        out.push_back({_top + 1, left + 1, 'o', SNOW});
+        out.push_back({_top + 2, left, '/', robe});
+        out.push_back({_top + 2, left + 1, '#', robe});
+        out.push_back({_top + 2, left + 2, '\\', robe});
     }
     return out;
 }
 
 // The left of the first wise man's camel on _day, from the day they come
 // into sight. Then his camel's head and he are in from the right, the
-// others still behind him off the screen; on Christmas Eve he is by the
-// stable.
+// others still behind him off the screen; by Christmas Eve he has come all
+// the way.
 int caravanLeft(const Scene &_s, int _day)
 {
     const int start = _s.cols() - WISE_MEN_IN;
@@ -3783,18 +3822,39 @@ int caravanLeft(const Scene &_s, int _day)
                : start - (start - goal) * (day - WISE_MEN_FROM) / (STAR_DAYS - WISE_MEN_FROM);
 }
 
-// The stable's columns.
-Columns stableAt(const Scene &_s)
+// The left of the wise men on foot, against the stable.
+int kingsLeft(const Scene &_s)
 {
-    return {starCol(_s) - STABLE_HALF, starCol(_s) + STABLE_HALF};
+    return starCol(_s) + STABLE_HALF + 1;
+}
+
+// The stable's columns on _day, with the wise men standing at it from
+// Christmas Eve: what nothing may stand in front of.
+Columns stableAt(const Scene &_s, int _day)
+{
+    return {starCol(_s) - STABLE_HALF,
+            _day >= STAR_DAYS ? kingsLeft(_s) + KING_W * KINGS - 1 : starCol(_s) + STABLE_HALF};
+}
+
+// The camels waiting behind them: closer than they walked.
+constexpr int WAITING_STRIDE = 11;
+int waitingLeft(const Scene &_s)
+{
+    return kingsLeft(_s) + KING_W * KINGS;
 }
 
 // The columns of the stable and of the wise men in sight on _day, for the
 // trees to keep the day's bauble out from behind.
 std::vector<Columns> nativityAt(const Scene &_s, int _day)
 {
-    std::vector<Columns> out{stableAt(_s)};
-    if (_day >= WISE_MEN_FROM)
+    std::vector<Columns> out{stableAt(_s, _day)};
+    if (_day >= STAR_DAYS)
+    {
+        const int left = waitingLeft(_s);
+        out.push_back(
+            {left, std::min(_s.cols() - 1, left + CAMEL_W + WAITING_STRIDE * (KINGS - 1) - 1)});
+    }
+    else if (_day >= WISE_MEN_FROM)
     {
         const int left = caravanLeft(_s, _day);
         out.push_back(
@@ -3803,7 +3863,8 @@ std::vector<Columns> nativityAt(const Scene &_s, int _day)
     return out;
 }
 
-// The stable on _day of December (0: not yet), _t seconds in, on the ground.
+// The stable on _day of December (0: not yet), _t seconds in, on the ground,
+// and from Christmas Eve the wise men standing at it.
 void addStable(Scene &_s, double _t, int _day)
 {
     if (_day > 0)
@@ -3811,25 +3872,35 @@ void addStable(Scene &_s, double _t, int _day)
         _s.picture(stable(_s.rows() - STABLE_ROWS, starCol(_s), _day >= BETHLEHEM,
                           _day >= STAR_DAYS, burstAt(_t, _day) >= SHOWER_FROM_S));
     }
+    if (_day >= STAR_DAYS)
+    {
+        _s.picture(kingsOnFoot(_s.rows() - KING_ROWS, kingsLeft(_s)));
+    }
 }
 
 // The stable on _day of December (0: not yet), _t seconds in, on the ground
-// in front of the trees, and from the 20th the wise men: walking, each a
-// step apart, or from Christmas Eve standing by it.
+// in front of the trees, and from the 20th the wise men: riding, each a step
+// apart, or from Christmas Eve on foot at it, their camels waiting behind.
 void addNativity(Scene &_s, double _t, int _day)
 {
+    const int top = _s.rows() - CAMEL_ROWS;
+    if (_day >= STAR_DAYS)
+    {
+        for (int k = KINGS - 1; k >= 0; --k) // the nearest in front
+        {
+            _s.picture(camel(top, waitingLeft(_s) + WAITING_STRIDE * k, -1, -1));
+        }
+    }
     addStable(_s, _t, _day);
-    const bool eve = _day >= STAR_DAYS;
-    if (_day < WISE_MEN_FROM)
+    if (_day < WISE_MEN_FROM || _day >= STAR_DAYS)
     {
         return;
     }
-    const int top = _s.rows() - CAMEL_ROWS;
     const int left = caravanLeft(_s, _day);
     const int step = static_cast<int>(std::floor(std::max(0.0, _t) * WALK_STEPS_PER_S));
     for (int k = 0; k < KINGS; ++k)
     {
-        _s.picture(camel(top, left + CAMEL_STRIDE * k, eve ? -1 : step + k, ROBES[k]));
+        _s.picture(camel(top, left + CAMEL_STRIDE * k, step + k, ROBES[k]));
     }
 }
 
@@ -4285,7 +4356,7 @@ void addChristmasScene(std::vector<std::string> &_out, int _first,
     {
         forest = addForest(s, _v.animT, _v.decemberDay,
                            wiseMen ? nativityAt(s, _v.decemberDay) : std::vector<Columns>{},
-                           !_v.catchGame.on, wiseMen ? stableAt(s) : Columns{});
+                           !_v.catchGame.on, wiseMen ? stableAt(s, _v.decemberDay) : Columns{});
         bauble = forest.bauble;
         starlight = addStar(s, 0, _v.decemberDay, _v.animT);
         if (wiseMen)
@@ -4308,7 +4379,7 @@ void addChristmasScene(std::vector<std::string> &_out, int _first,
         std::vector<Columns> clear{bauble};
         if (wiseMen)
         {
-            clear.push_back(stableAt(s));
+            clear.push_back(stableAt(s, _v.decemberDay));
         }
         addFamily(s, forest); // behind the presents, nearer
         addPresents(s, 0, _v.animT, clear, !_v.catchGame.on);
@@ -4551,17 +4622,17 @@ std::vector<std::string> saverScreen(const View &_v, int _cols, int _rows)
         Forest forest;
         if (room)
         {
-            forest = addForest(world, _v.saverT, _v.decemberDay,
-                               _v.decemberDay > 0 ? nativityAt(world, _v.decemberDay)
-                                                  : std::vector<Columns>{},
-                               true, _v.decemberDay > 0 ? stableAt(world) : Columns{});
+            forest = addForest(
+                world, _v.saverT, _v.decemberDay,
+                _v.decemberDay > 0 ? nativityAt(world, _v.decemberDay) : std::vector<Columns>{},
+                true, _v.decemberDay > 0 ? stableAt(world, _v.decemberDay) : Columns{});
             const Columns bauble = forest.bauble;
             starlight = addStar(world, 3, _v.decemberDay, _v.saverT);
             addNativity(world, _v.saverT, _v.decemberDay);
             std::vector<Columns> clear{bauble};
             if (_v.decemberDay > 0)
             {
-                clear.push_back(stableAt(world));
+                clear.push_back(stableAt(world, _v.decemberDay));
             }
             addFamily(world, forest); // behind the presents, nearer
             addPresents(world, 3, _v.saverT, clear);

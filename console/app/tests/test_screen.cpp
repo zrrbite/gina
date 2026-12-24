@@ -2794,7 +2794,8 @@ static std::vector<int> crownsOn(const std::vector<std::vector<std::string>> &_g
 // Three wise men on camels ride along the snow toward the star, from the
 // east, on the right. They come into sight on the 20th of December, the
 // first one's head and crown in from the edge, the others after him, and
-// come nearer each day, to stand by the stable under it on Christmas Eve.
+// come nearer each day, and on Christmas Eve they are off their camels and
+// stand side by side at the stable, close to the baby.
 static void testThreeWiseMenRideToTheStar()
 {
     std::vector<int> leads;
@@ -2810,7 +2811,8 @@ static void testThreeWiseMenRideToTheStar()
         {
             v.saverT = t;
             const auto now = gridOf(gina::render(v));
-            const auto seen = crownsOn(now, v.rows - 5); // the ground is the bottom row
+            // The ground is the bottom row: on camels, then on foot.
+            const auto seen = crownsOn(now, v.rows - (day >= 24 ? 3 : 5));
             if (seen.size() > crowns.size())
             {
                 crowns = seen;
@@ -2845,7 +2847,8 @@ static void testThreeWiseMenRideToTheStar()
         if (day >= 24)
         {
             const int star = starAt(g).second; // by the stable under it
-            CHECK(crowns.front() > star + 5 && crowns.front() - star <= 16);
+            // Side by side against it, none more than a stable's width away.
+            CHECK(crowns == std::vector<int>({star + 7, star + 10, star + 13}));
         }
     }
     CHECK(leads.size() == 12 && leads.front() - leads[4] >= 40); // the way is long
@@ -2874,9 +2877,25 @@ static void testThreeWiseMenRideToTheStar()
     v.decemberDay = 23;
     CHECK(!legs(60.0).empty());
     CHECK(legs(60.0) != legs(60.4));
-    v.decemberDay = 24;
-    CHECK(!legs(60.0).empty());
-    CHECK(legs(60.0) == legs(60.4));
+    // At the stable all three stand, whatever list is up: a camel's length
+    // apart, the text in the middle hid one and left a gap.
+    for (const View &list : {timerList(), activities(), choosing(), quiet()})
+    {
+        View e = list;
+        e.season = gina::Season::Christmas;
+        e.decemberDay = 24;
+        for (double t : {60.0, 60.4})
+        {
+            e.animT = t;
+            const auto g = gridOf(gina::render(e));
+            for (int c : {23, 26, 29}) // the stable's wall is at 21
+            {
+                CHECK(cellAt(g, e.rows - 5, c) == "w");
+                CHECK(cellAt(g, e.rows - 4, c) == "o");
+                CHECK(cellAt(g, e.rows - 3, c) == "#");
+            }
+        }
+    }
     // Santa's catching game has the ground to itself.
     v.decemberDay = 23;
     v.catchGame.on = true;

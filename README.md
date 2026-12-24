@@ -216,8 +216,8 @@ robed in red, green and purple, come into sight from the east on their
 camels, one after another in from the right, and ride a little nearer each
 day, plodding as they go. On the 23rd Mary and Joseph come to the stable,
 Mary in blue, and on Christmas Eve the baby Jesus lies in the manger between
-them in a gold halo, in a beam of the star's light, the wise men there
-beside the stable. From then on, every half minute, the star bursts: it
+them in a gold halo, in a beam of the star's light, the wise men off their
+camels and side by side at the stable. From then on, every half minute, the star bursts: it
 flares and spins, rings of light sweep out from it across the sky, and a
 shower of gold falls down its beam onto the manger. Santa's presents
 land clear of the stable, and the reindeer graze behind it. From the
