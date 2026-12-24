@@ -2,7 +2,19 @@
 
 ## The board
 
-About 30 × 50 mm, 4 layers: signals, solid ground, power, signals. Radio at one
+**Proposed outline, not approved yet:** 60 × 40 mm, in
+[kicad/scale.kicad_pcb](kicad/scale.kicad_pcb). USB-C at the back edge, antenna
+at the right edge with a 3.8 mm strip free of copper, load cell wires on the
+left, battery plug at the front. Four 2.7 mm holes for M2.5 screws, 43.5 × 33 mm
+apart. It grew from the first guess of 30 × 50 mm to fit the screws and plugs.
+
+![The outline, and where it sits in the scale](kicad/outline.png)
+
+KiCad's check still reports four gaps of 0.19 mm between the USB socket's own
+pads and its locating holes, against KiCad's default of 0.25 mm. Check AISLER's
+limit before ordering.
+
+4 layers: signals, solid ground, power, signals. Radio at one
 end, load cell at the other.
 
 ```
