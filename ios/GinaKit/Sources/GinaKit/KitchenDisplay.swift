@@ -108,6 +108,22 @@ public enum DisplayAnswer: Sendable {
         waiting.append(start)
     }
 
+    /// Whether the kitchen's speakers will ring for one of the phone's; nil
+    /// when that can't be changed now. One that isn't there is as silent as
+    /// one that is muted.
+    public func rings(_ timer: KitchenTimer) -> Bool? {
+        if let copy = copy(of: timer) { return !copy.muted }
+        return canShare(timer) ? false : nil
+    }
+
+    public func setRings(_ timer: KitchenTimer, _ rings: Bool) {
+        if let copy = copy(of: timer) {
+            mute(copy, !rings)
+        } else if rings {
+            share(timer)
+        }
+    }
+
     /// Whether it could be sent: in reach, and not a step of the bake, which
     /// the display wouldn't take.
     public func canShare(_ timer: KitchenTimer) -> Bool {

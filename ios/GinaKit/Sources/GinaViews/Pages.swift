@@ -86,18 +86,18 @@ public struct TimersPage: View {
     }
 
     /// The kitchen's speakers for one timer: they ring, or stay silent.
-    private func muteButton(_ timer: DisplayTimer) -> some View {
+    private func speaker(_ title: String, rings: Bool, change: @escaping () -> Void) -> some View {
         Button {
-            display.mute(timer, !timer.muted)
+            change()
             Task { await display.deliver() }
         } label: {
-            Image(systemName: timer.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+            Image(systemName: rings ? "speaker.wave.2.fill" : "speaker.slash.fill")
                 .font(.title3)
                 .frame(width: 48, height: 48)
-                .foregroundStyle(timer.muted ? Look.dim : Look.coffee)
+                .foregroundStyle(rings ? Look.coffee : Look.dim)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(timer.muted ? "Unmute \(timer.step) in the kitchen" : "Mute \(timer.step) in the kitchen")
+        .accessibilityLabel(rings ? "Mute \(title) in the kitchen" : "Ring \(title) in the kitchen")
     }
 
     private func inTheKitchen(_ timer: DisplayTimer) -> some View {
@@ -113,7 +113,7 @@ public struct TimersPage: View {
             }
             Spacer()
             if !isDone {
-                muteButton(timer)
+                speaker(timer.step, rings: !timer.muted) { display.mute(timer, !timer.muted) }
                 Button("RING HERE TOO") { Task { await book.ringToo(timer) } }
                     .buttonStyle(.plain)
                     .font(.subheadline.weight(.semibold))
@@ -139,18 +139,8 @@ public struct TimersPage: View {
                     .foregroundStyle(Look.dim)
             }
             Spacer()
-            if !isDone, let copy = display.copy(of: timer) {
-                muteButton(copy)
-            } else if !isDone, display.canShare(timer) {
-                Button {
-                    display.share(timer)
-                    Task { await display.deliver() }
-                } label: {
-                    Image(systemName: "hifispeaker")
-                        .font(.title3).frame(width: 48, height: 48).foregroundStyle(Look.dim)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Ring \(timer.title) in the kitchen too")
+            if !isDone, let rings = display.rings(timer) {
+                speaker(timer.title, rings: rings) { display.setRings(timer, !rings) }
             }
             Button { book.remove(timer) } label: {
                 Image(systemName: isDone ? "checkmark" : "xmark")

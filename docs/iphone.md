@@ -124,9 +124,9 @@ lock screen after 8 hours. The countdown has not been seen on a phone yet.
 the Pi on the home Wi-Fi and lists the timers running there; RING HERE TOO
 sets the phone's own alarm for one. With *Ring in the kitchen too* on, timers
 started on the phone also show there and ring on its Sonos speakers; it starts
-off, since it makes noise in the house. The speaker beside a timer already
-running sends that one. The speaker button keeps the kitchen
-silent for one timer. The phone's own alarm always comes first and always
+off, since it makes noise in the house. The speaker button on a running
+timer turns the kitchen's speakers on or off for that one, whether or not it
+was started with the switch on. The phone's own alarm always comes first and always
 sounds, and needs no Pi. The steps of SOURDOUGH stay where they were started.
 A timer removed on the display still rings on the phone.
 

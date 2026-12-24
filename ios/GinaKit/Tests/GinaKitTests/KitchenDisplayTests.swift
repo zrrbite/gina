@@ -182,6 +182,22 @@ import Testing
     #expect(!h.display.canShare(h.book.timers[0]))
 }
 
+@MainActor @Test func oneButtonRingsAndSilencesTheKitchen() async {
+    let h = Home(rings: false)
+    await h.book.start(title: "pizza", minutes: 20)
+    let timer = h.book.timers[0]
+    #expect(h.display.rings(timer) == nil) // not in reach yet
+    await h.display.refresh()
+    #expect(h.display.rings(timer) == false)
+    for rings in [true, false, true] {
+        h.display.setRings(timer, rings)
+        await h.display.refresh()
+        #expect(h.display.rings(timer) == rings)
+    }
+    #expect(h.link.asked.map(\.kind) == [.start, .mute, .unmute])
+    #expect(h.alarms.set.count == 1)
+}
+
 @Test func thePagesOwnWordsAreRead() throws {
     let json = #"{"step": "SKOLE", "message": "Nu", "muted": true, "lengthS": 1200, "endsAt": 5000}"#
     let t = try JSONDecoder().decode(DisplayTimer.self, from: Data(json.utf8))
