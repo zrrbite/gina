@@ -43,6 +43,7 @@ endforeach()
 # recipes (sourdough, pizza), the music and the weather. Plain C++17, tested the same way.
 add_library(kitchen_core STATIC
     kitchen/src/timers.cpp
+    kitchen/src/inbox.cpp
     kitchen/src/ntfy.cpp
     kitchen/src/recipe.cpp
     kitchen/src/sourdough.cpp
@@ -54,7 +55,7 @@ add_library(kitchen_core STATIC
 target_include_directories(kitchen_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/kitchen/include)
 target_compile_options(kitchen_core PRIVATE -Wall -Wextra)
 
-foreach(suite timers ntfy recipe sourdough pizza voice music weather)
+foreach(suite timers inbox ntfy recipe sourdough pizza voice music weather)
     add_executable(kitchen-test-${suite} kitchen/tests/test_${suite}.cpp)
     target_compile_options(kitchen-test-${suite} PRIVATE -Wall -Wextra)
     target_include_directories(kitchen-test-${suite} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/core/tests)

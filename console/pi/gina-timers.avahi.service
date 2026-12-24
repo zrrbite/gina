@@ -1,0 +1,11 @@
+<?xml version="1.0" standalone='no'?>
+<!DOCTYPE service-group SYSTEM "avahi-service.dtd">
+<!-- Tells the home network where the timers are, for the iPhone app.
+     Goes in /etc/avahi/services/gina-timers.service; no restart needed. -->
+<service-group>
+  <name>Kitchen timers</name>
+  <service>
+    <type>_gina-timers._tcp</type>
+    <port>8080</port>
+  </service>
+</service-group>

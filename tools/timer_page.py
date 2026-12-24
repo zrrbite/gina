@@ -3,9 +3,14 @@
 gina-console keeps its running timers in ~/.config/gina/timers, the recent
 ones in recent-timers and a stopwatch in stopwatch; this reads those files
 and serves a page with the countdowns, and the stopwatch counting up, laid
-out like the phone's own timers. It only shows
-them: starting and stopping stay on the console. Save the page to the home
-screen and it opens like an app.
+out like the phone's own timers. The page only shows them. Save it to the
+home screen and it opens like an app.
+
+The iPhone app (ios/) may also start, stop, mute and unmute timers here: POST
+/timers, /timers/stop, /timers/mute, /timers/unmute. Each is left as a file in inbox/, which gina-console empties,
+since the timers are its own; it checks them again (kitchen/inbox.hpp).
+Anyone on the home Wi-Fi can ask. A web page open in a browser there can't:
+see from_app().
 
     python3 tools/timer_page.py                 # http://raspberrypi.local:8080
     python3 tools/timer_page.py --port 8081 --dir ~/.config/gina
@@ -14,6 +19,7 @@ screen and it opens like an app.
 Python 3.7 (the Pi's), standard library only.
 """
 import argparse
+import ipaddress
 import json
 import os
 import re
@@ -228,10 +234,68 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) fetc
 """
 
 
+MAX_TIMERS = 3  # kitchen::Timers::MAX
+MAX_WAITING = 20
+ASKS = {"/timers": "start", "/timers/stop": "stop", "/timers/mute": "mute", "/timers/unmute": "unmute"}
+MAX_BODY = 1000
+
+
+def request_line(path, body, now):
+    """The inbox's line for a request, or None for one that makes no sense."""
+    try:
+        asked = json.loads(body.decode("utf-8"))
+        title, ends = asked["title"], asked["endsAt"]
+        length = asked["lengthS"] if path == "/timers" else 60
+    except (ValueError, KeyError, TypeError):
+        return None
+    if not isinstance(title, str) or type(ends) is not int or type(length) is not int:
+        return None
+    if not re.match(r"^[^\W_]+([ -]+[^\W_]+)*$", title) or len(title) > 16 or not title.isprintable():
+        return None
+    if not 60 <= length <= 24 * 3600 or not now < ends <= now + 24 * 3600 + 30:
+        return None
+    if path == "/timers":
+        return "start %d %d %s\n" % (length, ends, title)
+    return "%s %d %s\n" % (ASKS[path], ends, title)
+
+
+def leave(folder, line):
+    """Puts a request in the inbox, whole or not at all. False if it is full:
+    nobody is emptying it."""
+    inbox = os.path.join(folder, "inbox")
+    os.makedirs(inbox, exist_ok=True)
+    if len(os.listdir(inbox)) >= MAX_WAITING:
+        return False
+    name = os.path.join(inbox, "%020d-%d" % (time.time_ns(), threading.get_ident()))
+    with open(name + ".new", "w", encoding="utf-8") as f:
+        f.write(line)
+    os.rename(name + ".new", name + ".ask")
+    return True
+
+
+def from_app(headers):
+    """Whether a request can only be from an app. A web page can post to any
+    address, but not with a header of its own, unless this server says it may,
+    and it never does; and a page that has pointed its own name here (DNS
+    rebinding) gives that name as the Host."""
+    if headers.get("X-Gina") != "1" or headers.get("Origin"):
+        return False
+    host = re.sub(r":\d+$", "", headers.get("Host", "")).strip("[]").rstrip(".").lower()
+    if host == "localhost" or host.endswith(".local"):
+        return True
+    try:
+        ipaddress.ip_address(host.split("%")[0])
+        return True
+    except ValueError:
+        return False
+
+
 def make_server(folder, host, port):
     """A server for the page and /timers.json, reading the files in folder."""
 
     class Handler(BaseHTTPRequestHandler):
+        timeout = 10  # for one that connects and says nothing
+
         def do_GET(self):
             path = self.path.split("?", 1)[0]
             if path == "/":
@@ -248,6 +312,39 @@ def make_server(folder, host, port):
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self.wfile.write(body)
+
+        def do_POST(self):
+            path = self.path
+            if path not in ASKS:
+                self.answer(404)
+                return
+            if not from_app(self.headers):
+                self.answer(403)
+                return
+            try:
+                size = int(self.headers.get("Content-Length", ""))
+            except ValueError:
+                size = -1
+            if not 0 < size <= MAX_BODY:
+                self.answer(400)
+                return
+            now = time.time()
+            line = request_line(path, self.rfile.read(size), now)
+            if line is None:
+                self.answer(400)
+            elif path == "/timers" and len(state(folder, now)["timers"]) >= MAX_TIMERS:
+                self.answer(409)
+            else:
+                try:
+                    self.answer(202 if leave(folder, line) else 503)
+                except OSError:
+                    self.answer(500)
+
+        def answer(self, code):
+            self.close_connection = True  # a body left unread would be the next request
+            self.send_response(code)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
 
         def log_message(self, *args):
             pass  # a phone asks every 5 s: no log of it
@@ -324,6 +421,50 @@ def selftest():
                 check(False, "an unknown path is a 404")
             except urllib.error.HTTPError as e:
                 check(e.code == 404, "an unknown path is a 404, not %d" % e.code)
+
+            # What an app may ask.
+            def ask(path, body, headers=None):
+                h = {"Content-Type": "application/json", "X-Gina": "1"}
+                h.update(headers or {})
+                h = {k: v for k, v in h.items() if v is not None}
+                q = urllib.request.Request("http://127.0.0.1:%d%s" % (port, path), method="POST", headers=h,
+                                           data=body if isinstance(body, bytes) else json.dumps(body).encode())
+                try:
+                    return urllib.request.urlopen(q, timeout=5).status
+                except urllib.error.HTTPError as e:
+                    return e.code
+
+            def waiting():
+                box = os.path.join(d, "inbox")
+                return [open(os.path.join(box, n), encoding="utf-8").read()
+                        for n in sorted(os.listdir(box))] if os.path.isdir(box) else []
+
+            ends = int(time.time()) + 1200
+            pizza = {"title": "PIZZA", "lengthS": 1200, "endsAt": ends}
+            check(ask("/timers", pizza) == 202, "a start is taken")
+            check(ask("/timers/stop", {"title": "ÆBLE 2", "endsAt": ends}) == 202, "a stop is taken")
+            check(waiting() == ["start 1200 %d PIZZA\n" % ends, "stop %d ÆBLE 2\n" % ends],
+                  "and left in the inbox, in order: %r" % (waiting(),))
+            for h, what in (({"X-Gina": None}, "no header"), ({"Origin": "http://evil.example"}, "a web page"),
+                            ({"Host": "evil.example:8080"}, "another name")):
+                check(ask("/timers", pizza, h) == 403, "refused: " + what)
+            check(ask("/timers", pizza, {"Host": "raspberrypi.local.:8080"}) == 202, "the Pi's own name will do")
+            for b in (b"", b"x", b"[]", b"9" * 2000, {"title": "PIZZA"}, dict(pizza, title="A\nstop 1 B"),
+                      dict(pizza, title="PIZZA: SAY IT"), dict(pizza, title="PIZZA [mute]"), dict(pizza, title=""),
+                      dict(pizza, title="X" * 17), dict(pizza, lengthS=0), dict(pizza, lengthS=True),
+                      dict(pizza, endsAt=5), dict(pizza, endsAt=float(ends)), dict(pizza, endsAt=ends + 10 ** 6)):
+                check(ask("/timers", b) == 400, "makes no sense: %r" % (b,))
+            check(ask("/", pizza) == 404, "nothing else to post to")
+            check(ask("/timers/mute", pizza) == 202 and ask("/timers/unmute", pizza) == 202
+                  and waiting()[3:] == ["mute %d PIZZA\n" % ends, "unmute %d PIZZA\n" % ends],
+                  "mute and unmute: %r" % (waiting()[3:],))
+            check(len(waiting()) == 5, "nothing refused was left: %r" % (waiting(),))
+            for _ in range(MAX_WAITING - 5):
+                ask("/timers", pizza)
+            check(ask("/timers", pizza) == 503, "a full inbox takes no more")
+            with open(os.path.join(d, "timers"), "w") as f:
+                f.write("60 2800 A\n60 2900 B\n60 3000 C\n")
+            check(ask("/timers", pizza) == 409, "three are running: no room")
         finally:
             server.shutdown()
             server.server_close()

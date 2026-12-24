@@ -30,6 +30,7 @@
 #include "gina/sleep.hpp"
 #include "gina/tap.hpp"
 #include "keyinput.hpp"
+#include "kitchen/inbox.hpp"
 #include "kitchen/music.hpp"
 #include "kitchen/ntfy.hpp"
 #include "kitchen/pizza.hpp"
@@ -495,6 +496,7 @@ public:
         // The timer mode: what was running and lately run, kept beside the
         // settings, so a restart (a deploy's too) loses nothing.
         timersPath_ = (dir / "timers").string();
+        inboxPath_ = (dir / "inbox").string();
         recentsPath_ = (dir / "recent-timers").string();
         watchPath_ = (dir / "stopwatch").string();
         activityPath_ = (dir / "activity").string();
@@ -1001,6 +1003,7 @@ public:
             }
         }
         brewSeen_ = showBrew;
+        checkInbox(_now);
         checkTimers(_now);
         checkWeather(_now);
 
@@ -2785,6 +2788,113 @@ private:
         return kitchen::parseVoice(settings_.voice).value_or(kitchen::Voice::English);
     }
 
+    // Once a second: what a phone has asked for, oldest first. Each is read
+    // once and gone, taken or not. The screen stays as it is, asleep or on a
+    // recipe; the timer shows in the top bar.
+    void checkInbox(double _now)
+    {
+        constexpr std::size_t MAX_FILES = 20;
+        if (inboxAt_ >= 0.0 && _now - inboxAt_ < 1.0)
+        {
+            return;
+        }
+        inboxAt_ = _now;
+        std::error_code ec;
+        std::vector<std::string> files;
+        for (std::filesystem::directory_iterator it(inboxPath_, ec), end; !ec && it != end;
+             it.increment(ec))
+        {
+            // Still being written: ".new" until it is whole.
+            if (it->path().extension() == ".ask")
+            {
+                files.push_back(it->path().string());
+            }
+        }
+        std::sort(files.begin(), files.end()); // named by when they came
+        files.resize(std::min(files.size(), MAX_FILES));
+        for (const std::string &file : files)
+        {
+            std::string text;
+            const bool read = readFile(file, text);
+            if (!std::filesystem::remove(file, ec))
+            {
+                continue; // one that stays would be done again each second
+            }
+            const auto r = read ? kitchen::parsePhoneRequest(text, unixNow()) : std::nullopt;
+            if (!r)
+            {
+                trace(_now, "a phone's request was turned away");
+            }
+            else if (r->kind == kitchen::PhoneRequest::Start)
+            {
+                startFromPhone(*r, _now);
+            }
+            else if (r->kind == kitchen::PhoneRequest::Stop)
+            {
+                stopFromPhone(*r, _now);
+            }
+            else if (const auto i = kitchen::timerMeant(timers_.all(), *r))
+            {
+                const bool muted = r->kind == kitchen::PhoneRequest::Mute;
+                timers_.mute(*i, muted);
+                saveTimers();
+                trace(_now,
+                      std::string(muted ? "muted" : "unmuted") + " from the phone: " + r->title);
+                say(r->title + (muted ? " muted" : " unmuted") + " from the phone", false, true);
+            }
+        }
+    }
+
+    // Already counting on the phone, so it keeps the end it has there. Not
+    // among the recents here, and no push to the phone that sent it.
+    void startFromPhone(const kitchen::PhoneRequest &_r, double _now)
+    {
+        if (kitchen::timerMeant(timers_.all(), _r))
+        {
+            return; // asked twice, when the first answer got lost
+        }
+        const kitchen::TimerSlot was = slotNow();
+        std::size_t at = 0;
+        if (timers_.start(_r.title, _r.lengthS, _r.endsAt - _r.lengthS, &at) ==
+            kitchen::TimerStart::Full)
+        {
+            say(_r.title + " from the phone: no room, three timers are running", true, true);
+            return;
+        }
+        // The cursor stays on what it was on.
+        if (was.kind != kitchen::TimerSlot::Watch &&
+            (was.kind != kitchen::TimerSlot::Running || was.i >= at))
+        {
+            ++timerIndex_;
+        }
+        saveTimers();
+        trace(_now, "timer started from the phone: " + _r.title);
+        say(_r.title + " from the phone: " + kitchen::formatLength(_r.lengthS / 60), false, true);
+    }
+
+    void stopFromPhone(const kitchen::PhoneRequest &_r, double _now)
+    {
+        const auto i = kitchen::timerMeant(timers_.all(), _r);
+        if (!i)
+        {
+            return;
+        }
+        const kitchen::TimerSlot was = slotNow();
+        timers_.stop(*i);
+        if (was.kind == kitchen::TimerSlot::Running && was.i == *i)
+        {
+            timerIndex_ = newSlot(); // never onto another running timer
+        }
+        else if (was.kind != kitchen::TimerSlot::Watch &&
+                 (was.kind != kitchen::TimerSlot::Running || was.i > *i))
+        {
+            --timerIndex_;
+        }
+        saveTimers();
+        trace(_now, "timer stopped from the phone: " + _r.title);
+        say(_r.title + " removed from the phone", false, true);
+    }
+
     // Once a frame: the timers that have ended. Each is shown, pushed to the
     // phone and taken off the file; the screen wakes for them, the scale
     // doesn't (a key brings it back).
@@ -4028,6 +4138,8 @@ private:
     std::deque<kitchen::TimerDone> done_; // ended, not yet seen
     bool timersChecked_ = false;          // the first check finds those ended while off
     std::string timersPath_;
+    std::string inboxPath_; // what a phone asks (kitchen/inbox.hpp)
+    double inboxAt_ = -1.0; // when it was last looked in
     std::string recentsPath_;
     std::string watchPath_;
     std::optional<kitchen::Stopwatch> watch_; // counting up, if one runs

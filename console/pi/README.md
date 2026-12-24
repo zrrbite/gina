@@ -42,6 +42,13 @@ sudo udevadm control --reload-rules && sudo udevadm trigger --subsystem-match=ba
   `sudo cp ~/gina/console/pi/gina-timers.service /etc/systemd/system/ &&
   sudo systemctl enable --now gina-timers`. After an update:
   `sudo systemctl restart gina-timers`.
+  The iPhone app finds it once the network is told of it:
+  `sudo cp ~/gina/console/pi/gina-timers.avahi.service
+  /etc/avahi/services/gina-timers.service`. The app may start, stop and mute
+  timers, by leaving requests in `~/.config/gina/inbox` for the console to
+  pick up. There is no password: anyone on the home Wi-Fi with a program of
+  their own can do the same, within the limits of three timers and no spoken
+  messages. Web pages can't.
 
 ## Choosing a scale
 
