@@ -1,0 +1,124 @@
+# Gina on an iPhone
+
+How to make an iPhone app, get it onto a phone, and what it takes to have
+the kitchen display's jobs on the phone. Asked for by Martin: when the power
+is out, only what runs on a battery works.
+
+Checked against Apple's pages on 2026-12-24. What those pages didn't settle
+is marked **(not confirmed)**.
+
+## The short version
+
+- Install **Xcode** (free, Mac App Store) and sign in with an Apple Account.
+- Plug the phone in, press Run: the app is on it. No App Store involved.
+- Free, an install lasts **7 days**. With the Apple Developer Program, **$99 a
+  year**, about a year, so a backup you rely on wants the paid one.
+- In a power cut the phone can do the timers, SOURDOUGH and PIZZA, and the
+  scale over Bluetooth. Not the Sonos speakers.
+
+## What you need
+
+- **A Mac with Apple silicon and macOS 26.6 or later**, for Xcode 27.
+  ([requirements](https://developer.apple.com/support/xcode/))
+- **An iPhone with iOS 26 or later.** Xcode 27 can debug on iOS 17 and later,
+  but the alarms the timers need (AlarmKit) came with iOS 26.
+- **A cable** for the first install. After that Xcode can also reach the
+  phone over Wi-Fi.
+- **Developer Mode on the phone**: Settings → Privacy & Security → Developer
+  Mode, then a restart. The switch shows once the phone has been connected
+  to Xcode. **(menu path not confirmed)**
+
+The app's language is Swift, its screens SwiftUI. C++ can be compiled into
+an iPhone app beside it, which is how the console's own code is reused.
+
+## The accounts
+
+An Apple Account (the one for iCloud) is enough to start. The Apple Developer
+Program is a yearly membership on top of it.
+
+| | Free Apple Account | Developer Program |
+|---|---|---|
+| Price | nothing | [$99 a year](https://developer.apple.com/programs/) |
+| Your own phone, from Xcode | yes | yes |
+| An install lasts | [7 days](https://developer.apple.com/support/compare-memberships/) | about a year |
+| Devices | 3 | 100 iPhones a year **(not confirmed)** |
+| Your apps on one phone | 3 | no such limit **(not confirmed)** |
+| App IDs | 10, each for 7 days | no such limit **(not confirmed)** |
+| TestFlight and the App Store | no | yes |
+
+When a free install's 7 days are up the app won't open until it is run from
+Xcode again. What it had saved is still there, as long as the app isn't
+deleted.
+
+**Which one:** start free, to see whether the app is any good. Pay when it is
+meant to be there in a power cut: the week could end the day before.
+
+## Getting the app onto a phone
+
+1. **From Xcode, by cable or Wi-Fi.** Pick the phone at the top of the window
+   and press Run. The first time: choose your account as the *Team* under
+   Signing & Capabilities, and on the phone trust it under Settings → General
+   → VPN & Device Management. **(menu path not confirmed)**
+2. **TestFlight** (paid). Upload a build from Xcode, install it on the phone
+   with Apple's TestFlight app, no cable. A build can be used for
+   [90 days](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testflight-overview/),
+   then a newer one must be uploaded. Good for the family's phones. The first
+   build for people outside the team is
+   [reviewed by Apple](https://developer.apple.com/testflight/).
+3. **The App Store** (paid, and reviewed). Not needed for this.
+
+For a backup, installing from Xcode with a paid account lasts longest without
+anyone thinking about it.
+
+## What works in a power cut
+
+The router is dead too, so nothing may depend on the Wi-Fi or on the Pi.
+
+| | On the phone alone |
+|---|---|
+| Timers | yes, with AlarmKit (below) |
+| SOURDOUGH and PIZZA | yes: only sums |
+| The scale and the brew | yes, over Bluetooth, while the scale has charge |
+| The weather | over mobile data |
+| Music and spoken alarms on the Sonos | no, the speakers have no power |
+| A timer already running on the Pi | only if the phone had copied it before |
+
+**The timers.** An app on an iPhone is stopped soon after it leaves the
+screen, so it can't count down by itself. It hands the alarm to the system
+instead. AlarmKit is made for this:
+
+- it [breaks through silent mode and Focus](https://developer.apple.com/wwdc25/230);
+- you allow it once, the first time;
+- the app says why it asks (`NSAlarmKitUsageDescription`);
+- a countdown on the lock screen is possible, but needs a second small
+  program in the app, a
+  [widget extension](https://developer.apple.com/documentation/alarmkit/scheduling-an-alarm-with-alarmkit).
+  Without one, the alarm alone still rings.
+
+Developers have [reported alarms that came late](https://developer.apple.com/forums/thread/846063)
+on a locked phone. Ours has to be tried on the real phone, locked, for an
+hour, before it is trusted.
+
+**Copying the Pi's timers.** The Pi already serves them at port 8080
+(`/timers.json`, from `tools/timer_page.py`). The app can fetch them whenever
+it is open at home and set the same alarms. It can't be counted on to do that
+while it is closed.
+
+**The other way.** A power bank that can run the Pi 4 and its screen would
+carry the whole kitchen display through a short cut, with no app.
+
+## How ours is built
+
+- `console/kitchen` (timers, recipes) and `console/core` (the brewing) are
+  plain C++17 that know nothing of a terminal. The app compiles the same
+  files, so a recipe can't come out differently on the phone.
+- The screens are new, in SwiftUI, made for a thumb. The console's own are
+  drawn in text and stay where they are.
+- The scale goes over Core Bluetooth, which `console/app/ble_source_mac.mm`
+  already uses on the Mac.
+
+In this order:
+
+1. Timers, SOURDOUGH and PIZZA.
+2. A copy of the Pi's running timers.
+3. The scale and the brew.

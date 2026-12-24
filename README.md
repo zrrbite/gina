@@ -26,6 +26,8 @@ more. Two of the four custom characteristics are still unexplained.
 - [docs/notebook.md](docs/notebook.md): dated record of each experiment
 - [docs/app-notes.md](docs/app-notes.md): running notes on the app: what it's
   for, tare, calibration done in the app
+- [docs/iphone.md](docs/iphone.md): making an iPhone app: accounts, getting it
+  onto a phone, and what it can do in a power cut
 - [docs/scales.md](docs/scales.md): other Bluetooth scales that could stand in
   for the Gina: how each one talks, how well it fits the console, and which
   to buy first
