@@ -61,8 +61,8 @@ mode. **USB only** needs neither.
 ## Not checked
 
 - Prices, and whether parts are in stock.
-- Raytac's design guide: the antenna's keep-out area, and the pin list.
-- Nordic's full nPM1300 reference circuit.
+- Raytac's design guide: the antenna's keep-out area.
+- The AO3401A's datasheet; its pins are as in KiCad's library.
 - Apple's Accessory Design Guidelines (connection timing, advertising).
 - The Bluetooth specification's own wording on reusing a code; the claim rests
   on the sources below.
@@ -83,6 +83,15 @@ Read 2026-12-24.
 - [nPM1300](https://www.nordicsemi.com/Products/nPM1300) and
   [its ship mode](https://docs.nordicsemi.com/r/bundle/ps_npm1300/page/chapters/core_components/ship/doc/ship-mode.html)
 - [Raytac MDBT50Q-1MV2](https://www.raytac.com/product/ins.php?index_id=24)
+- Read for the circuit, 2026-12-25:
+  [ADS1232, revision H](https://www.ti.com/lit/ds/symlink/ads1232.pdf),
+  [nPM1300 specification v1.1](https://download.mikroe.com/documents/datasheets/nPM1300_datasheet.pdf) (a copy at Mikroe),
+  [MDBT50Q specification, version L](https://www.raytac.com/download/index.php?index_id=43),
+  [TPS7A20](https://www.ti.com/lit/ds/symlink/tps7a20.pdf),
+  [LIS2DW12](https://www.st.com/resource/en/datasheet/lis2dw12.pdf),
+  [USBLC6-2](https://www.st.com/resource/en/datasheet/usblc6-2.pdf),
+  [USB4105](https://gct.co/files/drawings/usb4105.pdf),
+  [TPD2E2U06](https://ti.com/lit/gpn/TPD2E2U06) (its pin table, seen in search results only)
 - [Ezurio BL54L15 datasheet](https://www.ezurio.com/documentation/datasheet-bl54l10-and-bl54l15-series)
 - [nRF54L current figures](https://devzone.nordicsemi.com/nordic/nordic-blog/b/blog/posts/next-level-nrf54l-series-cutting-power-consumption-even-further)
 - Load cell: [TAL220 datasheet](https://proto-pic.co.uk/wp-content/uploads/2016/05/TAL220_Datasheet.pdf)
