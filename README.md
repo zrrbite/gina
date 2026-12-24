@@ -53,6 +53,9 @@ build/console/gina-console --log captures/<name>.csv   # record the raw stream t
 build/console/gina-console --demo --date 2026-12-31T23:58  # New Year's Eve, now
 ```
 
+ctest runs the Python tools' own `--selftest`s too, when there is a Python 3.7
+or later. They use fakes: nothing plays and nobody is asked.
+
 **On Linux** (the office Pi runs it) the build needs the kernel's Bluetooth
 headers (`libbluetooth-dev`) and nothing else: the console speaks GATT over an
 L2CAP socket, with no D-Bus and no root. Listing the scales in range needs one

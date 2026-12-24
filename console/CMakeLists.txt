@@ -140,6 +140,23 @@ foreach(suite screen mouse keyinput roll savefile backlight huge fireworks saver
     add_test(NAME app_${suite} COMMAND gina-test-${suite})
 endforeach()
 
+# -- the Python tools' own checks ------------------------------------------------
+# Each tool the console runs has a --selftest: fakes for the speakers and the
+# weather service, nothing played and nobody asked.
+find_package(Python3 3.7 COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
+    foreach(tool sonos_chime sonos_music weather timer_page)
+        add_test(NAME tools_${tool}
+            COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/${tool}.py --selftest)
+        set_tests_properties(tools_${tool} PROPERTIES
+            ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1" TIMEOUT 60)
+    endforeach()
+    # It times itself, so not beside others.
+    set_tests_properties(tools_sonos_chime PROPERTIES RUN_SERIAL TRUE)
+else()
+    message(STATUS "No Python 3.7 or later: the tools' self-tests are left out")
+endif()
+
 # -- gina-console ----------------------------------------------------------------
 find_package(Threads REQUIRED)
 add_executable(gina-console
