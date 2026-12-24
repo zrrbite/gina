@@ -62,6 +62,14 @@ foreach(suite timers ntfy recipe sourdough pizza voice music weather)
     add_test(NAME kitchen_${suite} COMMAND kitchen-test-${suite})
 endforeach()
 
+# The iPhone app's way into the kitchen (ios/GinaKit): compiled here too, so a
+# change to the kitchen that would break the app shows at once.
+add_library(ios_ckitchen OBJECT ${PROJECT_SOURCE_DIR}/ios/GinaKit/Sources/CKitchen/ckitchen.cpp)
+target_include_directories(ios_ckitchen PRIVATE
+    ${PROJECT_SOURCE_DIR}/ios/GinaKit/Sources/CKitchen/include)
+target_compile_options(ios_ckitchen PRIVATE -Wall -Wextra)
+target_link_libraries(ios_ckitchen PRIVATE kitchen_core)
+
 # -- termio and textkit, from a local bullet-ble checkout ------------------------
 # They live in the private bullet-ble repo. Building them from its working tree
 # keeps their source out of this public one; whether they get their own public

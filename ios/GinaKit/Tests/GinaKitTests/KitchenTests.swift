@@ -1,0 +1,64 @@
+import Foundation
+import Testing
+
+@testable import GinaKit
+
+@Test func timesAndTitlesAreTheConsoles() {
+    #expect(Kitchen.left(12 * 60 + 30) == "12:30")
+    #expect(Kitchen.left(9660) == "2:41:00")
+    #expect(Kitchen.length(minutes: 90) == "1 h 30 min")
+    #expect(Kitchen.adjust(minutes: 10, by: 1) == 15)
+    #expect(Kitchen.adjust(minutes: 1, by: -1) == 1)
+    #expect(Kitchen.title("  rugbrød ") == "RUGBRØD")
+    #expect(Kitchen.title("🍞") == "")
+}
+
+@Test func theBreadIsTheConsoles() {
+    var bake = Bake()
+    #expect(bake.parts == [Part(grams: "500", name: "flour"), Part(grams: "375", name: "water"),
+                           Part(grams: "100", name: "sourdough"), Part(grams: "10", name: "salt")])
+    bake.adjustFlour(1)
+    bake.adjustWater(-1)
+    #expect(bake.flourG == 550 && bake.waterPct == 74)
+    // Its file is the console's: read back, it is the same bake.
+    #expect(bake.file.contains("flour = 550"))
+    #expect(Bake(file: bake.file) == bake)
+}
+
+@Test func theStepsCountTheFolds() {
+    let now = Date(timeIntervalSince1970: 1000)
+    var bake = Bake()
+    #expect(Bake.steps.map(\.name) == ["PREFERMENT", "FIRST STRETCH", "COIL FOLD", "COLD RETARD"])
+    #expect(Bake.steps.map(\.minutes) == [20, 30, 60, 0])
+    let fold = Bake.steps[2]
+    #expect(bake.start(fold, now: now) == "COIL FOLD 1")
+    #expect(bake.start(fold, now: now) == "COIL FOLD 2")
+    #expect(bake.isUnderWay)
+    bake.removed(title: "COIL FOLD 2", now: now)
+    #expect(bake.folds == 1)
+    bake.removed(title: "RICE", now: now) // not the bake's
+    #expect(bake.folds == 1)
+    bake.expire(running: false, now: now.addingTimeInterval(3600))
+    #expect(bake.isUnderWay)
+    bake.expire(running: false, now: now.addingTimeInterval(13 * 3600))
+    #expect(!bake.isUnderWay)
+    _ = bake.start(fold, now: now)
+    #expect(bake.start(Bake.steps[3], now: now) == nil)
+    #expect(!bake.isUnderWay && bake.folds == 0)
+}
+
+@Test func thePizzaIsTheConsoles() {
+    var pizza = Pizza()
+    #expect(pizza.lines.map(\.name) == ["BALLS", "EACH", "WATER", "RISING", "SOURDOUGH", "SALT"])
+    #expect(pizza.lines.map(\.value) == ["4", "265 g", "62 %", "SOURDOUGH", "20 %", "3.0 %"])
+    #expect(pizza.parts.map(\.name) == ["flour", "water", "sourdough", "salt"])
+    let four = pizza.parts[0]
+    pizza.adjust(pizza.lines[0], 1)
+    #expect(pizza.lines[0].value == "5" && pizza.parts[0] != four)
+    // The rising goes round, and the hybrid has a line more.
+    pizza.adjust(pizza.lines[3], 1)
+    #expect(pizza.lines[3].value == "DRY YEAST" && pizza.lines[4].name == "DRY YEAST")
+    pizza.adjust(pizza.lines[3], 1)
+    #expect(pizza.lines.count == 7)
+    #expect(Pizza(file: pizza.file) == pizza)
+}

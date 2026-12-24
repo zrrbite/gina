@@ -107,6 +107,46 @@ while it is closed.
 **The other way.** A power bank that can run the Pi 4 and its screen would
 carry the whole kitchen display through a short cut, with no app.
 
+## Our app
+
+In [`ios/`](../ios), the first version: TIMERS, SOURDOUGH and PIZZA. The
+timers ring as the phone's own alarms; one whose alarm can't be set doesn't
+start, and says why. It needs no network and no Pi.
+
+![The three pages](iphone.png)
+
+**It has not run on a phone yet.** It was written on a Mac without Xcode. The
+timers and recipes have tests that pass, the pages have been drawn, and all
+of it compiles against Apple's frameworks, but the Xcode project has never
+been opened and no alarm has rung.
+
+**Putting it on a phone:**
+
+1. Install Xcode from the Mac App Store, open it once, and let it add iOS.
+2. Xcode → Settings → Accounts → +: sign in with your Apple Account.
+3. Open `ios/Gina.xcodeproj`. Under the *Gina* target → Signing &
+   Capabilities, choose your *Team*. If the bundle identifier is taken,
+   change it to one of your own.
+4. Connect the phone, pick it at the top of the window, press Run. The first
+   time, the phone asks for Developer Mode and to trust you (above).
+5. Start a timer of 1 minute, allow alarms, lock the phone. It rings, so
+   pick the moment.
+
+Then the test that counts: a timer of an hour, the phone locked and silent.
+
+**Working on it:** `ios/check.sh` builds the package and runs its tests, with
+or without Xcode. Nothing rings.
+
+| | |
+|---|---|
+| `ios/GinaKit/Sources/CKitchen` | the console's `console/kitchen`, through symlinks, with a plain C front that Swift can call |
+| `ios/GinaKit/Sources/GinaKit` | the timers, the recipes, what is saved |
+| `ios/GinaKit/Sources/GinaViews` | the pages |
+| `ios/App` | the app itself, and AlarmKit |
+
+Left out so far: the countdown on the lock screen, muting, spoken messages,
+an app icon.
+
 ## How ours is built
 
 - `console/kitchen` (timers, recipes) and `console/core` (the brewing) are
@@ -119,6 +159,6 @@ carry the whole kitchen display through a short cut, with no app.
 
 In this order:
 
-1. Timers, SOURDOUGH and PIZZA.
+1. Timers, SOURDOUGH and PIZZA (written, to be tried on a phone).
 2. A copy of the Pi's running timers.
 3. The scale and the brew.
