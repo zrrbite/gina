@@ -4,14 +4,32 @@ import GinaViews
 import SwiftUI
 
 @main struct GinaApp: App {
-    @StateObject private var book = TimerBook(folder: .applicationSupportDirectory, alarms: PhoneAlarms())
+    @StateObject private var book: TimerBook
     @StateObject private var coffee = Coffee(link: GinaLink())
-    @StateObject private var display = KitchenDisplay(link: NetworkDisplay())
+    @StateObject private var display: KitchenDisplay
+    private let wrist: WristLink
     @Environment(\.scenePhase) private var phase
     @State private var grace: Task<Void, Never>?
     private let second = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
-
     private let fiveSeconds = Timer.publish(every: 5, on: .main, in: .common).autoconnect()
+
+    /// All of it is ready before any screen: the watch can start the app in
+    /// the background, with none.
+    init() {
+        let book = TimerBook(folder: .applicationSupportDirectory, alarms: PhoneAlarms())
+        let display = KitchenDisplay(link: NetworkDisplay())
+        book.onStart = {
+            display.started($0)
+            Task { await display.deliver() }
+        }
+        book.onRemove = {
+            display.removed($0)
+            Task { await display.deliver() }
+        }
+        _book = StateObject(wrappedValue: book)
+        _display = StateObject(wrappedValue: display)
+        wrist = WristLink(book: book)
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -37,14 +55,6 @@ import SwiftUI
         grace = nil
         coffee.resume()
         book.wake()
-        book.onStart = { [display] in
-            display.started($0)
-            Task { await display.deliver() }
-        }
-        book.onRemove = { [display] in
-            display.removed($0)
-            Task { await display.deliver() }
-        }
         Task { await display.refresh() }
     }
 

@@ -165,6 +165,23 @@ import Testing
     #expect(h.alarms.set.count == 1)
 }
 
+@MainActor @Test func oneAlreadyRunningCanBeSent() async {
+    let h = Home(rings: false)
+    await h.book.start(title: "pizza", minutes: 20)
+    #expect(!h.display.canShare(h.book.timers[0])) // not in reach yet
+    await h.display.refresh()
+    #expect(h.display.canShare(h.book.timers[0]))
+    h.display.share(h.book.timers[0])
+    h.display.share(h.book.timers[0])
+    await h.display.refresh()
+    #expect(h.link.asked.map(\.kind) == [.start] && !h.display.canShare(h.book.timers[0]))
+    h.book.remove(h.book.timers[0])
+    await h.display.refresh()
+    #expect(h.link.running.isEmpty)
+    await h.book.startStep(Bake.steps[0])
+    #expect(!h.display.canShare(h.book.timers[0]))
+}
+
 @Test func thePagesOwnWordsAreRead() throws {
     let json = #"{"step": "SKOLE", "message": "Nu", "muted": true, "lengthS": 1200, "endsAt": 5000}"#
     let t = try JSONDecoder().decode(DisplayTimer.self, from: Data(json.utf8))

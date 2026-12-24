@@ -139,7 +139,19 @@ public struct TimersPage: View {
                     .foregroundStyle(Look.dim)
             }
             Spacer()
-            if !isDone, let copy = display.copy(of: timer) { muteButton(copy) }
+            if !isDone, let copy = display.copy(of: timer) {
+                muteButton(copy)
+            } else if !isDone, display.canShare(timer) {
+                Button {
+                    display.share(timer)
+                    Task { await display.deliver() }
+                } label: {
+                    Image(systemName: "hifispeaker")
+                        .font(.title3).frame(width: 48, height: 48).foregroundStyle(Look.dim)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Ring \(timer.title) in the kitchen too")
+            }
             Button { book.remove(timer) } label: {
                 Image(systemName: isDone ? "checkmark" : "xmark")
                     .font(.title2.weight(.bold))

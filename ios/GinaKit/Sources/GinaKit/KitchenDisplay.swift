@@ -98,8 +98,20 @@ public enum DisplayAnswer: Sendable {
     }
 
     public func started(_ timer: KitchenTimer) {
-        guard isOn, ringsThere else { return }
-        waiting.append(DisplayRequest(.start, timer))
+        if ringsThere { share(timer) }
+    }
+
+    /// Sends one there, also one already running.
+    public func share(_ timer: KitchenTimer) {
+        let start = DisplayRequest(.start, timer)
+        guard isOn, !has(timer), !waiting.contains(start) else { return }
+        waiting.append(start)
+    }
+
+    /// Whether it could be sent: in reach, and not a step of the bake, which
+    /// the display wouldn't take.
+    public func canShare(_ timer: KitchenTimer) -> Bool {
+        isFound && !has(timer) && !Bake.steps.contains { timer.title.hasPrefix($0.name) }
     }
 
     public func removed(_ timer: KitchenTimer) {

@@ -124,10 +124,16 @@ lock screen after 8 hours. The countdown has not been seen on a phone yet.
 the Pi on the home Wi-Fi and lists the timers running there; RING HERE TOO
 sets the phone's own alarm for one. With *Ring in the kitchen too* on, timers
 started on the phone also show there and ring on its Sonos speakers; it starts
-off, since it makes noise in the house. The speaker button keeps the kitchen
+off, since it makes noise in the house. The speaker beside a timer already
+running sends that one. The speaker button keeps the kitchen
 silent for one timer. The phone's own alarm always comes first and always
 sounds, and needs no Pi. The steps of SOURDOUGH stay where they were started.
 A timer removed on the display still rings on the phone.
+
+**The watch app** shows the phone's timers, starts new ones (the crown picks
+the time) and recent ones, and removes them. The phone does the work and sets
+the alarm, so it has to be in reach; the countdowns go on without it. It is
+built for watchOS 11 and later, and has not run on a watch yet.
 
 **COFFEE** talks to the Gina itself over Bluetooth, with the console's own
 brewing rules: put the coffee in, pour, and the clock starts with the water.
@@ -170,10 +176,11 @@ or without Xcode. Nothing rings.
 | `ios/GinaKit/Sources/GinaKit` | the timers, the recipes, the brew, the Bluetooth link, what is saved |
 | `ios/GinaKit/Sources/GinaViews` | the pages |
 | `ios/App` | the app itself, and AlarmKit |
+| `ios/Watch` | the watch app; `Wrist` in the package is what it and the phone say to each other |
 | `ios/Countdown` | the countdown outside the app; `ios/Shared` is what the two agree on |
 
-Left out so far: brew profiles, the brew log, a watch app, muting, spoken messages,
-an app icon.
+Left out so far: brew profiles, the brew log, coffee on the watch, spoken messages, an
+app icon.
 
 ## How ours is built
 

@@ -11,6 +11,9 @@
 		61A00000000000000000000E /* GinaViews in Frameworks */ = {isa = PBXBuildFile; productRef = 61A00000000000000000000C /* GinaViews */; };
 		61A000000000000000000025 /* GinaViews in Frameworks */ = {isa = PBXBuildFile; productRef = 61A000000000000000000026 /* GinaViews */; };
 		61A000000000000000000027 /* Countdown.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 61A000000000000000000021 /* Countdown.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		61A000000000000000000035 /* Wrist in Frameworks */ = {isa = PBXBuildFile; productRef = 61A000000000000000000036 /* Wrist */; };
+		61A000000000000000000037 /* GinaWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 61A000000000000000000031 /* GinaWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		61A00000000000000000003F /* Wrist in Frameworks */ = {isa = PBXBuildFile; productRef = 61A000000000000000000040 /* Wrist */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -20,6 +23,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 61A000000000000000000020;
 			remoteInfo = Countdown;
+		};
+		61A000000000000000000038 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 61A000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 61A000000000000000000030;
+			remoteInfo = GinaWatch;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -35,12 +45,24 @@
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		61A000000000000000000039 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				61A000000000000000000037 /* GinaWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		61A000000000000000000003 /* Gina.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Gina.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		61A000000000000000000015 /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
 		61A000000000000000000021 /* Countdown.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = Countdown.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		61A000000000000000000031 /* GinaWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GinaWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -59,6 +81,11 @@
 			path = Shared;
 			sourceTree = "<group>";
 		};
+		61A000000000000000000032 /* Watch */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Watch;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -68,6 +95,7 @@
 			files = (
 				61A00000000000000000000D /* GinaKit in Frameworks */,
 				61A00000000000000000000E /* GinaViews in Frameworks */,
+				61A00000000000000000003F /* Wrist in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -76,6 +104,14 @@
 			buildActionMask = 2147483647;
 			files = (
 				61A000000000000000000025 /* GinaViews in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		61A000000000000000000034 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				61A000000000000000000035 /* Wrist in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -89,6 +125,7 @@
 				61A000000000000000000006 /* App */,
 				61A000000000000000000022 /* Countdown */,
 				61A000000000000000000023 /* Shared */,
+				61A000000000000000000032 /* Watch */,
 				61A000000000000000000005 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -98,6 +135,7 @@
 			children = (
 				61A000000000000000000003 /* Gina.app */,
 				61A000000000000000000021 /* Countdown.appex */,
+				61A000000000000000000031 /* GinaWatch.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -113,11 +151,13 @@
 				61A000000000000000000008 /* Frameworks */,
 				61A000000000000000000009 /* Resources */,
 				61A000000000000000000029 /* Embed Foundation Extensions */,
+				61A000000000000000000039 /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				61A00000000000000000002A /* PBXTargetDependency */,
+				61A00000000000000000003A /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				61A000000000000000000006 /* App */,
@@ -127,6 +167,7 @@
 			packageProductDependencies = (
 				61A00000000000000000000B /* GinaKit */,
 				61A00000000000000000000C /* GinaViews */,
+				61A000000000000000000040 /* Wrist */,
 			);
 			productName = Gina;
 			productReference = 61A000000000000000000003 /* Gina.app */;
@@ -155,6 +196,28 @@
 			productReference = 61A000000000000000000021 /* Countdown.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		61A000000000000000000030 /* GinaWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 61A00000000000000000003B /* Build configuration list for PBXNativeTarget "GinaWatch" */;
+			buildPhases = (
+				61A00000000000000000003C /* Sources */,
+				61A000000000000000000034 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				61A000000000000000000032 /* Watch */,
+			);
+			name = GinaWatch;
+			packageProductDependencies = (
+				61A000000000000000000036 /* Wrist */,
+			);
+			productName = GinaWatch;
+			productReference = 61A000000000000000000031 /* GinaWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -181,6 +244,7 @@
 			targets = (
 				61A000000000000000000002 /* Gina */,
 				61A000000000000000000020 /* Countdown */,
+				61A000000000000000000030 /* GinaWatch */,
 			);
 		};
 /* End PBXProject section */
@@ -210,6 +274,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		61A00000000000000000003C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -217,6 +288,11 @@
 			isa = PBXTargetDependency;
 			target = 61A000000000000000000020 /* Countdown */;
 			targetProxy = 61A000000000000000000028 /* PBXContainerItemProxy */;
+		};
+		61A00000000000000000003A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 61A000000000000000000030 /* GinaWatch */;
+			targetProxy = 61A000000000000000000038 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -338,6 +414,54 @@
 			};
 			name = Release;
 		};
+		61A00000000000000000003D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 61A000000000000000000015 /* Config.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Gina;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.zrrbite.gina;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.zrrbite.gina.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Debug;
+		};
+		61A00000000000000000003E /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 61A000000000000000000015 /* Config.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Gina;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.zrrbite.gina;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.zrrbite.gina.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -368,6 +492,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		61A00000000000000000003B /* Build configuration list for PBXNativeTarget "GinaWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				61A00000000000000000003D /* Debug */,
+				61A00000000000000000003E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -389,6 +522,14 @@
 		61A000000000000000000026 /* GinaViews */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = GinaViews;
+		};
+		61A000000000000000000036 /* Wrist */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Wrist;
+		};
+		61A000000000000000000040 /* Wrist */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Wrist;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
