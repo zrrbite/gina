@@ -393,6 +393,157 @@ static void testTheUsualAutoStartIsNotAPourStart()
     CHECK(!s.startedByPour());
 }
 
+// A hand on the scale, from the Pi's trace of 2026-12-19: on the timer list
+// the weight crept up as a slow pour does, 0 to 20 g in four seconds, and
+// was gone a second later. The clock ran on over an empty scale.
+static double leaningHand(double _t)
+{
+    static const double AT[][2] = {{0.0, 0.0},  {0.5, 0.6},  {0.6, 3.1},  {0.8, 1.1},
+                                   {1.3, 5.8},  {2.8, 8.2},  {3.1, 13.0}, {4.7, 15.5},
+                                   {5.2, 20.6}, {6.5, 12.8}, {6.6, -0.2}, {1e9, -0.2}};
+    std::size_t i = 0;
+    while (AT[i + 1][0] <= _t)
+    {
+        ++i;
+    }
+    const double f = (_t - AT[i][0]) / (AT[i + 1][0] - AT[i][0]);
+    return AT[i][1] + f * (AT[i + 1][1] - AT[i][1]);
+}
+
+static void feedHand(Session &_s, double _baseG, double _from, double _seconds)
+{
+    for (double t = 0.0; t <= _seconds + 1e-9; t += 0.1)
+    {
+        _s.update(raw(_baseG + leaningHand(t)), _from + t);
+    }
+}
+
+static void testAHandOnTheScaleIsCalledOff()
+{
+    Session s;
+    s.update(raw(0.0), 0.0);
+    feedHand(s, 0.0, 0.1, 5.6);
+    CHECK(s.phase() == Phase::Brewing); // so far it is just like a pour
+    CHECK(s.startedByItself());
+    Session back = s;
+    for (double t = 5.8; t < 9.5; t += 0.1)
+    {
+        back.update(raw(leaningHand(t)), t);
+    }
+    CHECK(back.phase() == Phase::WaitingForDose);
+    CHECK(back.calledOff());
+    CHECK(!back.startedByItself());
+    CHECK(!back.startedByPour());
+    CHECK(!back.dose());
+    NEAR(back.elapsed(20.0), 0.0, 1e-9);
+    NEAR(back.net(), -0.2, 0.05); // the zero is the one before
+}
+
+static void testAHandOverALockedDoseKeepsTheDose()
+{
+    Session s;
+    s.update(raw(0.0), 0.0);
+    for (double t = 0.1; t < 3.0; t += 0.1)
+    {
+        s.update(raw(15.4), t);
+    }
+    CHECK(s.phase() == Phase::Ready);
+    // Pressed hard, past any spoonful, and let go.
+    for (double t = 3.0; t < 5.0; t += 0.1)
+    {
+        s.update(raw(75.0), t);
+    }
+    CHECK(s.phase() == Phase::Brewing);
+    for (double t = 5.0; t < 7.5; t += 0.1)
+    {
+        s.update(raw(15.4), t);
+    }
+    CHECK(s.phase() == Phase::Ready);
+    CHECK(s.calledOff());
+    NEAR(s.dose().value_or(0.0), 15.4, 0.05);
+}
+
+// The hand rested still at 20 g before it pressed: that was taken for the
+// coffee (the Pi's brews.csv, 2026-12-23: 20.6 g, then -20.4 g of water).
+static void testAnEmptyScaleIsNoBrew()
+{
+    Session s;
+    s.update(raw(0.0), 0.0);
+    double t = 0.1;
+    for (; t < 3.0; t += 0.1)
+    {
+        s.update(raw(20.6), t);
+    }
+    for (double g = 20.6; g < 45.0; g += 0.8, t += 0.1)
+    {
+        s.update(raw(g), t);
+    }
+    CHECK(s.phase() == Phase::Brewing);
+    NEAR(s.dose().value_or(0.0), 20.6, 0.1);
+    for (int i = 0; i < 25; ++i, t += 0.1)
+    {
+        s.update(raw(0.1), t);
+    }
+    CHECK(s.phase() == Phase::WaitingForDose);
+    CHECK(!s.dose());
+}
+
+static void testAFinishedBrewIsStillFinishedAfterAHand()
+{
+    Session s;
+    s.update(raw(0.0), 0.0);
+    s.start(1.0);
+    s.update(raw(250.0), 100.0);
+    s.stop(181.0);
+    feedHand(s, 250.0, 200.0, 5.6);
+    CHECK(s.phase() == Phase::Brewing);
+    for (double t = 5.7; t < 9.5; t += 0.1)
+    {
+        s.update(raw(250.0 + leaningHand(t)), 200.0 + t);
+    }
+    CHECK(s.phase() == Phase::Done);
+    NEAR(s.elapsed(300.0), 180.0, 1e-6); // its own time
+    NEAR(s.water(), 249.8, 0.1);         // and its own zero
+}
+
+// What must not be called off: a real pour that pauses, the carafe lifted for
+// a swirl, a clock started by hand, and a brew old enough to be one.
+static void testARealBrewIsNotCalledOff()
+{
+    auto poured = []
+    {
+        Session s;
+        s.update(raw(0.0), 0.0);
+        for (double t = 0.1; t < 8.0; t += 0.1)
+        {
+            s.update(raw(6.0 * t), t);
+        }
+        return s;
+    };
+    auto hold = [](Session &_s, double _g, double _from)
+    {
+        for (double t = _from; t < _from + 5.0; t += 0.1)
+        {
+            _s.update(raw(_g), t);
+        }
+    };
+    Session bloom = poured();
+    CHECK(bloom.phase() == Phase::Brewing);
+    hold(bloom, 47.0, 8.0);
+    CHECK(bloom.phase() == Phase::Brewing);
+    hold(bloom, -350.0, 13.0); // lifted
+    CHECK(bloom.phase() == Phase::Brewing);
+    Session old = poured();
+    hold(old, 0.0, 90.0);
+    CHECK(old.phase() == Phase::Brewing);
+    Session byHand;
+    byHand.update(raw(0.0), 0.0);
+    byHand.start(1.0);
+    hold(byHand, 0.0, 1.1);
+    CHECK(byHand.phase() == Phase::Brewing);
+    CHECK(!byHand.startedByItself());
+}
+
 // After the lock, until the water: more coffee is coffee. A spoonful more
 // used to start the clock as water, which is why auto-start went off on the
 // Pi. The clock still starts on the first 2 g, but weight that settles short
@@ -712,6 +863,11 @@ int main()
     testSpaceBeforeAnyReadingDoesNothing();
     testAForgottenSpaceWithTheCoffeeZeroedInStartsAtThePour();
     testAForgottenSpaceKeepsACoffeeThatSatStill();
+    testAHandOnTheScaleIsCalledOff();
+    testAHandOverALockedDoseKeepsTheDose();
+    testAnEmptyScaleIsNoBrew();
+    testAFinishedBrewIsStillFinishedAfterAHand();
+    testARealBrewIsNotCalledOff();
     testAfterABrewAPourStartsTheNext();
     testWithAutoStartOffAPourStartsNothing();
     testTheUsualAutoStartIsNotAPourStart();

@@ -658,9 +658,10 @@ public:
                     {
                         startedByPour(before, e.t);
                     }
-                    if (before == Phase::Brewing && session_.phase() == Phase::Ready)
+                    if (before == Phase::Brewing && session_.phase() != Phase::Brewing)
                     {
-                        moreCoffee(e.t);
+                        // Only the weight ends one here: stopping is a key's.
+                        session_.calledOff() ? notAPour(e.t) : moreCoffee(e.t);
                     }
                     // Live, no weight arrives while asleep (the link is let go);
                     // a demo or replay keeps streaming, and a cup wakes it.
@@ -1005,7 +1006,23 @@ public:
         }
         lastPollT_ = _now;
         lastWater_ = session_.water();
-        if (session_.phase() == Phase::Brewing)
+        // Over the timers, the baking or the music a clock that started by
+        // itself has to last a little first: a hand on the scale is gone by
+        // then. The clock is backdated, so a pour loses nothing.
+        const bool kitchen =
+            choosingActivity_ || timerList_ || bakingList_ || musicList_ || sourdough_ || pizza_;
+        if (session_.phase() != Phase::Brewing)
+        {
+            brewingSince_ = -1.0;
+        }
+        else if (brewingSince_ < 0.0)
+        {
+            brewingSince_ = _now;
+        }
+        const bool showBrew =
+            session_.phase() == Phase::Brewing &&
+            (!kitchen || !session_.startedByItself() || _now - brewingSince_ >= POUR_LASTS_S);
+        if (showBrew)
         {
             choosing_ = false; // the water is going in: no question left to ask
             choosingMode_ = false;
@@ -1022,7 +1039,7 @@ public:
                 overlay_ = Overlay::None; // the brew screen, whatever was open
             }
         }
-        brewSeen_ = session_.phase() == Phase::Brewing;
+        brewSeen_ = showBrew;
         checkTimers(_now);
         checkWeather(_now);
 
@@ -1271,6 +1288,17 @@ public:
                                   " g. The clock starts with the water."
                             : std::string("More coffee: zeroed again. The clock starts with "
                                           "the water."));
+    }
+
+    // The clock started by itself and the weight went back: a hand on the
+    // scale. All is as it was, and nothing goes into the history.
+    void notAPour(double _now)
+    {
+        runner_.reset();
+        pour_.reset();
+        fireworksAt_ = -1.0;
+        trace(_now, "the weight went back: not a pour, the brew is called off");
+        say("That wasn't water: the clock is put back.");
     }
 
     // The coffee's in, brew. A dose on the scale locks as it stands; coffee
@@ -3928,7 +3956,9 @@ private:
     bool wife_ = false;     // the guide is on for this brew
     int card_ = -1;         // the guide card showing; -1: none
     bool choosing_ = false; // the size screen is up
-    bool brewSeen_ = false; // the clock was running at the last frame
+    bool brewSeen_ = false; // the brew screen was up at the last frame, the clock running
+    static constexpr double POUR_LASTS_S = 5.0;
+    double brewingSince_ = -1.0; // when the clock was first seen running; < 0: it isn't
     CatchGame catch_;       // the catching game, at Christmas
     std::string catchBestPath_;
     // The timer mode (kitchen/timers.hpp).

@@ -117,6 +117,7 @@ void Session::update(uint32_t _raw, double _now)
         {
             // The first water, or more coffee: the clock starts now, and
             // goes back to waiting if the weight settles short of a pour.
+            remember();
             startTime_ = _now;
             phase_ = Phase::Brewing;
             unsure_ = true;
@@ -143,7 +144,12 @@ void Session::update(uint32_t _raw, double _now)
             relock();
             startTime_ = 0.0;
             unsure_ = false;
+            before_.reset();
             phase_ = Phase::Ready;
+        }
+        else if (!unsure_ && before_)
+        {
+            wentBack(_now);
         }
         break;
 
@@ -151,6 +157,52 @@ void Session::update(uint32_t _raw, double _now)
         watchForPour(_now, _raw);
         break;
     }
+}
+
+void Session::remember()
+{
+    before_ = Before{phase_, zeroRaw_, dose_, startTime_, stopTime_, abandoned_, startedByPour_};
+    calledOff_ = false;
+}
+
+// A clock that started by itself, and the weight still again where it rose
+// from: a hand, and it's gone. The brew is called off. So it is over an empty
+// scale when what was taken for the coffee is gone too; not when that was
+// heavier than coffee, for a carafe lifted to swirl it leaves the same zero.
+void Session::wentBack(double _now)
+{
+    if (_now - startTime_ > config_.callOffS)
+    {
+        before_.reset(); // a brew by now
+        return;
+    }
+    if (!steady(_now))
+    {
+        return;
+    }
+    const bool level = std::fabs(water()) <= config_.startThresholdG + EPS;
+    const bool empty =
+        dose_ && *dose_ <= config_.coffeeMaxG && std::fabs(net()) <= config_.startThresholdG + EPS;
+    if (!level && !empty)
+    {
+        return;
+    }
+    phase_ = before_->phase;
+    zeroRaw_ = before_->zeroRaw;
+    dose_ = before_->dose;
+    startTime_ = before_->startTime;
+    stopTime_ = before_->stopTime;
+    abandoned_ = before_->abandoned;
+    startedByPour_ = before_->startedByPour;
+    if (empty && phase_ == Phase::Ready)
+    {
+        dose_.reset(); // the locked coffee was taken off again
+        phase_ = Phase::WaitingForDose;
+    }
+    before_.reset();
+    calledOff_ = true;
+    recent_.clear();
+    pourWatch_.reset(_now, net(), lastRaw_);
 }
 
 // Keeps the reading for the window: whether the weight has stayed within
@@ -205,6 +257,7 @@ void Session::watchForPour(double _now, uint32_t _raw)
     {
         return;
     }
+    remember();
     if (phase_ == Phase::WaitingForDose && p->levelG >= config_.minDoseG)
     {
         dose_ = p->levelG;
@@ -225,6 +278,7 @@ void Session::watchForPour(double _now, uint32_t _raw)
 
 void Session::tare()
 {
+    before_.reset();
     abandoned_ = false;
     unsure_ = false;
     startedByPour_ = false;
@@ -304,6 +358,7 @@ void Session::start(double _now)
         startTime_ = _now;
         startedByPour_ = false;
         unsure_ = false;
+        before_.reset();
         weighing_ = false; // a brew asked for by hand: SCALE is over
         phase_ = Phase::Brewing;
     }
@@ -315,6 +370,7 @@ void Session::stop(double _now)
     {
         stopTime_ = _now;
         unsure_ = false;
+        before_.reset();
         phase_ = Phase::Done;
         pourWatch_.reset(_now, net(), lastRaw_); // the next brew may start with a pour
     }
@@ -344,6 +400,16 @@ bool Session::abandoned() const
 bool Session::startedByPour() const
 {
     return startedByPour_;
+}
+
+bool Session::startedByItself() const
+{
+    return phase_ == Phase::Brewing && before_.has_value();
+}
+
+bool Session::calledOff() const
+{
+    return calledOff_;
 }
 
 bool Session::weigh()

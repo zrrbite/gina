@@ -14,6 +14,10 @@
  *                   short of a pour was more coffee, and it goes back to Ready
  *   Done            the clock is stopped
  *
+ * A clock that started by itself is called off when the weight goes back to
+ * where it was: a hand leaning on the scale can climb just as a pour does,
+ * but water doesn't leave again. All is then as it was before.
+ *
  * The session keeps its zero in raw counts, not grams, so a calibration factor
  * that arrives after the tare (it is read from the Gina just after connecting)
  * changes the grams without moving the zero.
@@ -56,6 +60,8 @@ struct SessionConfig
     bool autoStart = true;        // start the clock when water first arrives
     double startThresholdG = 2.0; // water above the dose that counts as arriving
     double pourG = 20.0;          // water this far past the dose is a pour, not more coffee
+    double callOffS = 60.0;       // a brew this old is one, wherever the weight goes
+    double coffeeMaxG = 60.0;     // a dose past this isn't only coffee: a carafe is in it
     double minDoseG = 3.0;        // less than this is not coffee yet
     double steadyBandG = 0.3;     // a dose is steady while it stays within this...
     double steadySeconds = 2.0;   // ...for this long
@@ -104,6 +110,11 @@ public:
     // forgotten, and the water was seen going in. Its start is backdated to
     // the first water.
     bool startedByPour() const;
+    // The clock is running and nobody started it: the weight did.
+    bool startedByItself() const;
+    // The last clock to start by itself was called off: the weight went back,
+    // so it was a hand, not water.
+    bool calledOff() const;
 
     // SCALE: from now on, just weigh. Readings move the weight and nothing
     // else: no dose locks, and no pour starts the clock. A locked dose or a
@@ -132,6 +143,20 @@ private:
     void watchForPour(double _now, uint32_t _raw);
     bool steady(double _now);
     void relock();
+    void remember();
+    void wentBack(double _now);
+
+    // How things stood when the clock started by itself, to go back to.
+    struct Before
+    {
+        Phase phase;
+        uint32_t zeroRaw;
+        std::optional<double> dose;
+        double startTime;
+        double stopTime;
+        bool abandoned;
+        bool startedByPour;
+    };
 
     SessionConfig config_;
     uint32_t countsPerKg_;
@@ -148,6 +173,8 @@ private:
     PourDetector pourWatch_; // while no dose is locked, and after a brew
     bool startedByPour_ = false;
     bool unsure_ = false; // the clock started by itself, and it may be coffee yet
+    std::optional<Before> before_; // set while a clock that started by itself runs
+    bool calledOff_ = false;
     bool weighing_ = false; // SCALE is up: the readings only move the weight
 };
 
