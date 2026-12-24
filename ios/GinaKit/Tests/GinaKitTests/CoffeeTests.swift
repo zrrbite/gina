@@ -185,3 +185,100 @@ import Testing
     b.coffee.tick()
     #expect(b.coffee.look.battery == 74)
 }
+
+@MainActor @Test func theProfilesAreTheConsoles() {
+    #expect(Coffee.profiles.map(\.name) == ["Pour-over", "Full immersion", "Hybrid: immersion first",
+                                            "Hybrid: pour-over first"])
+    #expect(Coffee.profiles[0].steps == ["Open the valve", "Pour to 30 g: bloom", "Wait until 0:40",
+                                         "Pour to 150 g by 1:15", "Pour to 250 g by 2:00", "Drawdown: let it drain"])
+}
+
+@MainActor @Test func aProfileWalksThroughItsStepsAndIsLogged() {
+    let b = Bench()
+    var logged: [String] = []
+    b.coffee.onFinish = { logged.append($0) }
+    b.coffee.wallClock = { Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: 12, day: 24, hour: 8, minute: 5))! }
+    b.coffee.profile = Coffee.profiles[0]
+    _ = b.connected()
+    b.grams = 15.5
+    b.hold(3)
+    #expect(b.coffee.look.phase == .ready && b.coffee.look.step == 0 && b.coffee.look.waitsForTap)
+    b.coffee.confirmStep()
+    #expect(b.coffee.look.step == 1 && b.coffee.look.targetG == 30)
+    b.coffee.confirmStep() // a pour isn't done because you say so
+    #expect(b.coffee.look.step == 1)
+    b.pour(to: 45.5, over: 10)
+    #expect(b.coffee.look.step == 2 && b.coffee.look.targetG == 30)
+    b.hold(32)
+    #expect(b.coffee.look.step == 3 && b.coffee.look.targetG == 150)
+    b.pour(to: 165.5, over: 25)
+    b.pour(to: 265.5, over: 34)
+    b.hold(3)
+    #expect(b.coffee.look.step == 5 && b.coffee.look.waitsForTap && logged.isEmpty)
+    b.coffee.confirmStep()
+    #expect(b.coffee.look.phase == .done)
+    b.coffee.tick()
+    b.coffee.tick()
+    #expect(logged.count == 1)
+    #expect(logged.first?.hasPrefix("2026-12-24 08:05,Pour-over,15.5,250") == true)
+    // The next one starts at the first step.
+    b.coffee.tare()
+    #expect(b.coffee.look.step == 0)
+}
+
+@MainActor @Test func theProfileIsKeptAndSurvivesConnecting() {
+    let store = UserDefaults(suiteName: "gina-\(UUID().uuidString)")!
+    let coffee = Coffee(link: FakeLink(), store: store)
+    #expect(coffee.profile == nil)
+    coffee.profile = Coffee.profiles[1]
+    let again = Coffee(link: FakeLink(), store: store)
+    #expect(again.profile?.name == "Full immersion")
+    again.connect()
+    #expect(again.look.targetG == 250 && again.look.step == 0)
+    again.profile = nil
+    #expect(Coffee(link: FakeLink(), store: store).profile == nil)
+}
+
+@MainActor @Test func aFreeBrewIsLoggedWhenStoppedAndOnlyOnce() {
+    let b = Bench().connected()
+    var logged: [String] = []
+    b.coffee.onFinish = { logged.append($0) }
+    b.coffee.stop() // nothing runs
+    #expect(logged.isEmpty)
+    b.grams = 15.5
+    b.hold(3)
+    b.pour(to: 265.5, over: 105)
+    b.hold(3)
+    b.coffee.stop()
+    b.coffee.stop()
+    #expect(logged.count == 1 && logged[0].contains(",free brew,15.5,250") && logged[0].hasSuffix(",yes\n"))
+}
+
+@MainActor @Test func aForgottenBrewCountsIfAllTheWaterWentIn() {
+    for (water, counts) in [(100.0, 0), (250.0, 1)] {
+        let b = Bench().connected()
+        var logged = 0
+        b.coffee.onFinish = { _ in logged += 1 }
+        b.grams = 15.5
+        b.hold(3)
+        b.pour(to: 15.5 + water, over: 60)
+        b.hold(620)
+        #expect(b.coffee.look.isAbandoned && logged == counts)
+    }
+}
+
+@MainActor @Test func theLogIsKeptAndAKnockCanGo() throws {
+    let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    let log = BrewLog(folder: folder)
+    #expect(log.brews.isEmpty && log.trouble == nil)
+    log.add("2026-12-24 08:05,Pour-over,15.5,250.1,150,104,yes\n")
+    log.add("2026-12-24 09:00,free brew,,0.1,22,13,no\n")
+    #expect(log.brews.map(\.when) == ["2026-12-24 09:00", "2026-12-24 08:05"])
+    #expect(log.brews[1].profile == "Pour-over" && log.brews[1].doseG == 15.5 && log.brews[1].onTime == true)
+    #expect(log.brews[0].doseG == nil && log.count == .init(brews: 2, onTime: 1, streak: 0, bestStreak: 1))
+    log.remove(log.brews[0])
+    let again = BrewLog(folder: folder)
+    #expect(again.brews.map(\.waterG) == [250.1] && again.count.streak == 1)
+    #expect(try String(contentsOf: folder.appending(path: "brews.csv"), encoding: .utf8)
+        == "when,profile,dose_g,water_g,seconds,pour_s,on_time\n2026-12-24 08:05,Pour-over,15.5,250.1,150,104,yes\n")
+}

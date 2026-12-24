@@ -5,7 +5,8 @@ import SwiftUI
 
 @main struct GinaApp: App {
     @StateObject private var book: TimerBook
-    @StateObject private var coffee = Coffee(link: GinaLink())
+    @StateObject private var coffee: Coffee
+    @StateObject private var log: BrewLog
     @StateObject private var display: KitchenDisplay
     private let wrist: WristLink
     @Environment(\.scenePhase) private var phase
@@ -26,6 +27,11 @@ import SwiftUI
             display.removed($0)
             Task { await display.deliver() }
         }
+        let coffee = Coffee(link: GinaLink())
+        let log = BrewLog(folder: .applicationSupportDirectory)
+        coffee.onFinish = { log.add($0) }
+        _coffee = StateObject(wrappedValue: coffee)
+        _log = StateObject(wrappedValue: log)
         _book = StateObject(wrappedValue: book)
         _display = StateObject(wrappedValue: display)
         wrist = WristLink(book: book)
@@ -33,7 +39,7 @@ import SwiftUI
 
     var body: some Scene {
         WindowGroup {
-            RootView(book: book, coffee: coffee, display: display)
+            RootView(book: book, coffee: coffee, log: log, display: display)
                 .onChange(of: phase, initial: true) { _, now in
                     switch now {
                     case .active: back()

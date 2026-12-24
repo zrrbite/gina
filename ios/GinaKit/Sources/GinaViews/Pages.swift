@@ -202,9 +202,11 @@ public struct PizzaPage: View {
 public struct RootView: View {
     @ObservedObject var book: TimerBook
     let coffee: Coffee
+    let log: BrewLog
     let display: KitchenDisplay
 
-    public init(book: TimerBook, coffee: Coffee, display: KitchenDisplay) {
+    public init(book: TimerBook, coffee: Coffee, log: BrewLog, display: KitchenDisplay) {
+        self.log = log
         self.book = book
         self.coffee = coffee
         self.display = display
@@ -212,7 +214,7 @@ public struct RootView: View {
 
     public var body: some View {
         TabView {
-            page { CoffeePage(coffee: coffee) }
+            page { CoffeePage(coffee: coffee, log: log) }
                 .tabItem { Label("Coffee", systemImage: "cup.and.saucer") }
             page { TimelineView(.periodic(from: .now, by: 1)) { TimersPage(book: book, display: display, now: $0.date) } }
                 .tabItem { Label("Timers", systemImage: "timer") }

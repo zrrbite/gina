@@ -5,8 +5,13 @@ import SwiftUI
 /// with the console's yellow, green and red.
 public struct CoffeePage: View {
     @ObservedObject var coffee: Coffee
+    @ObservedObject var log: BrewLog
+    @State private var showsLog = false
 
-    public init(coffee: Coffee) { self.coffee = coffee }
+    public init(coffee: Coffee, log: BrewLog) {
+        self.coffee = coffee
+        self.log = log
+    }
 
     private var look: CoffeeLook { coffee.look }
 
@@ -34,16 +39,29 @@ public struct CoffeePage: View {
                 WideButton(title: "CANCEL") { coffee.letGo() }
             case .connected:
                 reading
+                if look.phase == .ready || look.phase == .brewing { stepAtHand }
                 buttons
             }
-            if look.phase != .brewing { sizes }
+            if look.phase != .brewing {
+                recipe
+                if coffee.profile == nil { sizes }
+            }
             if coffee.link == .connected {
                 WideButton(title: "LET GO OF THE GINA", detail: look.battery.map { "battery \($0) %" } ?? "") {
                     coffee.letGo()
                 }
             }
+            if look.phase != .brewing {
+                WideButton(title: "BREWS", detail: log.count.brews > 0 ? "\(log.count.brews)" : "none yet") {
+                    showsLog = true
+                }
+            }
         }
         .padding()
+        // Felt, not heard: the eyes are on the kettle.
+        .sensoryFeedback(.impact(weight: .heavy), trigger: look.step) { _, new in new > 0 && look.phase == .brewing }
+        .sensoryFeedback(.success, trigger: look.zone) { _, new in new == .on && look.phase == .brewing }
+        .sheet(isPresented: $showsLog) { BrewLogPage(log: log) }
     }
 
     private var isWatering: Bool { look.phase == .brewing || look.phase == .done || look.phase == .ready }
@@ -61,7 +79,7 @@ public struct CoffeePage: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text("of \(Int(look.targetG)) g water").foregroundStyle(Look.dim)
                     Spacer()
-                    Text(clock(look.elapsedS))
+                    Text(brewClock(look.elapsedS))
                         .font(.system(size: 44, weight: .bold, design: .rounded).monospacedDigit())
                         .foregroundStyle(.white)
                 }
@@ -84,9 +102,57 @@ public struct CoffeePage: View {
         case .ready:
             WideButton(title: "START OVER", detail: "tares") { coffee.tare() }
         case .brewing:
-            WideButton(title: "STOP", strong: true) { coffee.stop() }
+            WideButton(title: "STOP", strong: coffee.profile == nil) { coffee.stop() }
         case .done:
             WideButton(title: "NEW BREW", detail: "tares", strong: true) { coffee.tare() }
+        }
+    }
+
+    /// What to do now, large, and what comes after.
+    @ViewBuilder private var stepAtHand: some View {
+        if let profile = coffee.profile, look.step < profile.steps.count {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("STEP \(look.step + 1) OF \(profile.steps.count)")
+                    .font(.caption.weight(.semibold)).foregroundStyle(Look.dim)
+                Text(profile.steps[look.step]).font(.title2.weight(.bold)).foregroundStyle(.white)
+                if look.step + 1 < profile.steps.count {
+                    Text("Then: \(profile.steps[look.step + 1])").font(.subheadline).foregroundStyle(Look.dim)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding()
+            .background(Look.card, in: RoundedRectangle(cornerRadius: 18))
+            if look.waitsForTap {
+                WideButton(title: "DONE", detail: "next step", strong: true) { coffee.confirmStep() }
+            }
+        }
+    }
+
+    private var recipe: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("RECIPE").font(.caption.weight(.semibold)).foregroundStyle(Look.dim)
+            Menu {
+                Button("Free brew") { coffee.profile = nil }
+                ForEach(Coffee.profiles) { profile in
+                    Button(profile.name) { coffee.profile = profile }
+                }
+            } label: {
+                HStack {
+                    Text(coffee.profile?.name ?? "Free brew").font(.headline)
+                    Spacer()
+                    Image(systemName: "chevron.up.chevron.down").foregroundStyle(Look.dim)
+                }
+                .padding()
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .foregroundStyle(.white)
+                .background(Look.card, in: RoundedRectangle(cornerRadius: 14))
+            }
+            .buttonStyle(.plain)
+            if let profile = coffee.profile, look.phase != .ready {
+                ForEach(Array(profile.steps.enumerated()), id: \.offset) { i, step in
+                    Text("\(i + 1). \(step)").font(.subheadline).foregroundStyle(Look.dim)
+                }
+            }
         }
     }
 
@@ -116,7 +182,7 @@ public struct CoffeePage: View {
         switch look.phase {
         case .noReading: "Waiting for a reading"
         case .weighingCoffee:
-            coffee.size == Coffee.sizes.count - 1
+            coffee.profile == nil && coffee.size == Coffee.sizes.count - 1
                 ? "Put the coffee in"
                 : "Put \(number(look.doseRange.lowerBound))–\(number(look.doseRange.upperBound)) g of coffee in"
         case .ready: "Pour: the clock starts with the water"
@@ -127,7 +193,7 @@ public struct CoffeePage: View {
 
     private var details: String {
         let dose = look.doseG.map { "\(grams($0)) coffee" } ?? "coffee not weighed"
-        return dose + (look.pouredS.map { " · all water in at \(clock($0))" } ?? "")
+        return dose + (look.pouredS.map { " · all water in at \(brewClock($0))" } ?? "")
     }
 
     private var colour: Color {
@@ -145,6 +211,4 @@ public struct CoffeePage: View {
     }
 
     private func number(_ g: Double) -> String { g == g.rounded() ? "\(Int(g))" : String(format: "%.1f", g) }
-
-    private func clock(_ s: Double) -> String { String(format: "%d:%02d", Int(s) / 60, Int(s) % 60) }
 }

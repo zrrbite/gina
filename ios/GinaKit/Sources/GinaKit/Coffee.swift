@@ -33,6 +33,8 @@ public struct CoffeeLook: Equatable {
     public var pouredS: Double?
     public var zone = Zone.under
     public var battery: Int?
+    public var step = 0
+    public var waitsForTap = false
     public var isAbandoned = false
     var quietS = 0.0
 }
@@ -42,6 +44,13 @@ public struct CoffeeLook: Equatable {
 /// longer used: the kitchen display wants her too.
 @MainActor public final class Coffee: ObservableObject {
     public enum Link { case idle, searching, connected }
+
+    /// A recipe with steps, one of the console's.
+    public struct Profile: Identifiable, Equatable {
+        public let id: Int
+        public let name: String
+        public let steps: [String]
+    }
 
     public struct Size: Identifiable {
         public let id: Int
@@ -60,6 +69,19 @@ public struct CoffeeLook: Equatable {
         }
     }
 
+    /// Nil: a free brew, of the size chosen.
+    @Published public var profile: Profile? {
+        didSet {
+            cb_choose_profile(brew, Int32(profile?.id ?? -1), clock())
+            store.set(profile?.name, forKey: Self.profileKey)
+            refresh()
+        }
+    }
+
+    public static let profiles = (0..<Int(cb_profiles())).map { i in
+        Profile(id: i, name: cText { cb_profile_name(Int32(i), $0, $1) },
+                steps: (0..<Int(cb_steps(Int32(i)))).map { step in cText { cb_step(Int32(i), Int32(step), $0, $1) } })
+    }
     public static let sizes = (0..<Int(cb_sizes())).map { i in
         let water = Int(cb_size_water(Int32(i)))
         return Size(id: i, name: water > 0 ? "\(water) g" : "RATIO")
@@ -67,6 +89,11 @@ public struct CoffeeLook: Equatable {
     public static let letGoAfterS = 300.0
     public static let hintAfterS = 10.0
     private static let sizeKey = "coffee.size"
+    private static let profileKey = "coffee.profile"
+
+    /// A brew has finished: its line for the log.
+    public var onFinish: ((String) -> Void)?
+    var wallClock: () -> Date = { .now }
 
     /// Seconds on a clock that goes on while the phone sleeps.
     var clock: () -> Double = { Double(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) / 1e9 }
@@ -84,8 +111,10 @@ public struct CoffeeLook: Equatable {
         let kept = store.integer(forKey: Self.sizeKey)
         let size = Self.sizes.indices.contains(kept) ? kept : 0
         self.size = size
+        profile = Self.profiles.first { $0.name == store.string(forKey: Self.profileKey) }
         brew = cb_new(0)
         cb_choose(brew, Int32(size), 0)
+        cb_choose_profile(brew, Int32(profile?.id ?? -1), 0)
         scale.onEvent = { [weak self] in self?.heard($0) }
         refresh()
     }
@@ -134,6 +163,12 @@ public struct CoffeeLook: Equatable {
     /// was zeroed, a brew without one.
     public func coffeeIsIn() {
         cb_coffee_in(brew, clock())
+        refresh()
+    }
+
+    /// The step at hand is done: the valve turned, the coffee stirred.
+    public func confirmStep() {
+        cb_confirm(brew, clock())
         refresh()
     }
 
@@ -197,6 +232,7 @@ public struct CoffeeLook: Equatable {
         cb_free(brew)
         brew = cb_new(clock())
         cb_choose(brew, Int32(size), clock())
+        cb_choose_profile(brew, Int32(profile?.id ?? -1), clock())
         refresh()
     }
 
@@ -219,8 +255,14 @@ public struct CoffeeLook: Equatable {
         new.pouredS = c.pouredS < 0 ? nil : c.pouredS
         new.zone = c.zone < 0 ? .under : c.zone == 0 ? .on : .over
         new.battery = c.battery < 0 ? nil : Int(c.battery)
+        new.step = Int(c.step)
+        new.waitsForTap = c.waitsForTap
         new.isAbandoned = c.abandoned
         new.quietS = c.quietS
         look = new
+
+        var isOne = false
+        let line = cText { isOne = cb_take_record(brew, BrewLog.stamp(wallClock()), $0, $1) }
+        if isOne { onFinish?(line) }
     }
 }

@@ -3,13 +3,19 @@
 #include "gina/battery.hpp"
 #include "gina/decode.hpp"
 #include "gina/deglitch.hpp"
+#include "gina/history.hpp"
 #include "gina/idle.hpp"
 #include "gina/pourgoal.hpp"
+#include "gina/profile.hpp"
 #include "gina/recipe.hpp"
 #include "gina/scales.hpp"
 #include "gina/session.hpp"
 #include "gina/settings.hpp"
 #include "gina/zone.hpp"
+
+#include <cstdio>
+#include <optional>
+#include <string>
 
 using namespace gina;
 
@@ -22,6 +28,8 @@ struct cb_brew
     BatteryLevel battery;
     PourTimer pour;
     Activity activity;
+    ProfileRunner runner;
+    std::optional<BrewRecord> finished; // not handed over yet
     int size = 0;
 };
 
@@ -41,9 +49,76 @@ BrewSize sizeAt(int _index)
     return brewSize(_index, s.waterG, s.doseMinG, s.doseMaxG);
 }
 
-double target(const cb_brew &_b)
+double freeWater(const cb_brew &_b)
 {
     return brewWater(sizeAt(_b.size), _b.session.dose());
+}
+
+// All of a brew's water; the target on the way there can be a step's.
+double allWater(const cb_brew &_b)
+{
+    return _b.runner.profile() != nullptr ? _b.runner.profile()->waterG : freeWater(_b);
+}
+
+void give(const std::string &_text, char *_out, size_t _size)
+{
+    if (_size > 0)
+    {
+        std::snprintf(_out, _size, "%s", _text.c_str());
+    }
+}
+
+const Profile *profileAt(int _index)
+{
+    const auto &all = builtinProfiles();
+    return _index >= 0 && _index < static_cast<int>(all.size())
+               ? &all[static_cast<std::size_t>(_index)]
+               : nullptr;
+}
+
+void applyAmounts(cb_brew &_b)
+{
+    const BrewSize size = sizeAt(_b.size);
+    const Profile *p = _b.runner.profile();
+    SessionConfig c = _b.session.config();
+    c.doseMinG = p != nullptr ? p->doseMinG : size.doseMinG;
+    c.doseMaxG = p != nullptr ? p->doseMaxG : size.doseMaxG;
+    c.autoStart = true;
+    c.startThresholdG = defaults().startThresholdG;
+    _b.session.setConfig(c);
+}
+
+// The recipe from its first step, and no water in yet.
+void fromTheTop(cb_brew &_b)
+{
+    _b.runner.reset();
+    _b.pour.reset();
+}
+
+// What the console's record() keeps. _seconds below 0: nobody marked the end.
+void record(cb_brew &_b, double _seconds)
+{
+    const Settings &s = defaults();
+    BrewRecord r;
+    r.profile = _b.runner.profile() != nullptr ? _b.runner.profile()->name : "";
+    r.doseG = _b.session.dose();
+    r.waterG = _b.session.water();
+    r.seconds = _seconds;
+    r.pourS = _b.pour.pouredAt();
+    if (r.pourS && s.pourGoalS > 0.0)
+    {
+        const double goal = _b.runner.profile() != nullptr
+                                ? s.pourGoalS
+                                : goalForSize(s.pourGoalS, freeWater(_b) / s.waterG);
+        r.onTime = onTime(*r.pourS, goal, s.pourMarginS);
+    }
+    _b.finished = r;
+}
+
+void finish(cb_brew &_b, double _now)
+{
+    _b.session.stop(_now);
+    record(_b, _b.session.elapsed(_now));
 }
 
 } // namespace
@@ -76,13 +151,44 @@ void cb_choose(cb_brew *_b, int _size, double _now)
 {
     _b->size = _size;
     _b->activity.input(_now);
-    const BrewSize size = sizeAt(_size);
-    SessionConfig c = _b->session.config();
-    c.doseMinG = size.doseMinG;
-    c.doseMaxG = size.doseMaxG;
-    c.autoStart = true;
-    c.startThresholdG = defaults().startThresholdG;
-    _b->session.setConfig(c);
+    applyAmounts(*_b);
+}
+
+int cb_profiles(void)
+{
+    return static_cast<int>(builtinProfiles().size());
+}
+
+void cb_profile_name(int _profile, char *_out, size_t _size)
+{
+    const Profile *p = profileAt(_profile);
+    give(p != nullptr ? p->name : "", _out, _size);
+}
+
+int cb_steps(int _profile)
+{
+    const Profile *p = profileAt(_profile);
+    return p != nullptr ? static_cast<int>(p->steps.size()) : 0;
+}
+
+void cb_step(int _profile, int _step, char *_out, size_t _size)
+{
+    const bool is = _step >= 0 && _step < cb_steps(_profile);
+    give(is ? describe(profileAt(_profile)->steps[static_cast<std::size_t>(_step)]) : "", _out,
+         _size);
+}
+
+void cb_choose_profile(cb_brew *_b, int _profile, double _now)
+{
+    _b->activity.input(_now);
+    _b->runner = ProfileRunner(profileAt(_profile));
+    applyAmounts(*_b);
+}
+
+void cb_confirm(cb_brew *_b, double _now)
+{
+    _b->activity.input(_now);
+    _b->runner.confirm();
 }
 
 bool cb_weight(cb_brew *_b, const uint8_t *_data, size_t _n, double _now)
@@ -101,10 +207,18 @@ bool cb_weight(cb_brew *_b, const uint8_t *_data, size_t _n, double _now)
         if (brewing && before != Phase::Brewing)
         {
             _b->pour.reset();
+            if (before == Phase::Done)
+            {
+                _b->runner.reset(); // poured again, with nothing pressed: a new brew
+            }
+        }
+        if (!brewing && before == Phase::Brewing)
+        {
+            fromTheTop(*_b); // it wasn't a pour, or there is more coffee to come
         }
         if (brewing)
         {
-            _b->pour.update(_b->session.water(), target(*_b), defaults().toleranceG,
+            _b->pour.update(_b->session.water(), allWater(*_b), defaults().toleranceG,
                             _b->session.elapsed(_now));
         }
     }
@@ -142,32 +256,50 @@ void cb_lost(cb_brew *_b)
 void cb_tare(cb_brew *_b, double _now)
 {
     _b->activity.input(_now);
-    _b->pour.reset();
+    fromTheTop(*_b);
     _b->session.tare();
 }
 
 void cb_coffee_in(cb_brew *_b, double _now)
 {
     _b->activity.input(_now);
-    if (_b->session.brew() == BrewStart::DoseUnknown)
+    const bool wasDone = _b->session.phase() == Phase::Done;
+    if (_b->session.brew() == BrewStart::DoseUnknown && wasDone)
     {
-        _b->pour.reset();
+        fromTheTop(*_b);
     }
 }
 
 void cb_stop(cb_brew *_b, double _now)
 {
     _b->activity.input(_now);
-    _b->session.stop(_now);
+    if (_b->session.phase() == Phase::Brewing)
+    {
+        finish(*_b, _now);
+    }
 }
 
 cb_look cb_see(cb_brew *_b, double _now)
 {
     Session &s = _b->session;
     const double quiet = _b->activity.quietFor(_now);
+    if (s.hasReading() && (s.phase() == Phase::Ready || s.phase() == Phase::Brewing))
+    {
+        const bool running = s.phase() == Phase::Brewing;
+        _b->runner.update(s.water(), s.elapsed(_now), running, defaults().toleranceG);
+        if (running && _b->runner.done())
+        {
+            finish(*_b, _now);
+        }
+    }
     if (shouldAbandon(s.phase(), quiet))
     {
+        const bool brewed = s.phase() == Phase::Brewing && _b->pour.pouredAt().has_value();
         s.abandon(_now);
+        if (brewed)
+        {
+            record(*_b, -1.0); // all the water went in: it counts
+        }
     }
 
     cb_look look{};
@@ -189,13 +321,14 @@ cb_look cb_see(cb_brew *_b, double _now)
         look.phase = CB_DONE;
         break;
     }
-    const BrewSize size = sizeAt(_b->size);
     look.netG = s.hasReading() ? s.net() : 0.0;
     look.doseG = s.dose().value_or(-1.0);
     look.waterG = s.hasReading() ? s.water() : 0.0;
-    look.targetG = target(*_b);
-    look.doseMinG = size.doseMinG;
-    look.doseMaxG = size.doseMaxG;
+    look.targetG = _b->runner.target(freeWater(*_b));
+    look.doseMinG = s.config().doseMinG;
+    look.doseMaxG = s.config().doseMaxG;
+    look.step = static_cast<int>(_b->runner.index());
+    look.waitsForTap = _b->runner.waitingForTap();
     look.elapsedS = s.elapsed(_now);
     look.pouredS = _b->pour.pouredAt().value_or(-1.0);
     const Zone zone = zoneFor(look.waterG, look.targetG, defaults().toleranceG);
@@ -204,4 +337,46 @@ cb_look cb_see(cb_brew *_b, double _now)
     look.abandoned = s.abandoned();
     look.quietS = quiet;
     return look;
+}
+
+bool cb_take_record(cb_brew *_b, const char *_when, char *_out, size_t _size)
+{
+    if (!_b->finished)
+    {
+        return false;
+    }
+    _b->finished->when = _when;
+    give(formatRecord(*_b->finished), _out, _size);
+    _b->finished.reset();
+    return true;
+}
+
+bool cb_read_record(const char *_line, cb_record *_out)
+{
+    const auto rows = parseHistory(_line);
+    if (rows.size() != 1)
+    {
+        return false;
+    }
+    const BrewRecord &r = rows.front();
+    *_out = cb_record{};
+    give(r.when, _out->when, sizeof _out->when);
+    give(r.profile, _out->profile, sizeof _out->profile);
+    _out->doseG = r.doseG.value_or(-1.0);
+    _out->waterG = r.waterG;
+    _out->seconds = r.seconds;
+    _out->pouredS = r.pourS.value_or(-1.0);
+    _out->onTime = !r.onTime ? -1 : *r.onTime ? 1 : 0;
+    return true;
+}
+
+void cb_header(char *_out, size_t _size)
+{
+    give(historyHeader(), _out, _size);
+}
+
+cb_stats cb_count(const char *_csv)
+{
+    const BrewStats s = brewStats(parseHistory(_csv), defaults().pourGoalS);
+    return {s.brews, s.onTime, s.streak, s.bestStreak, s.closestS.value_or(-1.0)};
 }

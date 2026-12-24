@@ -39,6 +39,8 @@ extern "C"
         double pouredS; // when the water was all in; below 0: not yet
         int zone;       // -1 under the target, 0 on it, 1 over
         int battery;    // percent; below 0: not known yet
+        int step;       // of the profile; its step count when all are done
+        bool waitsForTap; // the step ends when you say so, not on a reading
         bool abandoned; // ended by nobody coming back to it
         double quietS;  // since the weight moved or a button was pressed
     } cb_look;
@@ -50,6 +52,17 @@ extern "C"
     int cb_sizes(void);
     double cb_size_water(int _size);
     void cb_choose(cb_brew *_b, int _size, double _now);
+
+    // The recipes with steps, 0 to cb_profiles() - 1. Texts go into _out,
+    // cut to _size, the end included.
+    int cb_profiles(void);
+    void cb_profile_name(int _profile, char *_out, size_t _size);
+    int cb_steps(int _profile);
+    void cb_step(int _profile, int _step, char *_out, size_t _size);
+    // One of them, or -1 for a free brew of the size chosen.
+    void cb_choose_profile(cb_brew *_b, int _profile, double _now);
+    // "Done", for a step that waits for it.
+    void cb_confirm(cb_brew *_b, double _now);
 
     // The Gina's own bytes. False for bytes that aren't a value of hers.
     bool cb_weight(cb_brew *_b, const uint8_t *_data, size_t _n, double _now);
@@ -65,6 +78,35 @@ extern "C"
 
     // Call now and then: gives up on a brew nobody came back to.
     cb_look cb_see(cb_brew *_b, double _now);
+
+    // The brew that has just finished, as a line of the console's brews.csv;
+    // false when there is none. Each is handed over once. _when is the local
+    // time, "2026-11-28 16:50".
+    bool cb_take_record(cb_brew *_b, const char *_when, char *_out, size_t _size);
+
+    typedef struct
+    {
+        char when[24];
+        char profile[48]; // empty: a free brew
+        double doseG;     // below 0: not weighed
+        double waterG;
+        double seconds; // below 0: nobody marked its end
+        double pouredS; // below 0: never all in
+        int onTime;     // 1 yes, 0 no, -1 no goal
+    } cb_record;
+    // One line of the file; false for one that isn't a brew.
+    bool cb_read_record(const char *_line, cb_record *_out);
+    void cb_header(char *_out, size_t _size);
+
+    typedef struct
+    {
+        int brews;
+        int onTime;
+        int streak;
+        int bestStreak;
+        double closestS; // below 0: none
+    } cb_stats;
+    cb_stats cb_count(const char *_csv);
 
 #ifdef __cplusplus
 }
