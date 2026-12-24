@@ -39,6 +39,7 @@
 #include "kitchen/weather.hpp"
 #include "mouse.hpp"
 #include "newyear.hpp"
+#include "roll.hpp"
 #include "savefile.hpp"
 #include "saver.hpp"
 #include "screen.hpp"
@@ -906,11 +907,7 @@ public:
             flow_ += (rate - flow_) * (dt / (dt + 0.8));
             swirl_ += dt * (0.3 + 0.25 * flow_);
             // The size list rolls to the chosen one, quickly.
-            sizeScroll_ += (sizeIndex_ - sizeScroll_) * std::min(1.0, dt * 14.0);
-            if (std::fabs(sizeIndex_ - sizeScroll_) < 0.02)
-            {
-                sizeScroll_ = sizeIndex_;
-            }
+            roll(sizeScroll_, sizeIndex_, dt);
             // Snow settles on a list (the sizes, the top list, the timers)
             // from when it comes to rest.
             const bool atRest = choosingActivity_ ? activityScroll_ == activityIndex_
@@ -958,51 +955,15 @@ public:
             shownBake_ = bake_;
             shownPizza_ = pizzaDough_;
             recipeWasUp_ = recipeUp;
-            profileScroll_ += (profileCursor_ - profileScroll_) * std::min(1.0, dt * 14.0);
-            if (std::fabs(profileCursor_ - profileScroll_) < 0.02)
-            {
-                profileScroll_ = profileCursor_;
-            }
-            deviceScroll_ += (deviceCursor_ - deviceScroll_) * std::min(1.0, dt * 14.0);
-            if (std::fabs(deviceCursor_ - deviceScroll_) < 0.02)
-            {
-                deviceScroll_ = deviceCursor_;
-            }
-            modeScroll_ += (modeIndex_ - modeScroll_) * std::min(1.0, dt * 14.0);
-            if (std::fabs(modeIndex_ - modeScroll_) < 0.02)
-            {
-                modeScroll_ = modeIndex_;
-            }
-            activityScroll_ += (activityIndex_ - activityScroll_) * std::min(1.0, dt * 14.0);
-            if (std::fabs(activityIndex_ - activityScroll_) < 0.02)
-            {
-                activityScroll_ = activityIndex_;
-            }
-            timerScroll_ += (timerIndex_ - timerScroll_) * std::min(1.0, dt * 14.0);
-            if (std::fabs(timerIndex_ - timerScroll_) < 0.02)
-            {
-                timerScroll_ = timerIndex_;
-            }
-            doughScroll_ += (doughIndex_ - doughScroll_) * std::min(1.0, dt * 14.0);
-            if (std::fabs(doughIndex_ - doughScroll_) < 0.02)
-            {
-                doughScroll_ = doughIndex_;
-            }
-            pizzaScroll_ += (pizzaIndex_ - pizzaScroll_) * std::min(1.0, dt * 14.0);
-            if (std::fabs(pizzaIndex_ - pizzaScroll_) < 0.02)
-            {
-                pizzaScroll_ = pizzaIndex_;
-            }
-            bakingScroll_ += (bakingIndex_ - bakingScroll_) * std::min(1.0, dt * 14.0);
-            if (std::fabs(bakingIndex_ - bakingScroll_) < 0.02)
-            {
-                bakingScroll_ = bakingIndex_;
-            }
-            musicScroll_ += (musicIndex_ - musicScroll_) * std::min(1.0, dt * 14.0);
-            if (std::fabs(musicIndex_ - musicScroll_) < 0.02)
-            {
-                musicScroll_ = musicIndex_;
-            }
+            roll(profileScroll_, profileCursor_, dt);
+            roll(deviceScroll_, deviceCursor_, dt);
+            roll(modeScroll_, modeIndex_, dt);
+            roll(activityScroll_, activityIndex_, dt);
+            roll(timerScroll_, timerIndex_, dt);
+            roll(doughScroll_, doughIndex_, dt);
+            roll(pizzaScroll_, pizzaIndex_, dt);
+            roll(bakingScroll_, bakingIndex_, dt);
+            roll(musicScroll_, musicIndex_, dt);
         }
         lastPollT_ = _now;
         lastWater_ = session_.water();

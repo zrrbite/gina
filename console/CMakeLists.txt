@@ -104,6 +104,7 @@ add_library(gina_screen STATIC
     app/saver.cpp
     app/mouse.cpp
     app/keyinput.cpp
+    app/roll.cpp
     app/savefile.cpp
     app/backlight.cpp
     app/touchscreen.cpp
@@ -129,7 +130,7 @@ target_compile_options(gina-test-links PRIVATE -Wall -Wextra)
 target_link_libraries(gina-test-links PRIVATE gina_att)
 add_test(NAME app_links COMMAND gina-test-links)
 
-foreach(suite screen mouse keyinput savefile backlight huge fireworks saver catchgame newyear)
+foreach(suite screen mouse keyinput roll savefile backlight huge fireworks saver catchgame newyear)
     add_executable(gina-test-${suite} app/tests/test_${suite}.cpp)
     target_compile_options(gina-test-${suite} PRIVATE -Wall -Wextra)
     target_link_libraries(gina-test-${suite} PRIVATE gina_screen)
