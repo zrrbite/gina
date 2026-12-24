@@ -30,6 +30,7 @@ import SwiftUI
         let coffee = Coffee(link: GinaLink())
         let log = BrewLog(folder: .applicationSupportDirectory)
         coffee.onFinish = { log.add($0) }
+        display.onBrews = { log.kitchen($0) }
         _coffee = StateObject(wrappedValue: coffee)
         _log = StateObject(wrappedValue: log)
         _book = StateObject(wrappedValue: book)

@@ -13,7 +13,9 @@ private func cString<T>(_ field: T) -> String {
 }
 
 public struct Brew: Identifiable, Equatable, Sendable {
-    public let id: Int // its place in the file
+    public let id: String
+    public let isKitchens: Bool // made at the kitchen display, whose log is its own
+    let place: Int // in its file
     public let when: String // "2026-11-28 16:50"
     public let profile: String // empty: a free brew
     public let doseG: Double?
@@ -23,8 +25,9 @@ public struct Brew: Identifiable, Equatable, Sendable {
     public let onTime: Bool?
 }
 
-/// The brews made with the phone, in the console's own brews.csv format, so
-/// the two logs can be put together one day.
+/// The brews made with the phone, in the console's own brews.csv format, and
+/// a copy of the console's, shown and counted together. Each keeps its own
+/// file: only the phone's can be changed here.
 @MainActor public final class BrewLog: ObservableObject {
     public struct Count: Equatable, Sendable {
         public var brews = 0
@@ -38,13 +41,17 @@ public struct Brew: Identifiable, Equatable, Sendable {
     @Published public private(set) var trouble: String?
 
     private let file: URL
-    private var lines: [String] = [] // as in the file, without its header
+    private let kitchenFile: URL
+    // As in the files, without their headers.
+    private var lines: [String] = []
+    private var kitchens: [String] = []
 
     public init(folder: URL) {
         file = folder.appending(path: "brews.csv")
+        kitchenFile = folder.appending(path: "brews-kitchen.csv")
+        kitchens = Self.rows((try? String(contentsOf: kitchenFile, encoding: .utf8)) ?? "")
         do {
-            let text = try String(contentsOf: file, encoding: .utf8)
-            lines = text.split(whereSeparator: \.isNewline).map(String.init).filter { !$0.hasPrefix("when,") }
+            lines = Self.rows(try String(contentsOf: file, encoding: .utf8))
         } catch CocoaError.fileReadNoSuchFile {
             // The first brew makes it.
         } catch {
@@ -61,14 +68,37 @@ public struct Brew: Identifiable, Equatable, Sendable {
 
     /// Takes one out: a knock that was taken for a brew.
     public func remove(_ brew: Brew) {
-        guard brews.contains(brew) else { return }
-        lines.remove(at: brew.id)
+        guard !brew.isKitchens, brews.contains(brew) else { return }
+        lines.remove(at: brew.place)
         read()
         save()
     }
 
-    /// The whole file, to share.
-    public var csv: String { cText { cb_header($0, $1) } + lines.map { $0 + "\n" }.joined() }
+    /// The kitchen display's log, as it is now. Kept, for when it is away.
+    public func kitchen(_ csv: String) {
+        let new = Self.rows(csv)
+        guard new != kitchens, !new.isEmpty else { return }
+        kitchens = new
+        read()
+        try? Data(Self.file(new).utf8).write(to: kitchenFile, options: .atomic)
+    }
+
+    /// All of them in one file, oldest first, to share.
+    public var csv: String { Self.file(all.map(\.line)) }
+
+    /// By when they were made; the format sorts as text.
+    private var all: [(line: String, place: Int, isKitchens: Bool)] {
+        let both = kitchens.enumerated().map { ($1, $0, true) } + lines.enumerated().map { ($1, $0, false) }
+        return both.sorted { $0.0.prefix(16) < $1.0.prefix(16) }.map { (line: $0.0, place: $0.1, isKitchens: $0.2) }
+    }
+
+    private static func file(_ rows: [String]) -> String {
+        cText { cb_header($0, $1) } + rows.map { $0 + "\n" }.joined()
+    }
+
+    private static func rows(_ csv: String) -> [String] {
+        csv.split(whereSeparator: \.isNewline).map(String.init).filter { !$0.hasPrefix("when,") }
+    }
 
     nonisolated static func stamp(_ date: Date) -> String {
         let c = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day, .hour, .minute], from: date)
@@ -76,10 +106,10 @@ public struct Brew: Identifiable, Equatable, Sendable {
     }
 
     private func read() {
-        brews = lines.enumerated().compactMap { i, line in
+        brews = all.compactMap { line, place, isKitchens in
             var r = cb_record()
             guard cb_read_record(line, &r) else { return nil }
-            return Brew(id: i, when: cString(r.when), profile: cString(r.profile), doseG: r.doseG < 0 ? nil : r.doseG,
+            return Brew(id: "\(isKitchens ? "k" : "p")\(place)", isKitchens: isKitchens, place: place, when: cString(r.when), profile: cString(r.profile), doseG: r.doseG < 0 ? nil : r.doseG,
                         waterG: r.waterG, seconds: r.seconds < 0 ? nil : r.seconds,
                         pouredS: r.pouredS < 0 ? nil : r.pouredS, onTime: r.onTime < 0 ? nil : r.onTime == 1)
         }.reversed()
@@ -93,7 +123,7 @@ public struct Brew: Identifiable, Equatable, Sendable {
         do {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
                                                     withIntermediateDirectories: true)
-            try Data(csv.utf8).write(to: file, options: .atomic)
+            try Data(Self.file(lines).utf8).write(to: file, options: .atomic)
         } catch {
             trouble = "Couldn't save the brew log: \(error.localizedDescription)"
         }

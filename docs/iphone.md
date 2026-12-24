@@ -145,8 +145,10 @@ RECIPE has the console's four [profiles](brew-profiles.md), a step at a time:
 pours and waits go on by themselves, and what the Gina can't sense (the valve,
 a stir, the drawdown) waits for DONE. The phone gives a small buzz when a step
 is done and when the water is on target. BREWS keeps every finished brew, by
-the console's rules and in its file format, but apart from the console's own
-log; the arrow shares it as a file.
+the console's rules and in its file format. Once the kitchen display is
+connected (under TIMERS), its brews are shown and counted along with the
+phone's; each keeps its own log, and only the phone's can be removed here. The
+arrow shares them all as a file.
 
 ![A profile: weighing, the first step, a pour, and the log](iphone-profiles.png)
 

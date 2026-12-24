@@ -22,6 +22,12 @@ import Foundation
         try await JSONDecoder().decode(Page.self, from: send(URLRequest(url: url("timers.json"))).0).timers
     }
 
+    public func brews() async throws -> String {
+        let (data, status) = try await send(URLRequest(url: url("brews.csv")))
+        guard status == 200 else { throw NotFound() } // an older page
+        return String(decoding: data, as: UTF8.self)
+    }
+
     public func ask(_ request: DisplayRequest) async throws -> DisplayAnswer {
         let path = request.kind == .start ? "timers" : "timers/\(request.kind.rawValue)"
         var post = URLRequest(url: try url(path))

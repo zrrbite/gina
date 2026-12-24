@@ -1,7 +1,7 @@
 import GinaKit
 import SwiftUI
 
-/// The brews made with the phone, newest first.
+/// The brews, the phone's and the kitchen display's, newest first.
 struct BrewLogPage: View {
     @ObservedObject var log: BrewLog
     @State private var asked: Brew? // to be removed, if they are sure
@@ -37,7 +37,7 @@ struct BrewLogPage: View {
                     .padding(.vertical, 12)
                     .background(Look.card, in: RoundedRectangle(cornerRadius: 18))
                 }
-                ForEach(log.brews) { row($0) }
+                LazyVStack(spacing: 12) { ForEach(log.brews) { row($0) } }
             }
             .padding()
         }
@@ -71,11 +71,15 @@ struct BrewLogPage: View {
                     .foregroundStyle(brew.onTime == true ? Look.on : Look.dim)
             }
             Spacer()
-            Button { asked = brew } label: {
-                Image(systemName: "xmark").frame(width: 44, height: 44).foregroundStyle(Look.dim)
+            if brew.isKitchens {
+                Text("kitchen").font(.caption).foregroundStyle(Look.dim)
+            } else {
+                Button { asked = brew } label: {
+                    Image(systemName: "xmark").frame(width: 44, height: 44).foregroundStyle(Look.dim)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Remove the brew of \(brew.when)")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Remove the brew of \(brew.when)")
         }
         .padding()
         .background(Look.card, in: RoundedRectangle(cornerRadius: 14))

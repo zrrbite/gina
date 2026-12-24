@@ -282,3 +282,20 @@ import Testing
     #expect(try String(contentsOf: folder.appending(path: "brews.csv"), encoding: .utf8)
         == "when,profile,dose_g,water_g,seconds,pour_s,on_time\n2026-12-24 08:05,Pour-over,15.5,250.1,150,104,yes\n")
 }
+
+@MainActor @Test func theKitchensBrewsAreShownWithThePhones() throws {
+    let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    let log = BrewLog(folder: folder)
+    log.add("2026-12-24 08:05,Pour-over,15.5,250.1,150,104,yes\n")
+    log.kitchen("when,profile,dose_g,water_g,seconds,pour_s,on_time\n2026-12-23 08:00,free brew,15.0,250.0,170,105,yes\nnonsense\n2026-12-25 08:00,free brew,15.0,250.0,170,130,no\n")
+    #expect(log.brews.map(\.isKitchens) == [true, false, true] && log.brews.map(\.when).last == "2026-12-23 08:00")
+    #expect(log.count == .init(brews: 3, onTime: 2, streak: 0, bestStreak: 2))
+    log.remove(log.brews[0]) // not the phone's to remove
+    #expect(log.brews.count == 3)
+    log.kitchen("") // nothing heard isn't an empty log
+    let again = BrewLog(folder: folder)
+    #expect(again.brews == log.brews)
+    #expect(try !String(contentsOf: folder.appending(path: "brews.csv"), encoding: .utf8).contains("free brew"))
+    log.remove(log.brews[1])
+    #expect(log.brews.allSatisfy(\.isKitchens) && log.brews.count == 2)
+}

@@ -9,6 +9,7 @@ home screen and it opens like an app.
 The iPhone app (ios/) may also start, stop, mute and unmute timers here: POST
 /timers, /timers/stop, /timers/mute, /timers/unmute. Each is left as a file in inbox/, which gina-console empties,
 since the timers are its own; it checks them again (kitchen/inbox.hpp).
+GET /brews.csv is the console's log of brews, for the same app.
 Anyone on the home Wi-Fi can ask. A web page open in a browser there can't:
 see from_app().
 
@@ -303,6 +304,8 @@ def make_server(folder, host, port):
             elif path == "/timers.json":
                 body = json.dumps(state(folder, time.time())).encode("utf-8")
                 kind = "application/json"
+            elif path == "/brews.csv":
+                body, kind = _read(os.path.join(folder, "brews.csv")).encode("utf-8"), "text/csv; charset=utf-8"
             else:
                 self.send_error(404)
                 return
@@ -413,6 +416,11 @@ def selftest():
                 "http://127.0.0.1:%d/timers.json" % port, timeout=5).read())
             check(got["timers"][0]["step"] == "FOLD" and abs(got["now"] - time.time()) < 5,
                   "/timers.json: %r" % (got,))
+            brews = "http://127.0.0.1:%d/brews.csv" % port
+            check(urllib.request.urlopen(brews, timeout=5).read() == b"", "no brews yet: an empty file")
+            with open(os.path.join(d, "brews.csv"), "w") as f:
+                f.write("when,profile\n2026-12-24 08:05,Pour-over\n")
+            check(b"Pour-over" in urllib.request.urlopen(brews, timeout=5).read(), "the brews")
             page = urllib.request.urlopen("http://127.0.0.1:%d/" % port, timeout=5).read().decode()
             check("Timers" in page and "timers.json" in page, "the page fetches the timers")
             check("stopwatch" in page and "since" in page, "the page shows the stopwatch")

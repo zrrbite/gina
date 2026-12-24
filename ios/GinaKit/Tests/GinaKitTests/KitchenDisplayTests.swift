@@ -23,6 +23,13 @@ import Testing
         return running
     }
 
+    var log = ""
+    var logAsked = 0
+    func brews() async throws -> String {
+        logAsked += 1
+        return log
+    }
+
     func ask(_ r: DisplayRequest) async throws -> DisplayAnswer {
         whileAsked?()
         whileAsked = nil
@@ -196,6 +203,16 @@ import Testing
     }
     #expect(h.link.asked.map(\.kind) == [.start, .mute, .unmute])
     #expect(h.alarms.set.count == 1)
+}
+
+@MainActor @Test func theKitchensBrewsComeNowAndThen() async {
+    let h = Home()
+    var heard: [String] = []
+    h.display.onBrews = { heard.append($0) }
+    h.link.log = "x"
+    let t = Date.now
+    for s in [0.0, 5, 50, 70, 75] { await h.display.refresh(now: t.addingTimeInterval(s)) }
+    #expect(heard == ["x", "x"] && h.link.logAsked == 2)
 }
 
 @Test func thePagesOwnWordsAreRead() throws {

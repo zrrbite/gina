@@ -46,6 +46,8 @@ public enum DisplayAnswer: Sendable {
 @MainActor public protocol DisplayLink: AnyObject {
     func timers() async throws -> [DisplayTimer]
     func ask(_ request: DisplayRequest) async throws -> DisplayAnswer
+    /// Its log of brews, a brews.csv.
+    func brews() async throws -> String
 }
 
 /// The kitchen display and what is shared with it. The phone's own alarm is
@@ -71,6 +73,10 @@ public enum DisplayAnswer: Sendable {
     private var shared: [DisplayRequest] { didSet { keep(shared, "display.shared") } }
     private var sending: DisplayRequest?
     private var isBusy = false
+    private var brewsAt: Date?
+
+    /// The display's log of brews, now and then.
+    public var onBrews: ((String) -> Void)?
 
     private let link: DisplayLink
     private let store: UserDefaults
@@ -184,6 +190,10 @@ public enum DisplayAnswer: Sendable {
             guard isOn else { return }
             timers = theirs
             isFound = true
+            if brewsAt.map({ now().timeIntervalSince($0) > 60 }) ?? true, let csv = try? await link.brews() {
+                brewsAt = now()
+                onBrews?(csv)
+            }
         } catch {
             (isFound, timers) = (false, [])
         }
