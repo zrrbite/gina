@@ -5,73 +5,142 @@
 	};
 	objectVersion = 77;
 	objects = {
-		61A00000000000000000000D = {isa = PBXBuildFile; productRef = 61A00000000000000000000B; };
-		61A00000000000000000000E = {isa = PBXBuildFile; productRef = 61A00000000000000000000C; };
-		61A000000000000000000003 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Gina.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		61A000000000000000000006 = {isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>"; };
-		61A000000000000000000004 = {isa = PBXGroup; children = (61A000000000000000000006, 61A000000000000000000005, ); sourceTree = "<group>"; };
-		61A000000000000000000005 = {isa = PBXGroup; children = (61A000000000000000000003, ); name = Products; sourceTree = "<group>"; };
-		61A000000000000000000007 = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
+
+/* Begin PBXBuildFile section */
+		61A00000000000000000000D /* GinaKit in Frameworks */ = {isa = PBXBuildFile; productRef = 61A00000000000000000000B /* GinaKit */; };
+		61A00000000000000000000E /* GinaViews in Frameworks */ = {isa = PBXBuildFile; productRef = 61A00000000000000000000C /* GinaViews */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		61A000000000000000000003 /* Gina.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Gina.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		61A000000000000000000015 /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		61A000000000000000000006 /* App */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = App;
+			sourceTree = "<group>";
 		};
-		61A000000000000000000008 = {
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		61A000000000000000000008 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				61A00000000000000000000D,
-				61A00000000000000000000E,
+				61A00000000000000000000D /* GinaKit in Frameworks */,
+				61A00000000000000000000E /* GinaViews in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		61A000000000000000000009 = {
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		61A000000000000000000004 = {
+			isa = PBXGroup;
+			children = (
+				61A000000000000000000015 /* Config.xcconfig */,
+				61A000000000000000000006 /* App */,
+				61A000000000000000000005 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		61A000000000000000000005 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				61A000000000000000000003 /* Gina.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		61A000000000000000000002 /* Gina */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 61A000000000000000000010 /* Build configuration list for PBXNativeTarget "Gina" */;
+			buildPhases = (
+				61A000000000000000000007 /* Sources */,
+				61A000000000000000000008 /* Frameworks */,
+				61A000000000000000000009 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				61A000000000000000000006 /* App */,
+			);
+			name = Gina;
+			packageProductDependencies = (
+				61A00000000000000000000B /* GinaKit */,
+				61A00000000000000000000C /* GinaViews */,
+			);
+			productName = Gina;
+			productReference = 61A000000000000000000003 /* Gina.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		61A000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+			};
+			buildConfigurationList = 61A00000000000000000000F /* Build configuration list for PBXProject "Gina" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 61A000000000000000000004;
+			packageReferences = (
+				61A00000000000000000000A /* XCLocalSwiftPackageReference "GinaKit" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 61A000000000000000000005 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				61A000000000000000000002 /* Gina */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		61A000000000000000000009 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		61A000000000000000000002 /* Gina */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = 61A000000000000000000010;
-			buildPhases = (61A000000000000000000007, 61A000000000000000000008, 61A000000000000000000009, );
-			buildRules = ();
-			dependencies = ();
-			fileSystemSynchronizedGroups = (61A000000000000000000006, );
-			name = Gina;
-			packageProductDependencies = (61A00000000000000000000B, 61A00000000000000000000C, );
-			productName = Gina;
-			productReference = 61A000000000000000000003;
-			productType = "com.apple.product-type.application";
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		61A000000000000000000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
 		};
-		61A000000000000000000001 /* Project object */ = {
-			isa = PBXProject;
-			attributes = { BuildIndependentTargetsInParallel = 1; };
-			buildConfigurationList = 61A00000000000000000000F;
-			developmentRegion = en;
-			hasScannedForEncodings = 0;
-			knownRegions = (en, Base, );
-			mainGroup = 61A000000000000000000004;
-			packageReferences = (61A00000000000000000000A, );
-			preferredProjectObjectVersion = 77;
-			productRefGroup = 61A000000000000000000005;
-			projectDirPath = "";
-			projectRoot = "";
-			targets = (61A000000000000000000002, );
-		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
 		61A000000000000000000011 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_MODULES = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
-				SDKROOT = iphoneos;
-				SWIFT_VERSION = 5.0;
 				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
 			};
 			name = Debug;
 		};
@@ -82,13 +151,14 @@
 				CLANG_ENABLE_MODULES = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				SDKROOT = iphoneos;
-				SWIFT_VERSION = 5.0;
 				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 5.0;
 			};
 			name = Release;
 		};
 		61A000000000000000000013 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 61A000000000000000000015 /* Config.xcconfig */;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -98,7 +168,10 @@
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
 				MARKETING_VERSION = 0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zrrbite.gina;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -108,6 +181,7 @@
 		};
 		61A000000000000000000014 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 61A000000000000000000015 /* Config.xcconfig */;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -117,7 +191,10 @@
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
 				MARKETING_VERSION = 0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zrrbite.gina;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -125,7 +202,10 @@
 			};
 			name = Release;
 		};
-		61A00000000000000000000F = {
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		61A00000000000000000000F /* Build configuration list for PBXProject "Gina" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				61A000000000000000000011 /* Debug */,
@@ -134,7 +214,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		61A000000000000000000010 = {
+		61A000000000000000000010 /* Build configuration list for PBXNativeTarget "Gina" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				61A000000000000000000013 /* Debug */,
@@ -143,9 +223,25 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		61A00000000000000000000A = {isa = XCLocalSwiftPackageReference; relativePath = GinaKit; };
-		61A00000000000000000000B = {isa = XCSwiftPackageProductDependency; productName = GinaKit; };
-		61A00000000000000000000C = {isa = XCSwiftPackageProductDependency; productName = GinaViews; };
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		61A00000000000000000000A /* XCLocalSwiftPackageReference "GinaKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = GinaKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		61A00000000000000000000B /* GinaKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = GinaKit;
+		};
+		61A00000000000000000000C /* GinaViews */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = GinaViews;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
-	rootObject = 61A000000000000000000001;
+	rootObject = 61A000000000000000000001 /* Project object */;
 }

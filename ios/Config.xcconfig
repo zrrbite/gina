@@ -1,0 +1,4 @@
+// Who signs the app is each builder's own business: put your team in
+// Team.xcconfig beside this file, which git ignores:
+//   DEVELOPMENT_TEAM = ABCDE12345
+#include? "Team.xcconfig"
