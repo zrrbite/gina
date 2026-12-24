@@ -123,11 +123,17 @@ public struct PizzaPage: View {
 /// The whole app: a tab for each page.
 public struct RootView: View {
     @ObservedObject var book: TimerBook
+    let coffee: Coffee
 
-    public init(book: TimerBook) { self.book = book }
+    public init(book: TimerBook, coffee: Coffee) {
+        self.book = book
+        self.coffee = coffee
+    }
 
     public var body: some View {
         TabView {
+            page { CoffeePage(coffee: coffee) }
+                .tabItem { Label("Coffee", systemImage: "cup.and.saucer") }
             page { TimelineView(.periodic(from: .now, by: 1)) { TimersPage(book: book, now: $0.date) } }
                 .tabItem { Label("Timers", systemImage: "timer") }
             page { SourdoughPage(book: book) }

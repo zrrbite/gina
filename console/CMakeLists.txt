@@ -69,6 +69,11 @@ target_include_directories(ios_ckitchen PRIVATE
     ${PROJECT_SOURCE_DIR}/ios/GinaKit/Sources/CKitchen/include)
 target_compile_options(ios_ckitchen PRIVATE -Wall -Wextra)
 target_link_libraries(ios_ckitchen PRIVATE kitchen_core)
+add_library(ios_cbrew OBJECT ${PROJECT_SOURCE_DIR}/ios/GinaKit/Sources/CBrew/cbrew.cpp)
+target_include_directories(ios_cbrew PRIVATE
+    ${PROJECT_SOURCE_DIR}/ios/GinaKit/Sources/CBrew/include)
+target_compile_options(ios_cbrew PRIVATE -Wall -Wextra)
+target_link_libraries(ios_cbrew PRIVATE gina_core)
 
 # -- termio and textkit, from a local bullet-ble checkout ------------------------
 # They live in the private bullet-ble repo. Building them from its working tree

@@ -109,16 +109,27 @@ carry the whole kitchen display through a short cut, with no app.
 
 ## Our app
 
-In [`ios/`](../ios), the first version: TIMERS, SOURDOUGH and PIZZA. The
+In [`ios/`](../ios): COFFEE, TIMERS, SOURDOUGH and PIZZA. The
 timers ring as the phone's own alarms; one whose alarm can't be set doesn't
 start, and says why. It needs no network and no Pi.
 
-![The three pages](iphone.png)
+![TIMERS, SOURDOUGH and PIZZA](iphone.png)
 
-**It has not run on a phone yet.** It was written on a Mac without Xcode. The
-timers and recipes have tests that pass, the pages have been drawn, and all
-of it compiles against Apple's frameworks, but the Xcode project has never
-been opened and no alarm has rung.
+**COFFEE** talks to the Gina itself over Bluetooth, with the console's own
+brewing rules: put the coffee in, pour, and the clock starts with the water.
+The weight is yellow under the target, green on it, red over it.
+
+![COFFEE: before connecting, weighing the coffee, pouring, done](iphone-coffee.png)
+
+The Gina takes one connection at a time, so the phone and the kitchen display
+can't both have her. The phone asks only when you press CONNECT, and lets go
+when you say so, when nothing has moved for 5 minutes, or 15 seconds after you
+leave the app. A brew goes on when you come back. It only reads: nothing is
+ever written to the Gina.
+
+**What has been tried:** the app installs and opens on an iPhone 13 mini. No
+alarm has rung on it yet, and COFFEE has not met a real Gina: its tests replay
+a recording of one.
 
 **Putting it on a phone:**
 
@@ -126,7 +137,8 @@ been opened and no alarm has rung.
 2. Xcode → Settings → Accounts → +: sign in with your Apple Account.
 3. Open `ios/Gina.xcodeproj`. Under the *Gina* target → Signing &
    Capabilities, choose your *Team*. If the bundle identifier is taken,
-   change it to one of your own.
+   change it to one of your own. To keep your team out of git, put it in
+   `ios/Team.xcconfig` instead (`ios/Config.xcconfig` says how).
 4. Connect the phone, pick it at the top of the window, press Run. The first
    time, the phone asks for Developer Mode and to trust you (above).
 5. Start a timer of 1 minute, allow alarms, lock the phone. It rings, so
@@ -140,11 +152,12 @@ or without Xcode. Nothing rings.
 | | |
 |---|---|
 | `ios/GinaKit/Sources/CKitchen` | the console's `console/kitchen`, through symlinks, with a plain C front that Swift can call |
-| `ios/GinaKit/Sources/GinaKit` | the timers, the recipes, what is saved |
+| `ios/GinaKit/Sources/CBrew` | the same for the brewing code, `console/core` |
+| `ios/GinaKit/Sources/GinaKit` | the timers, the recipes, the brew, the Bluetooth link, what is saved |
 | `ios/GinaKit/Sources/GinaViews` | the pages |
 | `ios/App` | the app itself, and AlarmKit |
 
-Left out so far: the countdown on the lock screen, muting, spoken messages,
+Left out so far: brew profiles, the brew log, the countdown on the lock screen, muting, spoken messages,
 an app icon.
 
 ## How ours is built

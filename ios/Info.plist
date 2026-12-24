@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Gina reads the weight from your Gina coffee maker.</string>
 	<key>NSAlarmKitUsageDescription</key>
 	<string>Gina's timers ring as alarms, also when the phone is silent or locked.</string>
 </dict>

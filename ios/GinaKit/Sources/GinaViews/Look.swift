@@ -8,6 +8,8 @@ enum Look {
     static let card = Color(red: 0.15, green: 0.13, blue: 0.11)
     static let coffee = Color(red: 0.86, green: 0.62, blue: 0.35)
     static let done = Color(red: 0.95, green: 0.36, blue: 0.30)
+    static let under = Color(red: 0.97, green: 0.80, blue: 0.30)
+    static let on = Color(red: 0.42, green: 0.82, blue: 0.45)
     static let dim = Color(white: 0.62)
 }
 
