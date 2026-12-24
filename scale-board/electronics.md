@@ -1,0 +1,148 @@
+# Electronics
+
+Part values marked **(datasheet)** were read from the maker's documents; see
+[options.md](options.md#sources). Others are starting points to check when the
+schematic is drawn.
+
+## The parts
+
+| Part | Job | Key facts |
+|---|---|---|
+| **Raytac MDBT50Q-1MV2** | Bluetooth, USB, runs everything | nRF52840 module with chip antenna, 10.5 × 15.5 × 2.05 mm, CE RED and FCC listed (maker's page) |
+| **TI ADS1232** | reads the load cell | 24 bits, gain 128, 10 or 80 samples a second, TSSOP-24; about 1.4 mA running (datasheet) |
+| **Load cell** | the weight | one single-point bar, four wires, about 1 kΩ, 3 kg. **Prefer 2 mV/V over 1 mV/V:** twice the signal, half the noise in grams |
+| **TI TPS7A20, 3.3 V** | quiet supply for the cell and ADS1232 | 7 µV noise, 6.5 µA, an enable pin so the bridge can be switched off (maker's page) |
+| **Nordic nPM1300** | charger, main 3.3 V, battery gauge, storage mode | charges at 32–800 mA, USB-C detection, 370 nA in ship mode (maker's page). Zephyr has drivers for it |
+| **ST LIS2DW12** | wakes the scale | 1 µA at 12.5 Hz in its lowest mode (datasheet). Zephyr has a driver |
+| **LiPo, 1000 mAh, protected** | | with a 10 kΩ thermistor if possible, so charging stops when hot |
+
+## Why 0.1 g is hard
+
+A 3 kg cell rated 1 mV/V, powered at 3.3 V, gives 3.3 mV at full load. So
+**0.1 g is 110 nanovolts**. Datasheet noise at gain 128 and 80 samples a
+second, averaged by 8 to get ten weights a second:
+
+| Load cell | NAU7802 (150 nV) | ADS1232 (48 nV) |
+|---|---|---|
+| 3 kg, 1 mV/V | ±0.16 g | ±0.05 g |
+| 3 kg, 2 mV/V | ±0.08 g | ±0.03 g |
+| 5 kg, 1 mV/V | ±0.27 g | ±0.09 g |
+| 10 kg, 2 mV/V | ±0.27 g | ±0.09 g |
+
+These are calculations, as ±3.3 times the rms noise, and assume the noise
+averages down perfectly. A real board will be somewhat worse. For scale, the
+Gina holds about ±0.15 g at rest ([protocol.md](../docs/protocol.md)).
+
+**Drift is a separate problem.** Heat from a hot server and slow creep under
+load can both exceed the noise. No amplifier fixes that; it is measured on the
+bench.
+
+## Circuit, block by block
+
+### Load cell and ADS1232
+
+| ADS1232 pin | Connects to |
+|---|---|
+| AVDD (18), DVDD (1) | 3V3A, with 0.1 µF each and 10 µF nearby |
+| REFP (16), REFN (15) | the cell's excitation + and −, **at the connector** |
+| AINP1 (11), AINN1 (12) | signal + and −, through 100 Ω each, 0.1 µF between them, 10 nF from each to ground (starting values) |
+| AINP2 (14), AINN2 (13) | unused: tie to the analog midpoint, or bring out to pads for a second cell |
+| CAP (9, 10) | 0.1 µF between them (datasheet); C0G or film |
+| GAIN0 (19), GAIN1 (20) | high: gain 128 |
+| A0 (8), TEMP (7) | low: channel 1, no temperature reading |
+| CLKIN (3) | low: internal clock |
+| SPEED (21), PDWN (22), SCLK (23), DRDY/DOUT (24) | the nRF52840 |
+| AGND (17), DGND (2, 5, 6) | the one ground plane |
+
+- **The reference is the excitation.** If the supply moves by 1 %, the signal
+  and the reference move together and the weight doesn't change.
+- **3.3 V, not 3.0 V.** At gain 64 and 128 the inputs must stay 1.5 V from
+  each rail (datasheet, and the same for the NAU7802). The bridge sits at half
+  the supply: 1.65 V at 3.3 V, 0.15 V inside the limit. At 3.0 V there is
+  nothing left.
+- **When 3V3A is off, drive SPEED, PDWN and SCLK low,** or the chip is powered
+  through its pins.
+- **At power-up, pulse PDWN** as the datasheet's power-up section says.
+- After a change of input or rate, throw away 4 readings: 50 ms at 80 a second.
+
+### Power
+
+```
+USB-C ── nPM1300 ──┬── BUCK1 3.3 V ── nRF52840, LIS2DW12
+          │        └── VSYS ── TPS7A20 (EN from nRF52840) ── 3V3A: ADS1232, load cell
+         LiPo
+```
+
+- **Stop at 3.5 V on the battery.** Both 3.3 V supplies need some headroom. A
+  LiPo has little left below 3.5 V at a load this light.
+- USB-C's CC pins go to the nPM1300, which detects the charger. D+ and D−
+  go to the nRF52840 through an ESD part.
+- The nRF52840 also needs USB's 5 V on its VBUS pin to use USB. Take it from
+  the nPM1300's VBUSOUT.
+- Follow Nordic's reference circuit for the nPM1300's coils and capacitors.
+- **Ship mode** is for storage. Plugging in USB, or the internal button, ends
+  it.
+
+### Waking
+
+The LIS2DW12's INT1 wakes the nRF52840 from its deepest sleep. Use the chip's
+**wake-up** detection, not its tap detection: ST recommends 400 Hz or more for
+taps, which costs 90 µA. Wake-up works on single samples at 12.5 Hz for 1 µA.
+At ±2 g its threshold moves in 31 mg steps. Whether a cup set down gently
+crosses that, and whether a dishwasher next to it does too, is a bench test.
+
+### Inside the case only
+
+- One small button on the board, reached with a pin: hold 10 s to forget all
+  paired devices. It also leaves ship mode.
+- One LED, for bring-up.
+- A debug connector (Tag-Connect or a 10-pin header) and test pads for every
+  supply.
+
+## Pins on the nRF52840
+
+A proposal; check it against the module's pin list and keep slow signals on
+the pins Nordic marks for low-frequency use.
+
+| Signal | Pin | Signal | Pin |
+|---|---|---|---|
+| ADS1232 SCLK | P0.13 | I2C SDA (nPM1300, LIS2DW12) | P0.26 |
+| ADS1232 DRDY/DOUT | P0.15 | I2C SCL | P0.27 |
+| ADS1232 PDWN | P0.17 | nPM1300 interrupt | P0.22 |
+| ADS1232 SPEED | P0.24 | LIS2DW12 INT1 | P0.11 |
+| 3V3A enable | P0.20 | internal button | P0.12 |
+| thermistor by the load cell | P0.02 (analog) | internal LED | P0.06 |
+
+P0.18 is reset. The thermistor sits against the load cell, so drift can be
+matched to the cell's temperature later.
+
+## Power use (estimates)
+
+| State | Draws | 1000 mAh lasts |
+|---|---|---|
+| Connected, weighing | about 6 mA: bridge 3.3, ADS1232 1.4, Bluetooth and processor about 1 | about 6 days |
+| Asleep, listening for a knock | about 5–10 µA | years on paper; the battery's own ageing ends it first |
+| Ship mode | under 1 µA | |
+
+**The load cell uses more than half of it.** That is why a newer, thriftier
+radio chip barely helps, and a 2 kΩ cell would.
+
+Sleep after 10 minutes with nobody connected and nothing changing. Not
+advertising while asleep means an app can't find it until someone touches it.
+
+## Rough cost
+
+My guesses for five boards, assembled, before shipping and VAT; not quotes.
+
+| | About, each |
+|---|---|
+| Radio module | €8 |
+| ADS1232 | €6 |
+| nPM1300, TPS7A20, LIS2DW12 | €6 |
+| Connectors, small parts | €4 |
+| Board and assembly | €15–25 |
+| Load cell, battery | €12 |
+| **In total** | **€50–60** |
+
+That is more than the hand-wired version's €40. A board pays off in size and
+repeatability, not price, at this quantity.
