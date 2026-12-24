@@ -39,6 +39,7 @@
 #include "kitchen/weather.hpp"
 #include "mouse.hpp"
 #include "newyear.hpp"
+#include "savefile.hpp"
 #include "saver.hpp"
 #include "screen.hpp"
 #include "source.hpp"
@@ -893,8 +894,7 @@ public:
         catch_.update(_now);
         if (catch_.takeNewBest())
         {
-            std::ofstream out(catchBestPath_);
-            out << catch_.best() << "\n";
+            saveFile(catchBestPath_, std::to_string(catch_.best()) + "\n");
         }
         // The swirl turns faster as the water goes in faster.
         if (lastPollT_ >= 0.0)
@@ -1598,6 +1598,10 @@ private:
     // typed. The timers' own words, said to a key or by themselves.
     void say(const std::string &_m, bool _error = false, bool _show = false)
     {
+        if (!_error && saveFailedAt_ == now_)
+        {
+            return; // "RICE started" mustn't hide that it wasn't saved
+        }
         message_ = _m;
         messageIsError_ = _error;
         messageAnswersCommand_ = answering_ || _show;
@@ -1626,15 +1630,7 @@ private:
 
     void save()
     {
-        std::error_code ec;
-        std::filesystem::create_directories(std::filesystem::path(opts_.settingsPath).parent_path(),
-                                            ec);
-        std::ofstream out(opts_.settingsPath);
-        out << formatSettings(settings_);
-        if (!out)
-        {
-            say("couldn't save " + opts_.settingsPath, true);
-        }
+        writeText(opts_.settingsPath, formatSettings(settings_));
     }
 
     // Let the profile catch up with the readings, and end the brew with it;
@@ -1954,6 +1950,7 @@ private:
             out << _header;
         }
         out << _row;
+        out.close(); // only now is it known to have been written
         return static_cast<bool>(out);
     }
 
@@ -3371,13 +3368,11 @@ private:
 
     void writeText(const std::string &_path, const std::string &_text)
     {
-        std::error_code ec;
-        std::filesystem::create_directories(std::filesystem::path(_path).parent_path(), ec);
-        std::ofstream out(_path);
-        out << _text;
-        if (!out)
+        if (!saveFile(_path, _text))
         {
+            trace(now_, "couldn't save " + _path);
             say("couldn't save " + _path, true, true);
+            saveFailedAt_ = now_;
         }
     }
 
@@ -4052,6 +4047,7 @@ private:
     bool fireworksSmall_ = false; // the short show: on target, not on time
     double now_ = 0.0;            // the source clock at the last frame
     double messageAt_ = 0.0;      // when message_ was said
+    double saveFailedAt_ = -1.0;  // when a file last couldn't be saved
     Activity activity_{0.0};
     SleepState sleep_;
     std::unique_ptr<Backlight> backlight_;
