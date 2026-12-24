@@ -35,6 +35,8 @@ end, load cell at the other.
 **Mechanics**
 - Fix the cell at one end, the platform at the other, with a gap all round.
   Nothing else may touch the platform, **including the USB cable**.
+- The platform has to suit a mixing bowl and a dripper: about 18 × 18 cm, flat
+  and easy to wipe free of flour.
 - Add a stop under the free end, so a hard push can't bend the cell.
 - Put the USB port away from where water drips.
 
@@ -62,8 +64,9 @@ Stop at the first step that fails.
 | Noise | 300 g, one minute | within ±0.1 g |
 | Drift, cold | 1 kg, 30 minutes | under 0.5 g |
 | Drift, hot | 400 g of 90 °C water, 10 minutes | under 1 g |
+| Creep | 1.5 kg put on and left, 5 minutes | under 0.5 g |
 | Corners | 500 g in the middle, then each corner | within 0.3 g |
-| Linearity | 100, 200, 500, 1000, 2000 g | within 0.2 g or 0.05 % |
+| Linearity | 100, 200, 500, 1000, 2000, 5000 g | within 0.2 g or 0.05 % |
 | Radio noise | the noise test, connected and not | no difference |
 | Charging noise | the noise test, charging and not | no difference |
 | Wake | set down a cup gently, 20 times | wakes 20 times |

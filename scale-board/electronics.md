@@ -10,7 +10,7 @@ schematic is drawn.
 |---|---|---|
 | **Raytac MDBT50Q-1MV2** | Bluetooth, USB, runs everything | nRF52840 module with chip antenna, 10.5 × 15.5 × 2.05 mm, CE RED and FCC listed (maker's page) |
 | **TI ADS1232** | reads the load cell | 24 bits, gain 128, 10 or 80 samples a second, TSSOP-24; about 1.4 mA running (datasheet) |
-| **Load cell** | the weight | one single-point bar, four wires, about 1 kΩ, 3 kg. **Prefer 2 mV/V over 1 mV/V:** twice the signal, half the noise in grams |
+| **Load cell** | the weight | one single-point bar, four wires, about 1 kΩ, **5 kg, 2 mV/V**. A 1 mV/V cell has half the signal and twice the noise in grams. Check its creep too (below) |
 | **TI TPS7A20, 3.3 V** | quiet supply for the cell and ADS1232 | 7 µV noise, 6.5 µA, an enable pin so the bridge can be switched off (maker's page) |
 | **Nordic nPM1300** | charger, main 3.3 V, battery gauge, storage mode | charges at 32–800 mA, USB-C detection, 370 nA in ship mode (maker's page). Zephyr has drivers for it |
 | **ST LIS2DW12** | wakes the scale | 1 µA at 12.5 Hz in its lowest mode (datasheet). Zephyr has a driver |
@@ -18,14 +18,15 @@ schematic is drawn.
 
 ## Why 0.1 g is hard
 
-A 3 kg cell rated 1 mV/V, powered at 3.3 V, gives 3.3 mV at full load. So
-**0.1 g is 110 nanovolts**. Datasheet noise at gain 128 and 80 samples a
+The 5 kg cell, rated 2 mV/V and powered at 3.3 V, gives 6.6 mV at full load.
+So **0.1 g is 132 nanovolts**. Datasheet noise at gain 128 and 80 samples a
 second, averaged by 8 to get ten weights a second:
 
 | Load cell | NAU7802 (150 nV) | ADS1232 (48 nV) |
 |---|---|---|
 | 3 kg, 1 mV/V | ±0.16 g | ±0.05 g |
 | 3 kg, 2 mV/V | ±0.08 g | ±0.03 g |
+| **5 kg, 2 mV/V** (chosen) | ±0.13 g | **±0.04 g** |
 | 5 kg, 1 mV/V | ±0.27 g | ±0.09 g |
 | 10 kg, 2 mV/V | ±0.27 g | ±0.09 g |
 
@@ -35,7 +36,10 @@ Gina holds about ±0.15 g at rest ([protocol.md](../docs/protocol.md)).
 
 **Drift is a separate problem.** Heat from a hot server and slow creep under
 load can both exceed the noise. No amplifier fixes that; it is measured on the
-bench.
+bench. A bigger cell makes it worse: a common hobby cell (TAL220) allows creep
+of 0.05 % of full scale in 3 minutes, which is up to **2.5 g** on a 5 kg cell.
+That hardly matters for bread but would for a pour. Look for 0.02 % or better,
+and test it before choosing the cell.
 
 ## Circuit, block by block
 

@@ -19,6 +19,17 @@ starting points or my estimates.
 | [layout-and-bring-up.md](layout-and-bring-up.md) | placing the parts, the first power-up, bench tests |
 | [options.md](options.md) | the chips compared, why these won, sources |
 
+## What it's for
+
+Coffee, bread, everyday weighing, and timers, on **one scale**:
+
+| Use | What it needs | How it's met |
+|---|---|---|
+| Coffee | steady to 0.1 g, quick to follow a pour | a quiet amplifier; ten weights a second |
+| Bread | a bowl plus dough, up to 5 kg | a 5 kg load cell rated 2 mV/V |
+| Everyday weighing | zero it for each ingredient | every app can keep its own zero, unpaired |
+| Timers | nothing from the scale | they run and ring in the app or on the Pi, as they do today; each weight carries its own time, so an app can time a pour |
+
 ## The design in one picture
 
 ```mermaid
@@ -40,7 +51,8 @@ flowchart LR
 
 | Question | Choice | Why |
 |---|---|---|
-| Amplifier | **ADS1232**, not the NAU7802 | about a third of the noise at 80 samples a second: the difference between about ±0.05 g and ±0.16 g on a common 3 kg cell |
+| Amplifier | **ADS1232**, not the NAU7802 | about a third of the noise at 80 samples a second: on the 5 kg cell, about ±0.04 g against ±0.13 g |
+| Load cell | **5 kg, 2 mV/V**, low creep | takes a bowl of dough and still leaves room for 0.1 g |
 | Radio | **nRF52840 module** (Raytac MDBT50Q-1MV2) | has USB, already approved as a radio, and it's the chip the firmware plan targets. The newer nRF54L15 saves little here: the load cell uses most of the power |
 | Pairing | **a 60-second window when USB is plugged in** | needs no button. A fixed code on a label is unsafe (see [access.md](access.md)) |
 | Waking up | **a knock**, or putting something on it | an accelerometer that listens on about 1 µA |
@@ -76,9 +88,9 @@ Steps 1 and 2 cost little and test the two things most likely to be wrong.
 
 ## To decide
 
-1. **What is it for?** Coffee (3 kg, 0.1 g) or bread (5–10 kg, about
-   0.2–0.5 g)? The board is the same; the load cell and platform differ. This
-   design assumes **coffee**.
+1. **Is 5 kg enough for bread?** It includes the bowl. A 10 kg cell fits the
+   same board, but doubles the noise to about ±0.08 g, close to the limit for
+   coffee. This design assumes **5 kg**.
 2. **Should reading always be open?** It is by default, as asked. An owner can
    switch it to paired-only.
 3. **A name** for it to advertise. `SCALE` stands in.

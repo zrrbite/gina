@@ -84,7 +84,7 @@ works on every phone and on the Pi.
 |---|---|
 | 0–3 | net weight, signed, mg: from the last tare |
 | 4–7 | when it was measured, ms since start |
-| 8 | flags: bit 0 settled, bit 1 overloaded, bit 2 not calibrated |
+| 8 | flags: bit 0 settled, bit 1 overloaded (above 5 kg), bit 2 not calibrated |
 | 9–12 | gross weight, signed, mg: no tare moves it |
 
 `98 3a 00 00 e8 03 00 00 01 d8 47 03 00` is 15.0 g net, at 1.000 s, settled,
