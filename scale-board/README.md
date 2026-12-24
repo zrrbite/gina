@@ -86,13 +86,16 @@ pin map.
 
 Steps 1 and 2 cost little and test the two things most likely to be wrong.
 
+## Decided
+
+2026-12-24:
+
+- **5 kg**, bowl included. A 10 kg cell would fit the same board but double the
+  noise to about ±0.08 g, close to the limit for coffee.
+- **Reading is open** to anyone. An owner can still switch it to paired-only.
+- **Battery**, charged over USB-C.
+- **Timers stay in software**, in the apps and on the Pi.
+
 ## To decide
 
-1. **Is 5 kg enough for bread?** It includes the bowl. A 10 kg cell fits the
-   same board, but doubles the noise to about ±0.08 g, close to the limit for
-   coffee. This design assumes **5 kg**.
-2. **Should reading always be open?** It is by default, as asked. An owner can
-   switch it to paired-only.
-3. **A name** for it to advertise. `SCALE` stands in.
-4. **Battery, or USB only?** USB only drops the battery and the nPM1300, and
-   makes a cheaper, simpler board. This design assumes a **battery**.
+**A name** for it to advertise. `SCALE` stands in.
