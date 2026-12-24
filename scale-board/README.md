@@ -17,6 +17,7 @@ starting points or my estimates.
 | [electronics.md](electronics.md) | the chips, the circuit, pins, parts list, power |
 | [access.md](access.md) | what is open, what needs pairing, how to pair with no buttons |
 | [layout-and-bring-up.md](layout-and-bring-up.md) | placing the parts, the first power-up, bench tests |
+| [test-parts.md](test-parts.md) | what to buy for the first test, with prices |
 | [options.md](options.md) | the chips compared, why these won, sources |
 
 ## What it's for

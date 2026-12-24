@@ -128,6 +128,9 @@ matched to the cell's temperature later.
 | Asleep, listening for a knock | about 5–10 µA | years on paper; the battery's own ageing ends it first |
 | Ship mode | under 1 µA | |
 
+**These assume a 1 kΩ cell.** The low-creep one picked for the test is 409 Ω:
+about 11 mA connected, so about 4 days ([test-parts.md](test-parts.md)).
+
 **The load cell uses more than half of it.** That is why a newer, thriftier
 radio chip barely helps, and a 2 kΩ cell would.
 
