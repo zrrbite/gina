@@ -9,17 +9,54 @@
 /* Begin PBXBuildFile section */
 		61A00000000000000000000D /* GinaKit in Frameworks */ = {isa = PBXBuildFile; productRef = 61A00000000000000000000B /* GinaKit */; };
 		61A00000000000000000000E /* GinaViews in Frameworks */ = {isa = PBXBuildFile; productRef = 61A00000000000000000000C /* GinaViews */; };
+		61A000000000000000000025 /* GinaViews in Frameworks */ = {isa = PBXBuildFile; productRef = 61A000000000000000000026 /* GinaViews */; };
+		61A000000000000000000027 /* Countdown.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 61A000000000000000000021 /* Countdown.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		61A000000000000000000028 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 61A000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 61A000000000000000000020;
+			remoteInfo = Countdown;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		61A000000000000000000029 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				61A000000000000000000027 /* Countdown.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		61A000000000000000000003 /* Gina.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Gina.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		61A000000000000000000015 /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
+		61A000000000000000000021 /* Countdown.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = Countdown.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		61A000000000000000000006 /* App */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = App;
+			sourceTree = "<group>";
+		};
+		61A000000000000000000022 /* Countdown */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Countdown;
+			sourceTree = "<group>";
+		};
+		61A000000000000000000023 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -34,6 +71,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		61A000000000000000000024 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				61A000000000000000000025 /* GinaViews in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -42,6 +87,8 @@
 			children = (
 				61A000000000000000000015 /* Config.xcconfig */,
 				61A000000000000000000006 /* App */,
+				61A000000000000000000022 /* Countdown */,
+				61A000000000000000000023 /* Shared */,
 				61A000000000000000000005 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -50,6 +97,7 @@
 			isa = PBXGroup;
 			children = (
 				61A000000000000000000003 /* Gina.app */,
+				61A000000000000000000021 /* Countdown.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -64,13 +112,16 @@
 				61A000000000000000000007 /* Sources */,
 				61A000000000000000000008 /* Frameworks */,
 				61A000000000000000000009 /* Resources */,
+				61A000000000000000000029 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				61A00000000000000000002A /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				61A000000000000000000006 /* App */,
+				61A000000000000000000023 /* Shared */,
 			);
 			name = Gina;
 			packageProductDependencies = (
@@ -80,6 +131,29 @@
 			productName = Gina;
 			productReference = 61A000000000000000000003 /* Gina.app */;
 			productType = "com.apple.product-type.application";
+		};
+		61A000000000000000000020 /* Countdown */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 61A00000000000000000002B /* Build configuration list for PBXNativeTarget "Countdown" */;
+			buildPhases = (
+				61A00000000000000000002C /* Sources */,
+				61A000000000000000000024 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				61A000000000000000000022 /* Countdown */,
+				61A000000000000000000023 /* Shared */,
+			);
+			name = Countdown;
+			packageProductDependencies = (
+				61A000000000000000000026 /* GinaViews */,
+			);
+			productName = Countdown;
+			productReference = 61A000000000000000000021 /* Countdown.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -106,6 +180,7 @@
 			projectRoot = "";
 			targets = (
 				61A000000000000000000002 /* Gina */,
+				61A000000000000000000020 /* Countdown */,
 			);
 		};
 /* End PBXProject section */
@@ -128,7 +203,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		61A00000000000000000002C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		61A00000000000000000002A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 61A000000000000000000020 /* Countdown */;
+			targetProxy = 61A000000000000000000028 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		61A000000000000000000011 /* Debug */ = {
@@ -202,6 +292,52 @@
 			};
 			name = Release;
 		};
+		61A00000000000000000002D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 61A000000000000000000015 /* Config.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Countdown-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Gina;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.zrrbite.gina.countdown;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		61A00000000000000000002E /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 61A000000000000000000015 /* Config.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Countdown-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Gina;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.zrrbite.gina.countdown;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -223,6 +359,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		61A00000000000000000002B /* Build configuration list for PBXNativeTarget "Countdown" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				61A00000000000000000002D /* Debug */,
+				61A00000000000000000002E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -238,6 +383,10 @@
 			productName = GinaKit;
 		};
 		61A00000000000000000000C /* GinaViews */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = GinaViews;
+		};
+		61A000000000000000000026 /* GinaViews */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = GinaViews;
 		};

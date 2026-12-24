@@ -115,6 +115,11 @@ start, and says why. It needs no network and no Pi.
 
 ![TIMERS, SOURDOUGH and PIZZA](iphone.png)
 
+**A running timer** shows on the lock screen and in the Dynamic Island, and
+should show in the watch's Smart Stack, until it ends or is taken away. A timer
+of 8 hours or more rings but shows no countdown: iOS takes anything off the
+lock screen after 8 hours. The countdown has not been seen on a phone yet.
+
 **COFFEE** talks to the Gina itself over Bluetooth, with the console's own
 brewing rules: put the coffee in, pour, and the clock starts with the water.
 The weight is yellow under the target, green on it, red over it.
@@ -128,8 +133,8 @@ leave the app. A brew goes on when you come back. It only reads: nothing is
 ever written to the Gina.
 
 **What has been tried:** the app installs and opens on an iPhone 13 mini. No
-alarm has rung on it yet, and COFFEE has not met a real Gina: its tests replay
-a recording of one.
+alarm has rung on it yet. COFFEE has connected to a real Gina and handed her
+back to the kitchen display.
 
 **Putting it on a phone:**
 
@@ -156,8 +161,9 @@ or without Xcode. Nothing rings.
 | `ios/GinaKit/Sources/GinaKit` | the timers, the recipes, the brew, the Bluetooth link, what is saved |
 | `ios/GinaKit/Sources/GinaViews` | the pages |
 | `ios/App` | the app itself, and AlarmKit |
+| `ios/Countdown` | the countdown outside the app; `ios/Shared` is what the two agree on |
 
-Left out so far: brew profiles, the brew log, the countdown on the lock screen, muting, spoken messages,
+Left out so far: brew profiles, the brew log, a watch app, muting, spoken messages,
 an app icon.
 
 ## How ours is built

@@ -3,12 +3,13 @@ import GinaKit
 import SwiftUI
 
 /// The phone's own alarms (AlarmKit): they ring through silent mode and
-/// Focus, with the app closed.
-///
-/// An alarm at a time, not AlarmKit's timer: its countdown on the lock
-/// screen needs a widget extension, and without one the system may drop it.
+/// Focus, with the app closed. While one counts down it shows on the lock
+/// screen and the watch (ios/Countdown).
 final class PhoneAlarms: Alarms {
-    private struct Nothing: AlarmMetadata {}
+    /// iOS takes anything off the lock screen after 8 hours. A longer timer,
+    /// like a night in the fridge, is a plain alarm with no countdown, so
+    /// that its ringing never hangs on one.
+    private static let longestCountdownS = 8 * 3600.0
 
     func ring(_ id: UUID, title: String, at date: Date) async throws {
         let manager = AlarmManager.shared
@@ -17,10 +18,19 @@ final class PhoneAlarms: Alarms {
 
         let done = LocalizedStringResource(stringLiteral: "\(title) is done")
         let stop = AlarmButton(text: "OK", textColor: .white, systemImageName: "checkmark")
-        let look = AlarmAttributes<Nothing>(
-            presentation: AlarmPresentation(alert: .init(title: done, stopButton: stop)), tintColor: .orange)
+        let alert = AlarmPresentation.Alert(title: done, stopButton: stop)
+        let left = date.timeIntervalSinceNow // after the question, which can take a while
+        let counts = left > 0 && left < Self.longestCountdownS
+
+        let look = AlarmAttributes(
+            presentation: AlarmPresentation(
+                alert: alert, countdown: counts ? .init(title: LocalizedStringResource(stringLiteral: title)) : nil),
+            metadata: TimerNote(title: title), tintColor: .orange)
         do {
-            _ = try await manager.schedule(id: id, configuration: .alarm(schedule: .fixed(date), attributes: look))
+            _ = try await manager.schedule(
+                id: id,
+                configuration: counts
+                    ? .timer(duration: left, attributes: look) : .alarm(schedule: .fixed(date), attributes: look))
         } catch AlarmManager.AlarmError.maximumLimitReached {
             throw AlarmTrouble.tooMany
         }
