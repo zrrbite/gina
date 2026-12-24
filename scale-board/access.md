@@ -33,7 +33,8 @@ Outside the window, new pairings are refused; paired devices connect as
 usual. If it is already on USB, unplug it and plug it in again. A paired device
 can also open the window from its app, to add another.
 
-**To forget everyone,** hold the button inside the case for 10 seconds.
+**To forget everyone,** hold the button inside the case for 5 seconds and let
+go. Held for 10, it restarts the scale and forgets nobody.
 
 ### Why not a code on a label?
 

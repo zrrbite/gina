@@ -8,12 +8,13 @@ buttons, no lights. A platform, a USB-C port, and Bluetooth.
 - **A paired device** can also control it (tare, calibrate, settings, new
   firmware) and get the data behind the weight.
 
-**Status, 2026-12-24: a paper design.** Nothing is drawn in KiCad, ordered,
-built or measured. Values that came from a datasheet say so; the rest are
+**Status, 2026-12-25: the circuit is drawn** ([picture](kicad/circuit.png)).
+There is no board layout yet, and nothing is ordered, built or measured. Values that came from a datasheet say so; the rest are
 starting points or my estimates.
 
 | File | What it covers |
 |---|---|
+| [kicad/](kicad/) | the circuit, for KiCad 10; `python3 kicad/check.py` checks it |
 | [electronics.md](electronics.md) | the chips, the circuit, pins, parts list, power |
 | [access.md](access.md) | what is open, what needs pairing, how to pair with no buttons |
 | [layout-and-bring-up.md](layout-and-bring-up.md) | placing the parts, the first power-up, bench tests |
@@ -82,10 +83,14 @@ pin map.
    [layout-and-bring-up.md](layout-and-bring-up.md).
 2. **Prove the access rules** on the same XIAO: open reading, pairing window,
    refused control.
-3. **Draw the board** in KiCad, and have five assembled.
-4. **Bring it up**, then put it in a case.
+3. **Draw the board** in KiCad: the outline first, since the case depends on
+   it, then the parts and tracks. Have it reviewed by someone who didn't draw it.
+4. **Order two, assembled.** The maker is AISLER in Germany: it takes the KiCad
+   file and assembles from one board up. First boards often need a small fix.
+5. **Bring it up**, then print the case around it.
 
 Steps 1 and 2 cost little and test the two things most likely to be wrong.
+The drawing can go on meanwhile, but **nothing is ordered before step 1 passes.**
 
 ## Decided
 

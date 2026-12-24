@@ -1,5 +1,10 @@
 # Electronics
 
+The drawing in [kicad/](kicad/) is the authority on what connects to what; this
+explains it.
+
+![The circuit, draft 2](kicad/circuit.png)
+
 Part values marked **(datasheet)** were read from the maker's documents; see
 [options.md](options.md#sources). Others are starting points to check when the
 schematic is drawn.
@@ -48,14 +53,14 @@ and test it before choosing the cell.
 | ADS1232 pin | Connects to |
 |---|---|
 | AVDD (18), DVDD (1) | 3V3A, with 0.1 µF each and 10 µF nearby |
-| REFP (16), REFN (15) | the cell's excitation + and −, **at the connector** |
+| REFP (16), REFN (15) | the cell's excitation + and −, **at the connector**, after R14 and R15 (0 Ω) |
 | AINP1 (11), AINN1 (12) | signal + and −, through 100 Ω each, 0.1 µF between them, 10 nF from each to ground (starting values) |
-| AINP2 (14), AINN2 (13) | unused: tie to the analog midpoint, or bring out to pads for a second cell |
+| AINP2 (14), AINN2 (13) | unused: ground, as in TI's figure 8-1 |
 | CAP (9, 10) | 0.1 µF between them (datasheet); C0G or film |
 | GAIN0 (19), GAIN1 (20) | high: gain 128 |
 | A0 (8), TEMP (7) | low: channel 1, no temperature reading |
 | CLKIN (3) | low: internal clock |
-| SPEED (21), PDWN (22), SCLK (23), DRDY/DOUT (24) | the nRF52840 |
+| SPEED (21), PDWN (22), SCLK (23), DRDY/DOUT (24) | the nRF52840; 47 Ω in the last three, as TI does |
 | AGND (17), DGND (2, 5, 6) | the one ground plane |
 
 - **The reference is the excitation.** If the supply moves by 1 %, the signal
@@ -64,6 +69,10 @@ and test it before choosing the cell.
   each rail (datasheet, and the same for the NAU7802). The bridge sits at half
   the supply: 1.65 V at 3.3 V, 0.15 V inside the limit. At 3.0 V there is
   nothing left.
+- **Measure the real cell's midpoint before ordering boards.** Its 409 Ω may be
+  a 350 Ω bridge with 59 Ω in series. If that is all on one side, the midpoint
+  is about 1.41 or 1.89 V: outside the limit. Power the cell at 3.3 V; S+ and S−
+  must both be 1.5–1.75 V from E−. If not, R14 or R15 is where to correct it.
 - **When 3V3A is off, drive SPEED, PDWN and SCLK low,** or the chip is powered
   through its pins.
 - **At power-up, pulse PDWN** as the datasheet's power-up section says.
@@ -72,13 +81,18 @@ and test it before choosing the cell.
 ### Power
 
 ```
-USB-C ── nPM1300 ──┬── BUCK1 3.3 V ── nRF52840, LIS2DW12
+USB-C ── nPM1300 ──┬── BUCK2 3.3 V ── nRF52840, LIS2DW12
           │        └── VSYS ── TPS7A20 (EN from nRF52840) ── 3V3A: ADS1232, load cell
          LiPo
 ```
 
 - **Stop at 3.5 V on the battery.** Both 3.3 V supplies need some headroom. A
   LiPo has little left below 3.5 V at a load this light.
+- **BUCK2, not BUCK1.** The resistor on VSET2 can ask for 3.3 V at power-up;
+  VSET1 stops at 2.7 V (specification v1.1, tables 18 and 19).
+- **Q1 blocks a battery wired the wrong way round,** unless USB is charging at
+  that moment. LiPo plugs have no standard order, so meter every pack anyway. It
+  must have its own protection circuit: the nPM1300 has no low-battery cut-off.
 - USB-C's CC pins go to the nPM1300, which detects the charger. D+ and D−
   go to the nRF52840 through an ESD part.
 - The nRF52840 also needs USB's 5 V on its VBUS pin to use USB. Take it from
@@ -97,16 +111,18 @@ crosses that, and whether a dishwasher next to it does too, is a bench test.
 
 ### Inside the case only
 
-- One small button on the board, reached with a pin: hold 10 s to forget all
-  paired devices. It also leaves ship mode.
+- One small button on the board, reached with a pin. It goes to the nPM1300,
+  which tells the nRF52840. **Held 5 s and let go:** forget all paired devices.
+  **Held 10 s:** the nPM1300 restarts everything by itself, and nothing is
+  forgotten. It also leaves ship mode.
 - One LED, for bring-up.
 - A debug connector (Tag-Connect or a 10-pin header) and test pads for every
   supply.
 
 ## Pins on the nRF52840
 
-A proposal; check it against the module's pin list and keep slow signals on
-the pins Nordic marks for low-frequency use.
+Checked against Raytac's pin list: the fast signals avoid the pins marked for
+low-frequency use.
 
 | Signal | Pin | Signal | Pin |
 |---|---|---|---|
@@ -114,11 +130,25 @@ the pins Nordic marks for low-frequency use.
 | ADS1232 DRDY/DOUT | P0.15 | I2C SCL | P0.27 |
 | ADS1232 PDWN | P0.17 | nPM1300 interrupt | P0.22 |
 | ADS1232 SPEED | P0.24 | LIS2DW12 INT1 | P0.11 |
-| 3V3A enable | P0.20 | internal button | P0.12 |
-| thermistor by the load cell | P0.02 (analog) | internal LED | P0.06 |
+| 3V3A enable | P0.20 | internal button | through the nPM1300 |
+| internal LED | P0.06 | thermistor by the load cell | P0.02 (analog) |
 
 P0.18 is reset. The thermistor sits against the load cell, so drift can be
 matched to the cell's temperature later.
+
+## What the firmware must do
+
+The circuit relies on these.
+
+- **Charging** is off after every reset. Set the voltage, current and
+  thermistor type, then switch it on, after each start and each nPM1300 reset.
+- **Low battery:** go into ship mode at about 3.5 V, and check while asleep
+  too. Otherwise a flat battery restarts the board over and over, and the
+  weights go wrong before that.
+- **Before switching 3V3A off,** drive SCLK, SPEED and PDWN low.
+- **No 32 kHz crystal is fitted.** Use the internal oscillator. A new module's
+  test program expects the crystal, so it may look dead until programmed.
+- **nPM1300's GPIO0** is an input after reset. Make it the interrupt output.
 
 ## Power use (estimates)
 

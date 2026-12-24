@@ -84,7 +84,8 @@ Stop at the first step that fails.
 | Pairing within 60 s of plugging in | works, and still paired after a restart |
 | A fifth device | refused |
 | Unsigned firmware from a paired phone | refused |
-| Internal button held 10 s | nobody is paired any more |
+| Internal button held 5 s, let go | nobody is paired any more |
+| Internal button held 10 s | restarts, still paired |
 | gina-console on the Pi, unpaired | shows the weight |
 
 ## Before giving one away
