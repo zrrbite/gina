@@ -188,8 +188,7 @@ or without Xcode. Nothing rings.
 | `ios/Watch` | the watch app; `Wrist` in the package is what it and the phone say to each other |
 | `ios/Countdown` | the countdown outside the app; `ios/Shared` is what the two agree on |
 
-Left out so far: coffee on the watch, spoken messages, an
-app icon.
+Left out so far: coffee on the watch, spoken messages.
 
 ## How ours is built
 
