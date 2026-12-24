@@ -10,8 +10,8 @@ import Wrist
     private var changes: AnyCancellable?
     private var sent: WristState?
 
-    init(book: TimerBook) {
-        desk = WristDesk(book: book)
+    init(desk: WristDesk, book: TimerBook) {
+        self.desk = desk
         super.init()
         guard WCSession.isSupported() else { return }
         WCSession.default.delegate = self

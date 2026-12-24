@@ -1,3 +1,4 @@
+import AppIntents
 import Combine
 import GinaKit
 import GinaViews
@@ -14,8 +15,8 @@ import SwiftUI
     private let second = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     private let fiveSeconds = Timer.publish(every: 5, on: .main, in: .common).autoconnect()
 
-    /// All of it is ready before any screen: the watch can start the app in
-    /// the background, with none.
+    /// All of it is ready before any screen: the watch and Siri can start
+    /// the app in the background, with none.
     init() {
         let book = TimerBook(folder: .applicationSupportDirectory, alarms: PhoneAlarms())
         let display = KitchenDisplay(link: NetworkDisplay())
@@ -35,7 +36,9 @@ import SwiftUI
         _log = StateObject(wrappedValue: log)
         _book = StateObject(wrappedValue: book)
         _display = StateObject(wrappedValue: display)
-        wrist = WristLink(book: book)
+        let desk = WristDesk(book: book)
+        wrist = WristLink(desk: desk, book: book)
+        AppDependencyManager.shared.add(dependency: desk)
     }
 
     var body: some Scene {

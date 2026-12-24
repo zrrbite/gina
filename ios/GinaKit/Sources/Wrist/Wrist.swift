@@ -42,6 +42,19 @@ public struct WristState: Codable, Equatable, Sendable {
     }
 }
 
+extension WristState {
+    /// "PIZZA has 12 minutes left. RICE is done."
+    public func spoken(at now: Date) -> String {
+        if timers.isEmpty { return "No timers are running." }
+        return timers.map { timer in
+            if timer.isDone(at: now) { return "\(timer.title) is done." }
+            let minutes = Int((timer.endsAt.timeIntervalSince(now) / 60).rounded(.up))
+            let left = minutes == 1 ? "a minute" : minutes < 60 ? "\(minutes) minutes" : WristTime.length(minutes)
+            return "\(timer.title) has \(left) left."
+        }.joined(separator: " ")
+    }
+}
+
 public enum WristAsk: Codable, Equatable, Sendable {
     case look
     case start(title: String, minutes: Int)

@@ -130,6 +130,10 @@ was started with the switch on. The phone's own alarm always comes first and alw
 sounds, and needs no Pi. The steps of SOURDOUGH stay where they were started.
 A timer removed on the display still rings on the phone.
 
+**By voice:** "Start a Gina timer", and Siri asks for the minutes; "Gina time
+left" says what is running. Both are in the Shortcuts app too, where a timer
+can have a name. Not tried on a phone yet.
+
 **The watch app** shows the phone's timers, starts new ones (the crown picks
 the time) and recent ones, and removes them. The phone does the work and sets
 the alarm, so it has to be in reach; the countdowns go on without it. It is

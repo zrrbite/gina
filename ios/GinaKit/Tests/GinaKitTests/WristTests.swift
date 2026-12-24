@@ -60,3 +60,13 @@ private let t0 = Date(timeIntervalSince1970: 1_000_000)
     #expect(WristTime.choices == WristTime.choices.sorted() && Set(WristTime.choices).count == WristTime.choices.count)
     for m in WristTime.choices { #expect(WristTime.length(m) == Kitchen.length(minutes: m)) }
 }
+
+@Test func theTimeLeftIsSaid() {
+    func timer(_ title: String, _ left: Double) -> WristTimer {
+        WristTimer(id: UUID(), title: title, startedAt: t0.addingTimeInterval(-9000), endsAt: t0.addingTimeInterval(left))
+    }
+    #expect(WristState().spoken(at: t0) == "No timers are running.")
+    let state = WristState(timers: [timer("RICE", 0), timer("EGG", 40), timer("PIZZA", 700), timer("OVEN", 5400)])
+    #expect(state.spoken(at: t0)
+        == "RICE is done. EGG has a minute left. PIZZA has 12 minutes left. OVEN has 1 h 30 min left.")
+}
