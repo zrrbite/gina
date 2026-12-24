@@ -8,8 +8,11 @@ buttons, no lights. A platform, a USB-C port, and Bluetooth.
 - **A paired device** can also control it (tare, calibrate, settings, new
   firmware) and get the data behind the weight.
 
-**Status, 2026-12-25: the circuit is drawn** ([picture](kicad/circuit.png)).
-There is no board layout yet, and nothing is ordered, built or measured. Values that came from a datasheet say so; the rest are
+**Status, 2026-12-25: the circuit is drawn** ([picture](kicad/circuit.png))
+**and the parts are placed.** The connections between them aren't drawn yet, and
+nothing is ordered, built or measured.
+
+![The board in 3D, 60 × 40 mm](kicad/board-3d.png) Values that came from a datasheet say so; the rest are
 starting points or my estimates.
 
 | File | What it covers |

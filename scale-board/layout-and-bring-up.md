@@ -2,17 +2,28 @@
 
 ## The board
 
-**Proposed outline, not approved yet:** 60 × 40 mm, in
-[kicad/scale.kicad_pcb](kicad/scale.kicad_pcb). USB-C at the back edge, antenna
-at the right edge with a 3.8 mm strip free of copper, load cell wires on the
-left, battery plug at the front. Four 2.7 mm holes for M2.5 screws, 43.5 × 33 mm
-apart. It grew from the first guess of 30 × 50 mm to fit the screws and plugs.
+60 × 40 mm, in [kicad/scale.kicad_pcb](kicad/scale.kicad_pcb). USB-C at the back
+edge, antenna at the right edge with a 3.8 mm strip free of copper, load cell
+wires on the left, battery plug at the front. Four 2.7 mm holes for M2.5 screws,
+43.5 × 33 mm apart.
 
 ![The outline, and where it sits in the scale](kicad/outline.png)
 
-KiCad's check still reports four gaps of 0.19 mm between the USB socket's own
-pads and its locating holes, against KiCad's default of 0.25 mm. Check AISLER's
-limit before ordering.
+![All parts placed, from above](kicad/board-top.png)
+
+KiCad has no 3D model of the battery plug, so the pictures show only its pads.
+
+**Made for AISLER's 4-layer, 35 µm, ENIG board**
+([rules](https://community.aisler.net/t/4-layer-35-m-enig-design-rules/3733)),
+which are set in the KiCad project. Two of KiCad's footprints broke them:
+- **USB-C socket:** `kicad/scale.pretty` has a copy with the shell slots 0.7 mm
+  wide instead of 0.6, and the four outer pads 0.1 mm shorter.
+- **nPM1300:** its cooling holes were 0.2 mm; AISLER's smallest is 0.25. The
+  footprint without holes is used, so **holes of 0.3 mm to ground must be added
+  under the chip** when the connections are drawn.
+
+Ask AISLER about parts at the very edge (USB-C, the radio) when assembling; their
+rules don't mention it.
 
 4 layers: signals, solid ground, power, signals. Radio at one
 end, load cell at the other.

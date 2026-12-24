@@ -1,0 +1,4 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "scale")(type "KiCad")(uri "${KIPRJMOD}/scale.pretty")(options "")(descr "Adjusted for AISLER"))
+)
