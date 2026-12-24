@@ -9,6 +9,7 @@
 
 #include "kitchen/timers.hpp"
 
+#include <optional>
 #include <string>
 
 namespace kitchen
@@ -34,6 +35,10 @@ NtfyPush ntfyStarted(const std::string &_server, const std::string &_topic, cons
 // A stopwatch stopped: "DOUGH: 26 h 14 min", "started 09:12", quietly.
 NtfyPush ntfyStopwatch(const std::string &_server, const std::string &_topic, const Stopwatch &_w,
                        double _now, const std::string &_started);
+// Seconds from the _failed-th failed try at a done push to the next, sooner
+// at first; nothing after about ten minutes: given up. A muted timer has no
+// other alarm, and Wi-Fi that drops out is mostly back within that.
+std::optional<double> pushRetryAfter(int _failed);
 // One to try the phone with: /ntfy test.
 NtfyPush ntfyTest(const std::string &_server, const std::string &_topic);
 

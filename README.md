@@ -296,6 +296,8 @@ silent and the push to the phone is all there is, besides the screen. It
 says "muted" on the list, among the recent ones (Enter on one starts it
 muted again) and when it ends, and it stays muted over a restart. With no
 phone set (`/set ntfy <topic>`) the start line says so.
+When any timer's end doesn't get through to the phone, it is tried again for
+about ten minutes, and the screen that says it ended says so too.
 `m` does it without typing. On NEW TIMER it says whether the next one will
 be muted ("25 min · muted: only the phone is told"), and Enter then opens
 the line with it written in (`/timer 25 mute `); once that timer has

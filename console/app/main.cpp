@@ -2901,8 +2901,13 @@ private:
     {
         if (!settings_.ntfy.empty())
         {
-            sendPush(kitchen::ntfyDone(opts_.ntfyServer, settings_.ntfy, _d,
-                                       clockAt(_d.endedAt - _d.lengthS)));
+            Push p;
+            p.push = kitchen::ntfyDone(opts_.ntfyServer, settings_.ntfy, _d,
+                                       clockAt(_d.endedAt - _d.lengthS));
+            p.step = _d.step;
+            p.endedAt = _d.endedAt;
+            p.alarm = true;
+            sendPush(std::move(p));
         }
         if (_d.muted)
         {
@@ -3297,53 +3302,130 @@ private:
         trace(_now, "weather asked");
     }
 
-    // curl, not waited for: the screen never stops for the network. Each
-    // argument is its own, so nothing in them reaches a shell.
+    // A push on its way, or waiting for its next try.
+    struct Push
+    {
+        pid_t pid = 0;
+        kitchen::NtfyPush push;
+        bool alarm = false; // a timer's end: tried again when it fails
+        std::string step;   // whose, with endedAt, for its done screen
+        double endedAt = 0.0;
+        int failed = 0;     // tries that did
+        double again = 0.0; // when the next is due
+    };
+
     void sendPush(const kitchen::NtfyPush &_p)
     {
-        std::vector<std::string> args = {"curl", "-sf",       "-m", "10",
-                                         "-o",   "/dev/null", "-H", "Title: " + _p.title};
-        if (!_p.priority.empty())
+        Push p;
+        p.push = _p;
+        sendPush(std::move(p));
+    }
+
+    // What the done screen says of the phone, if it is still up or waiting.
+    void phoneIs(const Push &_p, kitchen::PhoneTold _told)
+    {
+        for (kitchen::TimerDone &d : done_)
         {
-            args.push_back("-H");
-            args.push_back("Priority: " + _p.priority);
+            if (d.step == _p.step && d.endedAt == _p.endedAt)
+            {
+                d.phone = _told;
+            }
         }
-        if (!_p.tags.empty())
+    }
+
+    void pushFailed(Push _p, const std::string &_why)
+    {
+        trace(now_, "push failed: " + _why);
+        if (!_p.alarm)
+        {
+            say("the push to the phone failed", true, true);
+            return;
+        }
+        const std::optional<double> wait = kitchen::pushRetryAfter(++_p.failed);
+        phoneIs(_p, wait ? kitchen::PhoneTold::Trying : kitchen::PhoneTold::Failed);
+        if (!wait)
+        {
+            trace(now_, "push given up: " + _p.push.title);
+            say("the phone wasn't told: " + _p.push.title, true, true);
+            return;
+        }
+        if (_p.failed == 1)
+        {
+            say("the push to the phone failed: trying again", true, true);
+        }
+        _p.again = now_ + *wait;
+        waiting_.push_back(std::move(_p));
+    }
+
+    // curl, not waited for: the screen never stops for the network. Each
+    // argument is its own, so nothing in them reaches a shell.
+    void sendPush(Push _push)
+    {
+        const kitchen::NtfyPush &p = _push.push;
+        std::vector<std::string> args = {"curl", "-sf",       "-m", "10",
+                                         "-o",   "/dev/null", "-H", "Title: " + p.title};
+        if (!p.priority.empty())
         {
             args.push_back("-H");
-            args.push_back("Tags: " + _p.tags);
+            args.push_back("Priority: " + p.priority);
+        }
+        if (!p.tags.empty())
+        {
+            args.push_back("-H");
+            args.push_back("Tags: " + p.tags);
         }
         args.push_back("-d");
-        args.push_back(_p.body);
-        args.push_back(_p.url);
+        args.push_back(p.body);
+        args.push_back(p.url);
         std::string error;
         const pid_t pid = spawnQuiet(std::move(args), error);
         if (pid <= 0)
         {
-            trace(now_, "push: couldn't run curl: " + error);
-            say("couldn't send the push: no curl", true, true);
+            pushFailed(std::move(_push), "couldn't run curl: " + error);
             return;
         }
-        pushes_.push_back(pid);
-        trace(now_, "push sent: " + _p.title);
+        trace(now_, "push sent: " + p.title);
+        _push.pid = pid;
+        pushes_.push_back(std::move(_push));
     }
 
     void reapPushes()
     {
+        // The ones whose next try is due; one that fails at once waits again.
+        std::vector<Push> due;
+        for (auto it = waiting_.begin(); it != waiting_.end();)
+        {
+            if (it->again > now_)
+            {
+                ++it;
+                continue;
+            }
+            due.push_back(std::move(*it));
+            it = waiting_.erase(it);
+        }
+        for (Push &p : due)
+        {
+            sendPush(std::move(p));
+        }
         for (auto it = pushes_.begin(); it != pushes_.end();)
         {
             int status = 0;
-            const pid_t r = waitpid(*it, &status, WNOHANG);
+            const pid_t r = waitpid(it->pid, &status, WNOHANG);
             if (r == 0)
             {
                 ++it;
                 continue;
             }
-            if (r == *it && !(WIFEXITED(status) && WEXITSTATUS(status) == 0))
+            if (r == it->pid && !(WIFEXITED(status) && WEXITSTATUS(status) == 0))
             {
                 const int code = WIFEXITED(status) ? WEXITSTATUS(status) : -1;
-                trace(now_, "push failed: curl exit " + std::to_string(code));
-                say("the push to the phone failed", true, true);
+                pushFailed(std::move(*it), "curl exit " + std::to_string(code));
+            }
+            else if (it->failed > 0)
+            {
+                phoneIs(*it, kitchen::PhoneTold::Fine);
+                trace(now_, "push got through: " + it->push.title);
+                say("the phone is told now: " + it->push.title, false, true);
             }
             it = pushes_.erase(it);
         }
@@ -3989,7 +4071,8 @@ private:
     std::string watchPath_;
     std::optional<kitchen::Stopwatch> watch_; // counting up, if one runs
     std::string activityPath_;
-    std::vector<pid_t> pushes_; // curl, sending a timer's push
+    std::vector<Push> pushes_;  // curl, sending a timer's push
+    std::vector<Push> waiting_; // a done push that failed, until its next try
     std::vector<pid_t> chimes_; // sonos_chime.py, chiming the speakers
     // MUSIC (docs/superpowers/specs/2026-12-20-music-design.md).
     std::vector<MusicRun> musicRuns_; // sonos_music.py, asking the speakers

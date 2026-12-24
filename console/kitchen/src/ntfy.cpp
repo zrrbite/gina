@@ -61,6 +61,16 @@ NtfyPush ntfyStopwatch(const std::string &_server, const std::string &_topic, co
     return p;
 }
 
+std::optional<double> pushRetryAfter(int _failed)
+{
+    constexpr int TRIES = 14;
+    if (_failed < 1 || _failed >= TRIES)
+    {
+        return std::nullopt;
+    }
+    return _failed > 4 ? 60.0 : 5.0 * (1 << (_failed - 1)); // 5, 10, 20, 40, 60...
+}
+
 NtfyPush ntfyTest(const std::string &_server, const std::string &_topic)
 {
     NtfyPush p;

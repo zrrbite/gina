@@ -91,8 +91,33 @@ static void testThePushSaysTheMessage()
     CHECK(p.body.find("20 min, started 07:40") != std::string::npos);
 }
 
+// A done push that fails is tried again for about ten minutes.
+static void testAFailedPushIsTriedAgain()
+{
+    CHECK(kitchen::pushRetryAfter(1) == 5.0);
+    CHECK(kitchen::pushRetryAfter(2) == 10.0);
+    CHECK(kitchen::pushRetryAfter(4) == 40.0);
+    CHECK(kitchen::pushRetryAfter(5) == 60.0);
+    double total = 0.0;
+    int tries = 1;
+    while (const auto wait = kitchen::pushRetryAfter(tries))
+    {
+        total += *wait;
+        ++tries;
+        if (tries > 100)
+        {
+            break;
+        }
+    }
+    CHECK(tries == 14);
+    CHECK(total >= 540.0 && total <= 660.0);
+    CHECK(!kitchen::pushRetryAfter(0));
+    CHECK(!kitchen::pushRetryAfter(1000));
+}
+
 int main()
 {
+    testAFailedPushIsTriedAgain();
     testADoneTimerIsOnePush();
     testAStoppedStopwatchSaysItsTotal();
     testALateOneSaysSo();

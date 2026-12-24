@@ -1436,10 +1436,16 @@ std::vector<std::string> doneBody(const View &_v, int _cols, int _rows)
     {
         label += " \xC2\xB7 muted"; // why the speakers are silent
     }
+    std::string headline = _v.done.late ? "ENDED WHILE THE CONSOLE WAS OFF" : "TIME'S UP";
+    if (_v.done.phone != kitchen::PhoneTold::Fine)
+    {
+        headline += _v.done.phone == kitchen::PhoneTold::Trying
+                        ? " \xC2\xB7 THE PHONE ISN'T TOLD YET"
+                        : " \xC2\xB7 THE PHONE WASN'T TOLD";
+    }
     // Its message under the headline, as the speakers said it.
-    return rollingList(_v, _cols, _rows, {{_v.done.step, label}}, 0, 0.0,
-                       _v.done.late ? "ENDED WHILE THE CONSOLE WAS OFF" : "TIME'S UP", false, 3,
-                       false, _v.done.message);
+    return rollingList(_v, _cols, _rows, {{_v.done.step, label}}, 0, 0.0, headline, false, 3, false,
+                       _v.done.message);
 }
 
 // A guide card: the step's number, big, and one thing to do, a sentence a line.

@@ -32,6 +32,14 @@ struct Timer
 
 // A timer that has ended, waiting for someone to see it. late: it ended
 // while the console was off.
+// Whether the phone has heard that a timer ended.
+enum class PhoneTold
+{
+    Fine,   // told, being told, or none is set
+    Trying, // a push failed, and another try is coming
+    Failed  // given up
+};
+
 struct TimerDone
 {
     std::string step;
@@ -41,6 +49,7 @@ struct TimerDone
     std::string message{};
     std::optional<Voice> voice{};
     bool muted = false;
+    PhoneTold phone = PhoneTold::Fine;
 };
 
 enum class TimerStart

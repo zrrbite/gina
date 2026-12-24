@@ -4283,6 +4283,24 @@ static void testMMutesOnTheTimerList()
     checkSize(v);
 }
 
+// A push that didn't get through is said in the headline of what ended: for a
+// muted timer the phone was the only alarm.
+static void testAPhoneNotToldIsSaid()
+{
+    View d = doneScreen();
+    CHECK(!contains(gina::render(d), "PHONE"));
+    d.done.phone = kitchen::PhoneTold::Trying;
+    CHECK(contains(gina::render(d), "TIME'S UP \xC2\xB7 THE PHONE ISN'T TOLD YET"));
+    checkSize(d);
+    d.done.phone = kitchen::PhoneTold::Failed;
+    CHECK(contains(gina::render(d), "TIME'S UP \xC2\xB7 THE PHONE WASN'T TOLD"));
+    d.done.late = true;
+    CHECK(contains(gina::render(d), "CONSOLE WAS OFF \xC2\xB7 THE PHONE WASN'T TOLD"));
+    checkSize(d);
+    d.cols = 40;
+    checkSize(d);
+}
+
 // Martin: the steps leave the timer mode for a baking mode of their own.
 // What's left: a time of your own, the stopwatch and the recent ones.
 static void testTheTimerListHasNoSteps()
@@ -5583,6 +5601,7 @@ int main()
     testTheTimerListHasNoSteps();
     testMMutesOnTheTimerList();
     testAMutedTimerSaysSo();
+    testAPhoneNotToldIsSaid();
     testANewTimerOfYourOwnIsOnTheList();
     testAStopwatchCountsUpEverywhere();
     testARunningTimerCountsDownOnTheList();
