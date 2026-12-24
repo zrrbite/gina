@@ -1,0 +1,171 @@
+import Foundation
+
+/// A timer on the kitchen display, as its page tells it.
+public struct DisplayTimer: Decodable, Equatable, Identifiable, Sendable {
+    public let step: String
+    public let muted: Bool
+    public let lengthS: Int
+    public let endsAt: Int
+    public var id: String { "\(endsAt) \(step)" }
+    public var ends: Date { Date(timeIntervalSince1970: Double(endsAt)) }
+}
+
+/// What the phone asks of it: a timer started, taken away, or kept silent.
+public struct DisplayRequest: Codable, Equatable, Sendable {
+    public enum Kind: String, Codable, Sendable { case start, stop, mute, unmute }
+    public let kind: Kind
+    public let title: String
+    public let lengthS: Int
+    public let endsAt: Int
+
+    init(_ kind: Kind, _ timer: DisplayTimer) {
+        self.kind = kind
+        title = timer.step
+        lengthS = timer.lengthS
+        endsAt = timer.endsAt
+    }
+
+    init(_ kind: Kind, _ timer: KitchenTimer) {
+        self.kind = kind
+        title = timer.title
+        lengthS = timer.minutes * 60
+        endsAt = Int(timer.endsAt.timeIntervalSince1970.rounded())
+    }
+
+    func isOver(at now: Date) -> Bool { Double(endsAt) <= now.timeIntervalSince1970 }
+}
+
+public enum DisplayAnswer: Sendable {
+    case taken
+    case full // three are running there
+    case refused // and always will be: it isn't tried again
+}
+
+/// The way to the kitchen display; a stand-in in the tests. Throws when it
+/// can't be reached.
+@MainActor public protocol DisplayLink: AnyObject {
+    func timers() async throws -> [DisplayTimer]
+    func ask(_ request: DisplayRequest) async throws -> DisplayAnswer
+}
+
+/// The kitchen display and what is shared with it. The phone's own alarm is
+/// never in doubt: it is set first, and the display only gets a copy, now or
+/// when it is next in reach.
+@MainActor public final class KitchenDisplay: ObservableObject {
+    /// Nothing is looked for on the network until this is on.
+    @Published public var isOn: Bool {
+        didSet {
+            store.set(isOn, forKey: "display.on")
+            if !isOn { (isFound, timers) = (false, []) }
+        }
+    }
+    /// Whether the phone's next timers ring there as well. It makes noise in
+    /// the house, so it starts off.
+    @Published public var ringsThere: Bool { didSet { store.set(ringsThere, forKey: "display.rings") } }
+    @Published public private(set) var isFound = false
+    @Published public private(set) var timers: [DisplayTimer] = []
+
+    /// Not delivered yet, oldest first.
+    private(set) var waiting: [DisplayRequest] { didSet { keep(waiting, "display.waiting") } }
+    /// The starts it has taken, so a stop can follow.
+    private var shared: [DisplayRequest] { didSet { keep(shared, "display.shared") } }
+    private var sending: DisplayRequest?
+    private var isBusy = false
+
+    private let link: DisplayLink
+    private let store: UserDefaults
+
+    public init(link: DisplayLink, store: UserDefaults = .standard) {
+        self.link = link
+        self.store = store
+        isOn = store.bool(forKey: "display.on")
+        ringsThere = store.bool(forKey: "display.rings")
+        func kept(_ key: String) -> [DisplayRequest] {
+            store.data(forKey: key).flatMap { try? JSONDecoder().decode([DisplayRequest].self, from: $0) } ?? []
+        }
+        waiting = kept("display.waiting")
+        shared = kept("display.shared")
+    }
+
+    /// Whether a timer of the phone's is on the display as well.
+    public func has(_ timer: KitchenTimer) -> Bool { copy(of: timer) != nil }
+
+    public func copy(of timer: KitchenTimer) -> DisplayTimer? { timers.first { isSame($0, timer) } }
+
+    /// The display's timers that the phone doesn't have.
+    public func others(than own: [KitchenTimer]) -> [DisplayTimer] {
+        timers.filter { theirs in !own.contains { isSame(theirs, $0) } }
+    }
+
+    public func started(_ timer: KitchenTimer) {
+        guard isOn, ringsThere else { return }
+        waiting.append(DisplayRequest(.start, timer))
+    }
+
+    public func removed(_ timer: KitchenTimer) {
+        let start = DisplayRequest(.start, timer)
+        // One on its way now may arrive, so it is stopped like one that has.
+        if let i = waiting.firstIndex(of: start), sending != start {
+            waiting.remove(at: i)
+        } else if sending == start || shared.contains(start) {
+            waiting.append(DisplayRequest(.stop, timer))
+        }
+    }
+
+    /// Keeps the kitchen's speakers silent for one of its timers, or not. The
+    /// phone's own alarm, if it has one, still rings.
+    public func mute(_ timer: DisplayTimer, _ muted: Bool) {
+        // Only the last word counts.
+        waiting.removeAll { $0.title == timer.step && $0.endsAt == timer.endsAt && [.mute, .unmute].contains($0.kind) }
+        waiting.append(DisplayRequest(muted ? .mute : .unmute, timer))
+    }
+
+    /// Delivers now, and looks again once the display has had time to act:
+    /// it reads its requests once a second.
+    public func deliver() async {
+        await refresh()
+        try? await Task.sleep(for: .seconds(1.5))
+        await refresh()
+    }
+
+    /// Delivers what waits and asks what is running there.
+    public func refresh(now: @autoclosure () -> Date = .now) async {
+        guard isOn, !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
+        waiting.removeAll { $0.isOver(at: now()) }
+        shared.removeAll { $0.isOver(at: now()) }
+        do {
+            var isFull = false
+            for request in waiting where !(isFull && request.kind == .start) {
+                // Taken back while another was being sent.
+                guard waiting.contains(request) else { continue }
+                sending = request
+                defer { sending = nil }
+                switch try await link.ask(request) {
+                case .taken:
+                    waiting.removeAll { $0 == request }
+                    if request.kind == .start { shared.append(request) }
+                case .full:
+                    isFull = true
+                case .refused:
+                    waiting.removeAll { $0 == request }
+                }
+            }
+            let theirs = try await link.timers()
+            guard isOn else { return }
+            timers = theirs
+            isFound = true
+        } catch {
+            (isFound, timers) = (false, [])
+        }
+    }
+
+    private func isSame(_ theirs: DisplayTimer, _ own: KitchenTimer) -> Bool {
+        theirs.step == own.title && abs(Double(theirs.endsAt) - own.endsAt.timeIntervalSince1970) < 1.5
+    }
+
+    private func keep(_ requests: [DisplayRequest], _ key: String) {
+        store.set(try? JSONEncoder().encode(requests), forKey: key)
+    }
+}

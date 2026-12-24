@@ -6,13 +6,16 @@ import SwiftUI
 @main struct GinaApp: App {
     @StateObject private var book = TimerBook(folder: .applicationSupportDirectory, alarms: PhoneAlarms())
     @StateObject private var coffee = Coffee(link: GinaLink())
+    @StateObject private var display = KitchenDisplay(link: NetworkDisplay())
     @Environment(\.scenePhase) private var phase
     @State private var grace: Task<Void, Never>?
     private let second = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
+    private let fiveSeconds = Timer.publish(every: 5, on: .main, in: .common).autoconnect()
+
     var body: some Scene {
         WindowGroup {
-            RootView(book: book, coffee: coffee)
+            RootView(book: book, coffee: coffee, display: display)
                 .onChange(of: phase, initial: true) { _, now in
                     switch now {
                     case .active: back()
@@ -25,6 +28,7 @@ import SwiftUI
                     UIApplication.shared.isIdleTimerDisabled = link == .connected
                 }
                 .onReceive(second) { _ in if phase != .background { coffee.tick() } }
+                .onReceive(fiveSeconds) { _ in if phase == .active { Task { await display.refresh() } } }
         }
     }
 
@@ -33,6 +37,15 @@ import SwiftUI
         grace = nil
         coffee.resume()
         book.wake()
+        book.onStart = { [display] in
+            display.started($0)
+            Task { await display.deliver() }
+        }
+        book.onRemove = { [display] in
+            display.removed($0)
+            Task { await display.deliver() }
+        }
+        Task { await display.refresh() }
     }
 
     /// A glance at another app keeps the Gina; a longer one lets go of her,

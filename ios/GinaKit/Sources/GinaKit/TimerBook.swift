@@ -49,6 +49,12 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
 
     public static let recentsKept = 5
 
+    /// For the kitchen display: a timer of one's own was started, or taken
+    /// away before its end. The steps of a bake aren't told: the display
+    /// counts its own bake by timers of those names.
+    public var onStart: ((KitchenTimer) -> Void)?
+    public var onRemove: ((KitchenTimer) -> Void)?
+
     private struct Saved: Codable {
         var timers: [KitchenTimer]
         var recents: [Recent]
@@ -77,18 +83,26 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
     @discardableResult
     public func start(title typed: String, minutes: Int, now: Date = .now) async -> Bool {
         let title = Kitchen.title(typed)
-        guard await add(title: title.isEmpty ? "TIMER" : title, minutes: minutes, now: now) else { return false }
+        guard let timer = await add(title: title.isEmpty ? "TIMER" : title, minutes: minutes, now: now) else {
+            return false
+        }
         let recent = Recent(title: title.isEmpty ? "TIMER" : title, minutes: minutes)
         recents = Array(([recent] + recents.filter { $0 != recent }).prefix(Self.recentsKept))
         save()
+        onStart?(timer)
         return true
+    }
+
+    /// A timer from the kitchen display, to ring here at the same moment.
+    public func ringToo(_ theirs: DisplayTimer) async {
+        _ = await add(title: theirs.step, minutes: theirs.lengthS / 60, endsAt: theirs.ends)
     }
 
     /// Starts a step of the bake, or ends the bake with its last one.
     public func startStep(_ step: Bake.Step, now: Date = .now) async {
         var next = bake
         if let title = next.start(step, now: now) {
-            guard await add(title: title, minutes: step.minutes, now: now) else { return }
+            guard await add(title: title, minutes: step.minutes, now: now) != nil else { return }
         }
         bake = next
     }
@@ -99,6 +113,7 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
         timers.removeAll { $0.id == timer.id }
         if !timer.isDone(at: now) {
             bake.removed(title: timer.title, now: now)
+            onRemove?(timer)
         }
         save()
     }
@@ -109,19 +124,22 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
         bake.expire(running: running, now: now)
     }
 
-    private func add(title: String, minutes: Int, now: Date) async -> Bool {
-        let timer = KitchenTimer(id: UUID(), title: title, minutes: minutes,
-                                 endsAt: now.addingTimeInterval(Double(minutes) * 60))
+    private func add(title: String, minutes: Int, now: Date) async -> KitchenTimer? {
+        await add(title: title, minutes: minutes, endsAt: now.addingTimeInterval(Double(minutes) * 60))
+    }
+
+    private func add(title: String, minutes: Int, endsAt: Date) async -> KitchenTimer? {
+        let timer = KitchenTimer(id: UUID(), title: title, minutes: minutes, endsAt: endsAt)
         do {
             try await alarms.ring(timer.id, title: title, at: timer.endsAt)
         } catch {
             trouble = ((error as? AlarmTrouble) ?? .other(error.localizedDescription)).words
-            return false
+            return nil
         }
         trouble = nil
         timers = (timers + [timer]).sorted { $0.endsAt < $1.endsAt }
         save()
-        return true
+        return timer
     }
 
     private func save() {
