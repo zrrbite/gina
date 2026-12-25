@@ -35,6 +35,9 @@ Check that their viewer shows a "Processing Note" before paying.
 **Power tracks:** at their narrowest, every one carries at least 1.7 times its
 largest current with 10 °C of warming (IPC-2221, 35 µm).
 
+**After every upload to AISLER,** exclude D1, R4, R14 and R15 in its parts list:
+it ignores KiCad's "do not populate" mark.
+
 **Ask AISLER before ordering**
 - Can they fit parts at the very edge (USB-C, the radio)?
 - Can they fill and cap the four holes under the nPM1300? Open ones can suck
