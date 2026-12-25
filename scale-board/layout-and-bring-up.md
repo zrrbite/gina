@@ -23,11 +23,27 @@ which are set in the KiCad project. Two of KiCad's footprints broke them:
 - **USB-C socket:** `kicad/scale.pretty` has a copy with the shell slots 0.7 mm
   wide instead of 0.6, and the four outer pads 0.1 mm shorter.
 - **nPM1300:** its cooling holes were 0.2 mm; AISLER's smallest is 0.25. The
-  footprint without holes is used, with five 0.3 mm holes to ground added on
-  the board.
+  copy in `scale.pretty` has none; four 0.3 mm holes to ground are on the board,
+  and the solder paste is kept clear of them.
 
-Ask AISLER about parts at the very edge (USB-C, the radio) when assembling; their
-rules don't mention it.
+**The rectangle on the back** is for a discount: AISLER replaces a 4:1 outline,
+30–60 mm long with 3.3 mil lines, with their logo, and takes 25 % off
+([how](https://community.aisler.net/t/adding-our-logo-to-your-pcb/5382),
+[how much](https://community.aisler.net/t/looking-for-an-aisler-coupon-code-here-s-how-to-save-on-your-next-project/5495)).
+Check that their viewer shows a "Processing Note" before paying.
+
+**Ask AISLER before ordering**
+- Can they fit parts at the very edge (USB-C, the radio)?
+- Can they fill and cap the four holes under the nPM1300? Open ones can suck
+  solder away from its ground pad.
+- What do they do with the solder mask over the other holes? KiCad's file asks
+  for covered ones, which their rules say they don't make.
+- Are the three alignment dots right for their machine?
+
+**Left as it is:** nothing guards the load cell's wires against static, so use a
+grounded iron. USB's data lines run beside the amplifier's for a few
+millimetres: test weighing with USB plugged in. A large metal washer at the
+front right screw could touch the programming line.
 
 4 layers: signals, solid ground, power, signals. Radio at one
 end, load cell at the other.

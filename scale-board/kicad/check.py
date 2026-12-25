@@ -38,7 +38,7 @@ WANT = {
     # AO3401A: gate, source, drain. The drain faces the battery, so the body
     # diode starts it and a battery the wrong way round is blocked.
     "Q1": {1: "GND", 2: "VBAT", 3: "BAT_IN"},
-    "J2": {1: "BAT_IN", 2: "BAT_NTC", 3: "GND"},
+    "J2": {1: "BAT_IN", 2: "BAT_NTC", 3: "GND", "MP": "GND"},
     "J3": {1: "EXC+", 2: "CELL+", 3: "CELL-", 4: "EXC-"},
     # USB-C, 16 pins
     "J1": {"A1": "GND", "A12": "GND", "B1": "GND", "B12": "GND", "SH": "GND", "A4": "VBUS", "A9": "VBUS",
