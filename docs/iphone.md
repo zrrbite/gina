@@ -156,6 +156,11 @@ arrow shares them all as a file.
 
 ![A profile: weighing, the first step, a pour, and the log](iphone-profiles.png)
 
+**The kitchen's brew.** While the kitchen display has the Gina, COFFEE shows
+its brew: the weight, the clock, the target and the recipe's step, about twice
+a second over the home Wi-Fi. It only shows; the buttons are on the display.
+It needs the display connected (under TIMERS). Not tried on a phone yet.
+
 The Gina takes one connection at a time, so the phone and the kitchen display
 can't both have her. The phone asks only when you press CONNECT, and lets go
 when you say so, when nothing has moved for 5 minutes, or 15 seconds after you
