@@ -39,7 +39,7 @@ def main():
             print(f"no collision: {what}")
     (OUT / "x.stl").unlink(missing_ok=True)
     for part, out in (("base", "base.stl"), ("platform", "platform.stl"), ("upper", "upper-plate.dxf"),
-                      ("lower", "lower-plate.dxf"), ("spacer", "spacer.dxf")):
+                      ("lower", "lower-plate.dxf"), ("spacer", "spacer.dxf"), ("sheet", "bottom-sheet.dxf")):
         r = scad(part, out)
         print(out, "ok" if r.returncode == 0 and "WARNING" not in r.stderr else r.stderr[-600:])
     for part, cam in (("assembly", "0,0,0,65,0,208,0"), ("open", "0,0,0,48,0,28,0"), ("exploded", "0,0,0,68,0,28,0")):
