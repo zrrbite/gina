@@ -9,7 +9,9 @@ home screen and it opens like an app.
 The iPhone app (ios/) may also start, stop, mute and unmute timers here: POST
 /timers, /timers/stop, /timers/mute, /timers/unmute. Each is left as a file in inbox/, which gina-console empties,
 since the timers are its own; it checks them again (kitchen/inbox.hpp).
-GET /brews.csv is the console's log of brews, for the same app.
+GET /brews.csv is the console's log of brews, for the same app, and GET
+/brew.json the brew under way there, which the console writes to a file in
+memory (core/live.hpp) while it has the scale.
 Anyone on the home Wi-Fi can ask. A web page open in a browser there can't:
 see from_app().
 
@@ -22,6 +24,7 @@ Python 3.7 (the Pi's), standard library only.
 import argparse
 import ipaddress
 import json
+import math
 import os
 import re
 import sys
@@ -115,6 +118,47 @@ def state(folder, now):
         "recents": parse_recents(_read(os.path.join(folder, "recent-timers"))),
         "stopwatch": parse_stopwatch(_read(os.path.join(folder, "stopwatch"))),
     }
+
+
+LIVE = "/dev/shm/gina-brew"  # gina-console's --live-file
+LIVE_FOR_S = 3  # it is written 4 times a second: older than this, nobody writes it any more
+LIVE_NUMBERS = {"netG", "waterG", "targetG", "doseMinG", "doseMaxG", "doseG", "elapsedS", "pouredS"}
+LIVE_COUNTS = {"battery", "step", "steps"}
+LIVE_WORDS = {"profile", "now", "then"}
+LIVE_CHOICES = {"phase": {"none", "coffee", "ready", "brewing", "done"}, "zone": {"under", "on", "over"}}
+LIVE_ALWAYS = {"phase", "zone"} | LIVE_NUMBERS - {"doseG", "pouredS"}
+
+
+def parse_live(text):
+    """The console's live file, "<key> <value>" a line: the brew as it stands,
+    or None if something every brew has is missing. Unknown lines are skipped."""
+    out = {"abandoned": False}
+    for line in text.splitlines():
+        key, _, value = line.partition(" ")
+        try:
+            if key in LIVE_NUMBERS:
+                number = float(value)
+                if math.isfinite(number):
+                    out[key] = number
+            elif key in LIVE_COUNTS:
+                out[key] = int(value)
+            elif key in LIVE_WORDS or value in LIVE_CHOICES.get(key, ()):
+                out[key] = value
+            elif key == "abandoned":
+                out[key] = value == "1"
+        except ValueError:
+            continue
+    return out if LIVE_ALWAYS <= out.keys() else None
+
+
+def live_brew(path, now):
+    """The brew on the kitchen display now; None when it doesn't have the scale."""
+    try:
+        if abs(now - os.stat(path).st_mtime) > LIVE_FOR_S:
+            return None
+    except OSError:
+        return None
+    return parse_live(_read(path))
 
 
 PAGE = """<!DOCTYPE html>
@@ -291,8 +335,9 @@ def from_app(headers):
         return False
 
 
-def make_server(folder, host, port):
-    """A server for the page and /timers.json, reading the files in folder."""
+def make_server(folder, host, port, live=LIVE):
+    """A server for the page and /timers.json, reading the files in folder, and
+    for the brew in the file live."""
 
     class Handler(BaseHTTPRequestHandler):
         timeout = 10  # for one that connects and says nothing
@@ -306,6 +351,9 @@ def make_server(folder, host, port):
                 kind = "application/json"
             elif path == "/brews.csv":
                 body, kind = _read(os.path.join(folder, "brews.csv")).encode("utf-8"), "text/csv; charset=utf-8"
+            elif path == "/brew.json":
+                body = json.dumps({"brew": live_brew(live, time.time())}).encode("utf-8")
+                kind = "application/json"
             else:
                 self.send_error(404)
                 return
@@ -408,7 +456,8 @@ def selftest():
         s = state(d, 1000.0)
         check(len(s["timers"]) == 1 and s["recents"][0]["title"] == "FOLD"
               and s["stopwatch"]["name"] == "DOUGH", "files read: %r" % (s,))
-        server = make_server(d, "127.0.0.1", 0)
+        live = os.path.join(d, "live")
+        server = make_server(d, "127.0.0.1", 0, live)
         port = server.server_address[1]
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
@@ -421,6 +470,28 @@ def selftest():
             with open(os.path.join(d, "brews.csv"), "w") as f:
                 f.write("when,profile\n2026-12-24 08:05,Pour-over\n")
             check(b"Pour-over" in urllib.request.urlopen(brews, timeout=5).read(), "the brews")
+
+            # The brew under way, while the console writes it.
+            def brew():
+                url = "http://127.0.0.1:%d/brew.json" % port
+                return json.loads(urllib.request.urlopen(url, timeout=5).read())["brew"]
+
+            check(brew() is None, "no live file: no brew")
+            with open(live, "w") as f:
+                f.write("phase brewing\nnetG 157.6\nwaterG 142.0\ntargetG 250.0\ndoseMinG 15.0\ndoseMaxG 16.0\n"
+                        "doseG 15.6\nelapsedS 62.2\nzone under\nbattery 80\nprofile Pour-over\nstep 1\nsteps 5\n"
+                        "now Pour to 150 g by 1:15\nnews 1\npouredS nan\n")
+            b = brew()
+            check(b == {"phase": "brewing", "netG": 157.6, "waterG": 142.0, "targetG": 250.0, "doseMinG": 15.0,
+                        "doseMaxG": 16.0, "doseG": 15.6, "elapsedS": 62.2, "zone": "under", "battery": 80,
+                        "profile": "Pour-over", "step": 1, "steps": 5, "now": "Pour to 150 g by 1:15",
+                        "abandoned": False}, "the brew: %r" % (b,))
+            old = time.time() - LIVE_FOR_S - 1
+            os.utime(live, (old, old))
+            check(brew() is None, "a live file nobody writes any more: no brew")
+            with open(live, "w") as f:
+                f.write("phase brewing\nnetG x\n")
+            check(brew() is None, "half a brew is none")
             page = urllib.request.urlopen("http://127.0.0.1:%d/" % port, timeout=5).read().decode()
             check("Timers" in page and "timers.json" in page, "the page fetches the timers")
             check("stopwatch" in page and "since" in page, "the page shows the stopwatch")
@@ -485,6 +556,7 @@ def main():
     p.add_argument("--dir", default=os.path.expanduser("~/.config/gina"), help="where the timers are kept")
     p.add_argument("--host", default="0.0.0.0", help="the address to listen on (all, so a phone can reach it)")
     p.add_argument("--port", type=int, default=8080)
+    p.add_argument("--live", default=LIVE, help="where gina-console tells the brew (its --live-file)")
     p.add_argument("--selftest", action="store_true", help="check it, with no Pi and no phone")
     a = p.parse_args()
     if a.selftest:
@@ -493,7 +565,7 @@ def main():
         except NotImplementedError:
             print("FAIL not built yet")
             return 1
-    server = make_server(a.dir, a.host, a.port)
+    server = make_server(a.dir, a.host, a.port, a.live)
     print("serving the timers on port %d" % server.server_address[1], flush=True)
     server.serve_forever()
     return 0
