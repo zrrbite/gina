@@ -40,7 +40,7 @@ module base() difference() {
     for (p = BOARD) at(p[0], p[1], 1.2) cylinder(d = 2.1, h = 20);
     for (p = FIX) at(p[0], p[1], FLOOR) mirror([0, 0, 1]) sunk(4.4, 8.4, FLOOR);
     for (p = FEET_AT) at(p[0], p[1], -e) cylinder(d = 12.6, h = 0.8);
-    at(USB_X, 0, 10.7) rotate([90, 0, 0]) translate([0, 0, -6]) linear_extrude(8)   // room for the plug
+    at(USB_X, 0, 10.7) rotate([90, 0, 0]) translate([0, 0, -1]) linear_extrude(7)   // room for the plug
         offset(2) square([9.5, 3.6], center = true);
 }
 
@@ -78,6 +78,7 @@ module cell() difference() {
         translate([0, -65]) circle(6); translate([0, -115]) circle(6); translate([-3, -115]) square([6, 50]); }
 }
 module pcb() if (board_stl != "") at(board_box[0], board_box[1], board_box[2]) import(board_stl); else box(board_box);
+module plug() at(USB_X, 0, 10.7) translate([-6, -5, -3.25]) cube([12, 25, 6.5]);   // a USB-C plug's body
 module stops() for (p = STOPS) at(p[0], p[1], POST_TOP + 0.5) cylinder(d = 4, h = z_top - POST_TOP - 0.5);
 module magnets(z) for (p = MAGNETS) at(p[0], p[1], z) cylinder(d = 10, h = 3);
 
@@ -104,5 +105,5 @@ if (part == "clash") intersection() {
     union() { base(); lower(); pcb(); box(battery_box); }
     union() for (d = [[1, 1], [-1, 1], [1, -1], [-1, -1]]) translate([d[0], d[1], -0.45]) { upper(); spacer(); stops(); platform(); }
 }
-if (part == "fit") intersection() { base(); translate([0, 0, 0.02]) { lower(); pcb(); box(battery_box); cell(); } }
+if (part == "fit") intersection() { base(); translate([0, 0, 0.02]) { lower(); pcb(); box(battery_box); cell(); plug(); } }
 if (part == "cell") intersection() { cell(); union() { base(); pcb(); box(battery_box); translate([0, 0, -0.45]) upper(); } }

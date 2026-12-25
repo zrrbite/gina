@@ -42,7 +42,7 @@ def main():
                       ("lower", "lower-plate.dxf"), ("spacer", "spacer.dxf")):
         r = scad(part, out)
         print(out, "ok" if r.returncode == 0 and "WARNING" not in r.stderr else r.stderr[-600:])
-    for part, cam in (("assembly", "0,0,0,70,0,152,0"), ("open", "0,0,0,48,0,28,0"), ("exploded", "0,0,0,68,0,28,0")):
+    for part, cam in (("assembly", "0,0,0,65,0,208,0"), ("open", "0,0,0,48,0,28,0"), ("exploded", "0,0,0,68,0,28,0")):
         r = scad(part, f"{part}.png", "--render", "--camera", cam, "--autocenter", "--viewall", "--imgsize", "1600,1200", "--colorscheme", "Tomorrow")
         print(part, "ok" if r.returncode == 0 else r.stderr[-600:])
     return bad
