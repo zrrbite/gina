@@ -199,10 +199,16 @@ void brews()
         World w(c.cell, LONG_S, 15);
         w.gramma.load(JUG_G);
         double piStart = 0.0, phoneStart = 0.0, apart = 0.0;
-        bool tared = false;
+        bool zeroed = false, tared = false;
         run(w, 160.0,
             [&](double _t)
             {
+                if (!zeroed && _t > 5.0) // the jug has stopped ringing
+                {
+                    zeroed = true;
+                    w.pi.tare();
+                    cb_tare(w.phone.get(), _t);
+                }
                 w.gramma.load(brewG(_t));
                 w.gramma.splash(pouring(_t) ? SPLASH_G : 0.0);
                 w.gramma.warmer(c.warmC * _t / 160.0);

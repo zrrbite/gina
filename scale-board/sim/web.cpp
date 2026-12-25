@@ -1,15 +1,14 @@
 /*
- * The World in a browser: page/index.html calls these. The KitchenPi's
- * picture is the console's own render(), as terminal text with colours.
+ * The World in a browser: page/index.html calls these, and draws both screens
+ * itself. The console's own render() needs bullet-ble, which is private, and
+ * the page is not.
  */
 
 #include "brew.hpp"
-#include "screen.hpp"
 #include "world.hpp"
 
 #include <emscripten.h>
 #include <memory>
-#include <string>
 
 using namespace sim;
 
@@ -22,7 +21,7 @@ bool byItself = false; // the brew of brew.hpp, from bySince on
 double bySince = 0.0;
 double jug = JUG_G, coffee = 0.0, water = 0.0, extra = 0.0, flow = 0.0;
 double warmTo = 0.0, warm = 0.0;
-double swirl = 0.0;
+Unit unit;
 
 double onIt()
 {
@@ -34,14 +33,21 @@ double onIt()
 extern "C"
 {
 
-    EMSCRIPTEN_KEEPALIVE void w_new(int _hobby, double _timeoutS, int _seed)
+    // 0 the typical one, 1 a hobby cell, 2 any one off the pile, calibrated.
+    EMSCRIPTEN_KEEPALIVE void w_new(int _which, double _timeoutS, int _seed)
     {
         timeoutS = _timeoutS;
         byItself = false;
         jug = JUG_G;
-        coffee = water = extra = flow = warm = swirl = 0.0;
-        world = std::make_unique<World>(_hobby ? hobbyCell() : goodCell(), timeoutS,
-                                        static_cast<uint32_t>(_seed));
+        coffee = water = extra = flow = warm = 0.0;
+        std::mt19937 rng(static_cast<uint32_t>(_seed));
+        unit = _which == 2 ? anyUnit(rng, true) : Unit{_which == 1 ? hobbyCell() : goodCell(), {}};
+        world =
+            std::make_unique<World>(unit.cell, timeoutS, static_cast<uint32_t>(_seed), unit.board);
+        if (_which == 2)
+        {
+            world->gramma.calibrate(500.0);
+        }
     }
 
     EMSCRIPTEN_KEEPALIVE void w_brew(int _on)
@@ -100,11 +106,9 @@ extern "C"
             world->gramma.load(onIt());
             world->gramma.splash(falling ? SPLASH_G : 0.0);
             world->gramma.warmer(warm);
+            world->gramma.thermistor(warm);
             world->step();
         }
-        const bool brewing = world->pi.session().phase() == gina::Phase::Brewing;
-        swirl +=
-            _s * (0.3 + (brewing && (byItself ? pouring(end - bySince) : flow > 0) ? 1.2 : 0.0));
     }
 
     EMSCRIPTEN_KEEPALIVE void w_press(int _what)
@@ -186,48 +190,24 @@ extern "C"
             return p.pourToS;
         case 22:
             return static_cast<int>(world->pi.session().phase());
+        case 23:
+            return world->pi.session().water();
+        case 24:
+            return world->pi.session().dose().value_or(-1.0);
+        case 25:
+            return world->pi.session().elapsed(world->now());
+        case 26:
+            return world->pi.target();
+        case 27:
+            return world->pi.pour().pouredAt().value_or(-1.0);
+        case 28:
+            return unit.cell.mvPerV;
+        case 29:
+            return unit.board.noise;
+        case 30:
+            return unit.cell.zeroPctPer10C;
         default: // 100...112: the bytes of her last message
             return world->last ? world->last->bytes[static_cast<std::size_t>(_i - 100)] : -1.0;
         }
-    }
-
-    EMSCRIPTEN_KEEPALIVE const char *w_screen()
-    {
-        static std::string out;
-        const KitchenPi &pi = world->pi;
-        const gina::Session &s = pi.session();
-        const double t = world->now();
-        gina::View v;
-        v.cols = 100;
-        v.rows = 30;
-        v.mode = textkit::Mode::ANSI256;
-        v.connected = world->piRadio.up();
-        v.scaleName = "Gramma";
-        v.link = "disconnected, looking again";
-        v.battery = 82;
-        v.phase = s.phase();
-        v.hasReading = s.hasReading();
-        v.net = s.net();
-        v.water = s.water();
-        v.dose = s.dose();
-        v.doseInRange = s.doseInRange();
-        v.doseMinG = s.config().doseMinG;
-        v.doseMaxG = s.config().doseMaxG;
-        v.elapsed = s.elapsed(t);
-        v.target = pi.target();
-        v.toleranceG = pi.settings().toleranceG;
-        v.pour = pi.settings().pour;
-        v.pouredAt = pi.pour().pouredAt();
-        const bool lots = s.phase() == gina::Phase::WaitingForDose && s.net() >= 3.0;
-        v.cue = gina::keyCue(s.phase(), gina::tapAction(s.phase(), false, true, true, lots));
-        v.animate = true;
-        v.animT = t;
-        v.swirl = swirl;
-        out.clear();
-        for (const std::string &row : gina::render(v))
-        {
-            out += row + "\n";
-        }
-        return out.c_str();
     }
 }

@@ -147,8 +147,8 @@ inline Link phoneLink(double _timeoutS)
 class World
 {
 public:
-    World(const Cell &_cell, double _timeoutS, uint32_t _seed)
-        : gramma(_cell, _seed), piRadio(piLink(_timeoutS), _seed + 1),
+    World(const Cell &_cell, double _timeoutS, uint32_t _seed, const Board &_board = {})
+        : gramma(_cell, _seed, _board), piRadio(piLink(_timeoutS), _seed + 1),
           phoneRadio(phoneLink(_timeoutS), _seed + 2), phone(cb_new(0.0), &cb_free)
     {
         cb_scale(phone.get(), WEIGHT_UUID);
