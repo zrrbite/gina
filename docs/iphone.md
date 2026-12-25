@@ -133,7 +133,8 @@ A timer removed on the display still rings on the phone.
 
 **SOURDOUGH** shows the bake as one line of steps: ticked behind, large where
 it is now, quiet ahead. After a fold there are two ways on, another fold or
-the fridge. A step out of turn can be started, but asks first. As on the
+the fridge. SKIP leaves out the preferment or the first stretch, and a tap on
+a later step goes straight there, after asking. As on the
 console one step runs at a time, so a fold's alarm can't ring with the dough
 in the fridge. The new screen has not been used for a bake yet.
 
