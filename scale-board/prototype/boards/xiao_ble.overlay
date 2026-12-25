@@ -1,0 +1,30 @@
+/* The wiring of the prototype plan. */
+#include <zephyr/dt-bindings/adc/nrf-saadc.h>
+/ {
+	zephyr,user {
+		pdwn-gpios = <&xiao_d 10 GPIO_ACTIVE_HIGH>;
+		dout-gpios = <&xiao_d 9 (GPIO_ACTIVE_HIGH | GPIO_PULL_UP)>;
+		sclk-gpios = <&xiao_d 8 GPIO_ACTIVE_HIGH>;
+		speed-gpios = <&xiao_d 7 GPIO_ACTIVE_HIGH>;
+		io-channels = <&adc 0>; /* D0 */
+	};
+};
+&adc {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	channel@0 {
+		reg = <0>;
+		zephyr,gain = "ADC_GAIN_1_4";
+		zephyr,reference = "ADC_REF_VDD_1_4";
+		zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
+		zephyr,input-positive = <NRF_SAADC_AIN0>;
+		zephyr,resolution = <12>;
+		zephyr,oversampling = <8>;
+	};
+};
+/* The first three would claim D4 to D10. The memory chip on the board isn't used. */
+&spi2 { status = "disabled"; };
+&uart0 { status = "disabled"; };
+&i2c1 { status = "disabled"; };
+&qspi { status = "disabled"; };
+&p25q16h { status = "disabled"; };
