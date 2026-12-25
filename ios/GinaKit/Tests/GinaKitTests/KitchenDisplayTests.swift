@@ -30,6 +30,12 @@ import Testing
         return log
     }
 
+    var brewing: KitchenBrew?
+    func brew() async throws -> KitchenBrew? {
+        if isAway { throw Away() }
+        return brewing
+    }
+
     func ask(_ r: DisplayRequest) async throws -> DisplayAnswer {
         whileAsked?()
         whileAsked = nil
@@ -219,4 +225,66 @@ import Testing
     let json = #"{"step": "SKOLE", "message": "Nu", "muted": true, "lengthS": 1200, "endsAt": 5000}"#
     let t = try JSONDecoder().decode(DisplayTimer.self, from: Data(json.utf8))
     #expect(t.step == "SKOLE" && t.muted && t.lengthS == 1200 && t.endsAt == 5000)
+}
+
+/// As tools/timer_page.py's /brew.json has it.
+private let pourOver = #"""
+    {"abandoned": false, "phase": "brewing", "netG": 157.6, "waterG": 142.0, "targetG": 250.0, "doseMinG": 15.0,
+     "doseMaxG": 16.0, "doseG": 15.6, "elapsedS": 62.2, "zone": "under", "battery": 80, "profile": "Pour-over",
+     "step": 1, "steps": 5, "now": "Pour to 150 g by 1:15", "then": "Wait until 1:30"}
+    """#
+
+private func brew(_ json: String) throws -> KitchenBrew {
+    try JSONDecoder().decode(KitchenBrew.self, from: Data(json.utf8))
+}
+
+@MainActor @Test func theKitchensBrewIsRead() throws {
+    let b = try brew(pourOver)
+    #expect(b.look.phase == .brewing && b.look.zone == .under && b.look.waterG == 142 && b.look.targetG == 250)
+    #expect(b.look.doseG == 15.6 && b.look.elapsedS == 62.2 && b.look.battery == 80 && b.look.step == 1)
+    #expect(b.profile == "Pour-over" && b.steps == 5 && b.now == "Pour to 150 g by 1:15")
+    #expect(b.then == "Wait until 1:30" && b.look.pouredS == nil && !b.look.isAbandoned)
+    // A free brew, before the coffee; and a range that is upside down.
+    let free = try brew(#"""
+        {"abandoned": false, "phase": "coffee", "netG": 0, "waterG": 0, "targetG": 250, "doseMinG": 15,
+         "doseMaxG": 14, "elapsedS": 0, "zone": "under"}
+        """#)
+    #expect(free.look.phase == .weighingCoffee && free.profile == nil && free.look.doseG == nil)
+    #expect(free.look.doseRange == 15...15)
+    #expect(throws: (any Error).self) { try brew(#"{"phase": "brewing"}"#) }
+}
+
+@MainActor @Test func aShortGapKeepsTheKitchensBrewAndALongOneDoesNot() async throws {
+    let h = Home()
+    let t = Date.now
+    h.link.brewing = try brew(pourOver)
+    await h.display.refreshBrew(now: t)
+    #expect(h.display.brew?.look.waterG == 142)
+    h.link.isAway = true
+    await h.display.refreshBrew(now: t.addingTimeInterval(2))
+    #expect(h.display.brew != nil)
+    await h.display.refreshBrew(now: t.addingTimeInterval(4))
+    #expect(h.display.brew == nil)
+    h.link.isAway = false
+    await h.display.refreshBrew(now: t.addingTimeInterval(5))
+    #expect(h.display.brew != nil)
+    h.link.brewing = nil // the display has let go of her
+    await h.display.refreshBrew(now: t.addingTimeInterval(6))
+    #expect(h.display.brew == nil)
+}
+
+@MainActor @Test func theKitchensBrewGoesWhenItIsNoLongerFollowed() async throws {
+    let h = Home()
+    h.link.brewing = try brew(pourOver)
+    let following = Task { await h.display.followBrew() }
+    for _ in 0..<100 where h.display.brew == nil { try await Task.sleep(for: .milliseconds(10)) }
+    #expect(h.display.brew != nil)
+    following.cancel()
+    await following.value
+    #expect(h.display.brew == nil)
+    await h.display.refreshBrew()
+    h.display.isOn = false
+    #expect(h.display.brew == nil)
+    await h.display.refreshBrew()
+    #expect(h.display.brew == nil) // off: nothing is asked
 }

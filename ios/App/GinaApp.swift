@@ -52,8 +52,8 @@ import SwiftUI
                     }
                 }
                 // A brew is watched, not touched: the screen stays on.
-                .onChange(of: coffee.link, initial: true) { _, link in
-                    UIApplication.shared.isIdleTimerDisabled = link == .connected
+                .onChange(of: coffee.link == .connected || display.brew?.look.phase == .brewing, initial: true) {
+                    UIApplication.shared.isIdleTimerDisabled = $1
                 }
                 .onReceive(second) { _ in if phase != .background { coffee.tick() } }
                 .onReceive(fiveSeconds) { _ in if phase == .active { Task { await display.refresh() } } }

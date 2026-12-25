@@ -2,18 +2,26 @@ import GinaKit
 import SwiftUI
 
 /// A brew on the Gina: the coffee weighed, then the water against its target,
-/// with the console's yellow, green and red.
+/// with the console's yellow, green and red. While the kitchen display has
+/// her, its brew is shown instead.
 public struct CoffeePage: View {
     @ObservedObject var coffee: Coffee
     @ObservedObject var log: BrewLog
+    @ObservedObject var display: KitchenDisplay
     @State private var showsLog = false
 
-    public init(coffee: Coffee, log: BrewLog) {
+    public init(coffee: Coffee, log: BrewLog, display: KitchenDisplay) {
         self.coffee = coffee
         self.log = log
+        self.display = display
     }
 
-    private var look: CoffeeLook { coffee.look }
+    /// The kitchen's brew, when the phone has none of its own on.
+    private var kitchens: KitchenBrew? {
+        coffee.link == .idle && coffee.look.phase != .brewing ? display.brew : nil
+    }
+
+    private var look: CoffeeLook { kitchens?.look ?? coffee.look }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -26,6 +34,12 @@ public struct CoffeePage: View {
                     .background(Look.card, in: RoundedRectangle(cornerRadius: 14))
             }
             switch coffee.link {
+            case .idle where kitchens != nil:
+                reading
+                if let brew = kitchens, look.phase == .ready || look.phase == .brewing { kitchenStep(brew) }
+                Text("On the kitchen display: she takes one connection at a time, so brew there and watch here."
+                    + (look.battery.map { " Battery \($0) %." } ?? ""))
+                    .font(.footnote).foregroundStyle(Look.dim)
             case .idle:
                 if look.phase == .brewing || look.phase == .done { reading }
                 WideButton(title: "CONNECT TO THE GINA", strong: true) { coffee.connect() }
@@ -36,13 +50,17 @@ public struct CoffeePage: View {
                     Text("Looking for the Gina").foregroundStyle(.white)
                 }
                 .padding()
+                if display.brew != nil {
+                    Text("The kitchen display has her now. Cancel to watch its brew here.")
+                        .font(.subheadline).foregroundStyle(Look.dim)
+                }
                 WideButton(title: "CANCEL") { coffee.letGo() }
             case .connected:
                 reading
                 if look.phase == .ready || look.phase == .brewing { stepAtHand }
                 buttons
             }
-            if look.phase != .brewing {
+            if kitchens == nil, look.phase != .brewing {
                 recipe
                 if coffee.profile == nil { sizes }
             }
@@ -62,6 +80,8 @@ public struct CoffeePage: View {
         .sensoryFeedback(.impact(weight: .heavy), trigger: look.step) { _, new in new > 0 && look.phase == .brewing }
         .sensoryFeedback(.success, trigger: look.zone) { _, new in new == .on && look.phase == .brewing }
         .sheet(isPresented: $showsLog) { BrewLogPage(log: log) }
+        // Only while this page is up: it asks twice a second.
+        .task(id: display.isOn) { if display.isOn { await display.followBrew() } }
     }
 
     private var isWatering: Bool { look.phase == .brewing || look.phase == .done || look.phase == .ready }
@@ -111,21 +131,27 @@ public struct CoffeePage: View {
     /// What to do now, large, and what comes after.
     @ViewBuilder private var stepAtHand: some View {
         if let profile = coffee.profile, look.step < profile.steps.count {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("STEP \(look.step + 1) OF \(profile.steps.count)")
-                    .font(.caption.weight(.semibold)).foregroundStyle(Look.dim)
-                Text(profile.steps[look.step]).font(.title2.weight(.bold)).foregroundStyle(.white)
-                if look.step + 1 < profile.steps.count {
-                    Text("Then: \(profile.steps[look.step + 1])").font(.subheadline).foregroundStyle(Look.dim)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding()
-            .background(Look.card, in: RoundedRectangle(cornerRadius: 18))
+            stepCard(of: profile.steps.count, now: profile.steps[look.step],
+                     then: look.step + 1 < profile.steps.count ? profile.steps[look.step + 1] : nil)
             if look.waitsForTap {
                 WideButton(title: "DONE", detail: "next step", strong: true) { coffee.confirmStep() }
             }
         }
+    }
+
+    @ViewBuilder private func kitchenStep(_ brew: KitchenBrew) -> some View {
+        if let now = brew.now { stepCard(of: brew.steps, now: now, then: brew.then) }
+    }
+
+    private func stepCard(of count: Int, now: String, then: String?) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("STEP \(look.step + 1) OF \(count)").font(.caption.weight(.semibold)).foregroundStyle(Look.dim)
+            Text(now).font(.title2.weight(.bold)).foregroundStyle(.white)
+            if let then { Text("Then: \(then)").font(.subheadline).foregroundStyle(Look.dim) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding()
+        .background(Look.card, in: RoundedRectangle(cornerRadius: 18))
     }
 
     private var recipe: some View {
@@ -179,10 +205,15 @@ public struct CoffeePage: View {
     }
 
     private var headline: String {
+        guard let kitchens else { return whatToDo }
+        return (["IN THE KITCHEN", kitchens.profile, whatToDo].compactMap { $0 }).joined(separator: " · ")
+    }
+
+    private var whatToDo: String {
         switch look.phase {
         case .noReading: "Waiting for a reading"
         case .weighingCoffee:
-            coffee.profile == nil && coffee.size == Coffee.sizes.count - 1
+            kitchens == nil && coffee.profile == nil && coffee.size == Coffee.sizes.count - 1
                 ? "Put the coffee in"
                 : "Put \(number(look.doseRange.lowerBound))–\(number(look.doseRange.upperBound)) g of coffee in"
         case .ready: "Pour: the clock starts with the water"

@@ -4,6 +4,7 @@ import Foundation
 /// network by the name it gives itself there, so there is no address to type.
 @MainActor public final class NetworkDisplay: NSObject, DisplayLink {
     private struct Page: Decodable { let timers: [DisplayTimer] }
+    private struct BrewPage: Decodable { let brew: KitchenBrew? }
     private struct NotFound: Error {}
 
     private static let type = "_gina-timers._tcp."
@@ -26,6 +27,12 @@ import Foundation
         let (data, status) = try await send(URLRequest(url: url("brews.csv")))
         guard status == 200 else { throw NotFound() } // an older page
         return String(decoding: data, as: UTF8.self)
+    }
+
+    public func brew() async throws -> KitchenBrew? {
+        let (data, status) = try await send(URLRequest(url: url("brew.json")))
+        guard status == 200 else { throw NotFound() } // an older page
+        return try JSONDecoder().decode(BrewPage.self, from: data).brew
     }
 
     public func ask(_ request: DisplayRequest) async throws -> DisplayAnswer {
@@ -57,7 +64,8 @@ import Foundation
             let (data, answer) = try await session.data(for: request)
             return (data, (answer as? HTTPURLResponse)?.statusCode ?? 0)
         } catch {
-            page = nil // it may have moved
+            // It may have moved; unless it was this app that stopped asking.
+            if !Task.isCancelled { page = nil }
             throw error
         }
     }

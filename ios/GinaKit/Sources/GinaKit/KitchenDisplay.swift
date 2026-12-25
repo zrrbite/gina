@@ -48,6 +48,8 @@ public enum DisplayAnswer: Sendable {
     func ask(_ request: DisplayRequest) async throws -> DisplayAnswer
     /// Its log of brews, a brews.csv.
     func brews() async throws -> String
+    /// The brew under way there; nil when it doesn't have the Gina.
+    func brew() async throws -> KitchenBrew?
 }
 
 /// The kitchen display and what is shared with it. The phone's own alarm is
@@ -58,7 +60,7 @@ public enum DisplayAnswer: Sendable {
     @Published public var isOn: Bool {
         didSet {
             store.set(isOn, forKey: "display.on")
-            if !isOn { (isFound, timers) = (false, []) }
+            if !isOn { (isFound, timers, brew) = (false, [], nil) }
         }
     }
     /// Whether the phone's next timers ring there as well. It makes noise in
@@ -66,6 +68,8 @@ public enum DisplayAnswer: Sendable {
     @Published public var ringsThere: Bool { didSet { store.set(ringsThere, forKey: "display.rings") } }
     @Published public private(set) var isFound = false
     @Published public private(set) var timers: [DisplayTimer] = []
+    /// The brew there, while it is followed.
+    @Published public private(set) var brew: KitchenBrew?
 
     /// Not delivered yet, oldest first.
     private(set) var waiting: [DisplayRequest] { didSet { keep(waiting, "display.waiting") } }
@@ -74,6 +78,10 @@ public enum DisplayAnswer: Sendable {
     private var sending: DisplayRequest?
     private var isBusy = false
     private var brewsAt: Date?
+    private var brewSeen: Date?
+    /// A brew not heard of for this long is no longer shown: a short gap in
+    /// the Wi-Fi doesn't blank the page, and an old weight isn't taken for now's.
+    static let brewKeptS = 3.0
 
     /// The display's log of brews, now and then.
     public var onBrews: ((String) -> Void)?
@@ -196,6 +204,28 @@ public enum DisplayAnswer: Sendable {
             }
         } catch {
             (isFound, timers) = (false, [])
+        }
+    }
+
+    /// Asks for the brew there again and again, until the task is cancelled:
+    /// often while there is one, now and then while there is none.
+    public func followBrew() async {
+        while !Task.isCancelled {
+            await refreshBrew()
+            try? await Task.sleep(for: .seconds(brew == nil ? 3 : 0.5))
+        }
+        brew = nil
+    }
+
+    func refreshBrew(now: @autoclosure () -> Date = .now) async {
+        guard isOn else { return }
+        do {
+            let theirs = try await link.brew()
+            guard isOn else { return }
+            brewSeen = now()
+            if brew != theirs { brew = theirs }
+        } catch {
+            if brew != nil, brewSeen.map({ now().timeIntervalSince($0) > Self.brewKeptS }) ?? true { brew = nil }
         }
     }
 
