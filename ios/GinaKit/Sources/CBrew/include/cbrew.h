@@ -41,6 +41,8 @@ extern "C"
         double pourToS;
         int zone;         // -1 under the target, 0 on it, 1 over
         int battery;      // percent; below 0: not known yet
+        bool batteryLow;  // charge her
+        bool batteryOld;  // it is from an earlier connection
         int step;         // of the profile; its step count when all are done
         bool waitsForTap; // the step ends when you say so, not on a reading
         bool abandoned;   // ended by nobody coming back to it
@@ -70,8 +72,9 @@ extern "C"
     bool cb_weight(cb_brew *_b, const uint8_t *_data, size_t _n, double _now);
     bool cb_calibration(cb_brew *_b, const uint8_t *_data, size_t _n);
     void cb_battery(cb_brew *_b, int _percent, bool _read, double _now);
-    // The link is gone: what came before it doesn't vote on what comes after.
-    void cb_lost(cb_brew *_b);
+    // The link is gone: what came before it doesn't vote on what comes after,
+    // and the battery's level is an old one.
+    void cb_lost(cb_brew *_b, double _now);
 
     void cb_tare(cb_brew *_b, double _now);
     // "The coffee's in": locks it, or zeroes with the coffee already on.

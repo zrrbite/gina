@@ -78,6 +78,14 @@ std::string formatLive(const LiveBrew &_b)
     if (_b.battery >= 0)
     {
         line(out, "battery", std::to_string(_b.battery));
+        if (_b.batteryLow)
+        {
+            line(out, "batteryLow", std::string("1"));
+        }
+        if (_b.batteryOld)
+        {
+            line(out, "batteryOld", std::string("1"));
+        }
     }
     if (_b.abandoned)
     {

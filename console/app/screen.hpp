@@ -63,6 +63,8 @@ struct View
     std::string link;
     double readingsPerS = 0.0;   // weight readings arriving, for the telemetry
     int battery = -1;            // percent, or -1 before it is known
+    bool batteryOld = false;     // it is from an earlier connection,
+    double batteryAgeS = 0.0;    // and this long ago
     uint32_t countsPerKg = 0;    // the factor in use
     std::string calibrationFrom; // "device", "local" or "default"
 

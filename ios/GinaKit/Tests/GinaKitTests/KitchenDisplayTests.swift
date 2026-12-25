@@ -250,7 +250,7 @@ import Testing
 /// As tools/timer_page.py's /brew.json has it.
 private let pourOver = #"""
     {"abandoned": false, "phase": "brewing", "netG": 157.6, "waterG": 142.0, "targetG": 250.0, "doseMinG": 15.0,
-     "doseMaxG": 16.0, "doseG": 15.6, "elapsedS": 62.2, "pourFromS": 105.0, "pourToS": 120.0, "zone": "under", "battery": 80, "profile": "Pour-over",
+     "doseMaxG": 16.0, "doseG": 15.6, "elapsedS": 62.2, "pourFromS": 105.0, "pourToS": 120.0, "zone": "under", "battery": 27, "batteryLow": true, "profile": "Pour-over",
      "step": 1, "steps": 5, "now": "Pour to 150 g by 1:15", "then": "Wait until 1:30"}
     """#
 
@@ -261,7 +261,8 @@ private func brew(_ json: String) throws -> KitchenBrew {
 @MainActor @Test func theKitchensBrewIsRead() throws {
     let b = try brew(pourOver)
     #expect(b.look.phase == .brewing && b.look.zone == .under && b.look.waterG == 142 && b.look.targetG == 250)
-    #expect(b.look.doseG == 15.6 && b.look.elapsedS == 62.2 && b.look.battery == 80 && b.look.step == 1)
+    #expect(b.look.doseG == 15.6 && b.look.elapsedS == 62.2 && b.look.battery == 27 && b.look.step == 1)
+    #expect(b.look.batteryIsLow && !b.look.batteryIsOld)
     #expect(b.profile == "Pour-over" && b.steps == 5 && b.now == "Pour to 150 g by 1:15")
     #expect(b.then == "Wait until 1:30" && b.look.pouredS == nil && !b.look.isAbandoned)
     #expect(b.look.pourWindow == 105...120 && b.look.chase?.text == "0:58 left")

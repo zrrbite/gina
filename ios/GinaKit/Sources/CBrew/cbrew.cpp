@@ -245,9 +245,10 @@ void cb_battery(cb_brew *_b, int _percent, bool _read, double _now)
     }
 }
 
-void cb_lost(cb_brew *_b)
+void cb_lost(cb_brew *_b, double _now)
 {
     _b->deglitch.reset();
+    _b->battery.lost(_now);
 }
 
 void cb_tare(cb_brew *_b, double _now)
@@ -336,6 +337,9 @@ cb_look cb_see(cb_brew *_b, double _now)
     const Zone zone = zoneFor(look.waterG, look.targetG, defaults().toleranceG);
     look.zone = zone == Zone::Under ? -1 : zone == Zone::On ? 0 : 1;
     look.battery = _b->battery.percent(_now);
+    look.batteryLow =
+        look.battery >= 0 && batteryState(look.battery, SCALE_LOW_UNDER) == BatteryState::Low;
+    look.batteryOld = _b->battery.isOld(_now);
     look.abandoned = s.abandoned();
     look.quietS = quiet;
     return look;

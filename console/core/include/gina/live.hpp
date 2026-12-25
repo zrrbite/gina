@@ -33,6 +33,8 @@ struct LiveBrew
     PourWindow pour;               // the window to have it in; off: no chase
     Zone zone = Zone::Under;
     int battery = -1; // percent; below 0: not known yet
+    bool batteryLow = false;
+    bool batteryOld = false; // from an earlier connection
     bool abandoned = false;
     // The recipe, if it is one with steps.
     std::string profile;

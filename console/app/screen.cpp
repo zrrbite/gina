@@ -88,9 +88,9 @@ int zoneColour(Zone _z)
     return DIM;
 }
 
-int batteryColour(int _percent)
+int batteryColour(int _percent, int _lowUnder = LOW_UNDER)
 {
-    switch (batteryState(_percent))
+    switch (batteryState(_percent, _lowUnder))
     {
     case BatteryState::Low:
         return RED;
@@ -100,6 +100,33 @@ int batteryColour(int _percent)
         return GREEN;
     }
     return DIM;
+}
+
+// "just now", "4 min ago" or "11 h ago".
+std::string ago(double _s)
+{
+    if (_s < 60.0)
+    {
+        return "just now";
+    }
+    const int min = static_cast<int>(_s / 60.0);
+    return min < 60 ? std::to_string(min) + " min ago" : std::to_string(min / 60) + " h ago";
+}
+
+// Under a battery level from an earlier connection.
+std::string oldBatteryText(const View &_v)
+{
+    return "She said so " + ago(_v.batteryAgeS) +
+           (_v.connected ? ". The new level comes in a minute." : ". She may have less left now.");
+}
+
+// The scale's. An old level is grey: she has drained since, by nobody knows
+// how much. An old low one stays red: there can only be less left, unless she
+// has been charged, and she says so herself soon after connecting.
+int scaleBatteryColour(const View &_v)
+{
+    const int colour = batteryColour(_v.battery, SCALE_LOW_UNDER);
+    return _v.batteryOld && colour != RED ? DIM : colour;
 }
 
 // _n of a glyph in a row.
@@ -1755,7 +1782,9 @@ std::vector<Line> telemetryLines(const View &_v)
     { out.push_back(Line().add(textkit::padDisplay(_what, 12), KEY).add(_value, TEXT)); };
     row("scale", _v.scaleName.empty() ? "none chosen" : _v.scaleName);
     row("link", _v.connected ? "connected" : _v.link.empty() ? "not connected" : _v.link);
-    row("battery", _v.battery >= 0 ? std::to_string(_v.battery) + " %" : "not known yet");
+    row("battery", _v.battery < 0 ? "not known yet"
+                                  : std::to_string(_v.battery) + " %" +
+                                        (_v.batteryOld ? ", " + ago(_v.batteryAgeS) : ""));
     row("factor", _v.countsPerKg > 0
                       ? std::to_string(_v.countsPerKg) + " counts/kg (" + _v.calibrationFrom + ")"
                       : "none");
@@ -1977,16 +2006,6 @@ std::string levelText(int _percent)
     return text;
 }
 
-// "just now", or "4 min ago".
-std::string heardAgo(double _s)
-{
-    if (_s < 60.0)
-    {
-        return "just now";
-    }
-    return std::to_string(static_cast<int>(_s / 60.0)) + " min ago";
-}
-
 // With AirPods heard: the scale's battery on one row with a bar, and a row
 // for each pair under it. Columns from the left edge of a block 76 wide,
 // centred: the name, then left, right and the case, whether any of it is
@@ -2010,7 +2029,7 @@ std::vector<std::string> batteriesScreen(const View &_v, int _cols, int _rows)
         }
         else
         {
-            const int colour = batteryColour(_v.battery);
+            const int colour = scaleBatteryColour(_v);
             const int barW = std::max(0, std::min(BLOCK_W, _cols - at) - NAME_W - 8);
             const int lit = batteryCells(_v.battery, barW);
             r.add(repeated(FULL, lit), colour);
@@ -2018,6 +2037,13 @@ std::vector<std::string> batteriesScreen(const View &_v, int _cols, int _rows)
             r.add("   ");
             r.add(levelText(_v.battery), colour);
         }
+        out.push_back(r.finish(_cols));
+    }
+    if (_v.battery >= 0 && _v.batteryOld)
+    {
+        Row r(_v.mode);
+        r.pad(at + NAME_W);
+        r.add(oldBatteryText(_v), DIM);
         out.push_back(r.finish(_cols));
     }
     out.push_back(textkit::emptyRow(_cols, _v.mode));
@@ -2058,7 +2084,7 @@ std::vector<std::string> batteriesScreen(const View &_v, int _cols, int _rows)
             r.add("charging", TEXT);
         }
         r.pad(at + NAME_W + 51);
-        r.add(heardAgo(_v.heardNow - h.t), DIM);
+        r.add(ago(_v.heardNow - h.t), DIM);
         out.push_back(r.finish(_cols));
     }
     centre(out, _v, _cols, _rows);
@@ -2082,7 +2108,7 @@ std::vector<std::string> batteryScreen(const View &_v, int _cols, int _rows)
     }
     else
     {
-        const int colour = batteryColour(_v.battery);
+        const int colour = scaleBatteryColour(_v);
         const std::string figure = std::to_string(_v.battery);
         const int barRows = std::clamp(_rows / 6, 1, 5);
         const int scale = std::min(3, hugeScaleFor("100%", _cols - 8, _rows - barRows - 7));
@@ -2104,6 +2130,11 @@ std::vector<std::string> batteryScreen(const View &_v, int _cols, int _rows)
             r.add(repeated(FULL, lit), colour);
             r.add(repeated(SHADE, barW - lit), TRACK);
             out.push_back(r.finish(_cols));
+        }
+        if (_v.batteryOld)
+        {
+            out.push_back(textkit::emptyRow(_cols, _v.mode));
+            out.push_back(centredRow(_v, _cols, oldBatteryText(_v), TEXT));
         }
     }
     out.push_back(textkit::emptyRow(_cols, _v.mode));
@@ -4942,7 +4973,7 @@ static Row titleLeft(const View &_v, int _rightW)
     if (_v.battery >= 0)
     {
         const int lit = batteryCells(_v.battery, CELLS);
-        left.add(repeated(FULL, lit), batteryColour(_v.battery));
+        left.add(repeated(FULL, lit), scaleBatteryColour(_v));
         left.add(repeated(SHADE, CELLS - lit), TRACK);
     }
     else

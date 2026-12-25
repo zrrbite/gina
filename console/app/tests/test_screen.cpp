@@ -1339,6 +1339,46 @@ static gina::HeardPods heard(uint16_t _model, int _left, int _right, int _box, b
     return h;
 }
 
+// A level from an earlier connection is grey, and says how old it is; a low
+// one stays red.
+static void testAnOldBatteryLevelLooksOld()
+{
+    View v = brewing();
+    v.mode = textkit::Mode::ANSI256;
+    v.connected = false;
+    v.battery = 43;
+    const std::string yellow = gina::render(v)[0];
+    v.batteryOld = true;
+    v.batteryAgeS = 11 * 3600.0 + 59.0;
+    const std::string grey = gina::render(v)[0];
+    CHECK(yellow != grey);
+    v.battery = 29;
+    const std::string red = gina::render(v)[0];
+    v.batteryOld = false;
+    CHECK(red == gina::render(v)[0]);
+
+    v.mode = textkit::Mode::NONE;
+    v.batteryScreen = true;
+    CHECK(!contains(gina::render(v), "h ago"));
+    v.batteryOld = true;
+    CHECK(contains(gina::render(v), "She said so 11 h ago. She may have less left now."));
+    checkSize(v);
+    v.connected = true;
+    CHECK(contains(gina::render(v), "The new level comes in a minute."));
+    v.heardNow = 1000.0;
+    v.heard = {heard(0x2027, 100, 100, 40, true, 995.0)};
+    CHECK(contains(gina::render(v), "She said so 11 h ago"));
+    for (int cols : {20, 47, 80, 100})
+    {
+        for (int rws : {1, 3, 8, 24})
+        {
+            v.cols = cols;
+            v.rows = rws;
+            checkSize(v);
+        }
+    }
+}
+
 // The battery screen, with AirPods heard: the scale's battery on one row,
 // then a row for each pair, newest first.
 static View batteriesHeard()
@@ -5808,6 +5848,7 @@ int main()
     testTelemetryHasTheFiguresTheBannerDropped();
     testTheBatteryScreenIsABarAcrossTheScreen();
     testTheBatteryScreenSaysWhenNothingIsKnown();
+    testAnOldBatteryLevelLooksOld();
     testTheBatteryScreenStaysOffTheDarkScreen();
     testTheBatteryScreenListsTheAirPodsHeard();
     testASingleBatteryRow();
