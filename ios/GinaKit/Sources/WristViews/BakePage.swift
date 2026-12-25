@@ -42,5 +42,6 @@ public struct BakePage: View {
                 Text("The steps come from the phone. Open Gina there once.").words(13).foregroundStyle(WristLook.dim)
             }
         }
+        .padding(.bottom, 10)
     }
 }

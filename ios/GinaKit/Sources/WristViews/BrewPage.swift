@@ -20,6 +20,11 @@ extension WristBrew {
     }
 }
 
+private extension String {
+    /// "by 1:15" stays on one line.
+    var unbroken: String { replacingOccurrences(of: " by ", with: " by\u{00a0}") }
+}
+
 extension Chase {
     var colour: Color {
         switch pace {
@@ -97,7 +102,7 @@ public struct BrewPage: View {
             }
             .padding(3)
             if let step = brew.now {
-                Text(step).words(13, .semibold).foregroundStyle(.white).multilineTextAlignment(.center)
+                Text(step.unbroken).words(13, .semibold).foregroundStyle(.white).multilineTextAlignment(.center)
                     .lineLimit(2).minimumScaleFactor(0.8)
                     .padding(.bottom, 5)
             }
@@ -137,8 +142,8 @@ public struct BrewDetails: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("STEP \(step + 1)" + (brew.steps.map { " OF \($0)" } ?? ""))
                         .words(11, .semibold).foregroundStyle(WristLook.dim)
-                    Text(now).words(16, .bold).foregroundStyle(.white)
-                    if let then = brew.then { Text("Then: \(then)").words(13).foregroundStyle(WristLook.dim) }
+                    Text(now.unbroken).words(16, .bold).foregroundStyle(.white)
+                    if let then = brew.then { Text("Then: \(then.unbroken)").words(13).foregroundStyle(WristLook.dim) }
                 }
                 .card()
             }
@@ -147,6 +152,7 @@ public struct BrewDetails: View {
             row("Coffee", brew.doseG.map { String(format: "%.1f g", $0) } ?? "not weighed", if: brew.phase != .coffee)
             row("Gina's battery", brew.battery.map { "\($0) %" } ?? "", if: brew.battery != nil)
         }
+        .padding(.bottom, 12)
     }
 
     @ViewBuilder private func row(_ name: String, _ value: String, if shows: Bool = true) -> some View {

@@ -18,7 +18,7 @@ import Wrist
     for (size, name) in [(CGSize(width: 162, height: 197), "40"), (CGSize(width: 198, height: 242), "45")] {
         let shots = pages.map { page in
             VStack(spacing: 6) {
-                Screen(title: page.title, size: size, page: page.view)
+                Screen(title: page.title, size: size, scrolls: page.scrolls, page: page.view)
                 Text(page.name).font(.system(size: 10)).foregroundStyle(.white)
             }
         }
@@ -40,6 +40,7 @@ import Wrist
 private struct Screen: View {
     let title: String
     let size: CGSize
+    let scrolls: Bool
     let page: AnyView
 
     var body: some View {
@@ -51,8 +52,11 @@ private struct Screen: View {
             }
             .padding(.horizontal, 10)
             .frame(height: 24)
-            // As high as the screen, or higher if there is more on the page.
-            page.frame(minHeight: size.height - 42)
+            if scrolls {
+                page.fixedSize(horizontal: false, vertical: true).frame(minHeight: size.height - 42, alignment: .top)
+            } else {
+                page.frame(height: size.height - 42)
+            }
         }
         .padding(.horizontal, 6)
         .padding(.vertical, 6)
@@ -65,11 +69,13 @@ private struct Screen: View {
 private struct Page {
     let name: String
     let title: String
+    let scrolls: Bool
     let view: AnyView
 
-    init(_ name: String, _ title: String, @ViewBuilder _ view: () -> some View) {
+    init(_ name: String, _ title: String, scrolls: Bool = false, @ViewBuilder _ view: () -> some View) {
         self.name = name
         self.title = title
+        self.scrolls = scrolls
         self.view = AnyView(view())
     }
 }
@@ -108,23 +114,23 @@ private func brew(_ phase: WristBrew.Phase, _ zone: WristBrew.Zone, _ grams: Dou
                           kitchen: [oven], bake: bake(2))
     let baking = WristState(timers: [timer("COIL FOLD 2", 60, left: 2114)], bake: bake(2))
     return [
-        Page("Home, nothing on", "Gina") { HomePage(state: WristState(recents: recents), brew: nil, trouble: nil, now: now) },
-        Page("Home, a brew and timers", "Gina") { HomePage(state: busy, brew: pour, trouble: nil, now: now) },
+        Page("Home, nothing on", "Gina", scrolls: true) { HomePage(state: WristState(recents: recents), brew: nil, trouble: nil, now: now) },
+        Page("Home, a brew and timers", "Gina", scrolls: true) { HomePage(state: busy, brew: pour, trouble: nil, now: now) },
         Page("A timer", "") { TimerPage(timer: busy.timers[1], now: now) },
         Page("One of the kitchen's", "") { TimerPage(kitchen: oven, now: now) },
         Page("A new timer", "") { NewTimerPage(minutes: .constant(25), name: .constant("")) },
         Page("A long one, named", "") { NewTimerPage(minutes: .constant(105), name: .constant("Brisket")) },
-        Page("Bread", "Bread") { BakePage(state: baking, now: now) },
+        Page("Bread", "Bread", scrolls: true) { BakePage(state: baking, now: now) },
         Page("Coffee: weighing", "Coffee") { BrewPage(brew: brew(.coffee, .under, 12.3, at: 0), now: now) },
         Page("Coffee: ready", "Coffee") { BrewPage(brew: brew(.ready, .under, 0, at: 0), now: now) },
         Page("Coffee: pouring", "Coffee") { BrewPage(brew: pour, now: now) },
         Page("Coffee: a recipe", "Coffee") { BrewPage(brew: recipe, now: now) },
-        Page("Coffee: below the rings", "Coffee") { BrewDetails(brew: recipe) },
+        Page("Coffee: below the rings", "Coffee", scrolls: true) { BrewDetails(brew: recipe) },
         Page("Coffee: on target", "Coffee") { BrewPage(brew: brew(.brewing, .on, 250.6, at: 114, poured: 112), now: now) },
         Page("Coffee: too much, too late", "Coffee") { BrewPage(brew: brew(.brewing, .over, 262, at: 131), now: now) },
         Page("Coffee: done", "Coffee") { BrewPage(brew: brew(.done, .on, 250.6, at: 202, poured: 112), now: now) },
         Page("Coffee: none", "Coffee") { NoBrewPage(note: nil) },
-        Page("Something wrong", "Gina") {
+        Page("Something wrong", "Gina", scrolls: true) {
             HomePage(state: WristState(recents: recents), brew: nil,
                      trouble: "No answer from the phone. Check there before trying again.", now: now)
         },

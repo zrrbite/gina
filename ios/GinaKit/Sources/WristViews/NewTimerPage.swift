@@ -21,7 +21,7 @@ public struct NewTimerPage: View {
             HStack(spacing: 4) {
                 press("minus", "Less", -1)
                 VStack(spacing: -2) {
-                    Text(number).words(38, .bold).foregroundStyle(.white)
+                    Text(number).words(32, .bold).foregroundStyle(.white)
                     Text(minutes < 60 ? "min" : "hours").words(13).foregroundStyle(WristLook.dim)
                 }
                 .lineLimit(1)
@@ -56,7 +56,7 @@ public struct NewTimerPage: View {
     private func press(_ symbol: String, _ label: String, _ by: Int) -> some View {
         Button { crown = Double(WristTime.clamp(Int(crown.rounded()) + by)) } label: {
             Image(systemName: symbol).words(16, .bold).foregroundStyle(WristLook.coffee)
-                .frame(width: 40, height: 40)
+                .frame(width: 38, height: 38)
                 .background(WristLook.card, in: Circle())
         }
         .buttonStyle(.plain)

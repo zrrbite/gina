@@ -13,6 +13,8 @@ public struct TimerPage: View {
         let name: String
         let symbol: String
         var colour = WristLook.coffee
+        /// A switch that is on is filled.
+        var isOn = false
         let run: () -> Void
         var id: String { name }
     }
@@ -34,13 +36,13 @@ public struct TimerPage: View {
         startedAt = timer.startedAt
         endsAt = timer.endsAt
         self.now = now
-        actions = [Action(name: "Ring here", symbol: "iphone.radiowaves.left.and.right") { ask(.ringToo(timer)) },
+        actions = [Action(name: "Phone too", symbol: "iphone.radiowaves.left.and.right") { ask(.ringToo(timer)) },
                    Self.speaker(!timer.isMuted) { ask(.mute(timer, !timer.isMuted)) }]
     }
 
     private static func speaker(_ rings: Bool, run: @escaping () -> Void) -> Action {
-        Action(name: rings ? "Kitchen on" : "Kitchen off", symbol: rings ? "speaker.wave.2.fill" : "speaker.slash.fill",
-               colour: rings ? WristLook.coffee : WristLook.dim, run: run)
+        Action(name: "Kitchen", symbol: rings ? "speaker.wave.2.fill" : "speaker.slash.fill",
+               colour: rings ? .black : WristLook.dim, isOn: rings, run: run)
     }
 
     public var body: some View {
@@ -69,12 +71,13 @@ public struct TimerPage: View {
                         VStack(spacing: 1) {
                             Image(systemName: action.symbol).words(16, .bold).foregroundStyle(action.colour)
                                 .frame(height: 20)
-                            Text(action.name).words(11).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
+                            Text(action.name).words(11, .semibold).foregroundStyle(action.isOn ? .black : .white).lineLimit(1).minimumScaleFactor(0.8)
                         }
                         .frame(maxWidth: .infinity, minHeight: 42)
-                        .background(WristLook.card, in: RoundedRectangle(cornerRadius: 14))
+                        .background(action.isOn ? WristLook.coffee : WristLook.card, in: RoundedRectangle(cornerRadius: 14))
                     }
                     .buttonStyle(.plain)
+                    .accessibilityAddTraits(action.isOn ? .isSelected : [])
                 }
             }
         }

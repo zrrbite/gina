@@ -1,8 +1,9 @@
 import SwiftUI
 import Wrist
 
-/// What is under way, soonest first, and then what can be started. `now`
-/// comes from outside, so a picture of it can be taken at any time.
+/// The brew and the soonest timer, then what can be started, so that it is
+/// never far down, and then the rest. `now` comes from outside, so a picture
+/// of it can be taken at any time.
 public struct HomePage: View {
     public enum Tap: Hashable {
         case brew, newTimer, bake
@@ -35,14 +36,15 @@ public struct HomePage: View {
             if let brew, brew.isOn, !brew.isOld(at: now) {
                 Button { open(.brew) } label: { BrewCard(brew: brew, now: now) }.buttonStyle(.plain)
             }
-            ForEach(state.timers) { own($0) }
-            ForEach(state.kitchen) { theirs($0) }
+            ForEach(state.timers.prefix(1)) { own($0) }
             HStack(alignment: .top, spacing: 4) {
                 tile("Timer", "plus") { open(.newTimer) }
                 tile("Coffee", "cup.and.saucer.fill") { open(.brew) }
-                tile("Bread", "birthday.cake.fill") { open(.bake) }
+                tile("Bread", "oven.fill") { open(.bake) }
             }
             .padding(.vertical, 2)
+            ForEach(state.timers.dropFirst()) { own($0) }
+            ForEach(state.kitchen) { theirs($0) }
             if !state.recents.isEmpty {
                 Text("RECENT").words(11, .semibold).foregroundStyle(WristLook.dim).padding(.leading, 4)
                 ForEach(state.recents) { recent in
@@ -52,6 +54,7 @@ public struct HomePage: View {
                 }
             }
         }
+        .padding(.bottom, 10)
     }
 
     /// One that has rung is put away where it stands; one that runs opens.
