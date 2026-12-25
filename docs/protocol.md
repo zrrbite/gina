@@ -58,7 +58,7 @@ change (it dropped from 100 to 97 during the first hands-on test). **confirmed**
   2026-11-30 the console's trace had `battery 100 % (read)` at 5.6 s and
   `battery 74 % (notified)` at 64.5 s. **confirmed**: by 2026-12-25 the traces
   had 100 in 79 of 89 such reads, and the first notified level 42 to 59 s
-  later in 53 of 56 connections, 111 to 119 s in the other three. The
+  later in all 54 connections that show both. The
   console keeps a notified level over a read, and shows a read only when
   nothing has contradicted it for three minutes.
 - **The last quarter goes fast.** One discharge is on record, 9 to 11

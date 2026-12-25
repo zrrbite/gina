@@ -9,8 +9,9 @@
  * capture read 100 and was notified 97 a minute later), so a notified level
  * is the measurement. Live on 2026-11-30 the read said 100 and the Gina
  * notified 74 a minute later, so a read is only shown once she has had time
- * to say otherwise and hasn't. That takes her about a minute, and two at
- * the most: 111 to 119 s in 3 of the 56 connections logged by 2026-12-25.
+ * to say otherwise and hasn't. That took her 42 to 59 s in all 54
+ * connections logged by 2026-12-25; the wait is three times that, because a
+ * false 100 is worse than an old level for a while longer.
  *
  * A level is only as good as the link it came over. She goes on draining when
  * she is let go of, and nobody hears it: on 2026-12-11 the 27 % on the screen
