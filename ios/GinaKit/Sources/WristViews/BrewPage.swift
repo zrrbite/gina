@@ -80,7 +80,7 @@ public struct BrewPage: View {
             GeometryReader { box in
                 let across = min(box.size.width, box.size.height)
                 let room = max(across - 44, 0) * 0.8
-                let isTight = room < 72 // a small watch, and a step of two lines
+                let isTight = room < 60 // a small watch, and a step of two lines
                 ZStack {
                     Ring(part: brew.pouredPart, colour: brew.colour)
                     if let chase { Ring(part: chase.gone, colour: chase.colour, zone: chase.windowStart).padding(13) }
