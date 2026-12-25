@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "solder")(type "KiCad")(uri "${KIPRJMOD}/solder.kicad_sym")(options "")(descr ""))
+)
