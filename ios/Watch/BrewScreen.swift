@@ -37,15 +37,17 @@ struct BrewDial: View {
     var body: some View {
         VStack(spacing: 2) {
             if brew.phase == .coffee {
-                words
+                words(size: 40)
             } else {
                 // The words are sized by the rings, which a step's line makes smaller.
                 GeometryReader { box in
                     let across = min(box.size.width, box.size.height)
+                    let room = (across - 44) * 0.8
                     ZStack {
                         Ring(part: brew.pouredPart, colour: colour)
                         if let chase { Ring(part: chase.gone, colour: pace, zone: chase.windowStart).padding(13) }
-                        words.frame(width: (across - 44) * 0.8)
+                        // "144 g" just fits, so the size stays as the grams run out.
+                        words(size: min(room / 2.8, 40)).frame(width: room)
                     }
                     .frame(width: across, height: across)
                     .position(x: box.size.width / 2, y: box.size.height / 2)
@@ -55,23 +57,24 @@ struct BrewDial: View {
             if let step = brew.now, brew.isOn {
                 Text(step).font(.footnote.weight(.semibold)).multilineTextAlignment(.center)
                     .lineLimit(2).minimumScaleFactor(0.8)
+                    .padding(.bottom, 5)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .opacity(brew.isOld(at: now) ? 0.4 : 1)
     }
 
-    @ViewBuilder private var words: some View {
+    @ViewBuilder private func words(size: Double) -> some View {
         VStack(spacing: 0) {
             if brew.phase == .coffee {
-                big(String(format: "%.1f g", brew.grams), .white)
+                big(String(format: "%.1f g", brew.grams), .white, size)
                 Text("\(number(brew.doseMinG))–\(number(brew.doseMaxG)) g of coffee")
                     .font(.footnote).foregroundStyle(.secondary)
             } else {
                 switch brew.zone {
-                case .under: big("\(brew.leftG) g", under)
-                case .on: big("OK", on)
-                case .over: big("+\(Int((brew.grams - brew.targetG).rounded())) g", over)
+                case .under: big("\(brew.leftG) g", under, size)
+                case .on: big("OK", on, size)
+                case .over: big("+\(Int((brew.grams - brew.targetG).rounded())) g", over, size)
                 }
                 Text(brewClock(brew.elapsed(at: now)))
                     .font(.system(.title3, design: .rounded, weight: .bold).monospacedDigit())
@@ -84,8 +87,8 @@ struct BrewDial: View {
         .minimumScaleFactor(0.5)
     }
 
-    private func big(_ text: String, _ colour: Color) -> some View {
-        Text(text).font(.system(size: 40, weight: .bold, design: .rounded).monospacedDigit()).foregroundStyle(colour)
+    private func big(_ text: String, _ colour: Color, _ size: Double) -> some View {
+        Text(text).font(.system(size: size, weight: .bold, design: .rounded).monospacedDigit()).foregroundStyle(colour)
     }
 
     private var chase: Chase? { brew.chase(at: now) }
