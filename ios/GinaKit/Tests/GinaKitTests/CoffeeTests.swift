@@ -183,7 +183,32 @@ import Testing
     #expect(b.coffee.look.battery == nil)
     b.link.onEvent?(.battery(74, isRead: false))
     b.coffee.tick()
-    #expect(b.coffee.look.battery == 74)
+    #expect(b.coffee.look.battery == 74 && b.coffee.look.batteryText == "battery 74 %")
+}
+
+@MainActor @Test func aLowBatteryAsksForTheCharger() {
+    let b = Bench().connected()
+    b.link.onEvent?(.battery(30, isRead: false))
+    b.coffee.tick()
+    #expect(!b.coffee.look.batteryIsLow)
+    b.link.onEvent?(.battery(29, isRead: false))
+    b.coffee.tick()
+    #expect(b.coffee.look.batteryIsLow && b.coffee.look.batteryText == "battery 29 %, charge her soon")
+}
+
+/// She drains with nobody listening, and answers 100 at first when she is back.
+@MainActor @Test func aLevelFromBeforeTheLinkWasLostIsOld() {
+    let b = Bench().connected()
+    b.link.onEvent?(.battery(43, isRead: false))
+    b.link.onEvent?(.lost)
+    b.link.onEvent?(.connected)
+    b.link.onEvent?(.battery(100, isRead: true))
+    b.hold(1)
+    #expect(b.coffee.look.battery == 43 && b.coffee.look.batteryIsOld)
+    #expect(b.coffee.look.batteryText == "battery 43 % when last heard")
+    b.link.onEvent?(.battery(41, isRead: false))
+    b.hold(1)
+    #expect(b.coffee.look.battery == 41 && !b.coffee.look.batteryIsOld)
 }
 
 @MainActor @Test func theProfilesAreTheConsoles() {

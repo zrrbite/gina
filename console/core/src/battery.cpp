@@ -8,33 +8,57 @@ namespace gina
 
 void BatteryLevel::read(int _percent, double _t)
 {
-    if (!measured_)
-    {
-        percent_ = _percent;
-        readAt_ = _t;
-    }
+    lost(_t); // a connection nobody saw the end of
+    read_ = _percent;
+    readAt_ = _t;
 }
 
 void BatteryLevel::notified(int _percent)
 {
     percent_ = _percent;
-    measured_ = true;
+    read_ = -1;
+    old_ = false;
+}
+
+void BatteryLevel::lost(double _t)
+{
+    if (readStands(_t))
+    {
+        notified(read_);
+    }
+    read_ = -1; // too soon to tell: it never counted
+    if (percent_ >= 0 && !old_)
+    {
+        old_ = true;
+        heardAt_ = _t;
+    }
+}
+
+bool BatteryLevel::readStands(double _now) const
+{
+    return read_ >= 0 && _now - readAt_ >= SETTLE_S - 1e-9;
 }
 
 int BatteryLevel::percent(double _now) const
 {
-    if (!measured_ && _now - readAt_ < SETTLE_S - 1e-9)
-    {
-        return -1;
-    }
-    return percent_;
+    return readStands(_now) ? read_ : percent_;
 }
 
-BatteryState batteryState(int _percent)
+bool BatteryLevel::isOld(double _now) const
 {
-    return _percent < 20   ? BatteryState::Low
-           : _percent < 50 ? BatteryState::Medium
-                           : BatteryState::Good;
+    return old_ && !readStands(_now);
+}
+
+double BatteryLevel::age(double _now) const
+{
+    return isOld(_now) ? std::max(0.0, _now - heardAt_) : 0.0;
+}
+
+BatteryState batteryState(int _percent, int _lowUnder)
+{
+    return _percent < _lowUnder ? BatteryState::Low
+           : _percent < 50      ? BatteryState::Medium
+                                : BatteryState::Good;
 }
 
 int batteryCells(int _percent, int _cells)

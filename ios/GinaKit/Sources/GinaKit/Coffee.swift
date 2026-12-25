@@ -35,10 +35,19 @@ public struct CoffeeLook: Equatable {
     public var pourWindow: ClosedRange<Double>?
     public var zone = Zone.under
     public var battery: Int?
+    public var batteryIsLow = false
+    /// It is from an earlier connection: she has drained since.
+    public var batteryIsOld = false
     public var step = 0
     public var waitsForTap = false
     public var isAbandoned = false
     var quietS = 0.0
+
+    /// "battery 27 %, charge her soon"; nil before she has said.
+    public var batteryText: String? {
+        guard let battery else { return nil }
+        return "battery \(battery) %" + (batteryIsOld ? " when last heard" : "") + (batteryIsLow ? ", charge her soon" : "")
+    }
 }
 
 /// A brew on the Gina, by the console's own rules. She takes one connection
@@ -202,7 +211,7 @@ public struct CoffeeLook: Equatable {
             link = .connected
             note = nil
         case .lost:
-            cb_lost(brew)
+            cb_lost(brew, clock())
             search()
         case .unavailable(let why):
             drop()
@@ -226,7 +235,7 @@ public struct CoffeeLook: Equatable {
 
     private func drop() {
         link = .idle
-        cb_lost(brew)
+        cb_lost(brew, clock())
         scale.disconnect()
     }
 
@@ -258,6 +267,8 @@ public struct CoffeeLook: Equatable {
         new.pourWindow = CoffeeLook.window(c.pourFromS, c.pourToS)
         new.zone = c.zone < 0 ? .under : c.zone == 0 ? .on : .over
         new.battery = c.battery < 0 ? nil : Int(c.battery)
+        new.batteryIsLow = c.batteryLow
+        new.batteryIsOld = c.batteryOld
         new.step = Int(c.step)
         new.waitsForTap = c.waitsForTap
         new.isAbandoned = c.abandoned

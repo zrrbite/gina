@@ -134,7 +134,7 @@ extension WristBrew {
         self.init(phase: phase, zone: zone, grams: phase == .coffee ? look.netG : look.waterG, targetG: look.targetG,
                   doseMinG: look.doseRange.lowerBound, doseMaxG: look.doseRange.upperBound, elapsedS: look.elapsedS,
                   readAt: readAt, pouredS: look.pouredS, pourWindow: look.pourWindow, doseG: look.doseG,
-                  battery: look.battery)
+                  battery: look.batteryIsOld ? nil : look.battery)
     }
 
     mutating func follow(_ profile: String, step: Int, of steps: Int, now: String?, then: String?) {

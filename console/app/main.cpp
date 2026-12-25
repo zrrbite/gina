@@ -617,6 +617,7 @@ public:
                 link_ = !linkActive_ ? "let go of the scale to save its battery"
                                      : "disconnected, looking again";
                 connected_ = false;
+                battery_.lost(e.t);
                 deglitch_.reset();
                 break;
             case Event::Kind::Calibration:
@@ -635,7 +636,8 @@ public:
                 }
                 trace(e.t, "battery " + std::to_string(e.value) + " % (" +
                                (e.text == "read" ? "read" : "notified") + "), showing " +
-                               std::to_string(battery_.percent(e.t)) + " %");
+                               std::to_string(battery_.percent(e.t)) + " %" +
+                               (battery_.isOld(e.t) ? " (old)" : ""));
                 break;
             case Event::Kind::Leftover:
                 trace(e.t, "ended a link to the scale that the kernel had kept");
@@ -1346,6 +1348,8 @@ public:
         }
         b.zone = zoneFor(b.waterG, b.targetG, settings_.toleranceG);
         b.battery = battery_.percent(_now);
+        b.batteryLow = batteryState(b.battery, SCALE_LOW_UNDER) == BatteryState::Low;
+        b.batteryOld = battery_.isOld(_now);
         b.abandoned = session_.abandoned();
         if (const Profile *p = runner_.profile())
         {
@@ -1391,6 +1395,8 @@ public:
             v.readingsPerS += t > _now - 1.0 ? 1.0 : 0.0;
         }
         v.battery = battery_.percent(_now);
+        v.batteryOld = battery_.isOld(_now);
+        v.batteryAgeS = battery_.age(_now);
         v.countsPerKg = session_.countsPerKg();
         v.calibrationFrom = deviceFactorFixed_          ? "device"
                             : settings_.countsPerKg > 0 ? "local"

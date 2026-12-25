@@ -38,9 +38,11 @@ public struct CoffeePage: View {
             case .idle where kitchens != nil:
                 reading
                 if let brew = kitchens, look.phase == .ready || look.phase == .brewing { kitchenStep(brew) }
-                Text("On the kitchen display: she takes one connection at a time, so brew there and watch here."
-                    + (look.battery.map { " Battery \($0) %." } ?? ""))
+                Text("On the kitchen display: she takes one connection at a time, so brew there and watch here.")
                     .font(.footnote).foregroundStyle(Look.dim)
+                if let battery = look.batteryText {
+                    Text("Her " + battery).font(.footnote).foregroundStyle(look.batteryIsLow ? Look.done : Look.dim)
+                }
             case .idle:
                 if look.phase == .brewing || look.phase == .done { reading }
                 WideButton(title: "CONNECT TO THE GINA", strong: true) { coffee.connect() }
@@ -66,8 +68,11 @@ public struct CoffeePage: View {
                 if coffee.profile == nil { sizes }
             }
             if coffee.link == .connected {
-                WideButton(title: "LET GO OF THE GINA", detail: look.battery.map { "battery \($0) %" } ?? "") {
+                WideButton(title: "LET GO OF THE GINA", detail: look.batteryIsLow ? "" : look.batteryText ?? "") {
                     coffee.letGo()
+                }
+                if look.batteryIsLow, let battery = look.batteryText {
+                    Text("Her " + battery).font(.subheadline).foregroundStyle(Look.done)
                 }
             }
             if look.phase != .brewing {

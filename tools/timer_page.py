@@ -125,6 +125,7 @@ LIVE_FOR_S = 3  # it is written 4 times a second: older than this, nobody writes
 LIVE_NUMBERS = {"netG", "waterG", "targetG", "doseMinG", "doseMaxG", "doseG", "elapsedS", "pouredS",
                 "pourFromS", "pourToS"}
 LIVE_COUNTS = {"battery", "step", "steps"}
+LIVE_FLAGS = {"abandoned", "batteryLow", "batteryOld"}
 LIVE_WORDS = {"profile", "now", "then"}
 LIVE_CHOICES = {"phase": {"none", "coffee", "ready", "brewing", "done"}, "zone": {"under", "on", "over"}}
 LIVE_ALWAYS = {"phase", "zone"} | LIVE_NUMBERS - {"doseG", "pouredS", "pourFromS", "pourToS"}
@@ -145,7 +146,7 @@ def parse_live(text):
                 out[key] = int(value)
             elif key in LIVE_WORDS or value in LIVE_CHOICES.get(key, ()):
                 out[key] = value
-            elif key == "abandoned":
+            elif key in LIVE_FLAGS:
                 out[key] = value == "1"
         except ValueError:
             continue
@@ -480,11 +481,12 @@ def selftest():
             check(brew() is None, "no live file: no brew")
             with open(live, "w") as f:
                 f.write("phase brewing\nnetG 157.6\nwaterG 142.0\ntargetG 250.0\ndoseMinG 15.0\ndoseMaxG 16.0\n"
-                        "doseG 15.6\nelapsedS 62.2\nzone under\nbattery 80\nprofile Pour-over\nstep 1\nsteps 5\n"
+                        "doseG 15.6\nelapsedS 62.2\nzone under\nbattery 27\nbatteryLow 1\nprofile Pour-over\nstep 1\nsteps 5\n"
                         "now Pour to 150 g by 1:15\nnews 1\npouredS nan\n")
             b = brew()
             check(b == {"phase": "brewing", "netG": 157.6, "waterG": 142.0, "targetG": 250.0, "doseMinG": 15.0,
-                        "doseMaxG": 16.0, "doseG": 15.6, "elapsedS": 62.2, "zone": "under", "battery": 80,
+                        "doseMaxG": 16.0, "doseG": 15.6, "elapsedS": 62.2, "zone": "under", "battery": 27,
+                        "batteryLow": True,
                         "profile": "Pour-over", "step": 1, "steps": 5, "now": "Pour to 150 g by 1:15",
                         "abandoned": False}, "the brew: %r" % (b,))
             old = time.time() - LIVE_FOR_S - 1

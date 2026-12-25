@@ -43,6 +43,11 @@ static void testAFreeBrewUnderWay()
     CHECK(has(t, "pourFromS 105.0") && has(t, "pourToS 120.0"));
     CHECK(!hasKey(t, "profile") && !hasKey(t, "step") && !hasKey(t, "now"));
     CHECK(!hasKey(t, "pouredS") && !hasKey(t, "abandoned"));
+    CHECK(!hasKey(t, "batteryLow") && !hasKey(t, "batteryOld"));
+    b.batteryLow = b.batteryOld = true;
+    CHECK(has(formatLive(b), "batteryLow 1") && has(formatLive(b), "batteryOld 1"));
+    b.battery = -1;
+    CHECK(!hasKey(formatLive(b), "batteryLow") && !hasKey(formatLive(b), "batteryOld"));
 }
 
 static void testWhatIsNotKnownHasNoLine()

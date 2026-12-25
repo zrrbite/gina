@@ -13,7 +13,7 @@ public struct KitchenBrew: Decodable, Equatable {
 
     private enum Key: String, CodingKey {
         case phase, netG, waterG, targetG, doseMinG, doseMaxG, doseG, elapsedS, pouredS, pourFromS, pourToS
-        case zone, battery, abandoned, profile, step, steps, now, then
+        case zone, battery, batteryLow, batteryOld, abandoned, profile, step, steps, now, then
     }
 
     public init(from decoder: Decoder) throws {
@@ -44,6 +44,8 @@ public struct KitchenBrew: Decodable, Equatable {
         look.pourWindow = try CoffeeLook.window(c.decodeIfPresent(Double.self, forKey: .pourFromS),
                                                 c.decodeIfPresent(Double.self, forKey: .pourToS))
         look.battery = try c.decodeIfPresent(Int.self, forKey: .battery)
+        look.batteryIsLow = try c.decodeIfPresent(Bool.self, forKey: .batteryLow) ?? false
+        look.batteryIsOld = try c.decodeIfPresent(Bool.self, forKey: .batteryOld) ?? false
         look.isAbandoned = try c.decodeIfPresent(Bool.self, forKey: .abandoned) ?? false
         look.step = try c.decodeIfPresent(Int.self, forKey: .step) ?? 0
         self.look = look
