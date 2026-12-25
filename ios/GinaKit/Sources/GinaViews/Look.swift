@@ -13,6 +13,10 @@ enum Look {
     static let on = Color(red: 0.42, green: 0.82, blue: 0.45)
     static let time = Color(red: 0.53, green: 0.69, blue: 0.87)
     static let dim = Color(white: 0.62)
+    /// A button on a card, and the line and rings of the steps ahead.
+    static let raised = Color(red: 0.23, green: 0.20, blue: 0.17)
+    static let thread = Color(red: 0.29, green: 0.26, blue: 0.23)
+    static let ring = Color(red: 0.42, green: 0.38, blue: 0.35)
 }
 
 /// A name, a value, and - and + to change it.
