@@ -19,19 +19,26 @@ import Testing
         for (step, minute) in steps { await book.startStep(Bake.steps[step], now: at(minute)) }
         return book
     }
+    func skipped() async -> TimerBook {
+        let fresh = await book([])
+        fresh.skipStep(now: at(0))
+        return fresh
+    }
     let folds: [(Int, Double)] = [(0, 0), (1, 20), (2, 50), (2, 110)]
     let shots = [
         Shot(name: "Ready", page: SourdoughPage(book: await book([]), now: at(0))),
+        Shot(name: "The preferment skipped", page: SourdoughPage(book: await skipped(), now: at(1))),
         Shot(name: "A step runs", page: SourdoughPage(book: await book([(0, 0), (1, 20)]), now: at(31.6))),
         Shot(name: "A fold runs", page: SourdoughPage(book: await book(folds), now: at(126))),
         Shot(name: "Fold again, or the fridge", page: SourdoughPage(book: await book(folds), now: at(171))),
         Shot(name: "Out of turn", page: SourdoughPage(book: await book([(0, 0)]), now: at(7.6), asked: 2)),
+        Shot(name: "Out of turn, nothing running", page: SourdoughPage(book: await book([]), now: at(0), asked: 1)),
         Shot(name: "Over", page: SourdoughPage(book: await book([(1, 20), (2, 50), (2, 110), (3, 171)]), now: at(171))),
     ]
     // The width of an iPhone 13 mini.
     let sheet = Grid(horizontalSpacing: 20, verticalSpacing: 20) {
-        GridRow { ForEach(0..<3) { shots[$0] } }
-        GridRow { ForEach(3..<6) { shots[$0] } }
+        GridRow { ForEach(0..<4) { shots[$0] } }
+        GridRow { ForEach(4..<8) { shots[$0] } }
     }
     .padding(20)
     .background(Color(white: 0.25))
@@ -48,7 +55,7 @@ private struct Shot: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            page.frame(width: 375, height: 640, alignment: .top)
+            page.frame(width: 375, height: 700, alignment: .top)
                 .background(Look.paper, in: RoundedRectangle(cornerRadius: 30))
             Text(name).foregroundStyle(.white)
         }

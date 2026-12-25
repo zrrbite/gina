@@ -137,6 +137,16 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
         BakeLine(bake: bake, timer: timers.first { $0.id == stepTimer }, begun: begun, fridge: fridge, now: now)
     }
 
+    /// Leaves out the step the bake has come to: the one after it is ready,
+    /// and nothing starts by itself. The folds end with the fridge instead.
+    public func skipStep(now: Date = .now) {
+        let ready = line(at: now).rows.first { $0.place == .ready }
+        guard let step = ready?.step, step.id < BakeLine.fold else { return }
+        if !bake.isUnderWay { begun = [] }
+        stopStep(now: now) // one that rang and wasn't put away
+        bake.ended(title: step.name, at: now)
+    }
+
     /// The one in the fridge is seen: back to the recipe.
     public func newBake() { fridge = nil }
 

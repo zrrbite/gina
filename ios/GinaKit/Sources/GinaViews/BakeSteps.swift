@@ -80,8 +80,15 @@ struct BakeSteps: View {
                 Text(Kitchen.length(minutes: row.step.minutes)).foregroundStyle(Look.dim)
             }
             if isFold(row) { FoldDots(done: line.folds, isFolding: false) }
-            StepButton(title: isFold(row) ? "START FOLD \(line.folds + 1)" : "START", strong: true) { start(row.step) }
-                .disabled(isBusy)
+            HStack(spacing: 10) {
+                if !isFold(row) {
+                    StepButton(title: "SKIP", strong: false, action: skip)
+                        .frame(width: 96)
+                        .accessibilityLabel("Skip \(row.step.name)")
+                }
+                StepButton(title: isFold(row) ? "START FOLD \(line.folds + 1)" : "START", strong: true) { start(row.step) }
+            }
+            .disabled(isBusy)
         }
         .stepCard()
         .overlay(RoundedRectangle(cornerRadius: 18).stroke(Look.coffee, lineWidth: 2))
@@ -195,13 +202,17 @@ struct BakeSteps: View {
 
     private func isFold(_ row: BakeLine.Row) -> Bool { row.id == BakeLine.fold }
 
-    /// Pressed twice with dough on the fingers, it starts once: the button
-    /// for the next fold comes up where the one for this fold was.
-    private func start(_ step: Bake.Step) {
+    private func start(_ step: Bake.Step) { once { await book.startStep(step) } }
+
+    private func skip() { once { book.skipStep() } }
+
+    /// Pressed twice with dough on the fingers, it is done once: the button
+    /// for the next step comes up where the one for this step was.
+    private func once(_ press: @escaping @MainActor () async -> Void) {
         guard !isBusy else { return }
         isBusy = true
         Task {
-            await book.startStep(step)
+            await press()
             asked = nil
             try? await Task.sleep(for: .seconds(0.8))
             isBusy = false
