@@ -49,7 +49,10 @@ private let t0 = Date(timeIntervalSince1970: 1_000_000)
 }
 
 @Test func theMailArrivesAsItWasSent() {
-    let asks: [WristAsk] = [.look, .brew, .start(title: "ÆBLE", minutes: 25), .remove(UUID())]
+    let asks: [WristAsk] = [
+        .look, .brew, .start(title: "ÆBLE", minutes: 25), .remove(UUID()), .rings(UUID(), true), .step(2),
+        .mute(WristKitchenTimer(title: "OVEN", startedAt: t0, endsAt: t0.addingTimeInterval(60), isMuted: false), true),
+    ]
     for ask in asks { #expect(WristMail.open(WristAsk.self, WristMail.pack(ask)) == ask) }
     #expect(WristMail.open(WristAsk.self, [:]) == nil)
     #expect(WristMail.open(WristAsk.self, WristMail.pack("nonsense")) == nil)
@@ -59,6 +62,8 @@ private let t0 = Date(timeIntervalSince1970: 1_000_000)
     #expect(WristTime.choices.first == 1 && WristTime.choices.last == 240)
     #expect(WristTime.choices == WristTime.choices.sorted() && Set(WristTime.choices).count == WristTime.choices.count)
     for m in WristTime.choices { #expect(WristTime.length(m) == Kitchen.length(minutes: m)) }
+    for s in [-3, 0, 0.2, 9, 59.5, 60, 750, 3599.1, 3600, 45296.0] { #expect(WristTime.left(s) == Kitchen.left(s)) }
+    #expect(WristTime.choices[WristTime.stop(25)] == 25 && WristTime.choices[WristTime.stop(1000)] == 240)
 }
 
 @Test func theTimeLeftIsSaid() {
@@ -76,9 +81,14 @@ private let t0 = Date(timeIntervalSince1970: 1_000_000)
     struct Away: Error {}
     var json: String?
     var isAway = false
-    func timers() async throws -> [DisplayTimer] { [] }
+    var running: [DisplayTimer] = []
+    var asked: [DisplayRequest] = []
+    func timers() async throws -> [DisplayTimer] { running }
     func brews() async throws -> String { "" }
-    func ask(_ r: DisplayRequest) async throws -> DisplayAnswer { .taken }
+    func ask(_ r: DisplayRequest) async throws -> DisplayAnswer {
+        asked.append(r)
+        return .taken
+    }
     func brew() async throws -> KitchenBrew? {
         if isAway { throw Away() }
         return try json.map { try JSONDecoder().decode(KitchenBrew.self, from: Data($0.utf8)) }
@@ -111,6 +121,34 @@ private let pourOver = #"""
     pi.isAway = true
     seen = await desk.answer(.brew)
     #expect(seen.brew == nil && seen.trouble != nil)
+}
+
+@MainActor @Test func theWatchBakesAndReachesTheKitchensTimers() async throws {
+    let pi = Pi()
+    let ends = Int(Date.now.timeIntervalSince1970) + 700
+    pi.running = [DisplayTimer(step: "OVEN", muted: false, lengthS: 1200, endsAt: ends)]
+    let display = KitchenDisplay(link: pi, store: UserDefaults(suiteName: "gina-\(UUID().uuidString)")!)
+    display.isOn = true
+    let alarms = Quiet()
+    let book = TimerBook(folder: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString), alarms: alarms)
+    let desk = WristDesk(book: book, display: display)
+    await display.refresh()
+    let oven = try #require(desk.state.kitchen.first)
+    #expect(oven.title == "OVEN" && oven.endsAt.timeIntervalSince(oven.startedAt) == 1200 && !oven.isMuted)
+    #expect(await desk.answer(.mute(oven, true)).trouble == nil && pi.asked.map(\.kind) == [.mute])
+    let both = await desk.answer(.ringToo(oven))
+    #expect(both.timers.map(\.title) == ["OVEN"] && both.timers[0].rings == true && both.kitchen.isEmpty)
+    let old = WristKitchenTimer(title: "RICE", startedAt: t0, endsAt: t0.addingTimeInterval(60), isMuted: false)
+    #expect(await desk.answer(.mute(old, true)).trouble != nil)
+    #expect(await desk.answer(.ringToo(old)).trouble != nil)
+
+    #expect(desk.state.bake.steps.count == Bake.steps.count && !desk.state.bake.isUnderWay)
+    let baking = await desk.answer(.step(2))
+    #expect(baking.trouble == nil && baking.bake.folds == 1 && baking.bake.isUnderWay)
+    #expect(baking.timers.filter(baking.bake.has).map(\.title) == ["COIL FOLD 1"])
+    #expect(await !desk.answer(.step(3)).bake.isUnderWay) // the fridge ends it
+    alarms.refuse = true
+    #expect(await desk.answer(.step(0)).trouble != nil)
 }
 
 private func pouring(_ grams: Double, at elapsed: Double, zone: WristBrew.Zone = .under, step: Int? = nil) -> WristBrew {

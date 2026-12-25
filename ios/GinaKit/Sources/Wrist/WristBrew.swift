@@ -21,10 +21,18 @@ public struct WristBrew: Codable, Equatable, Sendable {
     /// The recipe's step at hand; nil for a free brew.
     public var step: Int?
     public var now: String?
+    /// What comes after.
+    public var then: String?
+    public var steps: Int?
+    /// The recipe; nil for a free brew.
+    public var profile: String?
+    public var doseG: Double?
+    public var battery: Int?
 
     public init(phase: Phase, zone: Zone, grams: Double, targetG: Double, doseMinG: Double, doseMaxG: Double,
                 elapsedS: Double, readAt: Date, pouredS: Double? = nil, pourWindow: ClosedRange<Double>? = nil,
-                step: Int? = nil, now: String? = nil) {
+                step: Int? = nil, now: String? = nil, then: String? = nil, steps: Int? = nil, profile: String? = nil,
+                doseG: Double? = nil, battery: Int? = nil) {
         self.phase = phase
         self.zone = zone
         self.grams = grams
@@ -37,6 +45,11 @@ public struct WristBrew: Codable, Equatable, Sendable {
         self.pourWindow = pourWindow
         self.step = step
         self.now = now
+        self.then = then
+        self.steps = steps
+        self.profile = profile
+        self.doseG = doseG
+        self.battery = battery
     }
 }
 

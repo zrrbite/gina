@@ -4,6 +4,6 @@ import SwiftUI
     @StateObject private var phone = Phone()
 
     var body: some Scene {
-        WindowGroup { TimersScreen(phone: phone) }
+        WindowGroup { HomeScreen(phone: phone) }
     }
 }

@@ -37,7 +37,7 @@ import SwiftUI
         _book = StateObject(wrappedValue: book)
         _display = StateObject(wrappedValue: display)
         let desk = WristDesk(book: book, coffee: coffee, display: display)
-        wrist = WristLink(desk: desk, book: book)
+        wrist = WristLink(desk: desk, book: book, display: display)
         AppDependencyManager.shared.add(dependency: desk)
     }
 

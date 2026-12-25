@@ -46,15 +46,18 @@ import Wrist
         return mail.flatMap { WristMail.open(WristState.self, $0) }
     }
 
-    /// Asks for the brew again and again, until the task is cancelled. While
-    /// one is on, the app stays in front with the wrist down.
-    func followBrew() async {
+    /// Asks for the brew again and again, until the task is cancelled: often
+    /// on its own page, where the app also stays in front with the wrist down.
+    func followBrew(staysInFront: Bool) async {
         while !Task.isCancelled {
             await lookAtBrew()
-            if brew?.isOn == true { awake.hold() } else { awake.letGo() }
-            try? await Task.sleep(for: .seconds(brew?.isOn == true ? 0.5 : 2))
+            let isOn = brew?.isOn == true
+            if staysInFront {
+                if isOn { awake.hold() } else { awake.letGo() }
+            }
+            try? await Task.sleep(for: .seconds(staysInFront ? (isOn ? 0.5 : 2) : (isOn ? 2 : 10)))
         }
-        awake.letGo()
+        if staysInFront { awake.letGo() }
     }
 
     func lookAtBrew() async {

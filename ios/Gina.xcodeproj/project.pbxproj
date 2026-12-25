@@ -12,6 +12,7 @@
 		61A000000000000000000025 /* GinaViews in Frameworks */ = {isa = PBXBuildFile; productRef = 61A000000000000000000026 /* GinaViews */; };
 		61A000000000000000000027 /* Countdown.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 61A000000000000000000021 /* Countdown.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		61A000000000000000000035 /* Wrist in Frameworks */ = {isa = PBXBuildFile; productRef = 61A000000000000000000036 /* Wrist */; };
+		61A000000000000000000050 /* WristViews in Frameworks */ = {isa = PBXBuildFile; productRef = 61A000000000000000000051 /* WristViews */; };
 		61A000000000000000000037 /* GinaWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 61A000000000000000000031 /* GinaWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		61A00000000000000000003F /* Wrist in Frameworks */ = {isa = PBXBuildFile; productRef = 61A000000000000000000040 /* Wrist */; };
 /* End PBXBuildFile section */
@@ -112,6 +113,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				61A000000000000000000035 /* Wrist in Frameworks */,
+				61A000000000000000000050 /* WristViews in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -214,6 +216,7 @@
 			name = GinaWatch;
 			packageProductDependencies = (
 				61A000000000000000000036 /* Wrist */,
+				61A000000000000000000051 /* WristViews */,
 			);
 			productName = GinaWatch;
 			productReference = 61A000000000000000000031 /* GinaWatch.app */;
@@ -540,6 +543,10 @@
 		61A000000000000000000036 /* Wrist */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = Wrist;
+		};
+		61A000000000000000000051 /* WristViews */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = WristViews;
 		};
 		61A000000000000000000040 /* Wrist */ = {
 			isa = XCSwiftPackageProductDependency;
