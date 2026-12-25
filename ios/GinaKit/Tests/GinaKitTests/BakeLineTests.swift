@@ -69,6 +69,27 @@ private func words(_ line: BakeLine) -> [String] {
     #expect(words(book.line(at: t0)) == ["PREFERMENT", "next", "later", "later"])
 }
 
+@MainActor @Test func aStepCanBeLeftOutWithoutStartingTheNext() async {
+    let book = freshBook()
+    book.skipStep(now: t0)
+    #expect(words(book.line(at: t0)) == ["skipped", "ready", "later", "later"] && book.timers.isEmpty)
+    await book.startStep(Bake.steps[1], now: t0)
+    book.skipStep(now: minutes(5)) // it runs: there is nothing to leave out
+    #expect(words(book.line(at: minutes(5))) == ["skipped", "FIRST STRETCH", "next", "later"])
+    book.remove(book.timers[0], now: minutes(5))
+    book.skipStep(now: minutes(6))
+    #expect(words(book.line(at: minutes(6))) == ["skipped", "skipped", "ready", "later"])
+    book.skipStep(now: minutes(7)) // the folds end with the fridge
+    #expect(words(book.line(at: minutes(7))) == ["skipped", "skipped", "ready", "later"])
+}
+
+@MainActor @Test func skippingAfterOneThatRangPutsItAway() async {
+    let book = freshBook()
+    await book.startStep(Bake.steps[0], now: t0)
+    book.skipStep(now: minutes(21))
+    #expect(words(book.line(at: minutes(21))) == ["done", "skipped", "ready", "later"] && book.timers.isEmpty)
+}
+
 @MainActor @Test func aStoppedStepIsReadyAgain() async {
     let book = freshBook()
     await book.startStep(Bake.steps[0], now: t0)
