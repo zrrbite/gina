@@ -32,6 +32,9 @@ which are set in the KiCad project. Two of KiCad's footprints broke them:
 [how much](https://community.aisler.net/t/looking-for-an-aisler-coupon-code-here-s-how-to-save-on-your-next-project/5495)).
 Check that their viewer shows a "Processing Note" before paying.
 
+**Power tracks:** at their narrowest, every one carries at least 1.7 times its
+largest current with 10 °C of warming (IPC-2221, 35 µm).
+
 **Ask AISLER before ordering**
 - Can they fit parts at the very edge (USB-C, the radio)?
 - Can they fill and cap the four holes under the nPM1300? Open ones can suck

@@ -9,7 +9,7 @@ buttons, no lights. A platform, a USB-C port, and Bluetooth.
   firmware) and get the data behind the weight.
 
 **Status, 2026-12-25: the circuit is drawn** ([picture](kicad/circuit.png))
-**and the board is laid out,** draft 2. KiCad finds no errors in it, and a
+**and the board is laid out,** draft 3. KiCad finds no errors in it, and a
 review by a second Claude is worked in. Nothing is ordered, built or measured.
 
 ![The board in 3D, 60 × 40 mm](kicad/board-3d.png) Values that came from a datasheet say so; the rest are

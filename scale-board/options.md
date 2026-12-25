@@ -62,7 +62,8 @@ mode. **USB only** needs neither.
 
 - Prices, and whether parts are in stock.
 - Raytac's design guide: the antenna's keep-out area.
-- The AO3401A's datasheet; its pins are as in KiCad's library.
+- The AO3401A's datasheet itself; search results confirm its pins (1 gate,
+  2 source, 3 drain).
 - Apple's Accessory Design Guidelines (connection timing, advertising).
 - The Bluetooth specification's own wording on reusing a code; the claim rests
   on the sources below.

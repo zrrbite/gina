@@ -3,7 +3,7 @@
 The drawing in [kicad/](kicad/) is the authority on what connects to what; this
 explains it.
 
-![The circuit, draft 2](kicad/circuit.png)
+![The circuit, draft 3](kicad/circuit.png)
 
 Part values marked **(datasheet)** were read from the maker's documents; see
 [options.md](options.md#sources). Others are starting points to check when the
@@ -60,7 +60,7 @@ and test it before choosing the cell.
 | GAIN0 (19), GAIN1 (20) | high: gain 128 |
 | A0 (8), TEMP (7) | low: channel 1, no temperature reading |
 | CLKIN (3) | low: internal clock |
-| SPEED (21), PDWN (22), SCLK (23), DRDY/DOUT (24) | the nRF52840; 47 Ω in the last three, as TI does |
+| SPEED (21), PDWN (22), SCLK (23), DRDY/DOUT (24) | the nRF52840; 27 Ω in the last three (TI uses 47; 27 is already on the board) |
 | AGND (17), DGND (2, 5, 6) | the one ground plane |
 
 - **The reference is the excitation.** If the supply moves by 1 %, the signal
@@ -149,6 +149,20 @@ The circuit relies on these.
 - **No 32 kHz crystal is fitted.** Use the internal oscillator. A new module's
   test program expects the crystal, so it may look dead until programmed.
 - **nPM1300's GPIO0** is an input after reset. Make it the interrupt output.
+
+## Fewer parts
+
+47 parts of 25 types are fitted. Each type is a reel for the factory to load,
+so values are shared where the makers allow it.
+
+- **Merged:** the radio's USB capacitor is 10 µF, as Raytac draws it; the
+  amplifier's line resistors are 27 Ω; its pull-down is 10 kΩ, which costs
+  0.3 mA, only while weighing.
+- **Dropped:** a second capacitor at the radio, which Raytac doesn't have.
+- **Could go next:** R14 and R15 (0 Ω), once the load cell's midpoint is
+  measured; D1 and R4, the light inside, handy on a first board; U7, static
+  protection for the USB-C handshake.
+- **Stays:** the two 1206 capacitors. TI asks for the C0G type there.
 
 ## Power use (estimates)
 
