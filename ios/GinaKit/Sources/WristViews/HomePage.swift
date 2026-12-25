@@ -37,6 +37,7 @@ public struct HomePage: View {
                 Button { open(.brew) } label: { BrewCard(brew: brew, now: now) }.buttonStyle(.plain)
             }
             ForEach(state.timers.prefix(1)) { own($0) }
+            ForEach(state.kitchen.filter { $0.isDone(at: now) }) { theirs($0) }
             HStack(alignment: .top, spacing: 4) {
                 tile("Timer", "plus") { open(.newTimer) }
                 tile("Coffee", "cup.and.saucer.fill") { open(.brew) }
@@ -44,7 +45,7 @@ public struct HomePage: View {
             }
             .padding(.vertical, 2)
             ForEach(state.timers.dropFirst()) { own($0) }
-            ForEach(state.kitchen) { theirs($0) }
+            ForEach(state.kitchen.filter { !$0.isDone(at: now) }) { theirs($0) }
             if !state.recents.isEmpty {
                 Text("RECENT").words(11, .semibold).foregroundStyle(WristLook.dim).padding(.leading, 4)
                 ForEach(state.recents) { recent in

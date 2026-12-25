@@ -110,6 +110,8 @@ private func brew(_ phase: WristBrew.Phase, _ zone: WristBrew.Zone, _ grams: Dou
     recipe.profile = "Pour-over"
     (recipe.step, recipe.steps) = (1, 5)
     (recipe.now, recipe.then) = ("Pour to 150 g by 1:15", "Wait until 1:30")
+    var long = recipe
+    long.now = "Close the valve and pour to 200 g by 1:45"
     let busy = WristState(timers: [timer("EGGS", 7, left: 0), timer("BREAD", 45, left: 1512)], recents: recents,
                           kitchen: [oven], bake: bake(2))
     let baking = WristState(timers: [timer("COIL FOLD 2", 60, left: 2114)], bake: bake(2))
@@ -117,6 +119,7 @@ private func brew(_ phase: WristBrew.Phase, _ zone: WristBrew.Zone, _ grams: Dou
         Page("Home, nothing on", "Gina", scrolls: true) { HomePage(state: WristState(recents: recents), brew: nil, trouble: nil, now: now) },
         Page("Home, a brew and timers", "Gina", scrolls: true) { HomePage(state: busy, brew: pour, trouble: nil, now: now) },
         Page("A timer", "") { TimerPage(timer: busy.timers[1], now: now) },
+        Page("Silent in the kitchen", "") { TimerPage(timer: timer("BREAD", 45, left: 1512, rings: false), now: now) },
         Page("One of the kitchen's", "") { TimerPage(kitchen: oven, now: now) },
         Page("A new timer", "") { NewTimerPage(minutes: .constant(25), name: .constant("")) },
         Page("A long one, named", "") { NewTimerPage(minutes: .constant(105), name: .constant("Brisket")) },
@@ -125,6 +128,7 @@ private func brew(_ phase: WristBrew.Phase, _ zone: WristBrew.Zone, _ grams: Dou
         Page("Coffee: ready", "Coffee") { BrewPage(brew: brew(.ready, .under, 0, at: 0), now: now) },
         Page("Coffee: pouring", "Coffee") { BrewPage(brew: pour, now: now) },
         Page("Coffee: a recipe", "Coffee") { BrewPage(brew: recipe, now: now) },
+        Page("Coffee: a long step", "Coffee") { BrewPage(brew: long, now: now) },
         Page("Coffee: below the rings", "Coffee", scrolls: true) { BrewDetails(brew: recipe) },
         Page("Coffee: on target", "Coffee") { BrewPage(brew: brew(.brewing, .on, 250.6, at: 114, poured: 112), now: now) },
         Page("Coffee: too much, too late", "Coffee") { BrewPage(brew: brew(.brewing, .over, 262, at: 131), now: now) },

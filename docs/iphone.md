@@ -155,6 +155,8 @@ The watch asks the phone, and the phone asks the display, so both have to be at
 home; the phone can stay in the pocket. While the phone has the Gina itself,
 its app has to be open.
 
+![The watch's screens, drawn on the Mac](iphone-watch.png)
+
 It is built for watchOS 11 and later, and has not run on a watch yet. Its
 screens can be drawn on the Mac:
 `GINA_PICTURES=/tmp/watch ios/check.sh --filter drawTheWatch`.
