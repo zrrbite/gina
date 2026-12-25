@@ -132,7 +132,7 @@ struct BakeSteps: View {
     }
 
     private func quiet(_ row: BakeLine.Row) -> some View {
-        Button { asked = row.id } label: {
+        Button { if !line.isOver { asked = row.id } } label: {
             HStack {
                 Text(row.step.name).font(.headline)
                     .foregroundStyle(row.place == .next ? .white : row.isBehind ? Look.dim : Color(white: 0.78))
