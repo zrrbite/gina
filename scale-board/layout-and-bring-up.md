@@ -78,7 +78,7 @@ end, load cell at the other.
 - **Clean off the flux.** With water around, coat the analog area, but not the
   antenna, USB or button.
 
-**Mechanics**
+**Mechanics** (worked out in [case/](case/README.md))
 - Fix the cell at one end, the platform at the other, with a gap all round.
   Nothing else may touch the platform, **including the USB cable**.
 - The platform has to suit a mixing bowl and a dripper: about 18 × 18 cm, flat
