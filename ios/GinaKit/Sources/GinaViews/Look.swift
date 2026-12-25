@@ -107,6 +107,32 @@ struct Recipe: View {
     }
 }
 
+/// The recipe in two columns, or all in one row once it has been weighed.
+struct SmallRecipe: View {
+    let parts: [Part]
+    let isWeighed: Bool
+
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: isWeighed ? 4 : 2),
+                  alignment: .leading, spacing: 8) {
+            ForEach(parts) { part in
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("\(part.grams) g")
+                        .font(.system(size: isWeighed ? 20 : 34, weight: .bold, design: .rounded).monospacedDigit())
+                        .foregroundStyle(.white)
+                    Text(part.name).font(isWeighed ? .caption : .subheadline).foregroundStyle(Look.dim)
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(Look.card, in: RoundedRectangle(cornerRadius: isWeighed ? 14 : 18))
+    }
+}
+
 struct WideButton: View {
     let title: String
     var detail = ""

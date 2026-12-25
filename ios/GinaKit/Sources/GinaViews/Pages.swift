@@ -157,25 +157,31 @@ public struct TimersPage: View {
     }
 }
 
+/// The recipe until the first step starts, then the way to the fridge.
 public struct SourdoughPage: View {
     @ObservedObject var book: TimerBook
+    let now: Date
+    private let asked: Int?
 
-    public init(book: TimerBook) { self.book = book }
+    public init(book: TimerBook, now: Date) { self.init(book: book, now: now, asked: nil) }
+
+    /// With a step tapped out of turn, for a picture of it.
+    init(book: TimerBook, now: Date, asked: Int?) {
+        self.book = book
+        self.now = now
+        self.asked = asked
+    }
 
     public var body: some View {
+        let line = book.line(at: now)
         VStack(alignment: .leading, spacing: 14) {
             TroubleNote(book: book)
-            Recipe(parts: book.bake.parts)
-            SetRow(name: "FLOUR", value: "\(book.bake.flourG) g") { book.bake.adjustFlour($0) }
-            SetRow(name: "WATER", value: "\(book.bake.waterPct) %") { book.bake.adjustWater($0) }
-            Text(book.bake.folds == 0 ? "STEPS" : "STEPS · FOLDS SO FAR: \(book.bake.folds)")
-                .font(.caption.weight(.semibold)).foregroundStyle(Look.dim)
-            ForEach(Bake.steps) { step in
-                WideButton(title: step.name,
-                           detail: step.minutes > 0 ? Kitchen.length(minutes: step.minutes) : "ends the bake") {
-                    Task { await book.startStep(step) }
-                }
+            SmallRecipe(parts: book.bake.parts, isWeighed: line.isUnderWay)
+            if !line.isUnderWay {
+                SetRow(name: "FLOUR", value: "\(book.bake.flourG) g") { book.bake.adjustFlour($0) }
+                SetRow(name: "WATER", value: "\(book.bake.waterPct) %") { book.bake.adjustWater($0) }
             }
+            BakeSteps(book: book, line: line, now: now, asked: asked)
         }
         .padding()
     }
@@ -218,7 +224,7 @@ public struct RootView: View {
                 .tabItem { Label("Coffee", systemImage: "cup.and.saucer") }
             page { TimelineView(.periodic(from: .now, by: 1)) { TimersPage(book: book, display: display, now: $0.date) } }
                 .tabItem { Label("Timers", systemImage: "timer") }
-            page { SourdoughPage(book: book) }
+            page { TimelineView(.periodic(from: .now, by: 1)) { SourdoughPage(book: book, now: $0.date) } }
                 .tabItem { Label("Sourdough", systemImage: "birthday.cake") }
             page { PizzaPage(book: book) }
                 .tabItem { Label("Pizza", systemImage: "circle.grid.2x2") }
