@@ -27,7 +27,8 @@ public struct BakeLine: Equatable, Sendable {
     public let rows: [Row]
     /// The folds behind it; the one whose timer runs isn't among them.
     public let folds: Int
-    /// Whether anything of the bake has happened.
+    /// Whether a step has started, or the bake is over: the flour is in. Not
+    /// yet after only leaving steps out.
     public let isUnderWay: Bool
 
     /// The step that comes back until the fridge.
@@ -48,7 +49,7 @@ public struct BakeLine: Equatable, Sendable {
         let isFolding = running != nil && at == Self.fold
         let folds = fridge ?? (isFolding ? max(0, bake.folds - 1) : bake.folds)
         self.folds = folds
-        isUnderWay = isOver || bake.isUnderWay
+        isUnderWay = isOver || (bake.isUnderWay && (!begun.isEmpty || bake.folds > 0))
         rows = Bake.steps.map { step in
             let place: Place
             if step.id < at {

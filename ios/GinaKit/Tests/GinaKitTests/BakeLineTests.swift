@@ -73,7 +73,9 @@ private func words(_ line: BakeLine) -> [String] {
     let book = freshBook()
     book.skipStep(now: t0)
     #expect(words(book.line(at: t0)) == ["skipped", "ready", "later", "later"] && book.timers.isEmpty)
+    #expect(!book.line(at: t0).isUnderWay) // the recipe can still be set
     await book.startStep(Bake.steps[1], now: t0)
+    #expect(book.line(at: t0).isUnderWay)
     book.skipStep(now: minutes(5)) // it runs: there is nothing to leave out
     #expect(words(book.line(at: minutes(5))) == ["skipped", "FIRST STRETCH", "next", "later"])
     book.remove(book.timers[0], now: minutes(5))
