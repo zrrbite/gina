@@ -227,6 +227,10 @@ public enum DisplayAnswer: Sendable {
         brew = nil
     }
 
+    /// The brew there for one look, as the watch asks for it. The phone's own
+    /// pages show nothing of it, so there is nothing for them to forget.
+    func lookAtBrew() async throws -> KitchenBrew? { try await link.brew() }
+
     func refreshBrew(now: @autoclosure () -> Date = .now) async {
         guard isOn else { return }
         do {

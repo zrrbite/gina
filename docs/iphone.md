@@ -135,10 +135,31 @@ A timer removed on the display still rings on the phone.
 left" says what is running. Both are in the Shortcuts app too, where a timer
 can have a name. Not tried on a phone yet.
 
-**The watch app** shows the phone's timers, starts new ones (the crown picks
-the time) and recent ones, and removes them. The phone does the work and sets
-the alarm, so it has to be in reach; the countdowns go on without it. It is
-built for watchOS 11 and later, and has not run on a watch yet.
+**The watch app** starts with what is under way: the brew, the phone's timers
+and, outlined, the kitchen display's own; then Timer, Coffee, Bread, and the
+recent timers. A timer opens large, to stop it or to turn the kitchen's
+speakers on or off for it; one of the kitchen's can be muted there or made to
+ring here too. A new one takes its time from the crown or - and +, and a name
+if you say one. Bread starts the steps of SOURDOUGH and counts the folds. The
+phone does the work and sets the alarms, so it has to be in reach; the
+countdowns go on without it.
+
+Coffee shows the brew, the phone's own or the kitchen display's: the coffee as
+it goes in, then the grams to go, the clock and two rings that race, the water
+outside and the time to pour inside; and at the end how it went. The crown
+turns down to the recipe's step and the next, the dose and the battery. The
+wrist buzzes when a step is done, at 1:45 when the water should soon be in, and
+on the target. It only shows. The app stays in front with the wrist down during
+a brew, up to 10 minutes, and a brew under way comes up when you open the app.
+The watch asks the phone, and the phone asks the display, so both have to be at
+home; the phone can stay in the pocket. While the phone has the Gina itself,
+its app has to be open.
+
+![The watch's screens, drawn on the Mac](iphone-watch.png)
+
+It is built for watchOS 11 and later, and has not run on a watch yet. Its
+screens can be drawn on the Mac:
+`GINA_PICTURES=/tmp/watch ios/check.sh --filter drawTheWatch`.
 
 **COFFEE** talks to the Gina itself over Bluetooth, with the console's own
 brewing rules: put the coffee in, pour, and the clock starts with the water.
@@ -199,10 +220,10 @@ or without Xcode. Nothing rings.
 | `ios/GinaKit/Sources/GinaKit` | the timers, the recipes, the brew, the Bluetooth link, what is saved |
 | `ios/GinaKit/Sources/GinaViews` | the pages |
 | `ios/App` | the app itself, and AlarmKit |
-| `ios/Watch` | the watch app; `Wrist` in the package is what it and the phone say to each other |
+| `ios/Watch` | the watch app; in the package, `WristViews` has its screens and `Wrist` what it and the phone say to each other |
 | `ios/Countdown` | the countdown outside the app; `ios/Shared` is what the two agree on |
 
-Left out so far: coffee on the watch, spoken messages.
+Left out so far: spoken messages.
 
 ## How ours is built
 

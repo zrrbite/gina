@@ -1,5 +1,6 @@
 import GinaKit
 import SwiftUI
+import Wrist
 
 /// The brews, the phone's and the kitchen display's, newest first.
 struct BrewLogPage: View {
