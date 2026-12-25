@@ -45,7 +45,8 @@ WANT = {
            "B4": "VBUS", "B9": "VBUS", "A5": "CC1", "B5": "CC2", "A6": "USB_D+", "B6": "USB_D+",
            "A7": "USB_D-", "B7": "USB_D-", "A8": None, "B8": None},
 }
-# Raytac MDBT50Q specification, version L: 2.5. Every other pin is unused.
+# Raytac MDBT50Q-512K specification, version A: 2.5. The pins used here are the
+# same on the MDBT50Q-1MV2 (version L). Every other pin is unused.
 WANT["U1"] = {n: None for n in range(1, 62)}
 WANT["U1"].update({1: "GND", 2: "GND", 15: "GND", 33: "GND", 55: "GND", 28: "3V3", 30: "3V3", 32: "VBUS_MCU",
                    34: "MCU_D-", 35: "MCU_D+", 51: "SWDIO", 53: "SWCLK", 40: "RESET",  # P0.18

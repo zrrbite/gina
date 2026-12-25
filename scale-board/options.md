@@ -30,10 +30,11 @@ version too.
 | Receive / send at 0 dBm | 6.4 / 6.4 mA | 3.4 / 4.8 mA | several times more |
 | USB | yes | none found in the sources read | serial and debug only |
 | Same chip as the hand-wired scale | yes | no | no |
-| Example | Raytac MDBT50Q-1MV2 | Ezurio BL54L15, Raytac AN54LQ-15 | |
+| Example | Raytac MDBT50Q-1MV2; nRF52833: MDBT50Q-512K | Ezurio BL54L15, Raytac AN54LQ-15 | |
 
-**nRF52840.** The radio is on only a few percent of the time, so halving its
-current saves far less than the 3.3 mA the load cell takes. USB makes flashing
+**nRF52840, in its smaller version, the nRF52833** (2026-12-25): half the memory,
+the same pads on Raytac's module, about €2 less. The radio is on only a few
+percent of the time, so halving its current saves far less than the 3.3 mA the load cell takes. USB makes flashing
 and logging easy. **The nRF54L15** is the one to choose for a design that must
 last many years; its modules are small, with pads underneath, so have them
 assembled.
@@ -83,7 +84,8 @@ Read 2026-12-24.
   table 7, sections 5.4 and 5.6
 - [nPM1300](https://www.nordicsemi.com/Products/nPM1300) and
   [its ship mode](https://docs.nordicsemi.com/r/bundle/ps_npm1300/page/chapters/core_components/ship/doc/ship-mode.html)
-- [Raytac MDBT50Q-1MV2](https://www.raytac.com/product/ins.php?index_id=24)
+- [Raytac MDBT50Q-1MV2](https://www.raytac.com/product/ins.php?index_id=24),
+  [MDBT50Q-512K specification, version A](https://pdf.direnc.net/upload/mdbt50q-512k-dusuk-enerji-bluetoth-modul-datasheet.pdf) (a copy at a shop)
 - Read for the circuit, 2026-12-25:
   [ADS1232, revision H](https://www.ti.com/lit/ds/symlink/ads1232.pdf),
   [nPM1300 specification v1.1](https://download.mikroe.com/documents/datasheets/nPM1300_datasheet.pdf) (a copy at Mikroe),

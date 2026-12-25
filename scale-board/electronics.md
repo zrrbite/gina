@@ -13,7 +13,7 @@ schematic is drawn.
 
 | Part | Job | Key facts |
 |---|---|---|
-| **Raytac MDBT50Q-1MV2** | Bluetooth, USB, runs everything | nRF52840 module with chip antenna, 10.5 × 15.5 × 2.05 mm, CE RED and FCC listed (maker's page) |
+| **Raytac MDBT50Q-512K** | Bluetooth, USB, runs everything | nRF52833 module with chip antenna, 10.5 × 15.5 mm, 512 KB flash and 128 KB RAM (datasheet). The nRF52840 version, MDBT50Q-1MV2, fits the same pads |
 | **TI ADS1232** | reads the load cell | 24 bits, gain 128, 10 or 80 samples a second, TSSOP-24; about 1.4 mA running (datasheet) |
 | **Load cell** | the weight | one single-point bar, four wires, about 1 kΩ, **5 kg, 2 mV/V**. A 1 mV/V cell has half the signal and twice the noise in grams. Check its creep too (below) |
 | **TI TPS7A20, 3.3 V** | quiet supply for the cell and ADS1232 | 7 µV noise, 6.5 µA, an enable pin so the bridge can be switched off (maker's page) |
@@ -53,14 +53,14 @@ and test it before choosing the cell.
 | ADS1232 pin | Connects to |
 |---|---|
 | AVDD (18), DVDD (1) | 3V3A, with 0.1 µF each and 10 µF nearby |
-| REFP (16), REFN (15) | the cell's excitation + and −, **at the connector**, after R14 and R15 (0 Ω) |
+| REFP (16), REFN (15) | the cell's excitation + and −, **at the connector**, after R14 and R15 (links, soldered by hand) |
 | AINP1 (11), AINN1 (12) | signal + and −, through 100 Ω each, 0.1 µF between them, 10 nF from each to ground (starting values) |
 | AINP2 (14), AINN2 (13) | unused: ground, as in TI's figure 8-1 |
 | CAP (9, 10) | 0.1 µF between them (datasheet); C0G or film |
 | GAIN0 (19), GAIN1 (20) | high: gain 128 |
 | A0 (8), TEMP (7) | low: channel 1, no temperature reading |
 | CLKIN (3) | low: internal clock |
-| SPEED (21), PDWN (22), SCLK (23), DRDY/DOUT (24) | the nRF52840; 27 Ω in the last three (TI uses 47; 27 is already on the board) |
+| SPEED (21), PDWN (22), SCLK (23), DRDY/DOUT (24) | the nRF52833; 27 Ω in the last three (TI uses 47; 27 is already on the board) |
 | AGND (17), DGND (2, 5, 6) | the one ground plane |
 
 - **The reference is the excitation.** If the supply moves by 1 %, the signal
@@ -72,7 +72,10 @@ and test it before choosing the cell.
 - **Measure the real cell's midpoint before ordering boards.** Its 409 Ω may be
   a 350 Ω bridge with 59 Ω in series. If that is all on one side, the midpoint
   is about 1.41 or 1.89 V: outside the limit. Power the cell at 3.3 V; S+ and S−
-  must both be 1.5–1.75 V from E−. If not, R14 or R15 is where to correct it.
+  must both be 1.5–1.75 V from E−. If so, bridge R14 (beside hole E+) and R15
+  (beside hole S−) with solder or a bit of wire. If not, that is
+  where a resistor goes to correct it. **The factory leaves both open, and the
+  scale can't weigh until they are closed.**
 - **When 3V3A is off, drive SPEED, PDWN and SCLK low,** or the chip is powered
   through its pins.
 - **At power-up, pulse PDWN** as the datasheet's power-up section says.
@@ -81,8 +84,8 @@ and test it before choosing the cell.
 ### Power
 
 ```
-USB-C ── nPM1300 ──┬── BUCK2 3.3 V ── nRF52840, LIS2DW12
-          │        └── VSYS ── TPS7A20 (EN from nRF52840) ── 3V3A: ADS1232, load cell
+USB-C ── nPM1300 ──┬── BUCK2 3.3 V ── nRF52833, LIS2DW12
+          │        └── VSYS ── TPS7A20 (EN from nRF52833) ── 3V3A: ADS1232, load cell
          LiPo
 ```
 
@@ -94,8 +97,8 @@ USB-C ── nPM1300 ──┬── BUCK2 3.3 V ── nRF52840, LIS2DW12
   that moment. LiPo plugs have no standard order, so meter every pack anyway. It
   must have its own protection circuit: the nPM1300 has no low-battery cut-off.
 - USB-C's CC pins go to the nPM1300, which detects the charger. D+ and D−
-  go to the nRF52840 through an ESD part.
-- The nRF52840 also needs USB's 5 V on its VBUS pin to use USB. Take it from
+  go to the nRF52833 through an ESD part.
+- The nRF52833 also needs USB's 5 V on its VBUS pin to use USB. Take it from
   the nPM1300's VBUSOUT.
 - Follow Nordic's reference circuit for the nPM1300's coils and capacitors.
 - **Ship mode** is for storage. Plugging in USB, or the internal button, ends
@@ -103,7 +106,7 @@ USB-C ── nPM1300 ──┬── BUCK2 3.3 V ── nRF52840, LIS2DW12
 
 ### Waking
 
-The LIS2DW12's INT1 wakes the nRF52840 from its deepest sleep. Use the chip's
+The LIS2DW12's INT1 wakes the nRF52833 from its deepest sleep. Use the chip's
 **wake-up** detection, not its tap detection: ST recommends 400 Hz or more for
 taps, which costs 90 µA. Wake-up works on single samples at 12.5 Hz for 1 µA.
 At ±2 g its threshold moves in 31 mg steps. Whether a cup set down gently
@@ -112,14 +115,14 @@ crosses that, and whether a dishwasher next to it does too, is a bench test.
 ### Inside the case only
 
 - One small button on the board, reached with a pin. It goes to the nPM1300,
-  which tells the nRF52840. **Held 5 s and let go:** forget all paired devices.
+  which tells the nRF52833. **Held 5 s and let go:** forget all paired devices.
   **Held 10 s:** the nPM1300 restarts everything by itself, and nothing is
   forgotten. It also leaves ship mode.
-- One LED, for bring-up.
+- Pads for a bring-up LED (D1, R4), left empty.
 - A debug connector (Tag-Connect or a 10-pin header) and test pads for every
   supply.
 
-## Pins on the nRF52840
+## Pins on the nRF52833
 
 Checked against Raytac's pin list: the fast signals avoid the pins marked for
 low-frequency use.
@@ -131,7 +134,7 @@ low-frequency use.
 | ADS1232 PDWN | P0.17 | nPM1300 interrupt | P0.22 |
 | ADS1232 SPEED | P0.24 | LIS2DW12 INT1 | P0.11 |
 | 3V3A enable | P0.20 | internal button | through the nPM1300 |
-| internal LED | P0.06 | thermistor by the load cell | P0.02 (analog) |
+| internal LED (not fitted) | P0.06 | thermistor by the load cell | P0.02 (analog) |
 
 P0.18 is reset. The thermistor sits against the load cell, so drift can be
 matched to the cell's temperature later.
@@ -152,16 +155,21 @@ The circuit relies on these.
 
 ## Fewer parts
 
-47 parts of 25 types are fitted. Each type is a reel for the factory to load,
+43 parts of 22 types are fitted. Each type is a reel for the factory to load,
 so values are shared where the makers allow it.
 
 - **Merged:** the radio's USB capacitor is 10 µF, as Raytac draws it; the
   amplifier's line resistors are 27 Ω; its pull-down is 10 kΩ, which costs
   0.3 mA, only while weighing.
 - **Dropped:** a second capacitor at the radio, which Raytac doesn't have.
-- **Could go next:** R14 and R15 (0 Ω), once the load cell's midpoint is
-  measured; D1 and R4, the light inside, handy on a first board; U7, static
-  protection for the USB-C handshake.
+- **Left empty** (2026-12-25, marked "do not populate" in KiCad): D1 and R4, the
+  light inside; R14 and R15, the links to the load cell, closed by hand once its
+  midpoint is measured.
+- **Could go next:** U7, static protection for the USB-C handshake.
+- **A cheaper radio:** the nRF52833 version saves about €2 each. Raytac's
+  datasheets give both the same pads, and the same signal on every pad used
+  here. It has half the flash and RAM, so **check that the firmware fits twice**,
+  as wireless updates need. If not, order the MDBT50Q-1MV2; the board is the same.
 - **Stays:** the two 1206 capacitors. TI asks for the C0G type there.
 
 ## Power use (estimates)

@@ -41,7 +41,7 @@ Coffee, bread, everyday weighing, and timers, on **one scale**:
 ```mermaid
 flowchart LR
   cell[Load cell<br/>4 wires] --> adc[ADS1232<br/>24-bit amplifier]
-  adc --> mcu[nRF52840 module<br/>Bluetooth + USB]
+  adc --> mcu[nRF52833 module<br/>Bluetooth + USB]
   accel[LIS2DW12<br/>wakes on a knock] --> mcu
   usb[USB-C] --> pmic[nPM1300<br/>charger, power]
   usb -->|data| mcu
@@ -59,7 +59,7 @@ flowchart LR
 |---|---|---|
 | Amplifier | **ADS1232**, not the NAU7802 | about a third of the noise at 80 samples a second: on the 5 kg cell, about ±0.04 g against ±0.13 g |
 | Load cell | **5 kg, 2 mV/V**, low creep | takes a bowl of dough and still leaves room for 0.1 g |
-| Radio | **nRF52840 module** (Raytac MDBT50Q-1MV2) | has USB, already approved as a radio, and it's the chip the firmware plan targets. The newer nRF54L15 saves little here: the load cell uses most of the power |
+| Radio | **nRF52833 module** (Raytac MDBT50Q-512K) | has USB and is sold as an approved radio. It is the nRF52840 with half the memory, about €2 cheaper, and the nRF52840 version fits the same pads. The newer nRF54L15 saves little here: the load cell uses most of the power |
 | Pairing | **a 60-second window when USB is plugged in** | needs no button. A fixed code on a label is unsafe (see [access.md](access.md)) |
 | Waking up | **a knock**, or putting something on it | an accelerometer that listens on about 1 µA |
 | Analog supply | **3.3 V**, never 3.0 V | at full gain both amplifiers need the cell's midpoint 1.5 V from each rail, so 3.0 V leaves no margin |
@@ -76,9 +76,9 @@ next step, and differs in three ways:
    needs pairing.
 3. **ADS1232** in place of the NAU7802, so it needs a different driver.
 
-The weight message, its UUID and the weighing logic carry over unchanged. So
-does the radio chip, so firmware written for the XIAO moves over with a new
-pin map.
+The weight message, its UUID and the weighing logic carry over unchanged. The
+radio chip is a close relative with half the memory, so firmware written for the
+XIAO moves over with a new pin map, if it fits.
 
 ## Suggested order
 

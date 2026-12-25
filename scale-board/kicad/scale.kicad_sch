@@ -11289,7 +11289,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "MDBT50Q-1MV2"
+		(property "Value" "MDBT50Q-512K"
 			(at 353.44 52.33 0)
 			(effects
 				(font
@@ -11316,7 +11316,7 @@
 				)
 			)
 		)
-		(property "MPN" "MDBT50Q-1MV2"
+		(property "MPN" "MDBT50Q-512K"
 			(at 345.44 97.79 0)
 			(hide yes)
 			(effects
@@ -12691,7 +12691,7 @@
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(dnp no)
+		(dnp yes)
 		(uuid "d5f6af0d-b0e2-55bc-807e-a5db6778fb78")
 		(property "Reference" "R4"
 			(at 388.62 151.13 0)
@@ -12802,7 +12802,7 @@
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(dnp no)
+		(dnp yes)
 		(uuid "557a3cdf-f1f3-57ce-9020-9a4280bafa14")
 		(property "Reference" "D1"
 			(at 398.08 176.34 90)
@@ -16469,7 +16469,7 @@
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(dnp no)
+		(dnp yes)
 		(uuid "b3fcae8b-85f1-5fcd-bf75-a9d2e2e100cc")
 		(property "Reference" "R14"
 			(at 88.9 262.89 0)
@@ -16580,7 +16580,7 @@
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(dnp no)
+		(dnp yes)
 		(uuid "c1d4b64c-5991-5c5d-980f-9591a3443bb1")
 		(property "Reference" "R15"
 			(at 102.87 262.89 0)
@@ -17004,7 +17004,7 @@
 			)
 		)
 	)
-	(text "REFP and REFN join E+ and E- at J3 itself.\nR14, R15: 0 ohm, room to bring S+ and S-\nto the middle, 1.65 V. C15 at AVDD, C16 at DVDD."
+	(text "REFP and REFN join E+ and E- at J3 itself.\nR14, R15: open. Bridge by hand, or bring S+ and S-\nto the middle, 1.65 V. C15 at AVDD, C16 at DVDD."
 		(exclude_from_sim no)
 		(at 57 274.5 0)
 		(effects
