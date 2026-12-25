@@ -1,13 +1,16 @@
 // Written by layout.py; change it there.
 W = 180;
 OVER = 2;
-FEET = 3;
+FEET = 3.8;
+SHEET = 4;
 FLOOR = 3;
 LOWER = 4;
 CELL = 22;
 SPACER = 3;
 UPPER = 4;
-TOP = 4;
+TOP = 6;
+MAT = 1;
+GLASS = 4;
 z_cell = 7;
 z_spacer = 29;
 z_upper = 32;
@@ -17,6 +20,7 @@ SKIRT_BOTTOM = 20;
 WALL_TOP = 24;
 STOPS = [[48, 28], [132, 55], [48, 152], [132, 152]];
 MAGNETS = [[33, 28], [147, 54], [33, 152], [147, 152]];
+STOP_GAP = [1.4, 1.2, 1.2, 1.2];
 lower_plate_box = [69, 18, 3, 42, 50, 4];
 load_cell_box = [75, 25, 7, 30, 130, 22];
 spacer_box = [75, 131, 29, 30, 24, 3];
