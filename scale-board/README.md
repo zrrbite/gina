@@ -1,7 +1,7 @@
-# scale-board: our own scale, on our own board
+# Gramma: our own scale, on our own board
 
-A design for a kitchen scale with **no interface**: no display, no visible
-buttons, no lights. A platform, a USB-C port, and Bluetooth.
+Gramma is a design for a kitchen scale with **no interface**: no display, no
+visible buttons, no lights. A platform, a USB-C port, and Bluetooth.
 
 - **Anyone** in range can read the weight and the battery, the way the Gina
   works. Nothing they send changes the scale.
@@ -106,6 +106,7 @@ The drawing can go on meanwhile, but **nothing is ordered before step 1 passes.*
 - **Battery**, charged over USB-C.
 - **Timers stay in software**, in the apps and on the Pi.
 
-## To decide
+2026-12-25:
 
-**A name** for it to advertise. `SCALE` stands in.
+- **The name is Gramma**, for now. It's printed on the board, and it's the name
+  to advertise over Bluetooth. Files and folders still say `scale`.
