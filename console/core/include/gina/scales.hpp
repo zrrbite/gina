@@ -12,8 +12,8 @@
  * Whatever the scale, the console gets raw counts and a factor in counts per
  * kilogram, and zeroes in software. The Gina sends her load cell's counts and
  * has her factor in a characteristic. The others send a weight; theirs
- * becomes tenths of a gram on top of ZERO_COUNTS, so that a weight below the
- * scale's own zero still fits an unsigned count.
+ * becomes tenths of a gram (Gramma's: milligrams) on top of ZERO_COUNTS, so
+ * that a weight below the scale's own zero still fits an unsigned count.
  *
  * FoundScales is the list behind the "which scale?" screen: what a scan has
  * turned up, in the order it turned up, so the list doesn't shuffle under
@@ -36,7 +36,8 @@ enum class ScaleFormat
 {
     GinaCounts,        // unsigned little-endian load-cell counts
     WeightMeasurement, // Bluetooth's Weight Measurement, 0x2A9D
-    Decent             // the Decent Scale's packets, weight and battery
+    Decent,            // the Decent Scale's packets, weight and battery
+    Gramma             // our own scale's: net, time, flags, gross (scale-board/access.md)
 };
 
 struct ScaleModel

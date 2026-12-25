@@ -23,6 +23,7 @@ struct cb_brew
 {
     explicit cb_brew(double _now) : activity(_now) {}
 
+    const ScaleModel *scale = &scaleModels().front(); // the Gina
     Session session;
     Deglitch deglitch;
     BatteryLevel battery;
@@ -188,12 +189,32 @@ void cb_confirm(cb_brew *_b, double _now)
     _b->runner.confirm();
 }
 
+bool cb_scale(cb_brew *_b, const char *_weightUuid)
+{
+    const ScaleModel *m = scaleModelWith({_weightUuid});
+    if (m == nullptr)
+    {
+        return false;
+    }
+    _b->scale = m;
+    if (m->countsPerKg > 0)
+    {
+        _b->session.setCountsPerKg(m->countsPerKg);
+    }
+    return true;
+}
+
 bool cb_weight(cb_brew *_b, const uint8_t *_data, size_t _n, double _now)
 {
-    const auto reading = decodeScale(scaleModels().front(), _data, _n);
+    const auto reading = decodeScale(*_b->scale, _data, _n);
     if (!reading)
     {
         return false;
+    }
+    if (reading->kind == ScaleReading::Kind::Battery)
+    {
+        _b->battery.read(static_cast<int>(reading->value), _now);
+        return true;
     }
     if (const auto raw = _b->deglitch.push(reading->value))
     {

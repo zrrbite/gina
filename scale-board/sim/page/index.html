@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Gramma simulator</title>
+<meta name="claude:search" content="An interactive simulator of a home-made Bluetooth kitchen scale. Pour water, add coffee, warm the load cell or block the signal, and watch a kitchen display and a phone app follow the weight. A caramel counter with a drawn scale, a black terminal screen, a phone, live error charts and a list of findings.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#17110d);--ink:light-dark(#21160e,#f6ece2);--soft:light-dark(#6b5646,#bda995);--line:light-dark(#e4d7ca,#3d3026);--field:light-dark(#dd9e59,#8a5524);--on:light-dark(#21160e,#fff6ec);--btn:light-dark(#21160e,#f6ece2);--btnink:light-dark(#fff,#21160e);--pi:light-dark(#1769c2,#79b4f5);--ph:light-dark(#a8480c,#ffab6b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,44px);padding-inline:max(4vw,16px)}
+.in{max-width:1240px;margin:auto}
+h1{font-size:clamp(32px,4.4vw,46px);line-height:1.05;margin:0 0 6px;font-weight:800}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.1;margin:0 0 16px;font-weight:800}
+h3{font-size:18px;margin:0 0 4px;font-weight:800;line-height:1.25}
+p{margin:0;max-width:68ch}
+.hero{background:var(--field);color:var(--on)}
+.stage{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1.7fr) minmax(0,.85fr);gap:22px;align-items:end;margin-top:18px}
+.stage figure{margin:0}
+figcaption{font-weight:700;margin-bottom:8px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+canvas{display:block;width:100%;background:#000;border-radius:6px;border:10px solid #1b1b1d}
+#scene{width:100%;display:block;height:auto}
+.phone{background:#12100d;color:#fff;border-radius:28px;border:7px solid #1b1b1d;padding:16px 12px;display:grid;gap:9px;align-content:start;min-height:400px}
+.card{background:#26211c;border-radius:16px;padding:12px;text-align:center}
+.card .big{font-size:clamp(38px,4.2vw,54px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dim{color:#a9a29b;font-size:14px}.card .row{display:flex;justify-content:space-between;align-items:baseline;gap:6px;text-align:left}
+.clock{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums}
+.bar{height:6px;border-radius:3px;background:#12100d;margin:6px 0;overflow:hidden}.bar i{display:block;height:100%}
+button{font:800 16px/1.2 Nunito,system-ui,sans-serif;min-height:46px;padding:8px 16px;border:0;border-radius:12px;background:var(--btn);color:var(--btnink);cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--pi);outline-offset:2px}
+button.lite{background:transparent;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
+button[aria-pressed=true]{background:#fff;color:#21160e;box-shadow:inset 0 0 0 3px #21160e}
+.phone button{background:#26211c;color:#fff;text-align:left}.phone button.strong{background:#db9e59;color:#000}
+.keys{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+#pour{background:#1769c2;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.sets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px 28px}
+label{display:block;font-weight:700}label output{float:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:44px;accent-color:var(--ph);margin:0}
+select{font:700 16px Nunito,system-ui,sans-serif;width:100%;height:44px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;margin-top:4px}
+.sets small{color:var(--soft);font-size:14px;font-weight:500;display:block;line-height:1.35}
+.nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:16px}
+.nums b{display:block;font-size:clamp(26px,3.6vw,42px);line-height:1.1;font-weight:800;font-variant-numeric:tabular-nums}
+.nums span{color:var(--soft);font-size:14px}
+#chart{width:100%;height:230px;display:block}
+#chart text{font:700 13px Nunito,system-ui,sans-serif;fill:var(--soft)}
+.msg{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:14px}
+.msg div{border-top:4px solid var(--line);padding-top:5px;font-size:14px;color:var(--soft)}
+.msg code{display:block;font:700 16px ui-monospace,Menlo,monospace;color:var(--ink);white-space:nowrap}
+.finds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 48px}
+.finds article{display:grid;grid-template-columns:104px minmax(0,1fr);gap:16px;border-top:2px solid var(--ink);padding-top:12px}
+.finds b.k{font-size:28px;line-height:1.1;font-weight:800;font-variant-numeric:tabular-nums}
+.finds em{font-style:normal;font-weight:700}
+.how{border-top:1px solid var(--line)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px 48px}ul{margin:6px 0 0;padding-left:20px}li{margin:5px 0}
+@media(max-width:980px){.stage{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.pi{grid-column:1/-1;order:-1}}
+@media(max-width:640px){.finds,.two{grid-template-columns:minmax(0,1fr)}.finds article{grid-template-columns:84px minmax(0,1fr)}.nums{grid-template-columns:1fr 1fr}.stage{gap:14px}.phone{padding:12px 8px;border-width:5px;border-radius:22px;min-height:0}canvas{border-width:6px}.phone button{font-size:14px;padding:8px 10px}.card{padding:10px 8px}.clock{font-size:22px}}
+</style></head><body>
+<section class="band hero"><div class="in">
+<h1>Gramma on the counter</h1>
+<p id="say">Loading the simulator…</p>
+<div class="stage">
+<figure><figcaption><span>Gramma</span><span id="truth"></span></figcaption>
+<svg id="scene" viewBox="0 0 320 400" role="img" aria-label="A dripper on a jug, standing on the scale">
+<defs><linearGradient id="gl" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#e9f3f6" stop-opacity=".35"/></linearGradient><clipPath id="cj"><path d="M112 214 L208 214 L228 316 Q228 328 216 328 L104 328 Q92 328 92 316Z"/></clipPath></defs>
+<ellipse cx="166" cy="384" rx="140" ry="9" fill="#000" opacity=".18"/>
+<g id="kettle" opacity="0"><path d="M196 24 q-26 22 -34 44" fill="none" stroke="#39404a" stroke-width="8" stroke-linecap="round"/><path d="M196 2 h110 v72 h-96z" fill="#39404a"/><path d="M270 2 h36 v72 h-30z" fill="#2a3038"/><path id="stream" d="M161 70 V150" stroke="#2f8de0" stroke-width="4" stroke-linecap="round"/></g>
+<path d="M88 118 H236 L196 196 H128Z" fill="#fff"/><path d="M190 118 H236 L196 196 H172Z" fill="#e6dccf"/><path d="M236 130 q30 4 18 30 q-8 14 -30 10" fill="none" stroke="#e6dccf" stroke-width="9"/>
+<path id="bed" d="M100 124 H224 L214 142 H110Z" fill="#3b2213" opacity="0"/>
+<rect x="106" y="196" width="112" height="12" rx="4" fill="#d9cbbb"/>
+<g clip-path="url(#cj)"><rect x="80" y="200" width="160" height="130" fill="url(#gl)"/><rect id="cof" x="80" y="328" width="160" height="130" fill="#4a2612"/></g>
+<path d="M112 214 L208 214 L228 316 Q228 328 216 328 L104 328 Q92 328 92 316Z" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="3"/>
+<g id="block" visibility="hidden"><rect x="252" y="292" width="34" height="38" rx="3" fill="#8b9097"/><rect x="262" y="282" width="14" height="12" rx="3" fill="#6d7279"/><text x="269" y="316" text-anchor="middle" font-size="12" font-weight="800" fill="#fff">100</text></g>
+<rect x="20" y="330" width="280" height="9" rx="3" fill="#dfeeee"/><rect x="20" y="336" width="280" height="4" fill="#a9c2c4"/>
+<path d="M30 344 H290 V366 Q290 374 282 374 H38 Q30 374 30 366Z" fill="#2b2b2e"/><path d="M30 344 H290 V350 H30Z" fill="#47474c"/><rect x="50" y="374" width="26" height="7" rx="2" fill="#111"/><rect x="244" y="374" width="26" height="7" rx="2" fill="#111"/>
+<g id="waves" fill="none" stroke="#1769c2" stroke-width="4" stroke-linecap="round"><path d="M296 352 q8 7 0 14"/><path d="M304 346 q14 13 0 26"/></g>
+</svg></figure>
+<figure class="pi"><figcaption><span>KitchenPi</span><span id="pil"></span></figcaption><canvas id="term" width="1000" height="600" role="img" aria-label="The KitchenPi's screen"></canvas><div class="keys"><button class="lite" id="space">Space</button><button class="lite" id="ptare">Tare both</button></div></figure>
+<figure><figcaption><span>Phone</span><span id="phl"></span></figcaption><div class="phone" id="phone"></div></figure>
+</div>
+<div class="acts"><button id="pour">Hold to pour</button><button id="coffee" class="lite">Add 15.5 g coffee</button><button id="w100" class="lite" aria-pressed="false">100 g weight</button><button id="block1" class="lite">Block signal 0.6 s</button><button id="block3" class="lite">Block 3 s</button><button id="auto" class="lite">Play a whole brew</button><button id="reset" class="lite">Start empty</button></div>
+</div></section>
+<section class="band"><div class="in">
+<h2>How far off each screen is</h2>
+<div class="nums"><div><b id="n1">0.0 g</b><span>really added since the tare</span></div><div><b id="n2" style="color:var(--pi)">0.0 g</b><span>KitchenPi off by</span></div><div><b id="n3" style="color:var(--ph)">0.0 g</b><span>phone off by</span></div><div><b id="n4">0</b><span>times a connection was lost</span></div></div>
+<svg id="chart" role="img" aria-label="Error of the KitchenPi and the phone over the last 30 seconds"></svg>
+<div class="msg" id="msg"></div>
+</div></section>
+<section class="band" style="padding-top:0"><div class="in"><div class="sets">
+<label>Pour speed <output id="o-flow"></output><input id="flow" type="range" min="1" max="12" step="0.5" value="5"><small>Hold the pour button, or the P key.</small></label>
+<label>Messages lost <output id="o-loss"></output><input id="loss" type="range" min="0" max="80" step="5" value="0"><small>Lost messages are sent again, so weights come late, not wrong.</small></label>
+<label>Load cell warmer by <output id="o-warm"></output><input id="warm" type="range" min="0" max="10" step="0.5" value="0"><small>The datasheet's worst case.</small></label>
+<label>Speed <output id="o-speed"></output><input id="speed" type="range" min="1" max="8" step="1" value="1"><small>Faster than real life.</small></label>
+<label>Connection gives up after<select id="tout"><option value="0.42">0.42 s, the software's default</option><option value="4">4 s, my suggestion</option></select></label>
+<label>Load cell<select id="cell"><option value="0">Sauter CP 5-3P1, the one picked</option><option value="1">Cheap hobby cell</option></select><small>Changing it starts again.</small></label>
+</div></div></section>
+<section class="band hero"><div class="in"><h2>What it showed</h2><div class="finds">
+<article><b class="k">±0.03 g</b><div><h3>The amplifier is good enough for 0.1 g</h3><p>Standing still, 300 g stays within 0.03 g on the KitchenPi for a minute. A real board will be somewhat worse, but there is room.</p></div></article>
+<article><b class="k">0.1 g</b><div><h3>Each degree the cell warms can cost 0.1 g</h3><p>Warmth, not noise, is what threatens 0.1 g. <em>Keep the temperature sensor by the cell</em> and correct for it, and keep heat from the jug away from it.</p></div></article>
+<article><b class="k">3.7 s</b><div><h3>A 0.6 s blocked signal freezes the KitchenPi</h3><p>By default the connection gives up after 0.42 s and has to be made again. <em>Ask for 4 s in Gramma's firmware</em> and the same block costs 0.65 s.</p></div></article>
+<article><b class="k">0.4 s</b><div><h3>Both screens run 2 g behind a pour</h3><p>At 5 g a second. Half of it is a filter that hides the Gina's glitches. Gramma may not need it, which would leave about 1 g.</p></div></article>
+<article><b class="k">10 s</b><div><h3>Waking her can take the KitchenPi 10 s</h3><p>Half its attempts use the wrong kind of address, so it can miss her for up to 10 s after she wakes. In one test it took 9.3 s. <em>A KitchenPi fix, not a board one.</em></p></div></article>
+<article><b class="k">Both</b><div><h3>Phone and KitchenPi can weigh together</h3><p>They read the same final weight and start the clock at the same moment. A tare from the phone doesn't disturb a brew on the KitchenPi.</p></div></article>
+</div></div></section>
+<section class="band how"><div class="in"><div class="two">
+<div><h3>Real</h3><ul><li>The KitchenPi's weighing, brewing and drawing code, and the phone's brewing code, running in this page.</li><li>The complete KitchenPi program was also run against a pretend Gramma, Bluetooth steps included: nine runs, and seven whole brews ended at the right weight.</li><li>Amplifier noise and cell drift, from the makers' datasheets.</li></ul></div>
+<div><h3>Guessed or missing</h3><ul><li>How much the platform rings, how hard water splashes, the cell's 0.5 mm bend, and the hobby cell's drift with warmth.</li><li>The radio itself: range, metal near the antenna, and how fast an iPhone reconnects.</li><li>The phone is redrawn here, and its Bluetooth part doesn't know Gramma yet.</li><li>Uneven loads on the platform, and long-term wear.</li></ul></div>
+</div></div></section>
+<script src="sim.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let m,S,tick=0,blockLeft=0,held=false,seed=1,hist=[],lastT=0,wOn=false,coffee=0;
+const get=i=>m._w_get(i),g1=x=>(Math.abs(x)<.05?0:x).toFixed(1),clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+const cube=[0,95,135,175,215,255],base=['#000','#c00','#0a0','#c80','#04c','#a0a','#0aa','#ccc','#666','#f44','#4f4','#ff4','#48f','#f4f','#4ff','#fff'];
+const col=n=>n<16?base[n]:n>231?`rgb(${Array(3).fill(8+(n-232)*10)})`:(n-=16,`rgb(${cube[n/36|0]},${cube[(n/6|0)%6]},${cube[n%6]})`);
+const cx=$('term').getContext('2d');
+const box={'█':[0,0,1,1],'▀':[0,0,1,.5],'▄':[0,.5,1,.5],'▌':[0,0,.5,1],'▐':[.5,0,.5,1],'■':[.15,.28,.7,.42]};
+function term(text){const W=10,H=20;cx.fillStyle='#000';cx.fillRect(0,0,1000,600);cx.font='16px "DejaVu Sans Mono",Menlo,Consolas,monospace';cx.textBaseline='middle';
+ let fg='#ccc',bg='';text.split('\n').slice(0,30).forEach((row,y)=>{let x=0;for(const p of row.split(/(\x1b\[[0-9;]*m)/)){if(p[0]==='\x1b'){const a=p.slice(2,-1).split(';').map(Number);for(let i=0;i<a.length;i++){if(!a[i]){fg='#ccc';bg=''}else if(a[i]===38&&a[i+1]===5){fg=col(a[i+2]);i+=2}else if(a[i]===48&&a[i+1]===5){bg=col(a[i+2]);i+=2}}continue}
+ for(const c of p){if(bg){cx.fillStyle=bg;cx.fillRect(x*W,y*H,W+.5,H+.5)}if(c!==' '){cx.fillStyle=fg;const b=box[c];if(b)cx.fillRect(x*W+b[0]*W,y*H+b[1]*H,b[2]*W+.4,b[3]*H+.4);else if(c==='░'){cx.globalAlpha=.25;cx.fillRect(x*W,y*H,W+.4,H+.4);cx.globalAlpha=1}else cx.fillText(c,x*W,y*H+H/2)}x++}}})}
+let phoneHtml='';
+function phone(){const up=get(7),ph=get(10),wet=ph>=2,w=get(13),tgt=get(14),dose=get(12),el=get(15),in_=get(16),z=get(17),lo=get(18),hi=get(19),to=get(21),from=get(20);
+ const c=ph<3?'#fff':z<0?'#f7cc4d':z?'#f25c4d':'#6bd173',head=['Waiting for a reading',`Put ${lo}–${hi} g of coffee in`,'Pour: the clock starts with the water','Brewing','Done'][ph];
+ const at=Math.floor(in_<0?el:in_),late=at>to,on=at>=from,txt=late?clock(at-to)+' late':in_>=0?(on?'on time':clock(from-at)+' early'):ph===4?'':clock(to-at)+' left',cc=late?'#f25c4d':on?'#6bd173':'#87b0de';
+ let h=up?'':'<div class="dim">Looking for Gramma…</div>';
+ h+=`<div class="card"><div class="dim">${head}</div><div class="big" style="color:${c}">${g1(wet?w:get(11))} g</div>`;
+ if(wet)h+=`<div class="bar"><i style="width:${Math.max(0,Math.min(100,w/tgt*100))}%;background:${c}"></i></div><div class="bar"><i style="width:${Math.min(100,at/to*100)}%;background:${cc}"></i></div><div class="row"><span class="dim">of ${Math.round(tgt)} g water</span><span class="clock">${clock(el)}</span></div><div class="row dim"><span>${dose<0?'coffee not weighed':g1(dose)+' g coffee'}</span><span style="color:${cc}">${txt}</span></div>`;
+ h+='</div>';
+ if(up)h+=[,'<button class="strong" data-p="2">The coffee\'s in</button><button data-p="3">Tare</button>','<button data-p="3">Start over</button>','<button class="strong" data-p="4">Stop</button>','<button class="strong" data-p="3">New brew</button>'][ph]||'';
+ if(h!==phoneHtml)$('phone').innerHTML=phoneHtml=h}
+let zeroTrue=0;
+function scene(){const w=get(3),f=get(4),t=get(0);$('kettle').setAttribute('opacity',f>0||w>0?1:0);$('stream').setAttribute('visibility',f>0?'visible':'hidden');$('stream').setAttribute('stroke-width',2+f/2);$('bed').setAttribute('opacity',get(2)>0?1:0);$('cof').setAttribute('y',328-Math.min(104,w*.28));
+ const up=get(6)||get(7);$('waves').setAttribute('opacity',blockLeft>0?.12:up&&!still?.45+.55*Math.abs(Math.sin(t*6)):1);$('waves').setAttribute('stroke',up&&blockLeft<=0?'#1769c2':'#c22d1b');$('truth').textContent=g1(get(1)-zeroTrue)+' g on her'}
+function chart(){const el=$('chart'),W=el.clientWidth||600,H=230,L=44,R=8,T=14,B=26,now=get(0),span=30;let top=1;for(const h of hist)top=Math.max(top,Math.abs(h[1]),Math.abs(h[2]));top=[1,2,5,10,20,50,100,1000,6000].find(v=>v>=top)||6000;
+ const X=t=>L+(W-L-R)*(1-(now-t)/span),Y=v=>T+(H-T-B)*(1-(Math.max(-top,Math.min(top,v))+top)/(2*top));let s='';
+ s+=`<rect x="${L}" y="${Y(.1)}" width="${W-L-R}" height="${Math.max(2,Y(-.1)-Y(.1))}" fill="var(--line)"/>`;
+ for(const v of[top,0,-top])s+=`<text x="${L-8}" y="${Y(v)+4}" text-anchor="end">${v>0?'+':''}${v}</text>`;
+ s+=`<text x="${L}" y="${H-6}">30 s ago</text><text x="${W-R}" y="${H-6}" text-anchor="end">now</text><text x="${L+4}" y="${T+4}">grams off, grey band is ±0.1 g</text>`;
+ for(const[k,c]of[[1,'--pi'],[2,'--ph']])s+=`<polyline fill="none" stroke="var(${c})" stroke-width="2.5" stroke-linejoin="round" points="${hist.map(h=>X(h[0]).toFixed(1)+','+Y(h[k]).toFixed(1)).join(' ')}"/>`;
+ el.innerHTML=s}
+function msg(){const b=[];for(let i=0;i<13;i++)b.push(get(100+i));if(b[0]<0)return;const n=i=>(b[i]|b[i+1]<<8|b[i+2]<<16|b[i+3]<<24),x=(a,z)=>b.slice(a,z).map(v=>v.toString(16).padStart(2,'0')).join(' ');
+ $('msg').innerHTML=[['Cell signal',(n(9)*1.32e-6*($('cell').value==='1'?.5:1)).toFixed(4)+' mV','from the load cell'],['Net',x(0,4),(n(0)/1000).toFixed(3)+' g'],['Time',x(4,8),(n(4)/1000).toFixed(1)+' s'],['Flags',x(8,9),b[8]&2?'too heavy':b[8]&1?'settled':'moving'],['Gross',x(9,13),(n(9)/1000).toFixed(3)+' g']].map(r=>`<div>${r[0]}<code>${r[1]}</code>${r[2]}</div>`).join('')}
+function off(){// tare: what was truly on her when the screens were zeroed
+ const t=get(1)-zeroTrue;return[t,get(5)-t,get(11)-t]}
+function draw(){const t=get(0);term(m.UTF8ToString(m._w_screen()));phone();scene();$('pil').textContent=get(6)?'connected':'connecting again…';$('phl').textContent=get(7)?'connected':'connecting again…';
+ const[o,a,b]=off();$('n1').textContent=g1(o)+' g';for(const[i,v]of[['n2',a],['n3',b]])$(i).textContent=(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(2)+' g';$('n4').textContent=get(8);
+ if(tick%6===0){chart();msg()}}
+function sample(){const[,a,b]=off();hist.push([get(0),a,b]);while(hist.length&&hist[0][0]<get(0)-30)hist.shift()}
+function advance(s){// in slices, so a block and the chart keep their times when sped up
+ while(s>1e-6){const d=Math.min(s,.05);m._w_signal($('loss').value/100,blockLeft>0?1:0);m._w_run(d);blockLeft=Math.max(0,blockLeft-d);s-=d;sample();if(get(9)>=150)m._w_brew(0),again()}}
+let ended=false;const again=()=>{coffee=get(2);ended=true;$('say').textContent='The brew is over. Play it again, or start empty and pour your own.'};
+function frame(ms){const dt=Math.min(.1,(ms-lastT)/1000||0);lastT=ms;tick++;advance(dt*$('speed').value);draw();requestAnimationFrame(frame)}
+function fresh(){m._w_new(+$('cell').value,+$('tout').value,seed++);m._w_warm(+$('warm').value);hist=[];blockLeft=0;coffee=0;wOn=false;ended=false;$('w100').setAttribute('aria-pressed','false');$('block').setAttribute('visibility','hidden');zeroTrue=620;m._w_run(2.5);m._w_press(1);m._w_press(3)}
+function auto(skip){fresh();m._w_brew(1);$('say').textContent='A 250 g brew is playing. Pour, block the signal or warm her up, and see what each screen makes of it.';if(skip)advance(skip)}
+function hand(){if(get(9)>=0){const c=get(2),w=get(3);m._w_brew(0);m._w_put(1,c);m._w_put(2,w);coffee=c;$('say').textContent='You have the kettle now.'}}
+function pour(on){if(on===held)return;held=on;if(on)hand();m._w_flow(on?+$('flow').value:0);$('pour').textContent=on?'Pouring…':'Hold to pour'}
+GrammaSim().then(x=>{m=x;
+ const outs=()=>{$('o-flow').textContent=$('flow').value+' g/s';$('o-loss').textContent=$('loss').value+' %';$('o-warm').textContent=$('warm').value+' °C';$('o-speed').textContent=$('speed').value+'×'};
+ for(const i of['flow','loss','warm','speed'])$(i).addEventListener('input',()=>{outs();m._w_warm(+$('warm').value);if(held)m._w_flow(+$('flow').value)});outs();
+ $('tout').addEventListener('change',()=>m._w_timeout(+$('tout').value));$('cell').addEventListener('change',()=>auto(0));
+ const p=$('pour');p.addEventListener('pointerdown',e=>{try{p.setPointerCapture(e.pointerId)}catch{}pour(true)});for(const e of['pointerup','pointercancel','lostpointercapture','blur'])p.addEventListener(e,()=>pour(false));p.addEventListener('contextmenu',e=>e.preventDefault());
+ p.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();pour(true)}});p.addEventListener('keyup',()=>pour(false));
+ addEventListener('keydown',e=>{if(e.key==='p'&&!e.target.matches('select'))pour(true)});addEventListener('keyup',e=>{if(e.key==='p')pour(false)});
+ $('coffee').onclick=()=>{hand();coffee+=15.5;m._w_put(1,coffee)};
+ $('w100').onclick=()=>{wOn=!wOn;m._w_put(3,wOn?100:0);$('w100').setAttribute('aria-pressed',wOn);$('block').setAttribute('visibility',wOn?'visible':'hidden')};
+ $('block1').onclick=()=>blockLeft=.6;$('block3').onclick=()=>blockLeft=3;
+ $('auto').onclick=()=>auto(0);$('reset').onclick=()=>{fresh();$('say').textContent='Empty jug, both screens at zero. Add the coffee, wait until it is ready, then pour.'};
+ // The two screens keep their own zeros; the comparison follows the latest tare.
+ const tared=()=>{zeroTrue=get(1);hist=[]};
+ $('space').onclick=()=>{const done=get(22)===4;m._w_press(0);if(done)tared()};$('ptare').onclick=()=>{m._w_press(1);m._w_press(3);tared()};
+ $('phone').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=+b.dataset.p;m._w_press(k);if(k===3){m._w_press(1);tared()}});
+ window.sim={m,advance,draw,get};
+ auto(41);draw();chart();msg();requestAnimationFrame(frame)}).catch(e=>{$('say').textContent='The simulator could not start here: '+e.message});
+}
+</script></body></html>

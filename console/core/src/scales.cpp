@@ -82,6 +82,26 @@ std::optional<ScaleReading> decodeWeightMeasurement(const uint8_t *_d, std::size
     return ScaleReading{ScaleReading::Kind::Weight, fromDecigrams(decigrams)};
 }
 
+std::optional<ScaleReading> decodeGramma(const uint8_t *_d, std::size_t _n)
+{
+    // [0..3] net mg, [4..7] ms, [8] flags, [9..12] gross mg, little-endian.
+    // The gross weight: a tare from a paired phone moves the net one, and
+    // would pull the zero from under a brew here.
+    if (_n != 13)
+    {
+        return std::nullopt;
+    }
+    const auto mg = static_cast<int32_t>(
+        static_cast<uint32_t>(_d[9]) | static_cast<uint32_t>(_d[10]) << 8 |
+        static_cast<uint32_t>(_d[11]) << 16 | static_cast<uint32_t>(_d[12]) << 24);
+    const int64_t counts = static_cast<int64_t>(ZERO_COUNTS) + mg;
+    if (counts < 0)
+    {
+        return std::nullopt; // more than a kilogram below empty: no weight
+    }
+    return ScaleReading{ScaleReading::Kind::Weight, static_cast<uint32_t>(counts)};
+}
+
 } // namespace
 
 const std::vector<ScaleModel> &scaleModels()
@@ -117,6 +137,17 @@ const std::vector<ScaleModel> &scaleModels()
          "",
          10000,
          ScaleFormat::WeightMeasurement,
+         "",
+         {}},
+        // Our own (scale-board/). Not built yet: only a simulation has sent this.
+        {"gramma",
+         "Gramma",
+         "gramma",
+         "47d40001-99aa-4f88-926c-dbf4d93e78b8",
+         "47d40002-99aa-4f88-926c-dbf4d93e78b8",
+         "",
+         1000000,
+         ScaleFormat::Gramma,
          "",
          {}},
     };
@@ -180,6 +211,8 @@ std::optional<ScaleReading> decodeScale(const ScaleModel &_model, const uint8_t 
         return decodeDecent(_data, _n);
     case ScaleFormat::WeightMeasurement:
         return decodeWeightMeasurement(_data, _n);
+    case ScaleFormat::Gramma:
+        return decodeGramma(_data, _n);
     }
     return std::nullopt;
 }

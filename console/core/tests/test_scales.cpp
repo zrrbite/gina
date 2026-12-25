@@ -240,8 +240,31 @@ static void testAScaleNotHeardFromDropsOff()
     CHECK(f.list(61.0).empty());
 }
 
+static void testGrammaIsKnownAndHerGrossWeightRead()
+{
+    const auto *m = scaleModelFor("Gramma", {});
+    CHECK(m != nullptr && std::string(m->id) == "gramma");
+    CHECK(scaleModelFor("", {"47d40001-99aa-4f88-926c-dbf4d93e78b8"}) == m);
+    CHECK(scaleModelWith({"2a19", "47D40002-99AA-4F88-926C-DBF4D93E78B8"}) == m);
+
+    // The example in scale-board/access.md: 15.0 g net, 215.0 g gross.
+    const auto r =
+        decode("gramma", {0x98, 0x3a, 0, 0, 0xe8, 0x03, 0, 0, 0x01, 0xd8, 0x47, 0x03, 0});
+    CHECK(r && r->kind == ScaleReading::Kind::Weight);
+    CHECK(r && grams(model("gramma"), *r) > 214.999 && grams(model("gramma"), *r) < 215.001);
+
+    // -2.5 g: she has drifted below her zero.
+    const auto below = decode("gramma", {0, 0, 0, 0, 0, 0, 0, 0, 0, 0x3c, 0xf6, 0xff, 0xff});
+    CHECK(below && grams(model("gramma"), *below) < -2.499 &&
+          grams(model("gramma"), *below) > -2.501);
+
+    CHECK(!decode("gramma", {0x98, 0x3a, 0, 0}));
+    CHECK(!decode("gramma", {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x80})); // -2,147 kg
+}
+
 int main()
 {
+    testGrammaIsKnownAndHerGrossWeightRead();
     testAGinaIsKnownByItsName();
     testAGinaIsKnownByItsService();
     testAnythingElseIsNotAScale();

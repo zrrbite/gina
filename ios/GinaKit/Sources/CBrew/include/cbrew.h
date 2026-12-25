@@ -66,7 +66,10 @@ extern "C"
     // "Done", for a step that waits for it.
     void cb_confirm(cb_brew *_b, double _now);
 
-    // The Gina's own bytes. False for bytes that aren't a value of hers.
+    // Which scale the bytes come from, by the UUID of its weight characteristic;
+    // the Gina until told otherwise. False for one the console can't read.
+    bool cb_scale(cb_brew *_b, const char *_weightUuid);
+    // The scale's own bytes. False for bytes that aren't a value of its.
     bool cb_weight(cb_brew *_b, const uint8_t *_data, size_t _n, double _now);
     bool cb_calibration(cb_brew *_b, const uint8_t *_data, size_t _n);
     void cb_battery(cb_brew *_b, int _percent, bool _read, double _now);
