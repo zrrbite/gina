@@ -5,7 +5,12 @@
 60 × 40 mm, in [kicad/scale.kicad_pcb](kicad/scale.kicad_pcb). USB-C at the back
 edge, antenna at the right edge with a 3.8 mm strip free of copper, load cell
 wires on the left, battery plug at the front. Four 2.7 mm holes for M2.5 screws,
-43.5 × 33 mm apart.
+43.5 × 33 mm apart. Ten empty holes for [expansion](electronics.md#expansion-j6)
+at the back right, at the other end from the amplifier.
+
+**The case has room for them:** 25 mm above the board there, and a pin header with
+plugs on takes about 17 mm. Keep add-on boards and wires away from the antenna,
+and trim the pins to 3 mm or less underneath.
 
 ![The outline, and where it sits in the scale](kicad/outline.png)
 
@@ -120,6 +125,7 @@ Stop at the first step that fails.
 | Corners | 500 g in the middle, then each corner | within 0.3 g |
 | Linearity | 100, 200, 500, 1000, 2000, 5000 g | within 0.2 g or 0.05 % |
 | Radio noise | the noise test, connected and not | no difference |
+| Expansion noise | the noise test, with and without the add-on on J6 | no difference |
 | Charging noise | the noise test, charging and not | no difference |
 | Wake | set down a cup gently, 20 times | wakes 20 times |
 | False wakes | overnight beside a running dishwasher | fewer than 5 |

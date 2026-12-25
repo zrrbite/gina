@@ -3,7 +3,7 @@
 The drawing in [kicad/](kicad/) is the authority on what connects to what; this
 explains it.
 
-![The circuit, draft 3](kicad/circuit.png)
+![The circuit, draft 4](kicad/circuit.png)
 
 Part values marked **(datasheet)** were read from the maker's documents; see
 [options.md](options.md#sources). Others are starting points to check when the
@@ -122,6 +122,32 @@ crosses that, and whether a dishwasher next to it does too, is a bench test.
 - A debug connector (Tag-Connect or a 10-pin header) and test pads for every
   supply.
 
+### Expansion (J6)
+
+Ten holes, 2 × 5, 2.54 mm apart, for ordinary pin headers. The factory leaves
+them empty; solder pins in when they're needed. As printed on the board:
+
+| | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| **Back row** | VSYS | P0.05 | P0.07 | P1.08 | P0.12 |
+| **Front row** (by the radio) | SCL (square) | SDA | 3V3 | GND | P0.29 |
+
+- **3V3** is always on, asleep too, so whatever sits there drains the battery.
+  The nPM1300 can give 200 mA in all, and the radio shares it.
+- **VSYS** is the battery or USB: about 3.5 to 5.5 V. It would destroy the radio
+  if it touched another pin. The amplifier's supply comes from it, so check the
+  noise with anything heavy on it.
+- **SDA and SCL** are the board's own I2C bus, pull-ups included. 0x19 (LIS2DW12)
+  and 0x6B (nPM1300) are taken. An add-on that hangs the bus also stops the
+  charger and the wake-up from answering.
+- **P0.05, P0.07, P1.08 and P0.12** do anything: SPI, a serial port, a light, a
+  button. P0.05 can also read a voltage.
+- **P0.29** is beside the antenna: only voltages, or signals under 10 kHz
+  (Raytac's datasheet).
+- **3.3 V signals only.** Nothing here guards against static or a wrong wire.
+- **No quiet supply here.** 3V3A and the load cell's lines stay out, for the
+  0.1 g. Repeat the noise test with any add-on running.
+
 ## Pins on the nRF52833
 
 Checked against Raytac's pin list: the fast signals avoid the pins marked for
@@ -135,6 +161,7 @@ low-frequency use.
 | ADS1232 SPEED | P0.24 | LIS2DW12 INT1 | P0.11 |
 | 3V3A enable | P0.20 | internal button | through the nPM1300 |
 | internal LED (not fitted) | P0.06 | thermistor by the load cell | P0.02 (analog) |
+| expansion, any use | P0.05, P0.07, P1.08, P0.12 | expansion, slow or analog | P0.29 |
 
 P0.18 is reset. The thermistor sits against the load cell, so drift can be
 matched to the cell's temperature later.
