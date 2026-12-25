@@ -350,13 +350,13 @@ static void testTheBrewCountIsKept()
 static void testThePourGoalIsOnScreen()
 {
     View v = brewing();
-    v.pourGoalS = 105;
-    v.pourMarginS = 5;
-    CHECK(contains(gina::render(v), "all water by 1:45"));
-    v.pouredAt = 103.0;
-    CHECK(contains(gina::render(v), "all water in 1:43, on time"));
+    v.pour = {105.0, 120.0};
+    CHECK(contains(gina::render(v), "all water in at 1:45-2:00"));
+    v.pouredAt = 113.0;
+    CHECK(contains(gina::render(v), "all water in 1:53, on time"));
     v.pouredAt = 125.0;
-    CHECK(contains(gina::render(v), "all water in 2:05 (goal 1:45)"));
+    CHECK(contains(gina::render(v), "all water in 2:05 (goal 1:45-2:00)"));
+    checkSize(v);
 }
 
 static void testFireworksAreDrawnOverTheScreen()
@@ -389,7 +389,7 @@ static void testTheGameShowsTheStreak()
     v.streak = 3;
     v.bestStreak = 5;
     v.closestS = 105.0;
-    v.pourGoalS = 105.0; // "closest" is against the goal
+    v.pour = {105.0, 120.0}; // "closest" is against the goal
     CHECK(gina::render(v)[0].find("3 in a row") != std::string::npos);
     v.phase = Phase::Done;
     CHECK(contains(gina::render(v), "On time 3 in a row (best 5); closest 1:45"));
@@ -838,6 +838,66 @@ static int rowOf(const std::vector<std::string> &_rows, const std::string &_s)
         }
     }
     return -1;
+}
+
+// The chase: the row of half blocks across the screen, under the band.
+static std::string chaseOf(const View &_v)
+{
+    for (const std::string &r : gina::render(_v))
+    {
+        if (count(r, "\xE2\x96\x84") == _v.cols - 2)
+        {
+            return r;
+        }
+    }
+    return std::string();
+}
+
+// The time left to pour, a band that shrinks beside the weight's.
+static void testTheChaseRacesTheWater()
+{
+    View v = quiet();
+    CHECK(chaseOf(v).empty()); // no goal, no chase
+    v.pour = {105.0, 120.0};
+    v.target = 750.0; // the same time for any size
+    v.elapsed = 57.0;
+    v.water = 300.0;
+    CHECK(!chaseOf(v).empty());
+    CHECK(contains(gina::render(v), "to go, 1:03 left"));
+    v.elapsed = 125.0;
+    CHECK(contains(gina::render(v), "to go, 0:05 late"));
+    v.water = 750.0;
+    CHECK(!contains(gina::render(v), "on target at")); // not held yet
+    v.pouredAt = 112.0;
+    CHECK(contains(gina::render(v), "on target at 1:52"));
+    CHECK(!contains(gina::render(v), "late"));
+    v.pouredAt = 92.0;
+    CHECK(contains(gina::render(v), "on target at 1:32, 0:13 early"));
+    v.pouredAt = 127.4;
+    CHECK(contains(gina::render(v), "on target at 2:07, 0:07 late"));
+    v.animate = true;
+    v.animT = 0.6;
+    CHECK(!chaseOf(v).empty());
+    checkSize(v);
+    v.profile = gina::findProfile("Pour-over");
+    CHECK(!chaseOf(v).empty());
+    v.profile = gina::findProfile("Full immersion"); // all in at once: nothing to race
+    CHECK(chaseOf(v).empty() && !contains(gina::render(v), "late"));
+}
+
+static void testTheChaseKeepsTheScreenStill()
+{
+    View v = quiet();
+    v.pour = {105.0, 120.0};
+    v.water = 0.0;
+    v.elapsed = 0.0;
+    v.phase = Phase::Ready;
+    const int at = rowOf(gina::render(v), bandOf(v));
+    v.phase = Phase::WaitingForDose; // the coffee going in: no time yet
+    v.dose.reset();
+    v.net = 12.0;
+    CHECK(chaseOf(v).empty());
+    CHECK(rowOf(gina::render(v), bandOf(v)) == at);
 }
 
 // A rolling list: the chosen size sits in the middle of the screen, bigger
@@ -5783,6 +5843,8 @@ int main()
     testTheFinishWindowIsJudged();
     testTheGameShowsTheStreak();
     testThePourGoalIsOnScreen();
+    testTheChaseRacesTheWater();
+    testTheChaseKeepsTheScreenStill();
     testFireworksAreDrawnOverTheScreen();
     testTheBrewCountIsKept();
     testAsleepTheScreenIsBlank();

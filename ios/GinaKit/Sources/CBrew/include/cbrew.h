@@ -36,13 +36,15 @@ extern "C"
         double doseMinG; // what the size asks for
         double doseMaxG;
         double elapsedS;
-        double pouredS; // when the water was all in; below 0: not yet
-        int zone;       // -1 under the target, 0 on it, 1 over
-        int battery;    // percent; below 0: not known yet
-        int step;       // of the profile; its step count when all are done
+        double pouredS;   // when the water was all in; below 0: not yet
+        double pourFromS; // the window to have it all in; 0 and 0: no goal
+        double pourToS;
+        int zone;         // -1 under the target, 0 on it, 1 over
+        int battery;      // percent; below 0: not known yet
+        int step;         // of the profile; its step count when all are done
         bool waitsForTap; // the step ends when you say so, not on a reading
-        bool abandoned; // ended by nobody coming back to it
-        double quietS;  // since the weight moved or a button was pressed
+        bool abandoned;   // ended by nobody coming back to it
+        double quietS;    // since the weight moved or a button was pressed
     } cb_look;
 
     cb_brew *cb_new(double _now);

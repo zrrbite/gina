@@ -96,5 +96,3 @@ struct BrewLogPage: View {
             .compactMap { $0 }.joined(separator: " · ")
     }
 }
-
-func brewClock(_ s: Double) -> String { String(format: "%d:%02d", Int(s) / 60, Int(s) % 60) }

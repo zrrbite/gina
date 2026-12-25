@@ -97,6 +97,17 @@ bool parseClock(const std::string &_text, double &_out)
     return true;
 }
 
+// How long a pour goal given as one time runs from it.
+constexpr double POUR_WINDOW_S = 15.0;
+
+// Two of them, "m:ss-m:ss", the second later than the first.
+bool parseWindow(const std::string &_text, double &_from, double &_to)
+{
+    const auto dash = _text.find('-');
+    return dash != std::string::npos && parseClock(_text.substr(0, dash), _from) &&
+           parseClock(_text.substr(dash + 1), _to) && _from < _to;
+}
+
 std::string clockText(double _s)
 {
     const long t = static_cast<long>(std::lround(_s));
@@ -128,10 +139,11 @@ bool setOne(Settings &_s, const std::string &_key, const std::string &_value, st
             return true;
         }
         const bool ok =
-            v.size() <= 64 &&
-            std::all_of(
-                v.begin(), v.end(), [](char _c)
-                { return std::isalnum(static_cast<unsigned char>(_c)) || _c == '-' || _c == '_'; });
+            v.size() <= 64 && std::all_of(v.begin(), v.end(),
+                                          [](char _c) {
+                                              return std::isalnum(static_cast<unsigned char>(_c)) ||
+                                                     _c == '-' || _c == '_';
+                                          });
         if (!ok)
         {
             _error = "a topic is letters, digits, - and _, up to 64";
@@ -287,7 +299,6 @@ bool setOne(Settings &_s, const std::string &_key, const std::string &_value, st
         {"tolerance", &Settings::toleranceG, 0.0, 50.0},
         {"saver-after", &Settings::saverAfterMin, 0.0, 240.0},
         {"sleep-after", &Settings::sleepAfterMin, 0.0, 240.0},
-        {"pour-margin", &Settings::pourMarginS, 0.0, 60.0},
     };
     for (const Grams &g : GRAMS)
     {
@@ -297,7 +308,6 @@ bool setOne(Settings &_s, const std::string &_key, const std::string &_value, st
             if (!parseNumber(v, x) || x < g.lo || x > g.hi)
             {
                 const char *unit = _key == "sleep-after" || _key == "saver-after" ? " is minutes, "
-                                   : _key == "pour-margin"                        ? " is seconds, "
                                                                                   : " is grams, ";
                 _error = _key + unit + number(g.lo) + " to " + number(g.hi);
                 return false;
@@ -328,16 +338,22 @@ bool setOne(Settings &_s, const std::string &_key, const std::string &_value, st
     {
         if (lv == "off" || lv == "0")
         {
-            _s.pourGoalS = 0.0;
+            _s.pour = {};
             return true;
         }
-        double secs = 0;
-        if (parseClock(v, secs))
+        double from = 0;
+        double to = 0;
+        if (parseWindow(v, from, to))
         {
-            _s.pourGoalS = secs;
+            _s.pour = {from, to};
             return true;
         }
-        _error = "pour-goal is a brew-clock time like 1:45, or off";
+        if (parseClock(v, from))
+        {
+            _s.pour = {from, from + POUR_WINDOW_S};
+            return true;
+        }
+        _error = "pour-goal is a window like 1:45-2:00, or off";
         return false;
     }
 
@@ -348,11 +364,9 @@ bool setOne(Settings &_s, const std::string &_key, const std::string &_value, st
             _s.finishFromS = _s.finishToS = 0.0;
             return true;
         }
-        const auto dash = v.find('-');
         double from = 0;
         double to = 0;
-        if (dash != std::string::npos && parseClock(v.substr(0, dash), from) &&
-            parseClock(v.substr(dash + 1), to) && from < to)
+        if (parseWindow(v, from, to))
         {
             _s.finishFromS = from;
             _s.finishToS = to;
@@ -420,11 +434,11 @@ Theme nextTheme(Theme _t, int _step)
 const std::vector<std::string> &settingKeys()
 {
     static const std::vector<std::string> keys = {
-        "auto-start",  "start-threshold", "dose-min",  "dose-max",    "water",
-        "tolerance",   "calibration",     "profile",   "saver-after", "saver-disconnect",
-        "sleep-after", "backlight",       "pour-goal", "pour-margin", "finish-goal",
-        "guide",       "theme",           "scale",     "scale-name",  "ntfy",
-        "sonos",       "voice",           "weather",
+        "auto-start",  "start-threshold", "dose-min",   "dose-max",    "water",
+        "tolerance",   "calibration",     "profile",    "saver-after", "saver-disconnect",
+        "sleep-after", "backlight",       "pour-goal",  "finish-goal", "guide",
+        "theme",       "scale",           "scale-name", "ntfy",        "sonos",
+        "voice",       "weather",
     };
     return keys;
 }
@@ -515,11 +529,11 @@ std::string settingValue(const Settings &_s, const std::string &_key)
     }
     if (_key == "pour-goal")
     {
-        if (_s.pourGoalS <= 0.0)
+        if (!_s.pour.on())
         {
             return "off";
         }
-        return clockText(_s.pourGoalS);
+        return clockText(_s.pour.fromS) + "-" + clockText(_s.pour.toS);
     }
     if (_key == "finish-goal")
     {
@@ -528,10 +542,6 @@ std::string settingValue(const Settings &_s, const std::string &_key)
             return "off";
         }
         return clockText(_s.finishFromS) + "-" + clockText(_s.finishToS);
-    }
-    if (_key == "pour-margin")
-    {
-        return number(_s.pourMarginS);
     }
     if (_key == "backlight")
     {
@@ -588,8 +598,13 @@ Settings parseSettings(const std::string &_text, std::vector<std::string> *_erro
         }
         else
         {
+            const std::string key = lower(trim(line.substr(0, eq)));
+            if (key == "pour-margin") // from before the goal was a window
+            {
+                continue;
+            }
             Settings next = s;
-            if (setOne(next, lower(trim(line.substr(0, eq))), line.substr(eq + 1), error))
+            if (setOne(next, key, line.substr(eq + 1), error))
             {
                 s = next;
                 continue;

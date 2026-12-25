@@ -7,6 +7,8 @@
 
 using gina::BrewRecord;
 
+constexpr gina::PourWindow GOAL{105.0, 120.0};
+
 static BrewRecord pourOver()
 {
     BrewRecord r;
@@ -82,29 +84,29 @@ static void testRowsFromBeforeTheGameStillCount()
                             "2026-11-28 16:49,free brew,15.4,251.0,138\n";
     const auto rs = gina::parseHistory(old);
     CHECK(rs.size() == 1 && !rs[0].pourS);
-    CHECK(gina::brewStats(rs, 105).brews == 1);
+    CHECK(gina::brewStats(rs, GOAL).brews == 1);
 }
 
 static void testTheStreakIsOnTimeInARowUpToNow()
 {
     const auto stats = gina::brewStats({poured(104, true), poured(103, true), poured(130, false),
                                         poured(106, true), poured(105, true), poured(101, true)},
-                                       105);
+                                       GOAL);
     CHECK(stats.brews == 6);
     CHECK(stats.onTime == 5);
     CHECK(stats.streak == 3);
     CHECK(stats.bestStreak == 3);
-    CHECK(stats.closestS && *stats.closestS == 105);
+    CHECK(stats.closestS && *stats.closestS == 106);
 }
 
 static void testAMissEndsTheStreak()
 {
     const auto stats =
-        gina::brewStats({poured(104, true), poured(103, true), poured(120, false)}, 105);
+        gina::brewStats({poured(104, true), poured(103, true), poured(120, false)}, GOAL);
     CHECK(stats.streak == 0);
     CHECK(stats.bestStreak == 2);
     // A brew that never got all its water in breaks it too.
-    CHECK(gina::brewStats({poured(104, true), pourOver()}, 105).streak == 0);
+    CHECK(gina::brewStats({poured(104, true), pourOver()}, GOAL).streak == 0);
 }
 
 static void testABrewNobodyFinishedButFullyPouredCounts()
@@ -115,12 +117,12 @@ static void testABrewNobodyFinishedButFullyPouredCounts()
     CHECK(row == "2026-11-28 16:50,Pour-over,15.4,251.0,,104,yes\n");
     const auto rs = gina::parseHistory(gina::historyHeader() + row);
     CHECK(rs.size() == 1 && rs[0].seconds < 0 && rs[0].onTime == true);
-    CHECK(gina::brewStats(rs, 105).brews == 1 && gina::brewStats(rs, 105).streak == 1);
+    CHECK(gina::brewStats(rs, GOAL).brews == 1 && gina::brewStats(rs, GOAL).streak == 1);
 }
 
 static void testNoPoursNoClosest()
 {
-    CHECK(!gina::brewStats({pourOver()}, 105).closestS);
+    CHECK(!gina::brewStats({pourOver()}, GOAL).closestS);
 }
 
 static void testADoseNobodyWeighedIsLeftBlank()
@@ -132,7 +134,7 @@ static void testADoseNobodyWeighedIsLeftBlank()
     CHECK(row == "2026-11-28 16:50,Pour-over,,251.0,127,,\n");
     const auto rs = gina::parseHistory(gina::historyHeader() + row);
     CHECK(rs.size() == 1 && !rs[0].doseG && rs[0].waterG == 251.0);
-    CHECK(gina::brewStats(rs, 105).brews == 1);
+    CHECK(gina::brewStats(rs, GOAL).brews == 1);
 }
 
 int main()

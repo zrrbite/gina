@@ -137,8 +137,9 @@ std::vector<BrewRecord> parseHistory(const std::string &_csv)
     return out;
 }
 
-BrewStats brewStats(const std::vector<BrewRecord> &_history, double _goalS)
+BrewStats brewStats(const std::vector<BrewRecord> &_history, const PourWindow &_goal)
 {
+    const double aim = (_goal.fromS + _goal.toS) / 2.0;
     BrewStats s;
     int run = 0;
     for (const BrewRecord &r : _history)
@@ -155,8 +156,8 @@ BrewStats brewStats(const std::vector<BrewRecord> &_history, double _goalS)
         {
             run = 0;
         }
-        if (r.pourS && _goalS > 0.0 &&
-            (!s.closestS || std::fabs(*r.pourS - _goalS) < std::fabs(*s.closestS - _goalS)))
+        if (r.pourS && _goal.on() &&
+            (!s.closestS || std::fabs(*r.pourS - aim) < std::fabs(*s.closestS - aim)))
         {
             s.closestS = r.pourS;
         }

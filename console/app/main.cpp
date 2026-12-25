@@ -499,7 +499,7 @@ public:
         {
             history_ = parseHistory(text);
         }
-        stats_ = brewStats(history_, settings_.pourGoalS);
+        stats_ = brewStats(history_, settings_.pour);
         if (!opts_.tracePath.empty())
         {
             trace_.open(opts_.tracePath);
@@ -1184,18 +1184,15 @@ public:
         return brewWater(size(), session_.dose());
     }
 
-    // The time goals are set for the smallest size; a free brew with more
-    // water gets as much more time. A profile keeps them as set.
+    // The finish goal is set for the smallest size; a free brew with more
+    // water gets as much more time. A profile keeps it as set. The pour goal
+    // is the same for every size (Martin: "we're aiming for 1:45-2:00 for
+    // pours, regardless of brew size").
     double sized(double _goalS) const
     {
         return runner_.profile() != nullptr || settings_.waterG <= 0.0
                    ? _goalS
                    : goalForSize(_goalS, freeWater() / settings_.waterG);
-    }
-
-    double pourGoal() const
-    {
-        return sized(settings_.pourGoalS);
     }
 
     // A tap, Space or Enter: the next thing.
@@ -1343,6 +1340,10 @@ public:
         b.doseG = session_.dose();
         b.elapsedS = session_.elapsed(_now);
         b.pouredS = pour_.pouredAt();
+        if (pourIsTimed(runner_.profile()))
+        {
+            b.pour = settings_.pour;
+        }
         b.zone = zoneFor(b.waterG, b.targetG, settings_.toleranceG);
         b.battery = battery_.percent(_now);
         b.abandoned = session_.abandoned();
@@ -1523,8 +1524,7 @@ public:
         v.streak = stats_.streak;
         v.bestStreak = stats_.bestStreak;
         v.closestS = stats_.closestS;
-        v.pourGoalS = pourGoal();
-        v.pourMarginS = settings_.pourMarginS;
+        v.pour = settings_.pour;
         v.finishFromS = sized(settings_.finishFromS);
         v.finishToS = sized(settings_.finishToS);
         v.pouredAt = pour_.pouredAt();
@@ -1684,7 +1684,7 @@ private:
         runner_.update(session_.water(), session_.elapsed(_now), running, settings_.toleranceG);
         if (running)
         {
-            // The pour goal: all the water in by 1:45 earns fireworks.
+            // The pour goal: all the water in at 1:45-2:00 earns fireworks.
             const double full =
                 runner_.profile() != nullptr ? runner_.profile()->waterG : freeWater();
             if (pour_.update(session_.water(), full, settings_.toleranceG, session_.elapsed(_now)))
@@ -1693,15 +1693,15 @@ private:
                 // Fireworks: the full show for on time, a short one for
                 // simply landing on the target.
                 fireworksAt_ = _now;
-                fireworksSmall_ = !onTime(at, pourGoal(), settings_.pourMarginS);
+                fireworksSmall_ = !onTime(at, settings_.pour);
                 if (!fireworksSmall_)
                 {
                     say("All water in " + clockLabel(at) + ", right on time!");
                 }
-                else if (settings_.pourGoalS > 0.0)
+                else if (settings_.pour.on())
                 {
-                    say("All water in " + clockLabel(at) + " (goal " + clockLabel(pourGoal()) +
-                        ")");
+                    say("All water in " + clockLabel(at) + " (goal " +
+                        settingValue(settings_, "pour-goal") + ")");
                 }
             }
         }
@@ -2007,14 +2007,14 @@ private:
         r.waterG = session_.water();
         r.seconds = _seconds;
         r.pourS = pour_.pouredAt();
-        if (r.pourS && settings_.pourGoalS > 0.0)
+        if (r.pourS && settings_.pour.on())
         {
-            r.onTime = onTime(*r.pourS, pourGoal(), settings_.pourMarginS);
+            r.onTime = onTime(*r.pourS, settings_.pour);
         }
 
         const bool saved = appendLine(historyPath_, historyHeader(), formatRecord(r));
         history_.push_back(r);
-        stats_ = brewStats(history_, settings_.pourGoalS);
+        stats_ = brewStats(history_, settings_.pour);
         if (!saved)
         {
             say("couldn't save the brew to " + historyPath_, true);
@@ -4176,7 +4176,7 @@ private:
     bool brewSeen_ = false; // the brew screen was up at the last frame, the clock running
     static constexpr double POUR_LASTS_S = 5.0;
     double brewingSince_ = -1.0; // when the clock was first seen running; < 0: it isn't
-    CatchGame catch_;       // the catching game, at Christmas
+    CatchGame catch_;            // the catching game, at Christmas
     std::string catchBestPath_;
     // The timer mode (kitchen/timers.hpp).
     bool choosingActivity_ = false; // WHAT'S ON?: coffee, the timer, baking, music or the scale
@@ -4190,7 +4190,7 @@ private:
     int bakingIndex_ = 0;       // BAKING_SOURDOUGH or BAKING_PIZZA
     double bakingScroll_ = 0.0; // as sizeScroll_
     bool sourdough_ = false;    // the recipe and its steps
-    int doughIndex_ = 0;      // 0 FLOUR, 1 WATER, then 2 + kitchen::BakeStep
+    int doughIndex_ = 0;        // 0 FLOUR, 1 WATER, then 2 + kitchen::BakeStep
     double doughScroll_ = 0.0;
     kitchen::Bake bake_;
     std::string bakePath_;
@@ -4200,7 +4200,7 @@ private:
     double pizzaScroll_ = 0.0;
     kitchen::Pizza pizzaDough_;
     std::string pizzaPath_;
-    int newMinutes_ = 25; // NEW TIMER's time, as the arrows left it
+    int newMinutes_ = 25;   // NEW TIMER's time, as the arrows left it
     bool newMuted_ = false; // m on NEW TIMER: the next one is a muted one
     kitchen::Timers timers_;
     std::vector<kitchen::RecentTimer> recents_;
@@ -4222,13 +4222,13 @@ private:
     // The weather (docs/superpowers/specs/2026-12-20-weather-design.md).
     std::vector<WeatherRun> weatherRuns_; // weather.py, asking Open-Meteo
     kitchen::WeatherSchedule weatherWhen_;
-    std::string weather_;             // the top bar's, while weatherWhen_ says it's fresh
-    int weatherPlace_ = 0;            // the town's changes: a run for an older one is set aside
-    bool weatherTell_ = false;        // after /set weather: the next run's problem is said
-    int listsAsked_ = 0;              // lists asked for: the newest one's answer counts
-    kitchen::VolumeSteps volume_;     // Left and Right, one run at a time
-    bool musicList_ = false;          // WHAT ARE WE PLAYING?
-    bool scale_ = false;              // SCALE: the weight, nothing else
+    std::string weather_;         // the top bar's, while weatherWhen_ says it's fresh
+    int weatherPlace_ = 0;        // the town's changes: a run for an older one is set aside
+    bool weatherTell_ = false;    // after /set weather: the next run's problem is said
+    int listsAsked_ = 0;          // lists asked for: the newest one's answer counts
+    kitchen::VolumeSteps volume_; // Left and Right, one run at a time
+    bool musicList_ = false;      // WHAT ARE WE PLAYING?
+    bool scale_ = false;          // SCALE: the weight, nothing else
     std::vector<kitchen::Favorite> favorites_;
     bool musicLooking_ = false; // a list asked for, not answered yet
     std::string musicProblem_;  // why there's no list
@@ -4251,7 +4251,7 @@ private:
     std::deque<View::NumbersWere> numbersWere_;
     static constexpr std::size_t NUMBERS_KEPT = 8;
     static constexpr double SNOW_PILED_S = 130.0; // a drift is there within 125 s
-    double pickedAt_ = 0.0; // an arrow last moved the sizes or who's brewing
+    double pickedAt_ = 0.0;                       // an arrow last moved the sizes or who's brewing
     int picks_ = 0;
     double lastPollT_ = -1.0; // for the swirl's speed
     double lastWater_ = 0.0;
@@ -4310,7 +4310,9 @@ void mouseOffThenChain(int _sig)
 
 void mouseOn()
 {
-    struct sigaction sa{};
+    struct sigaction sa
+    {
+    };
     sa.sa_handler = mouseOffThenChain;
     sigemptyset(&sa.sa_mask);
     ::sigaction(SIGINT, &sa, &g_prevInt);

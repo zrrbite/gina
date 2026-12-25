@@ -87,9 +87,12 @@ import Testing
     #expect(h.link.asked.map(\.kind) == [.start, .stop])
 }
 
-@MainActor @Test func nothingIsSharedUnlessAskedFor() async {
-    let fresh = KitchenDisplay(link: FakeLink(), store: UserDefaults(suiteName: "gina-\(UUID().uuidString)")!)
-    #expect(!fresh.isOn && !fresh.ringsThere)
+@MainActor @Test func onceConnectedTheKitchenRingsUnlessToldNotTo() async {
+    let store = UserDefaults(suiteName: "gina-\(UUID().uuidString)")!
+    let fresh = KitchenDisplay(link: FakeLink(), store: store)
+    #expect(!fresh.isOn && fresh.ringsThere)
+    fresh.ringsThere = false
+    #expect(!KitchenDisplay(link: FakeLink(), store: store).ringsThere)
     let h = Home(rings: false)
     await h.book.start(title: "pizza", minutes: 20)
     h.book.remove(h.book.timers[0])
@@ -97,12 +100,29 @@ import Testing
     #expect(h.link.asked.isEmpty && h.display.isFound)
 }
 
-@MainActor @Test func aBakesStepStaysOnThePhone() async {
+@MainActor @Test func aBakesStepRingsThereUnderANameOfItsOwn() async {
     let h = Home()
-    await h.book.startStep(Bake.steps[0])
-    h.book.remove(h.book.timers[0])
+    for (step, name) in zip(Bake.steps, ["BREAD PREFERMENT", "BREAD STRETCH", "BREAD FOLD 1"]) {
+        await h.book.startStep(step)
+        await h.display.refresh()
+        #expect(h.link.asked.last?.kind == .start && h.link.asked.last?.title == name && name.count <= 16)
+        #expect(h.display.has(h.book.timers[0]) && h.display.others(than: h.book.timers).isEmpty)
+        h.book.remove(h.book.timers[0])
+        await h.display.refresh()
+        #expect(h.link.asked.last?.kind == .stop && h.link.running.isEmpty)
+    }
+    await h.book.startStep(Bake.steps[3]) // the cold retard has no timer
     await h.display.refresh()
-    #expect(h.link.asked.isEmpty)
+    #expect(h.link.asked.count == 6)
+}
+
+@MainActor @Test func aStepOfTheKitchensOwnBakeIsNotListedTwice() async {
+    let h = Home()
+    let ends = Int(Date.now.timeIntervalSince1970) + 700
+    h.link.running = [DisplayTimer(step: "COIL FOLD 2", muted: false, lengthS: 3600, endsAt: ends)]
+    await h.display.refresh()
+    await h.book.ringToo(h.display.timers[0])
+    #expect(h.display.others(than: h.book.timers).isEmpty && h.display.has(h.book.timers[0]))
 }
 
 @MainActor @Test func itWaitsForThePiAndForgetsWhatIsOver() async {
@@ -192,7 +212,7 @@ import Testing
     await h.display.refresh()
     #expect(h.link.running.isEmpty)
     await h.book.startStep(Bake.steps[0])
-    #expect(!h.display.canShare(h.book.timers[0]))
+    #expect(h.display.canShare(h.book.timers[0]))
 }
 
 @MainActor @Test func oneButtonRingsAndSilencesTheKitchen() async {
@@ -230,7 +250,7 @@ import Testing
 /// As tools/timer_page.py's /brew.json has it.
 private let pourOver = #"""
     {"abandoned": false, "phase": "brewing", "netG": 157.6, "waterG": 142.0, "targetG": 250.0, "doseMinG": 15.0,
-     "doseMaxG": 16.0, "doseG": 15.6, "elapsedS": 62.2, "zone": "under", "battery": 80, "profile": "Pour-over",
+     "doseMaxG": 16.0, "doseG": 15.6, "elapsedS": 62.2, "pourFromS": 105.0, "pourToS": 120.0, "zone": "under", "battery": 80, "profile": "Pour-over",
      "step": 1, "steps": 5, "now": "Pour to 150 g by 1:15", "then": "Wait until 1:30"}
     """#
 
@@ -244,13 +264,14 @@ private func brew(_ json: String) throws -> KitchenBrew {
     #expect(b.look.doseG == 15.6 && b.look.elapsedS == 62.2 && b.look.battery == 80 && b.look.step == 1)
     #expect(b.profile == "Pour-over" && b.steps == 5 && b.now == "Pour to 150 g by 1:15")
     #expect(b.then == "Wait until 1:30" && b.look.pouredS == nil && !b.look.isAbandoned)
+    #expect(b.look.pourWindow == 105...120 && b.look.chase?.text == "0:58 left")
     // A free brew, before the coffee; and a range that is upside down.
     let free = try brew(#"""
         {"abandoned": false, "phase": "coffee", "netG": 0, "waterG": 0, "targetG": 250, "doseMinG": 15,
          "doseMaxG": 14, "elapsedS": 0, "zone": "under"}
         """#)
     #expect(free.look.phase == .weighingCoffee && free.profile == nil && free.look.doseG == nil)
-    #expect(free.look.doseRange == 15...15)
+    #expect(free.look.doseRange == 15...15 && free.look.pourWindow == nil)
     #expect(throws: (any Error).self) { try brew(#"{"phase": "brewing"}"#) }
 }
 

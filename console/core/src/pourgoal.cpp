@@ -39,9 +39,15 @@ std::optional<double> PourTimer::pouredAt() const
     return pouredAt_;
 }
 
-bool onTime(double _pouredAt, double _goalS, double _marginS)
+Pace paceAt(double _elapsedS, const PourWindow &_goal)
 {
-    return _goalS > 0.0 && std::fabs(_pouredAt - _goalS) <= _marginS + 1e-9;
+    const double shown = std::floor(_elapsedS + 1e-9);
+    return shown < _goal.fromS ? Pace::Early : shown > _goal.toS ? Pace::Late : Pace::OnTime;
+}
+
+bool onTime(double _pouredAt, const PourWindow &_goal)
+{
+    return _goal.on() && paceAt(_pouredAt, _goal) == Pace::OnTime;
 }
 
 double goalForSize(double _goalS, double _factor)

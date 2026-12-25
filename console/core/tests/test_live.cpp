@@ -31,6 +31,7 @@ static void testAFreeBrewUnderWay()
     b.doseG = 15.6;
     b.elapsedS = 62.25;
     b.battery = 80;
+    b.pour = {105.0, 120.0};
     const std::string t = formatLive(b);
     CHECK(has(t, "phase brewing"));
     CHECK(has(t, "netG 157.6"));
@@ -39,6 +40,7 @@ static void testAFreeBrewUnderWay()
     CHECK(has(t, "doseG 15.6"));
     CHECK(has(t, "zone under"));
     CHECK(has(t, "battery 80"));
+    CHECK(has(t, "pourFromS 105.0") && has(t, "pourToS 120.0"));
     CHECK(!hasKey(t, "profile") && !hasKey(t, "step") && !hasKey(t, "now"));
     CHECK(!hasKey(t, "pouredS") && !hasKey(t, "abandoned"));
 }
@@ -47,7 +49,7 @@ static void testWhatIsNotKnownHasNoLine()
 {
     const std::string t = formatLive(LiveBrew());
     CHECK(has(t, "phase none"));
-    CHECK(!hasKey(t, "doseG") && !hasKey(t, "battery"));
+    CHECK(!hasKey(t, "doseG") && !hasKey(t, "battery") && !hasKey(t, "pourToS"));
 }
 
 static void testARecipesStep()

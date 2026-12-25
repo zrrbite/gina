@@ -41,7 +41,7 @@ static void testEveryKeyIsInTheFile()
     {
         CHECK(text.find(k + " = ") != std::string::npos);
     }
-    CHECK(gina::settingKeys().size() == 23);
+    CHECK(gina::settingKeys().size() == 22);
 }
 
 static void testSetAcceptsGoodValues()
@@ -88,20 +88,28 @@ static void testTheScreenTimeoutSettings()
 static void testThePourGoal()
 {
     Settings s;
-    CHECK(s.pourGoalS == 105.0 && s.pourMarginS == 5.0);
-    CHECK(gina::settingValue(s, "pour-goal") == "1:45");
+    CHECK(s.pour.fromS == 105.0 && s.pour.toS == 120.0);
+    CHECK(gina::settingValue(s, "pour-goal") == "1:45-2:00");
     std::string err;
-    CHECK(gina::setSetting(s, "pour-goal", "2:10", err));
-    CHECK(s.pourGoalS == 130.0);
-    CHECK(gina::setSetting(s, "pour-goal", "95", err)); // plain seconds work too
-    CHECK(s.pourGoalS == 95.0 && gina::settingValue(s, "pour-goal") == "1:35");
+    CHECK(gina::setSetting(s, "pour-goal", "2:10-2:30", err));
+    CHECK(s.pour.fromS == 130.0 && s.pour.toS == 150.0);
+    CHECK(gina::setSetting(s, "pour-goal", "95", err)); // one time, in plain seconds
+    CHECK(gina::settingValue(s, "pour-goal") == "1:35-1:50");
     CHECK(gina::setSetting(s, "pour-goal", "off", err));
-    CHECK(s.pourGoalS == 0.0 && gina::settingValue(s, "pour-goal") == "off");
+    CHECK(!s.pour.on() && gina::settingValue(s, "pour-goal") == "off");
     CHECK(!gina::setSetting(s, "pour-goal", "soon", err));
-    CHECK(!gina::setSetting(s, "pour-goal", "1:75", err)); // not a time
-    CHECK(gina::setSetting(s, "pour-margin", "8", err));
-    CHECK(s.pourMarginS == 8.0);
-    CHECK(!gina::setSetting(s, "pour-margin", "-1", err));
+    CHECK(!gina::setSetting(s, "pour-goal", "1:75", err));      // not a time
+    CHECK(!gina::setSetting(s, "pour-goal", "2:00-1:45", err)); // backwards
+}
+
+// A file from when the goal was one time with a margin.
+static void testAnOldPourGoalBecomesTheWindow()
+{
+    std::vector<std::string> errors;
+    const Settings s = gina::parseSettings("pour-goal = 1:45\npour-margin = 5\n", &errors);
+    CHECK(errors.empty());
+    CHECK(gina::settingValue(s, "pour-goal") == "1:45-2:00");
+    CHECK(gina::formatSettings(s).find("pour-margin") == std::string::npos);
 }
 
 static void testTheSaverSetting()
@@ -377,6 +385,7 @@ int main()
     testSetAcceptsGoodValues();
     testTheScreenTimeoutSettings();
     testThePourGoal();
+    testAnOldPourGoalBecomesTheWindow();
     testTheFinishWindow();
     testTheSaverSetting();
     testTheSaverCanLetGoOfTheGina();

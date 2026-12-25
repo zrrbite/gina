@@ -27,12 +27,25 @@ public struct DisplayRequest: Codable, Equatable, Sendable {
 
     init(_ kind: Kind, _ timer: KitchenTimer) {
         self.kind = kind
-        title = timer.title
+        title = timer.kitchenTitle
         lengthS = timer.minutes * 60
         endsAt = Int(timer.endsAt.timeIntervalSince1970.rounded())
     }
 
     func isOver(at now: Date) -> Bool { Double(endsAt) <= now.timeIntervalSince1970 }
+}
+
+extension KitchenTimer {
+    /// Its name on the display. A step of a bake goes by another than here:
+    /// the display counts its own bake by timers of the steps' names, and
+    /// would take the phone's for one of those. At most 16 letters, as there.
+    var kitchenTitle: String {
+        for (step, name) in [("PREFERMENT", "BREAD PREFERMENT"), ("FIRST STRETCH", "BREAD STRETCH")] where title == step {
+            return name
+        }
+        let fold = "COIL FOLD "
+        return title.hasPrefix(fold) ? "BREAD FOLD " + title.dropFirst(fold.count) : title
+    }
 }
 
 public enum DisplayAnswer: Sendable {
@@ -63,8 +76,8 @@ public enum DisplayAnswer: Sendable {
             if !isOn { (isFound, timers, brew) = (false, [], nil) }
         }
     }
-    /// Whether the phone's next timers ring there as well. It makes noise in
-    /// the house, so it starts off.
+    /// Whether the phone's next timers ring there as well, on the Sonos. On
+    /// from the start: whoever connects the display wants to hear them there.
     @Published public var ringsThere: Bool { didSet { store.set(ringsThere, forKey: "display.rings") } }
     @Published public private(set) var isFound = false
     @Published public private(set) var timers: [DisplayTimer] = []
@@ -93,7 +106,7 @@ public enum DisplayAnswer: Sendable {
         self.link = link
         self.store = store
         isOn = store.bool(forKey: "display.on")
-        ringsThere = store.bool(forKey: "display.rings")
+        ringsThere = store.object(forKey: "display.rings") as? Bool ?? true
         func kept(_ key: String) -> [DisplayRequest] {
             store.data(forKey: key).flatMap { try? JSONDecoder().decode([DisplayRequest].self, from: $0) } ?? []
         }
@@ -138,11 +151,8 @@ public enum DisplayAnswer: Sendable {
         }
     }
 
-    /// Whether it could be sent: in reach, and not a step of the bake, which
-    /// the display wouldn't take.
-    public func canShare(_ timer: KitchenTimer) -> Bool {
-        isFound && !has(timer) && !Bake.steps.contains { timer.title.hasPrefix($0.name) }
-    }
+    /// Whether it could be sent: in reach, and not there yet.
+    public func canShare(_ timer: KitchenTimer) -> Bool { isFound && !has(timer) }
 
     public func removed(_ timer: KitchenTimer) {
         let start = DisplayRequest(.start, timer)
@@ -230,7 +240,8 @@ public enum DisplayAnswer: Sendable {
     }
 
     private func isSame(_ theirs: DisplayTimer, _ own: KitchenTimer) -> Bool {
-        theirs.step == own.title && abs(Double(theirs.endsAt) - own.endsAt.timeIntervalSince1970) < 1.5
+        // By its own name too: one of the kitchen's that rings here as well.
+        [own.title, own.kitchenTitle].contains(theirs.step) && abs(Double(theirs.endsAt) - own.endsAt.timeIntervalSince1970) < 1.5
     }
 
     private func keep(_ requests: [DisplayRequest], _ key: String) {

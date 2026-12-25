@@ -1,12 +1,15 @@
 /*
- * The pour goal: all the water in by 1:45, give or take 5 s.
+ * The pour goal: all the water in at 1:45-2:00.
  */
 
 #include "check.hpp"
 #include "gina/pourgoal.hpp"
 
 using gina::onTime;
+using gina::Pace;
+using gina::paceAt;
 using gina::PourTimer;
+using gina::PourWindow;
 
 static void testTheMomentTheWaterIsAllIn()
 {
@@ -61,23 +64,24 @@ static void testASpikeIsNotTheWaterBeingIn()
     NEAR(*t.pouredAt(), 104.0, 1e-9);
 }
 
-static void testOnTimeIsTheGoalGiveOrTakeTheMargin()
+static void testOnTimeIsWithinTheWindow()
 {
-    CHECK(onTime(105.0, 105.0, 5.0));
-    CHECK(onTime(100.0, 105.0, 5.0)); // the edges count
-    CHECK(onTime(110.0, 105.0, 5.0));
-    CHECK(!onTime(99.9, 105.0, 5.0)); // too fast is a miss too
-    CHECK(!onTime(110.1, 105.0, 5.0));
-    CHECK(!onTime(105.0, 0.0, 5.0)); // no goal, no fireworks
+    const PourWindow goal{105.0, 120.0}; // 1:45-2:00
+    CHECK(onTime(105.0, goal) && onTime(112.0, goal));
+    CHECK(onTime(120.9, goal));  // the clock says 2:00 still
+    CHECK(!onTime(121.0, goal)); // 2:01
+    CHECK(!onTime(104.9, goal)); // 1:44: too fast is a miss too
+    CHECK(paceAt(60.0, goal) == Pace::Early && paceAt(130.0, goal) == Pace::Late);
+    CHECK(!onTime(105.0, PourWindow{})); // no goal, no fireworks
 }
 
-// The goals are set for the smallest size; a bigger brew gets as much more
+// The finish goal is set for the smallest size; a bigger brew gets as much more
 // time as it has more water.
 static void testABiggerBrewGetsMoreTime()
 {
-    NEAR(gina::goalForSize(105.0, 1.0), 105.0, 1e-9); // 1:45 for 250 g
-    NEAR(gina::goalForSize(105.0, 1.5), 157.5, 1e-9); // 2:38 for 375 g
-    NEAR(gina::goalForSize(105.0, 2.0), 210.0, 1e-9); // 3:30 for 500 g
+    NEAR(gina::goalForSize(180.0, 1.0), 180.0, 1e-9); // 3:00 for 250 g
+    NEAR(gina::goalForSize(180.0, 1.5), 270.0, 1e-9); // 4:30 for 375 g
+    NEAR(gina::goalForSize(180.0, 2.0), 360.0, 1e-9); // 6:00 for 500 g
     NEAR(gina::goalForSize(0.0, 2.0), 0.0, 1e-9);     // off stays off
 }
 
@@ -88,6 +92,6 @@ int main()
     testTheMomentTheWaterIsAllIn();
     testItFiresOnce();
     testANewBrewStartsOver();
-    testOnTimeIsTheGoalGiveOrTakeTheMargin();
+    testOnTimeIsWithinTheWindow();
     return ginatest::summary("pourgoal");
 }

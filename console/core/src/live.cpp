@@ -69,6 +69,11 @@ std::string formatLive(const LiveBrew &_b)
     {
         line(out, "pouredS", *_b.pouredS);
     }
+    if (_b.pour.on())
+    {
+        line(out, "pourFromS", _b.pour.fromS);
+        line(out, "pourToS", _b.pour.toS);
+    }
     line(out, "zone", std::string(zoneWord(_b.zone)));
     if (_b.battery >= 0)
     {

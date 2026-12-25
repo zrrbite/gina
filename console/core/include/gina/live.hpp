@@ -9,6 +9,7 @@
  * still true.
  */
 
+#include "gina/pourgoal.hpp"
 #include "gina/session.hpp"
 #include "gina/zone.hpp"
 
@@ -29,6 +30,7 @@ struct LiveBrew
     std::optional<double> doseG;
     double elapsedS = 0.0;
     std::optional<double> pouredS; // when the water was all in
+    PourWindow pour;               // the window to have it in; off: no chase
     Zone zone = Zone::Under;
     int battery = -1; // percent; below 0: not known yet
     bool abandoned = false;

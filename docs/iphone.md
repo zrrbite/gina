@@ -122,12 +122,13 @@ lock screen after 8 hours. The countdown has not been seen on a phone yet.
 
 **The kitchen display.** *Show its timers here*, at the bottom of TIMERS, finds
 the Pi on the home Wi-Fi and lists the timers running there; RING HERE TOO
-sets the phone's own alarm for one. With *Ring in the kitchen too* on, timers
-started on the phone also show there and ring on its Sonos speakers; it starts
-off, since it makes noise in the house. The speaker button on a running
+sets the phone's own alarm for one. From then on timers started on the phone
+also show there and ring on its Sonos speakers, unless *Ring in the kitchen
+too* is turned off. The speaker button on a running
 timer turns the kitchen's speakers on or off for that one, whether or not it
 was started with the switch on. The phone's own alarm always comes first and always
-sounds, and needs no Pi. The steps of SOURDOUGH stay where they were started.
+sounds, and needs no Pi. The steps of SOURDOUGH ring there as well, under names
+of their own (BREAD FOLD 1): the display counts its own bake by its steps' names.
 A timer removed on the display still rings on the phone.
 
 **By voice:** "Start a Gina timer", and Siri asks for the minutes; "Gina time
@@ -141,7 +142,9 @@ built for watchOS 11 and later, and has not run on a watch yet.
 
 **COFFEE** talks to the Gina itself over Bluetooth, with the console's own
 brewing rules: put the coffee in, pour, and the clock starts with the water.
-The weight is yellow under the target, green on it, red over it.
+The weight is yellow under the target, green on it, red over it. Under the
+water's bar runs the time to have it all in, 2:00 whatever the size, its last
+15 seconds green: the water should be in while the time is there.
 
 ![COFFEE: before connecting, weighing the coffee, pouring, done](iphone-coffee.png)
 
