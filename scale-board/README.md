@@ -9,7 +9,7 @@ visible buttons, no lights. A platform, a USB-C port, and Bluetooth.
   firmware) and get the data behind the weight.
 
 **Status, 2026-12-25: the circuit is drawn** ([picture](kicad/circuit.png))
-**and the board is laid out,** draft 3. KiCad finds no errors in it, and a
+**and the board is laid out,** draft 4. KiCad finds no errors in it, and a
 review by a second Claude is worked in. Nothing is ordered, built or measured.
 
 ![The board in 3D, 60 × 40 mm](kicad/board-3d.png) Values that came from a datasheet say so; the rest are
@@ -110,3 +110,5 @@ The drawing can go on meanwhile, but **nothing is ordered before step 1 passes.*
 
 - **The name is Gramma**, for now. It's printed on the board, and it's the name
   to advertise over Bluetooth. Files and folders still say `scale`.
+- **Holes for adding things later** ([J6](electronics.md#expansion-j6)): power,
+  I2C and five radio pins. The factory leaves them empty.

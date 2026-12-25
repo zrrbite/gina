@@ -40,6 +40,8 @@ WANT = {
     "Q1": {1: "GND", 2: "VBAT", 3: "BAT_IN"},
     "J2": {1: "BAT_IN", 2: "BAT_NTC", 3: "GND", "MP": "GND"},
     "J3": {1: "EXC+", 2: "CELL+", 3: "CELL-", 4: "EXC-"},
+    "J6": {1: "SCL", 2: "VSYS", 3: "SDA", 4: "P0.05", 5: "3V3", 6: "P0.07", 7: "GND", 8: "P1.08", 9: "P0.29",
+           10: "P0.12"},
     # USB-C, 16 pins
     "J1": {"A1": "GND", "A12": "GND", "B1": "GND", "B12": "GND", "SH": "GND", "A4": "VBUS", "A9": "VBUS",
            "B4": "VBUS", "B9": "VBUS", "A5": "CC1", "B5": "CC2", "A6": "USB_D+", "B6": "USB_D+",
@@ -52,7 +54,8 @@ WANT["U1"].update({1: "GND", 2: "GND", 15: "GND", 33: "GND", 55: "GND", 28: "3V3
                    34: "MCU_D-", 35: "MCU_D+", 51: "SWDIO", 53: "SWCLK", 40: "RESET",  # P0.18
                    37: "ADC_SCLK", 39: "ADC_DATA", 41: "ADC_PDWN", 48: "ADC_SPEED",  # P0.13 .15 .17 .24
                    44: "ANALOG_EN", 11: "CELL_TEMP", 19: "SDA", 16: "SCL",  # P0.20 .02 .26 .27
-                   46: "PMIC_INT", 27: "MOTION_INT", 22: "LED"})  # P0.22 .11 .06
+                   46: "PMIC_INT", 27: "MOTION_INT", 22: "LED",  # P0.22 .11 .06
+                   21: "P0.05", 23: "P0.07", 25: "P1.08", 29: "P0.12", 10: "P0.29"})  # to J6
 
 
 def run(*args):
