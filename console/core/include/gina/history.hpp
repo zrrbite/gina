@@ -16,6 +16,8 @@
  * finished it.
  */
 
+#include "gina/pourgoal.hpp"
+
 #include <optional>
 #include <string>
 #include <vector>
@@ -42,7 +44,7 @@ struct BrewStats
     int onTime = 0;                 // brews poured on time
     int streak = 0;                 // on time in a row, up to the latest brew
     int bestStreak = 0;             // the longest such run
-    std::optional<double> closestS; // the pour time nearest the goal
+    std::optional<double> closestS; // the pour time nearest the middle of the goal
 };
 
 std::string historyHeader();
@@ -56,7 +58,7 @@ int countBrews(const std::string &_csv);
 // Every row that parses, oldest first.
 std::vector<BrewRecord> parseHistory(const std::string &_csv);
 
-// "Closest" is measured against _goalS, today's goal.
-BrewStats brewStats(const std::vector<BrewRecord> &_history, double _goalS);
+// "Closest" is measured against today's goal, the middle of it.
+BrewStats brewStats(const std::vector<BrewRecord> &_history, const PourWindow &_goal);
 
 } // namespace gina

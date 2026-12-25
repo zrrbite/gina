@@ -31,6 +31,8 @@ public struct CoffeeLook: Equatable {
     public var doseRange = 0.0...0.0
     public var elapsedS = 0.0
     public var pouredS: Double?
+    /// The window to have all the water in; nil: nothing to race.
+    public var pourWindow: ClosedRange<Double>?
     public var zone = Zone.under
     public var battery: Int?
     public var step = 0
@@ -253,6 +255,7 @@ public struct CoffeeLook: Equatable {
         new.doseRange = c.doseMinG...c.doseMaxG
         new.elapsedS = c.elapsedS
         new.pouredS = c.pouredS < 0 ? nil : c.pouredS
+        new.pourWindow = CoffeeLook.window(c.pourFromS, c.pourToS)
         new.zone = c.zone < 0 ? .under : c.zone == 0 ? .on : .over
         new.battery = c.battery < 0 ? nil : Int(c.battery)
         new.step = Int(c.step)

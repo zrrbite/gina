@@ -113,9 +113,10 @@ std::string repeated(const char *_glyph, int _n)
     return out;
 }
 
-constexpr const char *FULL = "\xE2\x96\x88";  // █
-constexpr const char *SHADE = "\xE2\x96\x91"; // ░
-constexpr int TRACK = 240;                    // the Pi's dark grey
+constexpr const char *FULL = "\xE2\x96\x88";       // █
+constexpr const char *LOWER_HALF = "\xE2\x96\x84"; // ▄
+constexpr const char *SHADE = "\xE2\x96\x91";      // ░
+constexpr int TRACK = 240;                         // the Pi's dark grey
 
 void addSwirl(Row &_r, const View &_v, int _y, int _from, int _to, int _cols, int _rows);
 
@@ -185,7 +186,7 @@ std::string gameLine(const View &_v)
     {
         out = "Best run " + std::to_string(_v.bestStreak);
     }
-    if (_v.closestS && _v.pourGoalS > 0.0)
+    if (_v.closestS && _v.pour.on())
     {
         out += (out.empty() ? "Closest " : "; closest ") + clockLabel(*_v.closestS);
     }
@@ -378,6 +379,78 @@ std::string bandRow(const View &_v, int _cols, const std::string &_label, bool _
     return r.finish(_cols);
 }
 
+// Whether the pour has a time to race: the chase, a band under the weight's.
+bool hasChase(const View &_v)
+{
+    return _v.pour.on() && pourIsTimed(_v.profile);
+}
+
+// The chase: the time left to have all the water in, as long as the weight's
+// band when the clock starts and gone at the end of the pour window. The two
+// shrink side by side, so the longer one is the one behind. Its last stretch,
+// green, is the window: the weight should run out while the time is in it.
+// Then it stands: all green for a pour on time, all red for a late one, and
+// for an early one the time that was left, in yellow. Empty while the coffee
+// is weighed, so nothing moves when the water starts.
+std::string chaseRow(const View &_v, int _cols)
+{
+    if (!brewStarted(_v))
+    {
+        return textkit::emptyRow(_cols, _v.mode);
+    }
+    const double at = _v.pouredAt.value_or(_v.elapsed);
+    const Pace pace = paceAt(at, _v.pour);
+    const int w = std::max(0, _cols - 2);
+    auto cells = [&](double _seconds)
+    { return static_cast<int>(std::lround(std::clamp(_seconds / _v.pour.toS, 0.0, 1.0) * w)); };
+    int solid = cells(_v.pour.toS - at);
+    int window = std::min(solid, cells(_v.pour.toS - _v.pour.fromS));
+    int windowColour = GREEN;
+    int colour = KEY;
+    if (pace == Pace::Late || (_v.pouredAt && pace == Pace::OnTime))
+    {
+        solid = window = w;
+        windowColour = pace == Pace::Late ? RED : GREEN;
+    }
+    else if (_v.pouredAt)
+    {
+        windowColour = colour = YELLOW;
+    }
+    Row r(_v.mode);
+    r.add(" ");
+    r.add(repeated(LOWER_HALF, window), windowColour);
+    r.add(repeated(LOWER_HALF, solid - window), colour);
+    r.add(repeated(LOWER_HALF, w - solid), TRACK);
+    return r.finish(_cols);
+}
+
+// The word under what's left to go, with how the chase stands: "to go, 0:43
+// left", "to go, 0:05 late", "on target at 1:46", "on target at 1:32, 0:13
+// early".
+std::string chaseCaption(const View &_v, Zone _zone, const std::string &_word)
+{
+    if (!hasChase(_v) || !brewStarted(_v))
+    {
+        return _word;
+    }
+    // As the clock shows them, in whole seconds, so the two add up.
+    const double at = std::floor(_v.pouredAt.value_or(_v.elapsed) + 1e-9);
+    const Pace pace = paceAt(at, _v.pour);
+    const std::string late = ", " + clockLabel(at - _v.pour.toS) + " late";
+    if (_v.pouredAt && _zone == Zone::On)
+    {
+        return _word + " at " + clockLabel(at) +
+               (pace == Pace::Early  ? ", " + clockLabel(_v.pour.fromS - at) + " early"
+                : pace == Pace::Late ? late
+                                     : "");
+    }
+    if (!_v.pouredAt && _zone == Zone::Under && _v.phase != Phase::Done)
+    {
+        return _word + (pace == Pace::Late ? late : ", " + clockLabel(_v.pour.toS - at) + " left");
+    }
+    return _word;
+}
+
 // Spare rows split above and below, so the screen sits centred, and exactly
 // _rows of them.
 void centre(std::vector<std::string> &_out, const View &_v, int _cols, int _rows)
@@ -411,10 +484,11 @@ std::vector<std::string> mainBody(const View &_v, int _cols, int _rows)
     const std::string clock = clockLabel(_v.elapsed);
 
     const int stepRows = _v.profile != nullptr ? 3 : 1;
-    // label, band, clock block, prompt, steps; the weight gets the rest.
+    // label, band, chase, clock block, prompt, steps; the weight gets the rest.
     const int clockScale = hugeScaleFor("88:88", _cols / 3, 4) > 0 ? 1 : 0;
     const int clockRows = clockScale > 0 ? hugeRows(1) : 1;
-    const int fixed = 1 + 1 + clockRows + 1 + stepRows;
+    const int chaseRows = hasChase(_v) ? 1 : 0;
+    const int fixed = 1 + 1 + chaseRows + clockRows + 1 + stepRows;
     const std::string widest = value.size() > 5 ? value : std::string("888.8");
     const int scale = hugeScaleFor(widest, _cols - 2, _rows - fixed - 1);
 
@@ -431,6 +505,10 @@ std::vector<std::string> mainBody(const View &_v, int _cols, int _rows)
     line(dosing ? "COFFEE  g" : "WATER  g", DIM);
     addWeight(out, _v, _cols, value, widest, scale, zc);
     out.push_back(bandRow(_v, _cols, bandLabel(_v, zone), dosing, zc));
+    if (chaseRows > 0)
+    {
+        out.push_back(chaseRow(_v, _cols));
+    }
 
     // The brew time, smaller, with the target and the dose beside it.
     std::vector<Line> facts(static_cast<std::size_t>(clockRows));
@@ -456,20 +534,20 @@ std::vector<std::string> mainBody(const View &_v, int _cols, int _rows)
                          RED);
         }
     }
-    // The pour goal: all the water in by 1:45, and how it went.
-    if (clockRows > 3 && _v.pourGoalS > 0.0)
+    // The pour goal: all the water in at 1:45-2:00, and how it went.
+    if (clockRows > 3 && _v.pour.on())
     {
-        const std::string goal = clockLabel(_v.pourGoalS);
+        const std::string goal = clockLabel(_v.pour.fromS) + "-" + clockLabel(_v.pour.toS);
         if (_v.pouredAt)
         {
-            const bool hit = std::fabs(*_v.pouredAt - _v.pourGoalS) <= _v.pourMarginS + 1e-9;
+            const bool hit = onTime(*_v.pouredAt, _v.pour);
             facts[3].add("all water in " + clockLabel(*_v.pouredAt) +
                              (hit ? ", on time" : " (goal " + goal + ")"),
                          hit ? GREEN : YELLOW);
         }
         else if (!dosing)
         {
-            facts[3].add("all water by " + goal, DIM);
+            facts[3].add("all water in at " + goal, DIM);
         }
     }
     const std::vector<std::string> clockGlyphs =
@@ -772,8 +850,8 @@ std::vector<std::string> animatedBody(const View &_v, int _cols, int _rows,
                                       const Readout &_readout, const Step *_step)
 {
     const int weightRows = _scale > 0 ? hugeRows(_scale) : 1;
-    const int n =
-        weightRows + 1 + 1 + static_cast<int>(_readout.rows.size()) + (_step != nullptr ? 1 : 0);
+    const int n = weightRows + 1 + (hasChase(_v) ? 1 : 0) + 1 +
+                  static_cast<int>(_readout.rows.size()) + (_step != nullptr ? 1 : 0);
     const int top = std::max(0, (_rows - n) / 2);
     std::vector<std::string> out;
     int y = 0;
@@ -814,6 +892,11 @@ std::vector<std::string> animatedBody(const View &_v, int _cols, int _rows,
     }
     out.push_back(bandRow(_v, _cols, "", false, _qb.colour, _qb.fill));
     ++y;
+    if (hasChase(_v))
+    {
+        out.push_back(chaseRow(_v, _cols));
+        ++y;
+    }
     if (_v.guide.empty())
     {
         swirlRow();
@@ -844,7 +927,8 @@ std::vector<std::string> animatedBody(const View &_v, int _cols, int _rows,
 }
 
 // The quiet screen's body, the default: the weight, the band across the
-// whole width, and under it, big, the clock and what's left to go, with the
+// whole width, the chase under it, and under them, big, the clock and what's
+// left to go, with the
 // coffee and the word for it under them; and a profile's current step.
 // Nothing a colleague has to read; v shows the rest.
 std::vector<std::string> quietBody(const View &_v, int _cols, int _rows)
@@ -855,11 +939,12 @@ std::vector<std::string> quietBody(const View &_v, int _cols, int _rows)
     const int zc = dosing ? COFFEE : zoneColour(zone);
     const Step *step = currentStep(_v);
 
-    // The band and the gap under it, and the step; the readout and the
-    // weight share the rest.
-    const int fixed = 1 + 1 + (step != nullptr ? 1 : 0);
+    // The band, the chase and the gap under them, and the step; the readout
+    // and the weight share the rest.
+    const int fixed = 1 + (hasChase(_v) ? 1 : 0) + 1 + (step != nullptr ? 1 : 0);
     const std::string widest = value.size() > 5 ? value : std::string("888.8");
-    const QuietBand qb = quietBand(_v, zone);
+    QuietBand qb = quietBand(_v, zone);
+    qb.caption = chaseCaption(_v, zone, qb.caption);
     const Scales scales =
         quietScales(widest, clockLabel(_v.elapsed), qb.figure + qb.unit, _cols, _rows, fixed);
 
@@ -885,6 +970,10 @@ std::vector<std::string> quietBody(const View &_v, int _cols, int _rows)
     std::vector<std::string> out;
     addWeight(out, _v, _cols, value, widest, scales.weight, zc);
     out.push_back(bandRow(_v, _cols, "", false, qb.colour, qb.fill));
+    if (hasChase(_v))
+    {
+        out.push_back(chaseRow(_v, _cols));
+    }
     out.push_back(_v.guide.empty() ? textkit::emptyRow(_cols, _v.mode)
                                    : centredRow(_v, _cols, _v.guide, TEXT));
     for (const auto &[l, r] : ro.rows)
@@ -1606,8 +1695,7 @@ std::vector<Line> settingsLines(const View &_v)
         {"saver-disconnect", "let go of the Gina in the screensaver; then a tap wakes it"},
         {"sleep-after", "screen off after this many unused minutes; 0 never"},
         {"backlight", "auto, none, or a /sys/class/backlight path"},
-        {"pour-goal", "all the water in by this, for fireworks; off"},
-        {"pour-margin", "seconds either side of the goal that count"},
+        {"pour-goal", "the window to have all the water in, for fireworks; off"},
         {"finish-goal", "the window to finish the brew in; off"},
         {"guide", "ask Barista or Wife first, and guide the Wife; off: the sizes"},
         {"theme", "seasonal: Christmas, with fireworks at New Year; or one; none"},

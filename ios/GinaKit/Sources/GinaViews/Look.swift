@@ -10,6 +10,7 @@ enum Look {
     static let done = Color(red: 0.95, green: 0.36, blue: 0.30)
     static let under = Color(red: 0.97, green: 0.80, blue: 0.30)
     static let on = Color(red: 0.42, green: 0.82, blue: 0.45)
+    static let time = Color(red: 0.53, green: 0.69, blue: 0.87)
     static let dim = Color(white: 0.62)
 }
 
@@ -43,6 +44,39 @@ struct SetRow: View {
         .buttonStyle(.plain)
         .buttonRepeatBehavior(.enabled)
         .accessibilityLabel(label)
+    }
+}
+
+/// The time to have the water in, going by under the water's own bar, which
+/// has the same length: whichever is behind is seen at a glance. Its last
+/// part, green, is when the pour should end.
+struct ChaseBar: View {
+    let chase: Chase
+
+    var body: some View {
+        GeometryReader { box in
+            let w = box.size.width
+            ZStack(alignment: .leading) {
+                Capsule().fill(Look.paper)
+                Rectangle().fill(Look.on.opacity(0.35))
+                    .frame(width: w * (1 - chase.windowStart))
+                    .offset(x: w * chase.windowStart)
+                Rectangle().fill(colour).frame(width: w * chase.gone)
+            }
+            .clipShape(Capsule())
+        }
+        .frame(height: 6)
+        .accessibilityElement()
+        .accessibilityLabel("Time to pour")
+        .accessibilityValue(chase.text)
+    }
+
+    var colour: Color {
+        switch chase.pace {
+        case .late: Look.done
+        case .onTime: Look.on
+        case .early: chase.isOver ? Look.under : Look.time
+        }
     }
 }
 

@@ -130,6 +130,11 @@ const Profile *findProfile(const std::string &_key)
     return nullptr;
 }
 
+bool pourIsTimed(const Profile *_profile)
+{
+    return _profile == nullptr || _profile->method == "pour-over";
+}
+
 bool endsOnTap(const Step &_step)
 {
     return _step.action != Action::Pour && _step.action != Action::Wait;

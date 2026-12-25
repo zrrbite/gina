@@ -49,9 +49,8 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
 
     public static let recentsKept = 5
 
-    /// For the kitchen display: a timer of one's own was started, or taken
-    /// away before its end. The steps of a bake aren't told: the display
-    /// counts its own bake by timers of those names.
+    /// For the kitchen display: a timer of one's own was started, a step of
+    /// the bake among them, or taken away before its end.
     public var onStart: ((KitchenTimer) -> Void)?
     public var onRemove: ((KitchenTimer) -> Void)?
 
@@ -101,10 +100,13 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
     /// Starts a step of the bake, or ends the bake with its last one.
     public func startStep(_ step: Bake.Step, now: Date = .now) async {
         var next = bake
-        if let title = next.start(step, now: now) {
-            guard await add(title: title, minutes: step.minutes, now: now) != nil else { return }
+        guard let title = next.start(step, now: now) else {
+            bake = next
+            return
         }
+        guard let timer = await add(title: title, minutes: step.minutes, now: now) else { return }
         bake = next
+        onStart?(timer)
     }
 
     /// Takes a timer away, or puts away one that has rung.

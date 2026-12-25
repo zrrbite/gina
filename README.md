@@ -173,11 +173,20 @@ than 20 g past where it last sat still, gradually rather than all at once
 to its first 2 g, and coffee that sat still before it becomes the dose.
 Settings live in `~/.config/gina/settings`.
 
-**The game.** All the water in by `pour-goal` (1:45), within `pour-margin`
-(5 s), sets off fireworks. Landing on the target at any other time gets a
-short show, two bursts. The goals are for 250 g; a bigger brew gets as
-much more time as it has more water (375 g: 2:38, and 4:30-4:53 to
-finish; 500 g: 3:30, and 6:00-6:30; 750 g: 5:15, and 9:00-9:45). Every finished brew goes into
+**The chase.** Under the weight's band runs a thinner one, the time left to
+have all the water in. The two start at the same length and shrink together,
+so the longer one is the one behind. The last stretch of the time, green, is
+the window to aim for, `pour-goal` (1:45-2:00): the water should run out while
+the time is in it. The word under the grams says it too: `to go, 1:03 left`,
+`to go, 0:05 late`, and then `on target at 1:52`. Once the water is in, the
+chase stands: green for on time, yellow for early, red for late. A free brew
+and the pour-over profile have it; an immersion goes in at once.
+
+**The game.** All the water in within `pour-goal` sets off fireworks. Landing
+on the target at any other time gets a short show, two bursts. The pour goal is
+the same for every size. The time to finish the brew, `finish-goal`, is for
+250 g; a bigger brew gets as much more as it has more water (375 g:
+4:30-4:53; 500 g: 6:00-6:30; 750 g: 9:00-9:45). Every finished brew goes into
 `~/.config/gina/brews.csv`, and the title bar keeps the count and the
 on-time streak. A finished brew also shows the best run and the pour
 closest to the goal.

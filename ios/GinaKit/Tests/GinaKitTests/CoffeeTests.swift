@@ -247,11 +247,42 @@ import Testing
     #expect(logged.isEmpty)
     b.grams = 15.5
     b.hold(3)
-    b.pour(to: 265.5, over: 105)
+    b.pour(to: 265.5, over: 112)
     b.hold(3)
     b.coffee.stop()
     b.coffee.stop()
     #expect(logged.count == 1 && logged[0].contains(",free brew,15.5,250") && logged[0].hasSuffix(",yes\n"))
+}
+
+@MainActor @Test func theTimeToPourIsTheSameForEverySize() {
+    let b = Bench().connected()
+    #expect(b.coffee.look.chase == nil) // the coffee is still going in
+    b.coffee.size = 3 // 750 g
+    b.grams = 46
+    b.hold(3)
+    #expect(b.coffee.look.chase?.text == "2:00 left")
+    b.pour(to: 46 + 400, over: 60)
+    let half = b.coffee.look.chase
+    #expect(half?.pace == .early && half?.isOver == false && abs((half?.gone ?? 0) - 0.5) < 0.02)
+    #expect(half?.windowStart == 0.875)
+    b.pour(to: 46 + 750, over: 52)
+    b.hold(3)
+    #expect(b.coffee.look.chase?.pace == .onTime && b.coffee.look.chase?.text == "on time")
+}
+
+@Test func theChaseSaysHowItStands() {
+    var look = CoffeeLook()
+    look.phase = .brewing
+    #expect(look.chase == nil) // nothing to race
+    look.pourWindow = 105...120
+    look.elapsedS = 57.9
+    #expect(look.chase?.text == "1:03 left")
+    look.elapsedS = 120.9 // the clock still says 2:00
+    #expect(look.chase?.pace == .onTime && look.chase?.text == "0:00 left")
+    look.elapsedS = 125
+    #expect(look.chase?.pace == .late && look.chase?.text == "0:05 late" && look.chase?.gone == 1)
+    look.pouredS = 92.3
+    #expect(look.chase?.pace == .early && look.chase?.text == "0:13 early" && look.chase?.isOver == true)
 }
 
 @MainActor @Test func aForgottenBrewCountsIfAllTheWaterWentIn() {

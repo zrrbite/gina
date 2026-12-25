@@ -105,12 +105,9 @@ void record(cb_brew &_b, double _seconds)
     r.waterG = _b.session.water();
     r.seconds = _seconds;
     r.pourS = _b.pour.pouredAt();
-    if (r.pourS && s.pourGoalS > 0.0)
+    if (r.pourS && s.pour.on())
     {
-        const double goal = _b.runner.profile() != nullptr
-                                ? s.pourGoalS
-                                : goalForSize(s.pourGoalS, freeWater(_b) / s.waterG);
-        r.onTime = onTime(*r.pourS, goal, s.pourMarginS);
+        r.onTime = onTime(*r.pourS, s.pour);
     }
     _b.finished = r;
 }
@@ -331,6 +328,11 @@ cb_look cb_see(cb_brew *_b, double _now)
     look.waitsForTap = _b->runner.waitingForTap();
     look.elapsedS = s.elapsed(_now);
     look.pouredS = _b->pour.pouredAt().value_or(-1.0);
+    if (pourIsTimed(_b->runner.profile()))
+    {
+        look.pourFromS = defaults().pour.fromS;
+        look.pourToS = defaults().pour.toS;
+    }
     const Zone zone = zoneFor(look.waterG, look.targetG, defaults().toleranceG);
     look.zone = zone == Zone::Under ? -1 : zone == Zone::On ? 0 : 1;
     look.battery = _b->battery.percent(_now);
@@ -377,6 +379,6 @@ void cb_header(char *_out, size_t _size)
 
 cb_stats cb_count(const char *_csv)
 {
-    const BrewStats s = brewStats(parseHistory(_csv), defaults().pourGoalS);
+    const BrewStats s = brewStats(parseHistory(_csv), defaults().pour);
     return {s.brews, s.onTime, s.streak, s.bestStreak, s.closestS.value_or(-1.0)};
 }

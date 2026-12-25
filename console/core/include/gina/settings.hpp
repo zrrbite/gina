@@ -29,8 +29,11 @@
  *                                  the sizes)
  *   backlight        auto | none | path   what to switch off: auto is the
  *                                  single entry under /sys/class/backlight
- *   pour-goal        m:ss | off    all the water in by this, for fireworks
- *   pour-margin      seconds       how close to the goal counts
+ *   pour-goal        m:ss-m:ss | off   the window to have all the water in,
+ *                                  for fireworks, whatever the brew's size. One
+ *                                  time alone is a window of 15 s from it: that
+ *                                  is how files from before the window read. They
+ *                                  also have a pour-margin, which is ignored
  *   finish-goal      m:ss-m:ss | off   the window to finish the brew in
  *   scale            none | id     the scale to connect to: its Bluetooth address,
  *                                  or on a Mac the identifier the Mac gave it.
@@ -49,6 +52,8 @@
  *                                  Open-Meteo's place search knows it, or
  *                                  lat,lon; up to 64
  */
+
+#include "gina/pourgoal.hpp"
 
 #include <cstdint>
 #include <string>
@@ -86,14 +91,13 @@ struct Settings
     Theme theme = Theme::Seasonal;
     double sleepAfterMin = 5.0;
     std::string backlight = "auto";
-    double pourGoalS = 105.0; // 1:45; 0 is off
-    double pourMarginS = 5.0;
-    double finishFromS = 180.0; // 3:00-3:15; 0 and 0 are off
+    PourWindow pour{105.0, 120.0}; // 1:45-2:00; 0 and 0 are off
+    double finishFromS = 180.0;    // 3:00-3:15; 0 and 0 are off
     double finishToS = 195.0;
-    std::string scale;     // empty: none chosen yet
-    std::string scaleName; // for the screen; the link goes by the id
-    std::string ntfy;      // empty: no push when a timer ends
-    std::string sonos;     // empty: no chime on the speakers when one does
+    std::string scale;        // empty: none chosen yet
+    std::string scaleName;    // for the screen; the link goes by the id
+    std::string ntfy;         // empty: no push when a timer ends
+    std::string sonos;        // empty: no chime on the speakers when one does
     std::string voice = "en"; // "en" or "da"
     std::string weather;      // empty: no weather in the top bar
 };

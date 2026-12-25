@@ -57,6 +57,10 @@ const std::vector<Profile> &builtinProfiles();
 // nullptr when nothing matches.
 const Profile *findProfile(const std::string &_key);
 
+// Whether the pour goal's time is worth racing: a free brew and a pour-over
+// are poured all the way, an immersion goes in at once and waits.
+bool pourIsTimed(const Profile *_profile);
+
 bool endsOnTap(const Step &_step);
 
 // "Pour to 150 g by 1:15", "Close the valve", "Wait until 0:40".

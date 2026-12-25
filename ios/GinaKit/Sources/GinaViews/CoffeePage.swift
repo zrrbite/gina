@@ -100,6 +100,7 @@ public struct CoffeePage: View {
                 .minimumScaleFactor(0.5)
             if isWatering {
                 ProgressView(value: min(max(look.waterG / look.targetG, 0), 1)).tint(colour)
+                if let chase = look.chase { ChaseBar(chase: chase) }
                 HStack(alignment: .firstTextBaseline) {
                     Text("of \(Int(look.targetG)) g water").foregroundStyle(Look.dim)
                     Spacer()
@@ -107,8 +108,14 @@ public struct CoffeePage: View {
                         .font(.system(size: 44, weight: .bold, design: .rounded).monospacedDigit())
                         .foregroundStyle(.white)
                 }
-                Text(details).font(.subheadline).foregroundStyle(Look.dim)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(alignment: .firstTextBaseline) {
+                    Text(details).foregroundStyle(Look.dim)
+                    Spacer()
+                    if let chase = look.chase {
+                        Text(chase.text).monospacedDigit().foregroundStyle(ChaseBar(chase: chase).colour)
+                    }
+                }
+                .font(.subheadline)
             }
         }
         .frame(maxWidth: .infinity)

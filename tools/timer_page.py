@@ -122,11 +122,12 @@ def state(folder, now):
 
 LIVE = "/dev/shm/gina-brew"  # gina-console's --live-file
 LIVE_FOR_S = 3  # it is written 4 times a second: older than this, nobody writes it any more
-LIVE_NUMBERS = {"netG", "waterG", "targetG", "doseMinG", "doseMaxG", "doseG", "elapsedS", "pouredS"}
+LIVE_NUMBERS = {"netG", "waterG", "targetG", "doseMinG", "doseMaxG", "doseG", "elapsedS", "pouredS",
+                "pourFromS", "pourToS"}
 LIVE_COUNTS = {"battery", "step", "steps"}
 LIVE_WORDS = {"profile", "now", "then"}
 LIVE_CHOICES = {"phase": {"none", "coffee", "ready", "brewing", "done"}, "zone": {"under", "on", "over"}}
-LIVE_ALWAYS = {"phase", "zone"} | LIVE_NUMBERS - {"doseG", "pouredS"}
+LIVE_ALWAYS = {"phase", "zone"} | LIVE_NUMBERS - {"doseG", "pouredS", "pourFromS", "pourToS"}
 
 
 def parse_live(text):
