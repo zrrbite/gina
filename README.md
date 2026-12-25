@@ -33,6 +33,8 @@ more. Two of the four custom characteristics are still unexplained.
   to buy first
 - [scale-board/](scale-board/README.md): a design for a kitchen scale of our own
   with no display or buttons: anyone can read it, a paired phone controls it
+- [zrrbite/gramma](https://github.com/zrrbite/gramma): the repo where a proof of
+  concept of a Bluetooth scale is being built (private for now)
 - [docs/brew-profiles.md](docs/brew-profiles.md): draft brew profiles for the
   app (pour-over, immersion and hybrids using the Gina's valve) and their format
 - [captures/](captures): raw data the notebook refers to
