@@ -80,16 +80,18 @@ public struct BrewPage: View {
             GeometryReader { box in
                 let across = min(box.size.width, box.size.height)
                 let room = max(across - 44, 0) * 0.8
+                let isTight = room < 72 // a small watch, and a step of two lines
                 ZStack {
                     Ring(part: brew.pouredPart, colour: brew.colour)
                     if let chase { Ring(part: chase.gone, colour: chase.colour, zone: chase.windowStart).padding(13) }
                     VStack(spacing: 0) {
                         // "144 g" just fits, so the size stays as the grams run out.
                         Text(brew.headline)
-                            .font(.system(size: min(room / 2.8, 40), weight: .bold, design: .rounded).monospacedDigit())
+                            .font(.system(size: min(room / (isTight ? 3.2 : 2.8), 40), weight: .bold, design: .rounded).monospacedDigit())
                             .foregroundStyle(brew.colour)
-                        Text(brewClock(brew.elapsed(at: now))).words(18, .bold).foregroundStyle(.white)
-                        if let chase, !chase.text.isEmpty {
+                        Text(brewClock(brew.elapsed(at: now))).words(isTight ? 15 : 18, .bold).foregroundStyle(.white)
+                        // Without room for it, the ring alone tells the time left.
+                        if let chase, !chase.text.isEmpty, !isTight {
                             Text(chase.text).words(12).foregroundStyle(chase.colour)
                         }
                     }
