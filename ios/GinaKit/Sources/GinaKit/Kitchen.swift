@@ -42,6 +42,11 @@ public struct Bake: Equatable, Sendable {
     public var flourG: Int { Int(ck_bake_read(file).flourG) }
     public var waterPct: Int { Int(ck_bake_read(file).waterPct) }
     public var folds: Int { Int(ck_bake_read(file).folds) }
+    /// The step to start next; nil with no bake under way.
+    public var next: Step? {
+        let next = Int(ck_bake_read(file).next)
+        return Self.steps.first { $0.id == next }
+    }
     public var isUnderWay: Bool { ck_bake_read(file).underWay }
     public var parts: [Part] {
         pairs(text { ck_bake_parts(file, $0, $1) }).map { Part(grams: $0.0, name: $0.1) }
@@ -76,6 +81,10 @@ public struct Bake: Equatable, Sendable {
     /// Its timer was taken away before it rang.
     public mutating func removed(title: String, now: Date) {
         file = text { ck_bake_removed(file, title, now.timeIntervalSince1970, $0, $1) }
+    }
+    /// Its timer rang: the step after it is next.
+    public mutating func ended(title: String, at: Date) {
+        file = text { ck_bake_ended(file, title, at.timeIntervalSince1970, $0, $1) }
     }
     /// A bake forgotten in the fridge ends by itself.
     public mutating func expire(running: Bool, now: Date) {

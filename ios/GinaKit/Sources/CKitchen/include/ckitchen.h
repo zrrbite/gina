@@ -34,6 +34,7 @@ extern "C"
         int waterPct;
         int folds;
         bool underWay;
+        int next; // the step to start next, -1 with no bake under way
     } ck_bake_info;
     ck_bake_info ck_bake_read(const char *_bake);
     void ck_bake_parts(const char *_bake, char *_out, size_t _size);
@@ -50,6 +51,8 @@ extern "C"
     // The timer titled _title was removed before it ended: a fold isn't counted.
     void ck_bake_removed(const char *_bake, const char *_title, double _now, char *_out,
                          size_t _size);
+    // The timer titled _title rang at _at: the bake goes on to the step after.
+    void ck_bake_ended(const char *_bake, const char *_title, double _at, char *_out, size_t _size);
     // Ends a bake nobody has touched for 12 hours, if none of its timers runs.
     void ck_bake_expire(const char *_bake, bool _running, double _now, char *_out, size_t _size);
 

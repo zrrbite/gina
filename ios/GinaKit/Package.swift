@@ -23,7 +23,7 @@ let package = Package(
         .target(name: "Wrist"),
         .target(name: "WristViews", dependencies: ["Wrist"]),
         .target(name: "GinaViews", dependencies: ["GinaKit", "Wrist"]),
-        .testTarget(name: "GinaKitTests", dependencies: ["GinaKit", "Wrist", "WristViews"]),
+        .testTarget(name: "GinaKitTests", dependencies: ["GinaKit", "GinaViews", "Wrist", "WristViews"]),
     ],
     cxxLanguageStandard: .cxx17
 )

@@ -25,6 +25,22 @@ import Testing
     #expect(Bake(file: bake.file) == bake)
 }
 
+@Test func aStepThatRangLeadsToTheNext() {
+    let now = Date(timeIntervalSince1970: 1000)
+    var bake = Bake()
+    #expect(bake.next == nil)
+    let titles = Bake.steps.prefix(3).map { step in
+        let title = bake.start(step, now: now)!
+        #expect(bake.next == step) // it runs, or was stopped and can be started again
+        bake.ended(title: title, at: now)
+        return title
+    }
+    #expect(titles == ["PREFERMENT", "FIRST STRETCH", "COIL FOLD 1"])
+    #expect(bake.next?.name == "COIL FOLD") // again and again, until the fridge
+    bake.ended(title: "RICE", at: now) // not the bake's
+    #expect(bake.next?.name == "COIL FOLD" && bake.folds == 1)
+}
+
 @Test func theStepsCountTheFolds() {
     let now = Date(timeIntervalSince1970: 1000)
     var bake = Bake()

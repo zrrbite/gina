@@ -82,21 +82,57 @@ private let t0 = Date(timeIntervalSince1970: 1_000_000)
     let book = TimerBook(folder: folder, alarms: alarms)
     await book.startStep(Bake.steps[2], now: t0)
     await book.startStep(Bake.steps[2], now: t0)
-    #expect(book.timers.map(\.title) == ["COIL FOLD 1", "COIL FOLD 2"])
+    // One at a time; the first was done early, and counts.
+    #expect(book.timers.map(\.title) == ["COIL FOLD 2"] && alarms.set.count == 1)
+    #expect(book.bake.folds == 2)
     #expect(book.recents.isEmpty) // as on the console
     // Taken away before it rang it isn't counted; put away after, it is.
-    book.remove(book.timers[1], now: t0.addingTimeInterval(60))
+    book.remove(book.timers[0], now: t0.addingTimeInterval(60))
     #expect(book.bake.folds == 1)
+    await book.startStep(Bake.steps[2], now: t0)
     book.remove(book.timers[0], now: t0.addingTimeInterval(3700))
-    #expect(book.bake.folds == 1)
+    #expect(book.bake.folds == 2)
     #expect(TimerBook(folder: folder, alarms: alarms).bake == book.bake)
     // No alarm: the fold isn't counted either.
     alarms.refuse = .tooMany
     await book.startStep(Bake.steps[2], now: t0)
-    #expect(book.bake.folds == 1 && book.trouble != nil)
+    #expect(book.bake.folds == 2 && book.trouble != nil)
     alarms.refuse = nil
     await book.startStep(Bake.steps[3], now: t0)
     #expect(!book.bake.isUnderWay)
+}
+
+@MainActor @Test func theFridgeDoesNotRing() async {
+    let folder = freshFolder()
+    let alarms = FakeAlarms()
+    let first = TimerBook(folder: folder, alarms: alarms)
+    _ = await first.start(title: "OVEN", minutes: 45, now: t0)
+    await first.startStep(Bake.steps[2], now: t0)
+    let book = TimerBook(folder: folder, alarms: alarms) // it is still known after a restart
+    var stopped: [String] = []
+    book.onRemove = { stopped.append($0.title) }
+    await book.startStep(Bake.steps[3], now: t0.addingTimeInterval(60))
+    #expect(book.timers.map(\.title) == ["OVEN"] && alarms.set.count == 1)
+    #expect(stopped == ["COIL FOLD 1"]) // on the kitchen display as well
+}
+
+@MainActor @Test func aStepWithoutItsAlarmLeavesTheOneBefore() async {
+    let alarms = FakeAlarms()
+    let book = TimerBook(folder: freshFolder(), alarms: alarms)
+    await book.startStep(Bake.steps[0], now: t0)
+    alarms.refuse = .tooMany
+    await book.startStep(Bake.steps[1], now: t0)
+    #expect(book.timers.map(\.title) == ["PREFERMENT"] && alarms.set.count == 1)
+    #expect(book.bake.next == Bake.steps[0])
+}
+
+@MainActor @Test func theKitchensOwnFoldIsNotThePhonesBake() async {
+    let alarms = FakeAlarms()
+    let book = TimerBook(folder: freshFolder(), alarms: alarms)
+    await book.ringToo(DisplayTimer(step: "COIL FOLD 2", muted: false, lengthS: 3600, endsAt: 1_003_600))
+    await book.startStep(Bake.steps[0], now: t0)
+    await book.startStep(Bake.steps[1], now: t0)
+    #expect(Set(book.timers.map(\.title)) == ["COIL FOLD 2", "FIRST STRETCH"])
 }
 
 @MainActor @Test func aBrokenFileIsAnEmptyList() throws {

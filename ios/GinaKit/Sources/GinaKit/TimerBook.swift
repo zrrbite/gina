@@ -44,6 +44,14 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
     @Published public private(set) var recents: [Recent] = [] // newest first
     @Published public var bake = Bake() { didSet { save() } }
     @Published public var pizza = Pizza() { didSet { save() } }
+    /// The timer of the bake's step. Kept by its id: one of the kitchen's own
+    /// bake that rings here as well has a step's title too.
+    @Published private var stepTimer: UUID? { didSet { save() } }
+    /// The steps started in this bake, in their order: one before them that is
+    /// missing was skipped.
+    @Published private var begun: [Int] = [] { didSet { save() } }
+    /// The folds of a bake that went into the fridge, until the next begins.
+    @Published private var fridge: Int? { didSet { save() } }
     /// What went wrong last, for the screen; nil when all is well.
     @Published public var trouble: String?
 
@@ -59,6 +67,9 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
         var recents: [Recent]
         var bake: String
         var pizza: String
+        var stepTimer: UUID?
+        var begun: [Int]?
+        var fridge: Int?
     }
 
     private let file: URL
@@ -73,6 +84,9 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
             recents = saved.recents
             bake = Bake(file: saved.bake)
             pizza = Pizza(file: saved.pizza)
+            stepTimer = saved.stepTimer
+            begun = saved.begun ?? []
+            fridge = saved.fridge
         }
         isLoading = false
     }
@@ -97,26 +111,61 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
         _ = await add(title: theirs.step, minutes: theirs.lengthS / 60, endsAt: theirs.ends)
     }
 
-    /// Starts a step of the bake, or ends the bake with its last one.
+    /// Starts a step of the bake, or ends the bake with its last one. As on
+    /// the console, one step at a time: the one before stops, so it can't ring
+    /// under a later one, or with the dough in the fridge.
     public func startStep(_ step: Bake.Step, now: Date = .now) async {
         var next = bake
         guard let title = next.start(step, now: now) else {
+            let folds = line(at: now).folds
+            stopStep(now: now)
             bake = next
+            (begun, fridge) = ([], folds)
             return
         }
         guard let timer = await add(title: title, minutes: step.minutes, now: now) else { return }
+        begun = (bake.isUnderWay ? begun.filter { $0 < step.id } : []) + [step.id]
+        fridge = nil
+        stopStep(now: now)
         bake = next
+        stepTimer = timer.id
         onStart?(timer)
     }
 
+    /// The bake's steps, one after another.
+    public func line(at now: Date) -> BakeLine {
+        BakeLine(bake: bake, timer: timers.first { $0.id == stepTimer }, begun: begun, fridge: fridge, now: now)
+    }
+
+    /// The one in the fridge is seen: back to the recipe.
+    public func newBake() { fridge = nil }
+
     /// Takes a timer away, or puts away one that has rung.
     public func remove(_ timer: KitchenTimer, now: Date = .now) {
+        if timer.id == stepTimer {
+            if timer.isDone(at: now) {
+                // Not one that was forgotten: that bake is over.
+                if bake.isUnderWay { bake.ended(title: timer.title, at: timer.endsAt) }
+            } else {
+                bake.removed(title: timer.title, now: now)
+                begun = begun.dropLast()
+            }
+            stepTimer = nil
+        }
+        drop(timer, now: now)
+    }
+
+    /// The step's timer goes, and what it counted stays: a fold done early is
+    /// a fold.
+    private func stopStep(now: Date) {
+        if let timer = timers.first(where: { $0.id == stepTimer }) { drop(timer, now: now) }
+        stepTimer = nil
+    }
+
+    private func drop(_ timer: KitchenTimer, now: Date) {
         alarms.cancel(timer.id)
         timers.removeAll { $0.id == timer.id }
-        if !timer.isDone(at: now) {
-            bake.removed(title: timer.title, now: now)
-            onRemove?(timer)
-        }
+        if !timer.isDone(at: now) { onRemove?(timer) }
         save()
     }
 
@@ -149,7 +198,8 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
         do {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
                                                     withIntermediateDirectories: true)
-            let saved = Saved(timers: timers, recents: recents, bake: bake.file, pizza: pizza.file)
+            let saved = Saved(timers: timers, recents: recents, bake: bake.file, pizza: pizza.file,
+                              stepTimer: stepTimer, begun: begun, fridge: fridge)
             try JSONEncoder().encode(saved).write(to: file, options: .atomic)
         } catch {
             trouble = "Couldn't save: the timers will ring, but may be missing here next time."

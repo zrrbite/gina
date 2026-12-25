@@ -1,0 +1,233 @@
+import GinaKit
+import SwiftUI
+
+/// The bake's steps down one line: ticked behind, large where it is now, and
+/// quiet ahead. The next thing to do is the one button that stands out. One
+/// out of turn can still be started, but it asks first.
+struct BakeSteps: View {
+    @ObservedObject var book: TimerBook
+    let line: BakeLine
+    let now: Date
+    /// The step tapped out of turn.
+    @State private var asked: Int?
+    @State private var isBusy = false
+
+    init(book: TimerBook, line: BakeLine, now: Date, asked: Int? = nil) {
+        self.book = book
+        self.line = line
+        self.now = now
+        _asked = State(initialValue: asked)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(line.rows) { row in
+                content(row)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.leading, 48)
+                    .overlay(alignment: .topLeading) { mark(row) }
+            }
+        }
+    }
+
+    // MARK: The line
+
+    private var current: Int { line.rows.first { $0.isCurrent }?.id ?? 0 }
+
+    private func mark(_ row: BakeLine.Row) -> some View {
+        VStack(spacing: 0) {
+            thread(row.id == 0 ? .clear : row.id <= current ? Look.coffee : Look.thread)
+                .frame(height: isLarge(row) ? 14 : 7)
+            StepMark(number: row.id + 1, place: row.place)
+            thread(row.id == line.rows.count - 1 ? .clear : row.id < current ? Look.coffee : Look.thread)
+                .frame(maxHeight: .infinity)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func thread(_ colour: Color) -> some View { Rectangle().fill(colour).frame(width: 3) }
+
+    private func isLarge(_ row: BakeLine.Row) -> Bool { row.isCurrent || row.place == .choice || isAsked(row) }
+
+    // MARK: A step
+
+    @ViewBuilder private func content(_ row: BakeLine.Row) -> some View {
+        if isAsked(row) {
+            ask(row).padding(.top, 4).padding(.bottom, 10)
+        } else {
+            switch row.place {
+            case .running(let timer):
+                running(row, timer).padding(.top, 4).padding(.bottom, 10)
+            case .ready:
+                ready(row).padding(.top, 4).padding(.bottom, 10)
+            case .choice:
+                StepButton(title: "INTO THE FRIDGE", strong: false) { start(row.step) }
+                    .disabled(isBusy)
+                    .padding(.top, 5)
+            case .over:
+                over.padding(.top, 4)
+            case .done, .skipped, .next, .later:
+                quiet(row)
+            }
+        }
+    }
+
+    private func ready(_ row: BakeLine.Row) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(isFold(row) ? "\(row.step.name) \(line.folds + 1)" : row.step.name).font(.title3.weight(.bold))
+                Spacer()
+                Text(Kitchen.length(minutes: row.step.minutes)).foregroundStyle(Look.dim)
+            }
+            if isFold(row) { FoldDots(done: line.folds, isFolding: false) }
+            StepButton(title: isFold(row) ? "START FOLD \(line.folds + 1)" : "START", strong: true) { start(row.step) }
+                .disabled(isBusy)
+        }
+        .stepCard()
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(Look.coffee, lineWidth: 2))
+    }
+
+    private func running(_ row: BakeLine.Row, _ timer: KitchenTimer) -> some View {
+        let left = timer.endsAt.timeIntervalSince(now)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(Kitchen.left(left))
+                    .font(.system(size: 58, weight: .bold, design: .rounded).monospacedDigit())
+                    .minimumScaleFactor(0.6)
+                    .lineLimit(1)
+                Spacer()
+                Button { book.remove(timer) } label: {
+                    Image(systemName: "xmark")
+                        .font(.title2.weight(.bold))
+                        .frame(width: 52, height: 52)
+                        .foregroundStyle(Look.dim)
+                        .background(Look.paper, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Stop \(timer.title)")
+            }
+            StepBar(gone: 1 - left / (Double(timer.minutes) * 60))
+            HStack(alignment: .firstTextBaseline) {
+                Text(timer.title).font(.headline)
+                Spacer()
+                Text("rings at \(timer.endsAt.formatted(date: .omitted, time: .shortened))")
+                    .font(.subheadline).foregroundStyle(Look.dim)
+            }
+            if isFold(row) {
+                FoldDots(done: line.folds, isFolding: true)
+                StepButton(title: "FOLD NOW INSTEAD", strong: false) { start(row.step) }
+                    .disabled(isBusy)
+            }
+        }
+        .stepCard()
+    }
+
+    private var over: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("IN THE FRIDGE").font(.title3.weight(.bold))
+            Text("\(FoldDots.words(line.folds)). The bake is done.").font(.subheadline).foregroundStyle(Look.dim)
+            StepButton(title: "NEW BAKE", strong: true) { book.newBake() }
+        }
+        .stepCard()
+    }
+
+    private func quiet(_ row: BakeLine.Row) -> some View {
+        Button { if !line.isOver { asked = row.id } } label: {
+            HStack {
+                Text(row.step.name).font(.headline)
+                    .foregroundStyle(row.place == .next ? .white : row.isBehind ? Look.dim : Color(white: 0.78))
+                Spacer()
+                Text(note(row)).font(.subheadline).foregroundStyle(Look.dim)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .frame(minHeight: 48)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .allowsHitTesting(!line.isOver) // not disabled: that would fade what was done
+    }
+
+    private func note(_ row: BakeLine.Row) -> String {
+        let length = Kitchen.length(minutes: row.step.minutes)
+        switch row.place {
+        case .skipped: return "skipped"
+        case .done: return isFold(row) ? FoldDots.words(line.folds) : "done"
+        default:
+            if row.step.minutes == 0 { return "when the folds are done" }
+            if row.place == .next { return "next · \(length)" }
+            return isFold(row) ? "\(length), again and again" : length
+        }
+    }
+
+    // MARK: Out of turn
+
+    /// Not once the bake has come to it by itself.
+    private func isAsked(_ row: BakeLine.Row) -> Bool {
+        asked == row.id && !row.isCurrent && row.place != .choice && !line.isOver
+    }
+
+    private func ask(_ row: BakeLine.Row) -> some View {
+        let isFridge = row.step.minutes == 0
+        return VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(row.isBehind ? "Back to \(row.step.name)?" : isFridge ? "Into the fridge now?" : "Skip to \(row.step.name)?")
+                    .font(.headline)
+                Text(consequence(row)).font(.subheadline).foregroundStyle(Look.dim)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(spacing: 10) {
+                StepButton(title: "NOT YET", strong: false) { asked = nil }
+                StepButton(title: row.isBehind ? "GO BACK" : isFridge ? "YES" : "SKIP", strong: true) { start(row.step) }
+                    .disabled(isBusy)
+            }
+        }
+        .stepCard()
+    }
+
+    private func consequence(_ row: BakeLine.Row) -> String {
+        for case .running(let timer) in line.rows.map(\.place) {
+            return "This stops \(timer.title), with \(Kitchen.left(timer.endsAt.timeIntervalSince(now))) left."
+        }
+        if row.isBehind { return "The bake goes on from there." }
+        return line.rows[current..<row.id].map(\.step.name).formatted(.list(type: .and)) + " will be left out."
+    }
+
+    private func isFold(_ row: BakeLine.Row) -> Bool { row.id == BakeLine.fold }
+
+    /// Pressed twice with dough on the fingers, it starts once: the button
+    /// for the next fold comes up where the one for this fold was.
+    private func start(_ step: Bake.Step) {
+        guard !isBusy else { return }
+        isBusy = true
+        Task {
+            await book.startStep(step)
+            asked = nil
+            try? await Task.sleep(for: .seconds(0.8))
+            isBusy = false
+        }
+    }
+}
+
+private extension BakeLine {
+    var isOver: Bool { rows.contains { $0.place == .over } }
+}
+
+private extension BakeLine.Row {
+    var isCurrent: Bool {
+        switch place {
+        case .running, .ready, .over: true
+        default: false
+        }
+    }
+    var isBehind: Bool { place == .done || place == .skipped }
+}
+
+private extension View {
+    func stepCard() -> some View {
+        padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .foregroundStyle(.white)
+            .background(Look.card, in: RoundedRectangle(cornerRadius: 18))
+    }
+}

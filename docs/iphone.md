@@ -131,6 +131,14 @@ sounds, and needs no Pi. The steps of SOURDOUGH ring there as well, under names
 of their own (BREAD FOLD 1): the display counts its own bake by its steps' names.
 A timer removed on the display still rings on the phone.
 
+**SOURDOUGH** shows the bake as one line of steps: ticked behind, large where
+it is now, quiet ahead. After a fold there are two ways on, another fold or
+the fridge. A step out of turn can be started, but asks first. As on the
+console one step runs at a time, so a fold's alarm can't ring with the dough
+in the fridge. The new screen has not been used for a bake yet.
+
+![SOURDOUGH through a bake](iphone-sourdough.png)
+
 **By voice:** "Start a Gina timer", and Siri asks for the minutes; "Gina time
 left" says what is running. Both are in the Shortcuts app too, where a timer
 can have a name. Not tried on a phone yet.

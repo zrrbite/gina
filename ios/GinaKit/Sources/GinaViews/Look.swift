@@ -13,6 +13,10 @@ enum Look {
     static let on = Color(red: 0.42, green: 0.82, blue: 0.45)
     static let time = Color(red: 0.53, green: 0.69, blue: 0.87)
     static let dim = Color(white: 0.62)
+    /// A button on a card, and the line and rings of the steps ahead.
+    static let raised = Color(red: 0.23, green: 0.20, blue: 0.17)
+    static let thread = Color(red: 0.29, green: 0.26, blue: 0.23)
+    static let ring = Color(red: 0.42, green: 0.38, blue: 0.35)
 }
 
 /// A name, a value, and - and + to change it.
@@ -100,6 +104,32 @@ struct Recipe: View {
         .frame(maxWidth: .infinity)
         .padding()
         .background(Look.card, in: RoundedRectangle(cornerRadius: 18))
+    }
+}
+
+/// The recipe in two columns, or all in one row once it has been weighed.
+struct SmallRecipe: View {
+    let parts: [Part]
+    let isWeighed: Bool
+
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: isWeighed ? 4 : 2),
+                  alignment: .leading, spacing: 8) {
+            ForEach(parts) { part in
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("\(part.grams) g")
+                        .font(.system(size: isWeighed ? 20 : 34, weight: .bold, design: .rounded).monospacedDigit())
+                        .foregroundStyle(.white)
+                    Text(part.name).font(isWeighed ? .caption : .subheadline).foregroundStyle(Look.dim)
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(Look.card, in: RoundedRectangle(cornerRadius: isWeighed ? 14 : 18))
     }
 }
 
