@@ -55,7 +55,7 @@ private struct Shot: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            page.frame(width: 375, height: 640, alignment: .top)
+            page.frame(width: 375, height: 700, alignment: .top)
                 .background(Look.paper, in: RoundedRectangle(cornerRadius: 30))
             Text(name).foregroundStyle(.white)
         }
