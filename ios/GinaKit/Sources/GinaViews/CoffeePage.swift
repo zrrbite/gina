@@ -88,6 +88,10 @@ public struct CoffeePage: View {
 
     private var reading: some View {
         VStack(spacing: 6) {
+            if let kitchens {
+                Text(["IN THE KITCHEN", kitchens.profile].compactMap { $0 }.joined(separator: " · "))
+                    .font(.caption.weight(.semibold)).foregroundStyle(Look.dim)
+            }
             Text(headline).font(.headline).foregroundStyle(Look.dim).multilineTextAlignment(.center)
             Text(grams(isWatering ? look.waterG : look.netG))
                 .font(.system(size: 88, weight: .bold, design: .rounded).monospacedDigit())
@@ -205,11 +209,6 @@ public struct CoffeePage: View {
     }
 
     private var headline: String {
-        guard let kitchens else { return whatToDo }
-        return (["IN THE KITCHEN", kitchens.profile, whatToDo].compactMap { $0 }).joined(separator: " · ")
-    }
-
-    private var whatToDo: String {
         switch look.phase {
         case .noReading: "Waiting for a reading"
         case .weighingCoffee:
