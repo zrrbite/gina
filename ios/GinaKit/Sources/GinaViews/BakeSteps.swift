@@ -145,7 +145,7 @@ struct BakeSteps: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(line.isOver)
+        .allowsHitTesting(!line.isOver) // not disabled: that would fade what was done
     }
 
     private func note(_ row: BakeLine.Row) -> String {
