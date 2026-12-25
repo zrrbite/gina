@@ -9,8 +9,8 @@ buttons, no lights. A platform, a USB-C port, and Bluetooth.
   firmware) and get the data behind the weight.
 
 **Status, 2026-12-25: the circuit is drawn** ([picture](kicad/circuit.png))
-**and the parts are placed.** The connections between them aren't drawn yet, and
-nothing is ordered, built or measured.
+**and the board is laid out,** routing draft 1. KiCad finds no errors in it, but
+nobody has reviewed the layout, and nothing is ordered, built or measured.
 
 ![The board in 3D, 60 × 40 mm](kicad/board-3d.png) Values that came from a datasheet say so; the rest are
 starting points or my estimates.

@@ -9,7 +9,11 @@ wires on the left, battery plug at the front. Four 2.7 mm holes for M2.5 screws,
 
 ![The outline, and where it sits in the scale](kicad/outline.png)
 
-![All parts placed, from above](kicad/board-top.png)
+![The board from above](kicad/board-top.png)
+
+![The back](kicad/board-bottom.png)
+
+![The copper on top](kicad/copper-top.png)
 
 KiCad has no 3D model of the battery plug, so the pictures show only its pads.
 
@@ -19,8 +23,8 @@ which are set in the KiCad project. Two of KiCad's footprints broke them:
 - **USB-C socket:** `kicad/scale.pretty` has a copy with the shell slots 0.7 mm
   wide instead of 0.6, and the four outer pads 0.1 mm shorter.
 - **nPM1300:** its cooling holes were 0.2 mm; AISLER's smallest is 0.25. The
-  footprint without holes is used, so **holes of 0.3 mm to ground must be added
-  under the chip** when the connections are drawn.
+  footprint without holes is used, with five 0.3 mm holes to ground added on
+  the board.
 
 Ask AISLER about parts at the very edge (USB-C, the radio) when assembling; their
 rules don't mention it.
