@@ -36,12 +36,21 @@ struct BrewDial: View {
 
     var body: some View {
         VStack(spacing: 2) {
-            ZStack {
-                if brew.phase != .coffee {
-                    Ring(part: brew.pouredPart, colour: colour)
-                    if let chase { Ring(part: chase.gone, colour: pace, zone: chase.windowStart).padding(12) }
+            if brew.phase == .coffee {
+                words
+            } else {
+                // The words are sized by the rings, which a step's line makes smaller.
+                GeometryReader { box in
+                    let across = min(box.size.width, box.size.height)
+                    ZStack {
+                        Ring(part: brew.pouredPart, colour: colour)
+                        if let chase { Ring(part: chase.gone, colour: pace, zone: chase.windowStart).padding(13) }
+                        words.frame(width: (across - 44) * 0.8)
+                    }
+                    .frame(width: across, height: across)
+                    .position(x: box.size.width / 2, y: box.size.height / 2)
                 }
-                words.padding(brew.phase == .coffee ? 0 : 26)
+                .padding(3)
             }
             if let step = brew.now, brew.isOn {
                 Text(step).font(.footnote.weight(.semibold)).multilineTextAlignment(.center)
