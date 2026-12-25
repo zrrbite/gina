@@ -62,7 +62,8 @@ void ck_title(const char *_text, char *_out, size_t _size)
 ck_bake_info ck_bake_read(const char *_bake)
 {
     const kitchen::Bake b = kitchen::parseBake(_bake);
-    return {b.flourG, b.waterPct, b.folds, b.next.has_value()};
+    return {b.flourG, b.waterPct, b.folds, b.next.has_value(),
+            b.next ? static_cast<int>(*b.next) : -1};
 }
 
 void ck_bake_parts(const char *_bake, char *_out, size_t _size)
@@ -128,6 +129,16 @@ void ck_bake_removed(const char *_bake, const char *_title, double _now, char *_
     if (const auto step = kitchen::bakeStepOf(_title))
     {
         kitchen::stepRemoved(b, *step, _now);
+    }
+    give(kitchen::formatBake(b), _out, _size);
+}
+
+void ck_bake_ended(const char *_bake, const char *_title, double _at, char *_out, size_t _size)
+{
+    kitchen::Bake b = kitchen::parseBake(_bake);
+    if (const auto step = kitchen::bakeStepOf(_title))
+    {
+        kitchen::stepEnded(b, *step, _at);
     }
     give(kitchen::formatBake(b), _out, _size);
 }
