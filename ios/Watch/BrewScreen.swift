@@ -42,7 +42,7 @@ struct BrewDial: View {
                 // The words are sized by the rings, which a step's line makes smaller.
                 GeometryReader { box in
                     let across = min(box.size.width, box.size.height)
-                    let room = (across - 44) * 0.8
+                    let room = max(across - 44, 0) * 0.8
                     ZStack {
                         Ring(part: brew.pouredPart, colour: colour)
                         if let chase { Ring(part: chase.gone, colour: pace, zone: chase.windowStart).padding(13) }
