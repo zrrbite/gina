@@ -53,7 +53,7 @@ end, load cell at the other.
 
 ```
 ┌────────────────────────────────────────────────┐
-│ antenna │ nRF52840 │  nPM1300   │ TPS7A20 │ ADS1232 │ LOAD
+│ antenna │ nRF52833 │  nPM1300   │ TPS7A20 │ ADS1232 │ LOAD
 │  edge,  │  module  │  + coils   │         │ + RC    │ CELL
 │no copper│          │            │         │ filter  │ (4 wires)
 └──────────────────── USB-C ── battery ──────────┘
@@ -94,9 +94,12 @@ Stop at the first step that fails.
 2. **Measure** from each supply to ground: no shorts.
 3. **USB, no battery,** through a supply limited to 100 mA. Check VSYS, then
    3.3 V.
-4. **Debug probe:** the nRF52840 answers. Load a blink program.
+4. **Debug probe:** the nRF52833 answers. Load a program that switches P0.06 on
+   and off, and measure it at R4's empty pads: there is no light on the board.
 5. **I2C:** the nPM1300 and LIS2DW12 answer.
-6. **Switch on 3V3A.** Expect 3.3 V, and 1.65 V on both signal wires.
+6. **Close R14 and R15** if the cell's midpoint was right
+   ([electronics.md](electronics.md)), then **switch on 3V3A.** Expect 3.3 V, and
+   1.65 V on both signal wires.
 7. **ADS1232:** about 80 readings a second. Press the platform: the number
    moves.
 8. **Bluetooth:** the weight shows in Nordic's nRF Connect app.
