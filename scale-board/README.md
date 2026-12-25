@@ -25,6 +25,9 @@ starting points or my estimates.
 | [test-parts.md](test-parts.md) | what to buy for the first test, with prices |
 | [options.md](options.md) | the chips compared, why these won, sources |
 
+A proof of concept of a Bluetooth scale is being built in its own repo,
+[zrrbite/gramma](https://github.com/zrrbite/gramma) (private for now).
+
 ## What it's for
 
 Coffee, bread, everyday weighing, and timers, on **one scale**:
