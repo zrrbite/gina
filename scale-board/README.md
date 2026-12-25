@@ -18,7 +18,7 @@ starting points or my estimates.
 | File | What it covers |
 |---|---|
 | [kicad/](kicad/) | the circuit, for KiCad 10; `python3 kicad/check.py` checks it |
-| [case/](case/) | the case: a first idea, with the load cell's real measurements |
+| [case/](case/) | the case: a first 3D model, checked for collisions |
 | [electronics.md](electronics.md) | the chips, the circuit, pins, parts list, power |
 | [access.md](access.md) | what is open, what needs pairing, how to pair with no buttons |
 | [layout-and-bring-up.md](layout-and-bring-up.md) | placing the parts, the first power-up, bench tests |

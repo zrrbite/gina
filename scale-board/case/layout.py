@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The case, as numbers: checks that nothing collides, then draws case.svg.
+"""The case, as numbers: checks that nothing collides, draws case.svg, and
+writes sizes.scad for the 3D model (case.scad).
 
 Millimetres. x from the left, y from the back, z up from the underside of the
 base (the feet are below that). Run: python3 layout.py
@@ -9,8 +10,9 @@ import math
 import pathlib
 import sys
 
-W = 180                         # platform, square
-FEET, FLOOR, LOWER, CELL, SPACER, UPPER, TOP = 3, 3, 4, 22, 3, 4, 3
+W = 180                         # the space inside; the platform is OVER wider all round
+OVER = 2
+FEET, FLOOR, LOWER, CELL, SPACER, UPPER, TOP = 3, 3, 4, 22, 3, 4, 4
 z_cell = FLOOR + LOWER
 z_spacer = z_cell + CELL
 z_upper = z_spacer + SPACER
@@ -25,17 +27,18 @@ BOX = {
     "spacer":           (75, 131, z_spacer, 30, 24, SPACER, "moves"),
     "upper plate":      (25, 46, z_upper, 130, 114, UPPER, "moves"),
     "upper plate, tab": (25, 20, z_upper, 85, 26, UPPER, "moves"),
-    "platform":         (0, 0, z_top, W, W, TOP, "moves"),
-    "board":            (114, 4.5, 7.5, 60, 40, 1.6, "still"),
-    "parts on board":   (114, 4.5, 9.1, 60, 40, 3.5, "still"),
+    "platform":         (-OVER, -OVER, z_top, W + 2 * OVER, W + 2 * OVER, TOP, "moves"),
+    "board":            (114, 5, 7.5, 60, 40, 1.6, "still"),
+    "parts on board":   (114, 5, 9.1, 60, 40, 3.5, "still"),
     "battery":          (120, 66, FLOOR, 36, 54, 9, "still"),
     "spare cable":      (12, 60, FLOOR, 48, 60, 12, "still"),
 }
-STOPS = [(33, 28), (147, 54), (33, 152), (147, 152)]
+MAGNETS = [(33, 28), (147, 54), (33, 152), (147, 152)]
+STOPS = [(48, 28), (132, 55), (48, 152), (132, 152)]
 POST_TOP = 24
 for i, (x, y) in enumerate(STOPS):
     BOX[f"post {i + 1}"] = (x - 5, y - 5, FLOOR, 10, 10, POST_TOP - FLOOR, "still")
-SKIRT_BOTTOM, WALL_TOP = 26, 24    # platform's edge, and the base's wall inside it
+SKIRT_BOTTOM, WALL_TOP = 20, 24    # platform's edge, and the base's wall inside it
 MOVE = 2.0                         # room anything that moves must have
 TOUCH = {("lower plate", "load cell"), ("board", "parts on board"), ("spacer", "load cell"),
          ("load cell", "spacer"), ("spacer", "upper plate")}
@@ -76,9 +79,9 @@ def check():
             if out > 0:
                 worst = max(worst, 5 * 9.81 * out / max(abs(side(p)) for p in points))
         return worst
-    ring = [STOPS[0], STOPS[1], STOPS[3], STOPS[2]]
+    ring = [MAGNETS[0], MAGNETS[1], MAGNETS[3], MAGNETS[2]]
     small = [(71, 120), (109, 120), (109, 158), (71, 158)]
-    corners = [(0, 0), (W, 0), (0, W), (W, W)]
+    corners = [(x, y) for x in (-OVER, W + OVER) for y in (-OVER, W + OVER)]
     print("pull needed to hold the platform with 5 kg on its worst corner: "
           f"{max(lift(ring, c) for c in corners):.0f} N; "
           f"with the first idea's small plate {max(lift(small, c) for c in corners):.0f} N")
@@ -106,8 +109,8 @@ def draw():
         o.append(f'<path d="M{x1} {y1} L{x2} {y2}" stroke="#555" stroke-width="1.5"/><circle cx="{x1}" cy="{y1}" r="3.5" fill="#555"/>')
         text(t, x2 + (6 if a == "start" else -6), y2 + 6, 19, ink, a)
 
-    text("From the side, cut through the middle", 40, 45, 28, w="bold")
-    text("Grey is aluminium, sand is printed plastic, orange can be adjusted.", 40, 76, 19, "#666")
+    text("From the side", 40, 45, 28, w="bold")
+    text("Grey is aluminium, sand is printed plastic, orange can be adjusted. The walls are cut open.", 40, 76, 19, "#666")
     for y in (8, W - 20):
         side(y, -FEET, 12, FEET, "#444")
     side(2, 0, W - 4, FLOOR, dark)
@@ -130,19 +133,19 @@ def draw():
     o.append(f'<rect x="{x}" y="{y}" width="{50 * k}" height="{3.4 * k}" fill="#fff"/>')
     side(34, FLOOR + 0.3, 6, 13, "#6f7a84")
     side(140, z_upper - 13, 6, 13 + UPPER - 0.3, "#6f7a84")
-    side(0, z_top, W, TOP, sand)
-    for y in (0, W - 1.6):
+    side(-OVER, z_top, W + 2 * OVER, TOP, sand)
+    for y in (-OVER, W + OVER - 1.6):
         side(y, SKIRT_BOTTOM, 1.6, z_top - SKIRT_BOTTOM, sand)
-    side(157, FLOOR, 8, POST_TOP - FLOOR, dark)
-    side(159.5, POST_TOP + 0.5, 3, z_top - POST_TOP - 0.5, "#e08a2e")
+    side(147, FLOOR, 10, POST_TOP - FLOOR, dark)
+    side(150, POST_TOP + 0.5, 4, z_top - POST_TOP - 0.5, "#e08a2e")
     text("load cell", *P(90, 23.6), 20, a="middle", w="bold")
     label("platform, held by magnets", 60, z_top + 1.5, 66, 50)
     label("upper plate", 120, z_upper + 2, 126, 50)
     label("USB-C", 5, 10.7, -8, 13, "end")
     label("fixed end", 37, 5, 41, -9)
     label("free end, carries the platform", 143, 24, 118, -9)
-    label("stop screw", 161, 27, 186, 21)
-    label("edge hangs outside, so drips stay out", 179.4, 30, 186, 31)
+    label("stop screw", 152, 26, 187, 20)
+    label("edge covers the gap, so drips stay out", W + 1, 30, 187, 31)
     (x, y), (_, y2) = P(0, -FEET), P(0, z_top + TOP)
     x -= 150
     o.append(f'<path d="M{x} {y} V{y2} M{x - 8} {y} h16 M{x - 8} {y2} h16" stroke="{ink}" stroke-width="2"/>')
@@ -169,9 +172,12 @@ def draw():
     top("spare cable", "#eee", 40, 'stroke-dasharray="4 5"')
     pts = " ".join("%.1f,%.1f" % Q(*p) for p in [(25, 20), (110, 20), (110, 46), (155, 46), (155, 160), (25, 160)])
     o.append(f'<polygon points="{pts}" fill="{al}" fill-opacity="0.35" stroke="#59636c" stroke-width="2.5" stroke-dasharray="10 6"/>')
+    for x, y in MAGNETS:
+        cx, cy = Q(x, y)
+        o.append(f'<circle cx="{cx}" cy="{cy}" r="17" fill="#8c5fa8" stroke="{ink}" stroke-width="1.5"/>')
     for x, y in STOPS:
         cx, cy = Q(x, y)
-        o.append(f'<circle cx="{cx}" cy="{cy}" r="12" fill="#e08a2e" stroke="{ink}" stroke-width="1.5"/>')
+        o.append(f'<circle cx="{cx}" cy="{cy}" r="8" fill="#e08a2e" stroke="{ink}" stroke-width="1.5"/>')
     for x, y in ((82.5, 37), (97.5, 37), (82.5, 143), (97.5, 143)):
         cx, cy = Q(x, y)
         o.append(f'<circle cx="{cx}" cy="{cy}" r="9.5" fill="#6f7a84" stroke="{ink}"/>')
@@ -182,7 +188,7 @@ def draw():
     text("upper plate", *Q(29, 140), 17, "#444")
     text("USB-C", *Q(135.8, -3), 18, a="middle", w="bold")
     text("BACK", *Q(4, -3), 16, "#666")
-    text("18 cm", *Q(90, 189), 20, a="middle", w="bold")
+    text("18.4 cm with the platform on", *Q(90, 189), 20, a="middle", w="bold")
 
     x0 = 770
     text("How it works", x0, 545, 28, w="bold")
@@ -190,7 +196,7 @@ def draw():
         ("Only the load cell holds the platform.", "Nothing else may touch it, or the weight is wrong."),
         ("A wide metal plate under the platform.", "So it stays put when you put something near the edge."),
         ("Four stop screws, in orange.", "They catch a hard push before the load cell bends too far."),
-        ("The same screws hold the platform.", "Magnets in the platform grip their heads. Lift it off to wash it."),
+        ("Four magnets, in purple, hold the platform.", "Lift it off to wash it."),
         ("Metal wherever the load cell is bolted.", "Plastic slowly gives under a screw, and the scale would drift."),
         ("A corner is cut out of the plate.", "Metal above the board would weaken Bluetooth."),
         ("USB-C goes into the base, at the back.", "So the cable can stay in while you weigh."),
@@ -205,6 +211,12 @@ def draw():
 
 if __name__ == "__main__":
     problems = check()
-    pathlib.Path(__file__).with_name("case.svg").write_text(draw())
+    here = pathlib.Path(__file__).parent
+    (here / "case.svg").write_text(draw())
+    names = "W OVER FEET FLOOR LOWER CELL SPACER UPPER TOP z_cell z_spacer z_upper z_top POST_TOP SKIRT_BOTTOM WALL_TOP"
+    lines = [f"{n} = {globals()[n]};" for n in names.split()]
+    lines += [f"{n} = {[list(p) for p in globals()[n]]};" for n in ("STOPS", "MAGNETS")]
+    lines += [f"{n.replace(' ', '_')}_box = {list(BOX[n][:6])};" for n in ("lower plate", "load cell", "spacer", "battery", "board")]
+    (here / "sizes.scad").write_text("// Written by layout.py; change it there.\n" + "\n".join(lines) + "\n")
     print("\n".join(problems) or "nothing collides")
     sys.exit(bool(problems))
