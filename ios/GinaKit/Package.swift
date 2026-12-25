@@ -19,7 +19,7 @@ let package = Package(
         .target(name: "CBrew", cxxSettings: [.headerSearchPath("headers")]),
         .target(name: "GinaKit", dependencies: ["CKitchen", "CBrew", "Wrist"]),
         .target(name: "Wrist"),
-        .target(name: "GinaViews", dependencies: ["GinaKit"]),
+        .target(name: "GinaViews", dependencies: ["GinaKit", "Wrist"]),
         .testTarget(name: "GinaKitTests", dependencies: ["GinaKit", "Wrist"]),
     ],
     cxxLanguageStandard: .cxx17

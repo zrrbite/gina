@@ -22,11 +22,11 @@ import SwiftUI
         let display = KitchenDisplay(link: NetworkDisplay())
         book.onStart = {
             display.started($0)
-            Task { await display.deliver() }
+            Self.deliver(display)
         }
         book.onRemove = {
             display.removed($0)
-            Task { await display.deliver() }
+            Self.deliver(display)
         }
         let coffee = Coffee(link: GinaLink())
         let log = BrewLog(folder: .applicationSupportDirectory)
@@ -36,7 +36,7 @@ import SwiftUI
         _log = StateObject(wrappedValue: log)
         _book = StateObject(wrappedValue: book)
         _display = StateObject(wrappedValue: display)
-        let desk = WristDesk(book: book)
+        let desk = WristDesk(book: book, coffee: coffee, display: display)
         wrist = WristLink(desk: desk, book: book)
         AppDependencyManager.shared.add(dependency: desk)
     }
@@ -57,6 +57,16 @@ import SwiftUI
                 }
                 .onReceive(second) { _ in if phase != .background { coffee.tick() } }
                 .onReceive(fiveSeconds) { _ in if phase == .active { Task { await display.refresh() } } }
+        }
+    }
+
+    /// To the end, also with the phone locked at once, or the app started in
+    /// the background by the watch.
+    private static func deliver(_ display: KitchenDisplay) {
+        let work = UIApplication.shared.beginBackgroundTask()
+        Task {
+            await display.deliver()
+            UIApplication.shared.endBackgroundTask(work)
         }
     }
 

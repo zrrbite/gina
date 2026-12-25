@@ -11,7 +11,11 @@ import Foundation
     private let browser = NetServiceBrowser()
     private var service: NetService? // held while it is looked up
     private var isLooking = false
-    private var page: URL?
+    /// Kept, so that the app is at the display at once when the watch or Siri
+    /// starts it in the background, where it hasn't long.
+    private var page = UserDefaults.standard.url(forKey: "display.page") {
+        didSet { UserDefaults.standard.set(page, forKey: "display.page") }
+    }
     private let session: URLSession = {
         let how = URLSessionConfiguration.ephemeral
         how.timeoutIntervalForRequest = 4

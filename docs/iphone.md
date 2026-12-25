@@ -137,8 +137,17 @@ can have a name. Not tried on a phone yet.
 
 **The watch app** shows the phone's timers, starts new ones (the crown picks
 the time) and recent ones, and removes them. The phone does the work and sets
-the alarm, so it has to be in reach; the countdowns go on without it. It is
-built for watchOS 11 and later, and has not run on a watch yet.
+the alarm, so it has to be in reach; the countdowns go on without it.
+
+*Coffee* there shows the brew, the phone's own or the kitchen display's: the
+grams to go, the clock, the recipe's step, and two rings that race, the water
+outside and the time to pour inside. The wrist buzzes when a step is done, at
+1:45 when the water should soon be in, and on the target. It only shows. The
+app stays in front with the wrist down during a brew, up to 10 minutes, and a
+brew under way comes up when you open the app. The watch asks the phone, and
+the phone asks the display, so both have to be at home; the phone can stay in
+the pocket. While the phone has the Gina itself, its app has to be open. Built
+for watchOS 11 and later, and has not run on a watch yet.
 
 **COFFEE** talks to the Gina itself over Bluetooth, with the console's own
 brewing rules: put the coffee in, pour, and the clock starts with the water.
@@ -202,7 +211,7 @@ or without Xcode. Nothing rings.
 | `ios/Watch` | the watch app; `Wrist` in the package is what it and the phone say to each other |
 | `ios/Countdown` | the countdown outside the app; `ios/Shared` is what the two agree on |
 
-Left out so far: coffee on the watch, spoken messages.
+Left out so far: spoken messages.
 
 ## How ours is built
 

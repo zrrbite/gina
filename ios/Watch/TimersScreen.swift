@@ -8,6 +8,9 @@ struct TimersScreen: View {
     @ObservedObject var phone: Phone
     @Environment(\.scenePhase) private var phase
     @State private var isChoosing = false
+    @State private var showsBrew = false
+    /// A brew comes up by itself once, not again after you have left it.
+    @State private var hasShownBrew = false
 
     var body: some View {
         NavigationStack {
@@ -26,6 +29,9 @@ struct TimersScreen: View {
                     .listRowInsets(EdgeInsets())
                 }
 
+                Button { showsBrew = true } label: {
+                    Label("Coffee", systemImage: "cup.and.saucer.fill").foregroundStyle(coffee)
+                }
                 Button { isChoosing = true } label: {
                     Label("New timer", systemImage: "plus").foregroundStyle(coffee)
                 }
@@ -40,6 +46,7 @@ struct TimersScreen: View {
             }
             .navigationTitle("Gina")
             .disabled(phone.isAsking)
+            .navigationDestination(isPresented: $showsBrew) { BrewScreen(phone: phone) }
             .navigationDestination(isPresented: $isChoosing) {
                 NewTimer(isAsking: phone.isAsking) { minutes in
                     isChoosing = false
@@ -48,8 +55,17 @@ struct TimersScreen: View {
             }
         }
         .onChange(of: phase) { _, now in
-            if now == .active { Task { await phone.ask(.look) } }
+            if now == .active { Task { await wake() } }
         }
+    }
+
+    private func wake() async {
+        await phone.ask(.look)
+        guard !showsBrew else { return }
+        await phone.lookAtBrew()
+        let isOn = phone.brew?.isOn == true
+        if isOn, !hasShownBrew, !isChoosing { showsBrew = true }
+        hasShownBrew = isOn
     }
 
     private func start(_ title: String, _ minutes: Int) {

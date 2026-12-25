@@ -49,7 +49,7 @@ private let t0 = Date(timeIntervalSince1970: 1_000_000)
 }
 
 @Test func theMailArrivesAsItWasSent() {
-    let asks: [WristAsk] = [.look, .start(title: "ÆBLE", minutes: 25), .remove(UUID())]
+    let asks: [WristAsk] = [.look, .brew, .start(title: "ÆBLE", minutes: 25), .remove(UUID())]
     for ask in asks { #expect(WristMail.open(WristAsk.self, WristMail.pack(ask)) == ask) }
     #expect(WristMail.open(WristAsk.self, [:]) == nil)
     #expect(WristMail.open(WristAsk.self, WristMail.pack("nonsense")) == nil)
@@ -69,4 +69,72 @@ private let t0 = Date(timeIntervalSince1970: 1_000_000)
     let state = WristState(timers: [timer("RICE", 0), timer("EGG", 40), timer("PIZZA", 700), timer("OVEN", 5400)])
     #expect(state.spoken(at: t0)
         == "RICE is done. EGG has a minute left. PIZZA has 12 minutes left. OVEN has 1 h 30 min left.")
+}
+
+/// The kitchen display with a brew on, or out of reach.
+@MainActor private final class Pi: DisplayLink {
+    struct Away: Error {}
+    var json: String?
+    var isAway = false
+    func timers() async throws -> [DisplayTimer] { [] }
+    func brews() async throws -> String { "" }
+    func ask(_ r: DisplayRequest) async throws -> DisplayAnswer { .taken }
+    func brew() async throws -> KitchenBrew? {
+        if isAway { throw Away() }
+        return try json.map { try JSONDecoder().decode(KitchenBrew.self, from: Data($0.utf8)) }
+    }
+}
+
+private let pourOver = #"""
+    {"abandoned": false, "phase": "brewing", "netG": 157.6, "waterG": 142.0, "targetG": 250.0, "doseMinG": 15.0,
+     "doseMaxG": 16.0, "doseG": 15.6, "elapsedS": 62.2, "pourFromS": 105.0, "pourToS": 120.0, "zone": "under",
+     "profile": "Pour-over", "step": 1, "steps": 5, "now": "Pour to 150 g by 1:15", "then": "Wait until 1:30"}
+    """#
+
+@MainActor @Test func theWatchSeesTheKitchensBrew() async {
+    let pi = Pi()
+    let display = KitchenDisplay(link: pi, store: UserDefaults(suiteName: "gina-\(UUID().uuidString)")!)
+    let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    let desk = WristDesk(book: TimerBook(folder: folder, alarms: Quiet()), display: display)
+    var seen = await desk.answer(.brew)
+    #expect(seen.brew == nil && seen.trouble?.contains("TIMERS") == true) // not connected
+    display.isOn = true
+    seen = await desk.answer(.brew)
+    #expect(seen.brew == nil && seen.trouble == nil) // connected, and no brew
+    pi.json = pourOver
+    seen = await desk.answer(.brew)
+    #expect(seen.brew?.phase == .brewing && seen.brew?.grams == 142 && seen.brew?.leftG == 108)
+    #expect(seen.brew?.step == 1 && seen.brew?.now == "Pour to 150 g by 1:15" && seen.brew?.pourWindow == 105...120)
+    #expect(display.brew == nil) // the phone's own pages have nothing to forget
+    #expect(WristMail.open(WristState.self, WristMail.pack(seen)) == seen)
+    #expect(await desk.answer(.look).brew == nil && desk.state.brew == nil)
+    pi.isAway = true
+    seen = await desk.answer(.brew)
+    #expect(seen.brew == nil && seen.trouble != nil)
+}
+
+private func pouring(_ grams: Double, at elapsed: Double, zone: WristBrew.Zone = .under, step: Int? = nil) -> WristBrew {
+    WristBrew(phase: .brewing, zone: zone, grams: grams, targetG: 250, doseMinG: 15, doseMaxG: 16, elapsedS: elapsed,
+              readAt: t0, pourWindow: 105...120, step: step)
+}
+
+@Test func theBrewsClockGoesOnBetweenReadingsButNotForEver() {
+    let brew = pouring(106.4, at: 57)
+    #expect(brew.leftG == 144 && brew.chase(at: t0)?.text == "1:03 left")
+    #expect(brew.chase(at: t0.addingTimeInterval(2))?.text == "1:01 left" && !brew.isOld(at: t0.addingTimeInterval(2)))
+    #expect(brew.isOld(at: t0.addingTimeInterval(60)) && brew.elapsed(at: t0.addingTimeInterval(60)) == 62)
+    #expect(brew.elapsed(at: t0.addingTimeInterval(-1)) == 57) // the two clocks can differ a little
+    var done = brew
+    done.phase = .done
+    #expect(done.elapsed(at: t0.addingTimeInterval(3)) == 57)
+}
+
+@Test func theWristFeelsWhatCounts() {
+    #expect(pouring(250, at: 110, zone: .on).buzz(since: pouring(247, at: 109)) == .onTarget)
+    #expect(pouring(250, at: 111, zone: .on).buzz(since: pouring(250, at: 110, zone: .on)) == nil)
+    #expect(pouring(249, at: 112, zone: .on).buzz(since: pouring(254, at: 111, zone: .over)) == nil)
+    #expect(pouring(200, at: 105).buzz(since: pouring(199, at: 104.6)) == .windowOpens)
+    #expect(pouring(201, at: 105.5).buzz(since: pouring(200, at: 105)) == nil)
+    #expect(pouring(150, at: 75, step: 2).buzz(since: pouring(149, at: 74, step: 1)) == .step)
+    #expect(pouring(200, at: 105).buzz(since: nil) == nil) // looked at first now
 }

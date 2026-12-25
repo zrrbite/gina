@@ -34,6 +34,8 @@ public struct WristState: Codable, Equatable, Sendable {
     public var recents: [WristRecent] // newest first
     /// Why the last thing asked for wasn't done; nil when all is well.
     public var trouble: String?
+    /// Only in the answer to `brew`.
+    public var brew: WristBrew?
 
     public init(timers: [WristTimer] = [], recents: [WristRecent] = [], trouble: String? = nil) {
         self.timers = timers
@@ -59,6 +61,7 @@ public enum WristAsk: Codable, Equatable, Sendable {
     case look
     case start(title: String, minutes: Int)
     case remove(UUID)
+    case brew
 }
 
 /// Both travel as one value in WatchConnectivity's dictionaries.
