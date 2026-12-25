@@ -516,7 +516,10 @@ stopwatch, the running timers and the recent ones, counting, at
 `http://raspberrypi.local:8080` on the home Wi-Fi (in Safari: Share → Add to
 Home Screen, and it opens like an app). It reads the console's files and
 only shows them; starting and stopping stay on the console. On the Pi it
-runs as its own service, `console/pi/gina-timers.service`;
+runs as its own service, `console/pi/gina-timers.service`. For the iPhone
+app it also passes on the brew under way (`/brew.json`), which the console
+writes to `/dev/shm/gina-brew`, in memory, four times a second while it has
+the scale (`--live-file`);
 `python3 tools/timer_page.py --selftest` checks it.
 
 **The screen timeout.** After `sleep-after` minutes unused the backlight goes

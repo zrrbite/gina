@@ -20,6 +20,7 @@
 #include "gina/history.hpp"
 #include "gina/hold.hpp"
 #include "gina/idle.hpp"
+#include "gina/live.hpp"
 #include "gina/nearby.hpp"
 #include "gina/pourgoal.hpp"
 #include "gina/profile.hpp"
@@ -116,6 +117,7 @@ struct Options
     std::string settingsPath = defaultSettingsPath();
     std::string logPath;   // raw events, before any filtering
     std::string address;   // a scale to start with, until one is picked on screen
+    std::string livePath;  // the brew as it stands, for the phone's page
     std::string tracePath; // why the screen woke, slept, or stayed on
     bool touch = false;    // taps: mouse clicks, and on Linux the touchscreen
     std::string touchDevice = "auto";
@@ -154,6 +156,8 @@ void usage()
                 "                   finding out why the screen did or didn't sleep\n"
                 "  --log <csv>      record every raw event, before filtering, in the\n"
                 "                   tools/log_session.py format, so --replay plays it back\n"
+                "  --live-file <p>  where the brew is told to the phone's page (default, on\n"
+                "                   Linux with a real scale: /dev/shm/gina-brew)\n"
                 "  --exit-after S   quit after S seconds; off a terminal, print the last frame\n"
                 "  --size CxR       the frame size off a terminal (default 100x30)\n"
                 "  --press S=KEYS   type KEYS at S seconds on the source's clock: enter,\n"
@@ -246,6 +250,13 @@ bool parseArgs(int _argc, char **_argv, Options &_o)
         else if (a == "--weather-command")
         {
             if (!next(_o.weatherCommand))
+            {
+                return false;
+            }
+        }
+        else if (a == "--live-file")
+        {
+            if (!next(_o.livePath))
             {
                 return false;
             }
@@ -1006,6 +1017,7 @@ public:
         checkInbox(_now);
         checkTimers(_now);
         checkWeather(_now);
+        tellLive(_now);
 
         if (touch_ && touch_->taps() > 0)
         {
@@ -1296,6 +1308,63 @@ public:
             break;
         case BrewStart::NotNow:
             break;
+        }
+    }
+
+    // The brew as it stands, for a phone: four times a second while the scale
+    // is connected and in use for coffee. Otherwise there is no file.
+    void tellLive(double _now)
+    {
+        constexpr double EVERY_S = 0.25;
+        if (opts_.livePath.empty())
+        {
+            return;
+        }
+        if (!connected_ || scale_)
+        {
+            stopTellingLive();
+            return;
+        }
+        if (liveAt_ >= 0.0 && _now >= liveAt_ && _now - liveAt_ < EVERY_S)
+        {
+            return;
+        }
+        liveAt_ = _now;
+        LiveBrew b;
+        b.phase = session_.phase();
+        if (session_.hasReading())
+        {
+            b.netG = session_.net();
+            b.waterG = session_.water();
+        }
+        b.targetG = runner_.target(freeWater());
+        b.doseMinG = session_.config().doseMinG;
+        b.doseMaxG = session_.config().doseMaxG;
+        b.doseG = session_.dose();
+        b.elapsedS = session_.elapsed(_now);
+        b.pouredS = pour_.pouredAt();
+        b.zone = zoneFor(b.waterG, b.targetG, settings_.toleranceG);
+        b.battery = battery_.percent(_now);
+        b.abandoned = session_.abandoned();
+        if (const Profile *p = runner_.profile())
+        {
+            const std::size_t i = runner_.index();
+            b.profile = p->name;
+            b.step = static_cast<int>(i);
+            b.steps = static_cast<int>(p->steps.size());
+            b.now = i < p->steps.size() ? describe(p->steps[i]) : "";
+            b.then = i + 1 < p->steps.size() ? describe(p->steps[i + 1]) : "";
+        }
+        saveFile(opts_.livePath, formatLive(b)); // one that fails is no loss: the next is near
+    }
+
+    void stopTellingLive()
+    {
+        if (liveAt_ >= 0.0)
+        {
+            std::error_code ec;
+            std::filesystem::remove(opts_.livePath, ec);
+            liveAt_ = -1.0;
         }
     }
 
@@ -4140,6 +4209,7 @@ private:
     std::string timersPath_;
     std::string inboxPath_; // what a phone asks (kitchen/inbox.hpp)
     double inboxAt_ = -1.0; // when it was last looked in
+    double liveAt_ = -1.0;  // when the brew was last told to the phone's page; < 0: it isn't
     std::string recentsPath_;
     std::string watchPath_;
     std::optional<kitchen::Stopwatch> watch_; // counting up, if one runs
@@ -4260,6 +4330,14 @@ int main(int _argc, char **_argv)
         return 2;
     }
 
+#ifdef __linux__
+    // In memory, not on the card: it is written several times a second.
+    if (opts.livePath.empty() && opts.mode == Options::Mode::Live)
+    {
+        opts.livePath = "/dev/shm/gina-brew";
+    }
+#endif
+
     std::unique_ptr<Source> source;
     switch (opts.mode)
     {
@@ -4347,6 +4425,7 @@ int main(int _argc, char **_argv)
         // Off a terminal, one frame at the end: greppable, and testable.
         term.draw(frame(source->clock(seconds())));
     }
+    console.stopTellingLive();
     mouseOff();
     term.restore();
     return 0;
