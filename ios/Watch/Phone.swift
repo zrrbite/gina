@@ -14,6 +14,8 @@ import Wrist
     @Published private(set) var brewNote: String?
     private let awake = Awake()
     private var feel = BrewFeel()
+    /// Until then something is being felt, which another haptic would cut short.
+    private var busyUntil = Date.distantPast
 
     override init() {
         super.init()
@@ -47,6 +49,7 @@ import Wrist
 
     private func play(_ buzz: Buzz) {
         let haptics = buzz.haptics
+        busyUntil = .now.addingTimeInterval(0.5 * Double(haptics.count) + 0.5)
         WKInterfaceDevice.current().play(haptics[0])
         guard haptics.count > 1 else { return }
         Task {
@@ -100,7 +103,10 @@ import Wrist
             let buzz = state.buzz(after: max(then, now.addingTimeInterval(-2)), through: now)
             then = now
             // While something is weighed out, a tick is about the weight.
-            if let buzz, buzz != .soon || brew?.isUnderWay != true { play(buzz) }
+            guard let buzz, buzz != .soon || brew?.isUnderWay != true else { continue }
+            // The end of a timer can wait a second; the word to stop can't.
+            if buzz == .rang { try? await Task.sleep(for: .seconds(max(busyUntil.timeIntervalSinceNow, 0))) }
+            play(buzz)
         }
     }
 
