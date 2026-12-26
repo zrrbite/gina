@@ -138,10 +138,20 @@ a later step goes straight there, after asking. As on the
 console one step runs at a time, so a fold's alarm can't ring with the dough
 in the fridge. The new screen has not been used for a bake yet.
 
+With the dough in the fridge the page sums the bake up: the coil folds, the
+bulk fermentation (from the first stretch, or the first fold, to the fridge),
+the recipe, and the proofing box's temperature with every step on its graph.
+They leave the PROOFING page then, which has the bake under way only.
+The bakes are kept for good, under BAKES there and on PROOFING, in the phone's `bakes.json`.
+The box keeps its readings for half a day only, so the phone asks for them when
+the bake ends, or at the next visit if the box can't be reached then. Bakes
+counted on the kitchen display aren't in it.
+
 ![SOURDOUGH through a bake](iphone-sourdough.png)
 
 **PROOFING** shows the temperature in the proofing box, whether that is right
-for the dough, how long it has been, and a graph. It finds the box's server
+for the dough, how long it has been, and a graph. Scrolled down, a bar at the
+top keeps the temperature in sight. It finds the box's server
 (`proofing_box.py`, on whichever computer the sensor's dock is plugged into)
 on the home Wi-Fi, and asks it only while the page is up. The page is
 `ios/GinaKit/Sources/ProofingKit`, a module that knows nothing of bakes: the

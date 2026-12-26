@@ -1,0 +1,121 @@
+import Foundation
+
+/// A bake that went into the fridge: what it was, and how warm the proofing
+/// box was meanwhile.
+public struct BakeRecord: Codable, Equatable, Identifiable, Sendable {
+    /// A step of it, from its start to its end, or to when the next began.
+    public struct Lap: Codable, Equatable, Sendable {
+        public let step: Int
+        public internal(set) var run: TimerRun
+
+        public init(step: Int, run: TimerRun) {
+            self.step = step
+            self.run = run
+        }
+    }
+
+    public let id: UUID
+    public let flourG: Int
+    public let waterPct: Int
+    public let folds: Int
+    public let laps: [Lap]
+    public let fridgeAt: Date
+    /// nil: the box hasn't been asked yet.
+    public internal(set) var box: BoxReadings?
+
+    public init(id: UUID = UUID(), flourG: Int, waterPct: Int, folds: Int, laps: [Lap], fridgeAt: Date,
+                box: BoxReadings? = nil) {
+        self.id = id
+        self.flourG = flourG
+        self.waterPct = waterPct
+        self.folds = folds
+        self.laps = laps
+        self.fridgeAt = fridgeAt
+        self.box = box
+    }
+
+    /// The bulk fermentation: from the dough's first step to the fridge. The
+    /// preferment, the step before the dough, isn't of it.
+    public var bulk: DateInterval? {
+        laps.first { $0.step > 0 }.map { DateInterval(start: $0.run.from, end: max(fridgeAt, $0.run.from)) }
+    }
+}
+
+/// The proofing box's minutes in a bake, oldest first, and the range they
+/// should have been in. None: the box had none for that time.
+public struct BoxReadings: Codable, Equatable, Sendable {
+    public struct Minute: Codable, Equatable, Sendable {
+        public let at: Date
+        public let celsius: Double
+
+        public init(at: Date, celsius: Double) {
+            self.at = at
+            self.celsius = celsius
+        }
+    }
+
+    public let low: Double
+    public let high: Double
+    public let minutes: [Minute]
+
+    public init(low: Double, high: Double, minutes: [Minute]) {
+        self.low = low
+        self.high = high
+        self.minutes = minutes
+    }
+}
+
+/// The bakes that went into the fridge, kept until they are taken out.
+@MainActor public final class BakeLog: ObservableObject {
+    @Published public private(set) var bakes: [BakeRecord] = [] // newest first
+    @Published public private(set) var trouble: String?
+
+    /// How long the box's server keeps its minutes.
+    static let boxKeepsS = 12.0 * 3600
+
+    private let file: URL
+
+    public init(folder: URL) {
+        file = folder.appending(path: "bakes.json")
+        do {
+            bakes = try JSONDecoder().decode([BakeRecord].self, from: Data(contentsOf: file))
+        } catch CocoaError.fileReadNoSuchFile {
+            // The first bake makes it.
+        } catch {
+            trouble = "Couldn't read the earlier bakes: \(error.localizedDescription)"
+        }
+    }
+
+    public func add(_ bake: BakeRecord) {
+        bakes = ([bake] + bakes).sorted { $0.fridgeAt > $1.fridgeAt }
+        save()
+    }
+
+    public func remove(_ bake: BakeRecord) {
+        bakes.removeAll { $0.id == bake.id }
+        save()
+    }
+
+    /// The bake whose temperatures the box can still tell.
+    public func waiting(now: Date = .now) -> BakeRecord? {
+        bakes.first { $0.box == nil && $0.bulk != nil && now.timeIntervalSince($0.fridgeAt) < Self.boxKeepsS }
+    }
+
+    public func keep(_ box: BoxReadings, for bake: BakeRecord) {
+        guard let i = bakes.firstIndex(where: { $0.id == bake.id }) else { return }
+        bakes[i].box = box
+        save()
+    }
+
+    private func save() {
+        // A log that couldn't be read is left as it is, not written over.
+        guard trouble == nil else { return }
+        do {
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
+                                                    withIntermediateDirectories: true)
+            try JSONEncoder().encode(bakes).write(to: file, options: .atomic)
+        } catch {
+            trouble = "Couldn't save the bakes: \(error.localizedDescription)"
+        }
+    }
+}

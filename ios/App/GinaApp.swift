@@ -9,6 +9,7 @@ import SwiftUI
     @StateObject private var book: TimerBook
     @StateObject private var coffee: Coffee
     @StateObject private var log: BrewLog
+    @StateObject private var bakes: BakeLog
     @StateObject private var display: KitchenDisplay
     @StateObject private var feel: PourFeel
     @StateObject private var proofing = ProofingBox(link: NetworkProofing())
@@ -35,6 +36,9 @@ import SwiftUI
         let log = BrewLog(folder: .applicationSupportDirectory)
         coffee.onFinish = { log.add($0) }
         display.onBrews = { log.kitchen($0) }
+        let bakes = BakeLog(folder: .applicationSupportDirectory)
+        book.onBaked = { bakes.add($0) }
+        _bakes = StateObject(wrappedValue: bakes)
         _coffee = StateObject(wrappedValue: coffee)
         _log = StateObject(wrappedValue: log)
         _book = StateObject(wrappedValue: book)
@@ -48,7 +52,8 @@ import SwiftUI
 
     var body: some Scene {
         WindowGroup {
-            RootView(book: book, coffee: coffee, log: log, display: display, feel: feel, proofing: proofing)
+            RootView(book: book, coffee: coffee, log: log, bakes: bakes, display: display, feel: feel,
+                     proofing: proofing)
                 .onChange(of: phase, initial: true) { _, now in
                     switch now {
                     case .active: back()

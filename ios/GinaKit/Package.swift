@@ -26,7 +26,7 @@ let package = Package(
         .target(name: "ProofingKit"),
         .target(name: "WristViews", dependencies: ["Wrist"]),
         .target(name: "GinaViews", dependencies: ["GinaKit", "ProofingKit", "Wrist"]),
-        .testTarget(name: "GinaKitTests", dependencies: ["GinaKit", "GinaViews", "Wrist", "WristViews"]),
+        .testTarget(name: "GinaKitTests", dependencies: ["GinaKit", "GinaViews", "ProofingKit", "Wrist", "WristViews"]),
         .testTarget(name: "ProofingKitTests", dependencies: ["ProofingKit"]),
     ],
     cxxLanguageStandard: .cxx17
