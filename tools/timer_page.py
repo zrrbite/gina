@@ -3,9 +3,9 @@
 gina-console keeps its running timers in ~/.config/gina/timers, the recent
 ones in recent-timers, the ones that are over in timer-log and a stopwatch
 in stopwatch; this reads those files
-and serves a page with the countdowns, and the stopwatch counting up, laid
-out like the phone's own timers. The page only shows them. Save it to the
-home screen and it opens like an app.
+and serves a page with the countdowns, and the stopwatch counting up, in the
+iPhone app's look, and above them the brew under way, as the app shows it.
+The page only shows them. Save it to the home screen and it opens like an app.
 
 The iPhone app (ios/) may also start, stop, mute and unmute timers here: POST
 /timers, /timers/stop, /timers/mute, /timers/unmute. Each is left as a file in inbox/, which gina-console empties,
@@ -189,48 +189,66 @@ PAGE = """<!DOCTYPE html>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Timers">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#120f0d">
 <title>Timers</title>
 <style>
-  body { margin: 0; background: #000; color: #fff;
-         font-family: -apple-system, system-ui, sans-serif;
-         padding: env(safe-area-inset-top) 20px 40px; }
-  h1 { font-size: 40px; font-weight: 700; margin: 28px 0 8px; }
-  h2 { font-size: 22px; font-weight: 600; margin: 28px 0 0; }
-  .row { border-top: 1px solid #333; padding: 14px 0; }
-  .time { font-size: 64px; font-weight: 200; font-variant-numeric: tabular-nums;
-          line-height: 1.05; }
-  .label { font-size: 18px; color: #fff; margin-top: 2px; }
-  .recent .time { color: #8e8e93; }
-  .recent .label { color: #8e8e93; }
-  .done .time { color: #ff9f0a; }
-  .stopwatch .time { color: #30d158; }
-  .none { color: #8e8e93; font-size: 18px; padding: 14px 0; border-top: 1px solid #333; }
-  .stale { color: #ff453a; font-size: 14px; margin-top: 18px; }
+  /* The iPhone app's colours (GinaViews/Look.swift). */
+  :root { color-scheme: dark; --paper: #120f0d; --card: #26211c; --dim: #9e9e9e;
+          --done: #f25c4d; --under: #f7cc4d; --on: #6bd173; --time: #87b0de; }
+  body { margin: 0; background: var(--paper); color: #fff;
+         font-family: ui-rounded, -apple-system, system-ui, sans-serif;
+         font-variant-numeric: tabular-nums;
+         padding: env(safe-area-inset-top) 16px 40px; }
+  main { max-width: 640px; margin: 0 auto; }
+  h1 { font-size: 34px; font-weight: 700; margin: 24px 0 14px; }
+  h2 { font-size: 13px; font-weight: 600; color: var(--dim); margin: 24px 0 10px; }
+  .card { background: var(--card); border-radius: 18px; padding: 16px; margin-bottom: 14px; }
+  .time { font-size: 58px; font-weight: 700; line-height: 1.1; }
+  .label { font-size: 17px; color: var(--dim); }
+  .recent { display: flex; justify-content: space-between; gap: 12px; padding: 14px 16px;
+            border-radius: 14px; margin-bottom: 10px; font-weight: 600; }
+  .recent .label { font-size: 15px; font-weight: 400; }
+  .done .time { color: var(--done); }
+  .stopwatch .time { color: var(--on); }
+  .none { color: var(--dim); font-size: 17px; }
+  .stale { color: var(--done); font-size: 14px; margin-top: 18px; }
+  .brew { text-align: center; }
+  .small { font-size: 13px; font-weight: 600; color: var(--dim); }
+  .headline { font-size: 17px; font-weight: 600; color: var(--dim); margin-top: 4px; }
+  .weight { font-size: min(88px, 22vw); font-weight: 700; line-height: 1.15; white-space: nowrap; }
+  .bar { position: relative; height: 6px; border-radius: 3px; background: var(--paper);
+         overflow: hidden; margin: 6px 0; }
+  .bar i { position: absolute; top: 0; bottom: 0; left: 0; }
+  .bar .window { left: auto; right: 0; background: var(--on); opacity: .35; }
+  .pair { display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+          text-align: left; font-size: 15px; color: var(--dim); }
+  .pair .clock { font-size: 44px; font-weight: 700; color: #fff; }
+  .now { font-size: 22px; font-weight: 700; margin: 6px 0; }
+  .battery { font-size: 13px; color: var(--dim); margin: 0 0 14px; }
+  .battery.low { color: var(--done); }
 </style>
 </head>
 <body>
+<main>
+<div id="brew"></div>
 <h1>Timers</h1>
 <div id="running"></div>
-<h2 id="recents-head">Recents</h2>
+<h2 id="recents-head">RECENT</h2>
 <div id="recents"></div>
 <div id="stale" class="stale"></div>
+</main>
 <script>
 let data = {now: 0, timers: [], recents: [], stopwatch: null};
 let skew = 0;          // the Pi's clock minus the phone's
 let fetchedAt = 0;
-function gone(s) {  // the stopwatch: rounded down, the hours go on past a day
-  s = Math.max(0, Math.floor(s));
+const two = n => String(n).padStart(2, "0");
+function clocked(s) {
   const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60;
-  const two = n => String(n).padStart(2, "0");
   return h > 0 ? h + ":" + two(m) + ":" + two(x) : m + ":" + two(x);
 }
-function left(s) {
-  s = Math.max(0, Math.ceil(s));
-  const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60;
-  const two = n => String(n).padStart(2, "0");
-  return h > 0 ? h + ":" + two(m) + ":" + two(x) : m + ":" + two(x);
-}
+// The stopwatch: rounded down, the hours go on past a day.
+const gone = s => clocked(Math.max(0, Math.floor(s)));
+const left = s => clocked(Math.max(0, Math.ceil(s)));
 function length(min) {
   const h = Math.floor(min / 60), m = min % 60;
   if (h === 0) return m + " min";
@@ -238,44 +256,41 @@ function length(min) {
 }
 function clock(unix) {
   const d = new Date(unix * 1000);
-  return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  return two(d.getHours()) + ":" + two(d.getMinutes());
 }
-function row(cls, time, label) {
-  const r = document.createElement("div");
-  r.className = "row " + cls;
-  const t = document.createElement("div"); t.className = "time"; t.textContent = time;
-  const l = document.createElement("div"); l.className = "label"; l.textContent = label;
-  r.append(t, l);
-  return r;
+function add(to, cls, text) {
+  const e = document.createElement("div");
+  e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  to.append(e);
+  return e;
+}
+function row(to, cls, time, label) {
+  const r = add(to, "card " + cls);
+  add(r, "time", time);
+  add(r, "label", label);
 }
 function draw() {
   const now = Date.now() / 1000 + skew;
   const running = document.getElementById("running");
   running.replaceChildren();
   const w = data.stopwatch;  // counting up, first
-  if (w) {
-    running.append(row("stopwatch", gone(now - w.startedAt),
-                       w.name + " \u00b7 since " + clock(w.startedAt)));
-  }
-  if (data.timers.length === 0 && !w) {
-    const n = document.createElement("div"); n.className = "none";
-    n.textContent = "No timers running";
-    running.append(n);
-  }
+  if (w) row(running, "stopwatch", gone(now - w.startedAt), w.name + " \u00b7 since " + clock(w.startedAt));
+  if (data.timers.length === 0 && !w) add(running, "card none", "No timers running");
   for (const t of data.timers) {
     const s = t.endsAt - now;
     const label = t.step + (t.message ? " \u00b7 " + t.message : "") + " \u00b7 " +
                   length(Math.round(t.lengthS / 60)) + (t.muted ? " \u00b7 muted" : "") +
-                  (s > 0 ? " \u00b7 done at " + clock(t.endsAt) : " \u00b7 done");
-    running.append(row(s > 0 ? "" : "done", left(s), label));
+                  (s > 0 ? " \u00b7 rings at " : " \u00b7 rang at ") + clock(t.endsAt);
+    row(running, s > 0 ? "" : "done", s > 0 ? left(s) : "DONE", label);
   }
   const recents = document.getElementById("recents");
   recents.replaceChildren();
   document.getElementById("recents-head").style.display = data.recents.length ? "" : "none";
   for (const r of data.recents) {
-    recents.append(row("recent", left(r.minutes * 60),
-                       r.title + (r.message ? " \u00b7 " + r.message : "") + " \u00b7 " + length(r.minutes) +
-                       (r.muted ? " \u00b7 muted" : "")));
+    const e = add(recents, "card recent");
+    add(e, "", r.title + (r.message ? " \u00b7 " + r.message : ""));
+    add(e, "label", length(r.minutes) + (r.muted ? " \u00b7 muted" : ""));
   }
   document.getElementById("stale").textContent =
     fetchedAt && Date.now() - fetchedAt > 30000 ? "Can't reach the kitchen Pi" : "";
@@ -289,10 +304,108 @@ async function fetchTimers() {
   } catch (e) { /* shown as stale after 30 s */ }
   draw();
 }
+
+// The brew on the kitchen display, as the app shows it (CoffeePage.swift,
+// Chase.swift): only looked at from here.
+const COLOURS = {under: "var(--under)", on: "var(--on)", over: "var(--done)"};
+const grams = g => (g.toFixed(1) === "-0.0" ? "0.0" : g.toFixed(1)) + " g";
+const short = g => Number.isInteger(g) ? String(g) : g.toFixed(1);
+function chase(b) {  // the time to have all the water in; null: nothing to race
+  if (b.phase === "coffee" || !(b.pourToS > 0) || b.pourFromS === undefined) return null;
+  const isOver = b.pouredS !== undefined;
+  const at = Math.floor(isOver ? b.pouredS : b.elapsedS);
+  const late = at > b.pourToS, early = at < b.pourFromS;
+  return {
+    gone: Math.min(at / b.pourToS, 1),
+    windowPart: 1 - b.pourFromS / b.pourToS,
+    colour: late ? "var(--done)" : !early ? "var(--on)" : isOver ? "var(--under)" : "var(--time)",
+    text: late ? gone(at - b.pourToS) + " late"
+      : isOver ? (early ? gone(b.pourFromS - at) + " early" : "on time")
+      : b.phase === "done" ? "" : gone(b.pourToS - at) + " left"
+  };
+}
+function headline(b) {
+  switch (b.phase) {
+    case "coffee": return "Put " + short(b.doseMinG) + "\u2013" + short(b.doseMaxG) + " g of coffee in";
+    case "ready": return "Pour: the clock starts with the water";
+    case "brewing": return "Brewing";
+    case "done": return b.abandoned ? "Ended: nobody came back" : "Done";
+    default: return "Waiting for a reading";
+  }
+}
+function drawBrew(b) {
+  const page = document.getElementById("brew");
+  page.replaceChildren();
+  if (!b) return;
+  const water = ["ready", "brewing", "done"].includes(b.phase);
+  const colour = b.phase === "brewing" || b.phase === "done" ? COLOURS[b.zone] : "#fff";
+  const card = add(page, "card brew");
+  card.style.marginTop = "24px";
+  add(card, "small", "IN THE KITCHEN" + (b.profile ? " \u00b7 " + b.profile : ""));
+  add(card, "headline", headline(b));
+  add(card, "weight", grams(water ? b.waterG : b.netG)).style.color = colour;
+  if (water) {
+    const part = (bar, cls, width, fill) => {
+      const i = document.createElement("i");
+      i.className = cls;
+      i.style.width = 100 * Math.min(Math.max(width, 0), 1) + "%";
+      if (fill) i.style.background = fill;
+      bar.append(i);
+    };
+    part(add(card, "bar"), "", b.targetG > 0 ? b.waterG / b.targetG : 0, colour);
+    const c = chase(b);
+    if (c) {
+      const bar = add(card, "bar");
+      part(bar, "window", c.windowPart);
+      part(bar, "", c.gone, c.colour);
+    }
+    const first = add(card, "pair");
+    add(first, "", "of " + Math.floor(b.targetG) + " g water");
+    add(first, "clock", gone(b.elapsedS));
+    const second = add(card, "pair");
+    add(second, "", (b.doseG !== undefined ? grams(b.doseG) + " coffee" : "coffee not weighed") +
+        (b.pouredS !== undefined ? " \u00b7 all water in at " + gone(b.pouredS) : ""));
+    if (c) add(second, "", c.text).style.color = c.colour;
+  }
+  if (b.now && (b.phase === "ready" || b.phase === "brewing")) {
+    const step = add(page, "card");
+    add(step, "small", "STEP " + ((b.step || 0) + 1) + " OF " + b.steps);
+    add(step, "now", b.now);
+    if (b.then) add(step, "label", "Then: " + b.then);
+  }
+  if (b.battery !== undefined) {
+    add(page, "battery" + (b.batteryLow ? " low" : ""), "Her battery " + b.battery + " %" +
+        (b.batteryOld ? " when last heard" : "") + (b.batteryLow ? ", charge her soon" : ""));
+  }
+}
+let brew = null, brewAt = 0, brewTimer = 0, brewAsking = false;
+async function followBrew() {  // often while there is one, now and then while there is none
+  clearTimeout(brewTimer);
+  if (document.hidden || brewAsking) return;
+  brewAsking = true;
+  try {
+    const r = await fetch("brew.json", {cache: "no-store"});
+    brew = (await r.json()).brew;
+    brewAt = Date.now();
+  } catch (e) {  // a short gap in the Wi-Fi doesn't blank it, and an old weight isn't taken for now's
+    if (Date.now() - brewAt > 3000) brew = null;
+  }
+  brewAsking = false;
+  drawBrew(brew);
+  const pouring = brew && (brew.phase === "ready" || brew.phase === "brewing" ||
+                           (brew.phase === "coffee" && brew.netG >= 1));
+  brewTimer = setTimeout(followBrew, pouring ? 250 : brew ? 500 : 3000);
+}
+
 fetchTimers();
+followBrew();
 setInterval(fetchTimers, 5000);
 setInterval(draw, 250);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) fetchTimers(); });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  fetchTimers();
+  followBrew();
+});
 </script>
 </body>
 </html>
@@ -518,6 +631,8 @@ def selftest():
             page = urllib.request.urlopen("http://127.0.0.1:%d/" % port, timeout=5).read().decode()
             check("Timers" in page and "timers.json" in page, "the page fetches the timers")
             check("stopwatch" in page and "since" in page, "the page shows the stopwatch")
+            check('fetch("brew.json"' in page, "the page fetches the brew")
+            check("POST" not in page, "the page only shows: it asks for nothing to be done")
             try:
                 urllib.request.urlopen("http://127.0.0.1:%d/nope" % port, timeout=5)
                 check(False, "an unknown path is a 404")

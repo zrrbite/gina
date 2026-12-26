@@ -553,15 +553,16 @@ steps ring here too: while a step's timer runs, and half an hour after it
 rang.
 [Design](docs/superpowers/specs/2026-12-26-proofing-box-design.md)
 
-**The timers on the phone.** `tools/timer_page.py` serves a page with the
-stopwatch, the running timers and the recent ones, counting, at
+**The timers and the brew on the phone.** `tools/timer_page.py` serves a page
+with the stopwatch, the running timers and the recent ones, counting, and above
+them the brew under way, in the iPhone app's look, at
 `http://raspberrypi.local:8080` on the home Wi-Fi (in Safari: Share → Add to
 Home Screen, and it opens like an app). It reads the console's files and
 only shows them; starting and stopping stay on the console. On the Pi it
-runs as its own service, `console/pi/gina-timers.service`. For the iPhone
-app it also passes on the brew under way (`/brew.json`), which the console
-writes to `/dev/shm/gina-brew`, in memory, four times a second while it has
-the scale (`--live-file`);
+runs as its own service, `console/pi/gina-timers.service`. The brew under way
+(`/brew.json`, for the page and the iPhone app) is what the console writes to
+`/dev/shm/gina-brew`, in memory, four times a second while it has the scale
+(`--live-file`).
 `python3 tools/timer_page.py --selftest` checks it.
 
 **The screen timeout.** After `sleep-after` minutes unused the backlight goes
