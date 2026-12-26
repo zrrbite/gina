@@ -207,12 +207,18 @@ public struct PizzaPage: View {
 
 /// The proofing box, asked for only while its page is up: until it is opened
 /// once, nothing is looked for on the network.
+/// The timers are marked on its graph, the phone's and the kitchen display's.
 private struct ProofingPage: View {
     let box: ProofingBox
+    @ObservedObject var book: TimerBook
+    @ObservedObject var display: KitchenDisplay
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        ProofingView(box: box)
+        let marks = timerRuns(book: book, display: display).map {
+            ProofingMark(name: $0.title, from: $0.from, to: $0.to)
+        }
+        ProofingView(box: box, marks: marks)
             .task(id: phase) { if phase == .active { await box.follow() } }
     }
 }
@@ -258,7 +264,7 @@ public struct RootView: View {
                 .tabItem { Label("Timers", systemImage: "timer") }
             page { TimelineView(.periodic(from: .now, by: 1)) { SourdoughPage(book: book, now: $0.date) } }
                 .tabItem { Label("Sourdough", systemImage: "birthday.cake") }
-            page { ProofingPage(box: proofing) }
+            page { ProofingPage(box: proofing, book: book, display: display) }
                 .tabItem { Label("Proofing", systemImage: "thermometer.medium") }
             page { PizzaPage(book: book) }
                 .tabItem { Label("Pizza", systemImage: "circle.grid.2x2") }

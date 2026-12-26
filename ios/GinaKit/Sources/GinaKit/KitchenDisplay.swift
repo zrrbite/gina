@@ -39,12 +39,42 @@ extension KitchenTimer {
     /// Its name on the display. A step of a bake goes by another than here:
     /// the display counts its own bake by timers of the steps' names, and
     /// would take the phone's for one of those. At most 16 letters, as there.
-    var kitchenTitle: String {
-        for (step, name) in [("PREFERMENT", "BREAD PREFERMENT"), ("FIRST STRETCH", "BREAD STRETCH")] where title == step {
-            return name
+    var kitchenTitle: String { GinaKit.kitchenTitle(title) }
+}
+
+func kitchenTitle(_ title: String) -> String {
+    for (step, name) in [("PREFERMENT", "BREAD PREFERMENT"), ("FIRST STRETCH", "BREAD STRETCH")] where title == step {
+        return name
+    }
+    let fold = "COIL FOLD "
+    return title.hasPrefix(fold) ? "BREAD FOLD " + title.dropFirst(fold.count) : title
+}
+
+/// What the display's page tells of its timers.
+public struct DisplayPage: Decodable, Sendable {
+    public let timers: [DisplayTimer]
+    /// The ones that are over, of the last two days; none from an older page.
+    public let past: [TimerRun]
+
+    init(timers: [DisplayTimer], past: [TimerRun] = []) {
+        self.timers = timers
+        self.past = past
+    }
+
+    private enum Key: String, CodingKey { case timers, log }
+    private struct Over: Decodable {
+        let step: String
+        let startedAt: Double
+        let endedAt: Double
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Key.self)
+        timers = try c.decode([DisplayTimer].self, forKey: .timers)
+        past = try (c.decodeIfPresent([Over].self, forKey: .log) ?? []).map {
+            TimerRun(title: $0.step, from: Date(timeIntervalSince1970: $0.startedAt),
+                     to: Date(timeIntervalSince1970: $0.endedAt))
         }
-        let fold = "COIL FOLD "
-        return title.hasPrefix(fold) ? "BREAD FOLD " + title.dropFirst(fold.count) : title
     }
 }
 
@@ -57,7 +87,7 @@ public enum DisplayAnswer: Sendable {
 /// The way to the kitchen display; a stand-in in the tests. Throws when it
 /// can't be reached.
 @MainActor public protocol DisplayLink: AnyObject {
-    func timers() async throws -> [DisplayTimer]
+    func page() async throws -> DisplayPage
     func ask(_ request: DisplayRequest) async throws -> DisplayAnswer
     /// Its log of brews, a brews.csv.
     func brews() async throws -> String
@@ -73,7 +103,7 @@ public enum DisplayAnswer: Sendable {
     @Published public var isOn: Bool {
         didSet {
             store.set(isOn, forKey: "display.on")
-            if !isOn { (isFound, timers, brew) = (false, [], nil) }
+            if !isOn { (isFound, timers, past, brew) = (false, [], [], nil) }
         }
     }
     /// Whether the phone's next timers ring there as well, on the Sonos. On
@@ -81,6 +111,8 @@ public enum DisplayAnswer: Sendable {
     @Published public var ringsThere: Bool { didSet { store.set(ringsThere, forKey: "display.rings") } }
     @Published public private(set) var isFound = false
     @Published public private(set) var timers: [DisplayTimer] = []
+    /// Its timers that are over; kept while it is out of reach.
+    @Published public private(set) var past: [TimerRun] = []
     /// The brew there, while it is followed.
     @Published public private(set) var brew: KitchenBrew?
 
@@ -204,9 +236,10 @@ public enum DisplayAnswer: Sendable {
                     waiting.removeAll { $0 == request }
                 }
             }
-            let theirs = try await link.timers()
+            let theirs = try await link.page()
             guard isOn else { return }
-            timers = theirs
+            timers = theirs.timers
+            if past != theirs.past { past = theirs.past }
             isFound = true
             if brewsAt.map({ now().timeIntervalSince($0) > 60 }) ?? true, let csv = try? await link.brews() {
                 brewsAt = now()

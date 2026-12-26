@@ -45,8 +45,11 @@ public struct ProofingReading: Decodable, Equatable, Sendable {
     public var sensors: [Sensor] { [main] + others }
 
     public var state: State? {
-        main.celsius.map { $0 < range.lowerBound ? .cold : $0 > range.upperBound ? .warm : .right }
+        main.celsius.map(Self.shown).map { $0 < range.lowerBound ? .cold : $0 > range.upperBound ? .warm : .right }
     }
+
+    /// To a tenth, as it is read and so as it is judged: "25.0°" isn't too cold.
+    static func shown(_ celsius: Double) -> Double { (celsius * 10).rounded() / 10 }
 
     /// Each one's last so many hours, up to the newest of any.
     func lines(hours: Int) -> [Line] {
@@ -61,7 +64,7 @@ public struct ProofingReading: Decodable, Equatable, Sendable {
     /// hours, and how many there are readings of: a gap counts as neither.
     func minutesRight(hours: Int) -> (right: Int, of: Int) {
         let points = lines(hours: hours).first?.points ?? []
-        return (points.filter { range.contains($0.celsius) }.count, points.count)
+        return (points.filter { range.contains(Self.shown($0.celsius)) }.count, points.count)
     }
 
     /// What the graph goes from and to: whole degrees, with room around the

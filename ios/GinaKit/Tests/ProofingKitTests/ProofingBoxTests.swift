@@ -45,6 +45,8 @@ private func reading(_ celsius: String, readAgo: Double = 1, minutes: Minutes = 
     #expect(r.others.map(\.id) == [.other] && r.others.first?.celsius == 22.5) // and the state is the main one's
     #expect(r.sensors.map(\.name) == ["Box", "Radio Shimmer"])
     #expect(try reading("24.9").state == .cold && reading("29.1").state == .warm)
+    #expect(try reading("24.95").state == .right && reading("24.94").state == .cold) // as shown: 25.0 and 24.9
+    #expect(try reading("29.04").state == .right && reading("29.05").state == .warm)
     let silent = try reading("null", readAgo: 600)
     #expect(silent.main.celsius == nil && silent.state == nil && silent.main.readAt == now.addingTimeInterval(-600))
     #expect(silent.others.first?.readAt == nil && !silent.main.isFaulty)
@@ -58,7 +60,7 @@ private func reading(_ celsius: String, readAgo: Double = 1, minutes: Minutes = 
 
 @Test func theMinutesInTheRangeAreCounted() throws {
     // Its edges count; the gap, the other one and what is before the hour don't.
-    let r = try reading("27", minutes: [(90, 27), (50, 24.9), (49, 25), (20, 27), (19, 29), (18, 29.1)],
+    let r = try reading("27", minutes: [(90, 27), (50, 24.94), (49, 24.98), (20, 27), (19, 29.04), (18, 29.1)],
                         other: "27", otherMinutes: [(20, 27), (19, 27), (18, 27)])
     #expect(r.minutesRight(hours: 1) == (3, 5))
     #expect(r.minutesRight(hours: 3) == (4, 6))
@@ -92,6 +94,23 @@ private func reading(_ celsius: String, readAgo: Double = 1, minutes: Minutes = 
     }
     #expect(try read("oven", "other").main.id == .other)
     #expect(throws: (any Error).self) { try read("oven") }
+}
+
+private func mark(_ name: String, _ from: Double, _ to: Double) -> ProofingMark {
+    ProofingMark(name: name, from: now.addingTimeInterval(-from * 60), to: now.addingTimeInterval(-to * 60))
+}
+
+@Test func aMarkSaysHowWarmItWasThen() throws {
+    let r = try reading("27", minutes: [(100, 20), (50, 24), (49, 26), (20, 27), (19, 28), (1, 30)], other: "27",
+                        otherMinutes: [(50, 5)])
+    let marks = [mark("FOLD 2", 20.5, -40), mark("FOLD 1", 50.5, 20.5), mark("LONG AGO", 200, 90), mark("AHEAD", -5, -9)]
+    let hour = r.marked(marks, hours: 1)
+    #expect(hour.map(\.id) == [1, 2] && hour.map(\.mark.name) == ["FOLD 1", "FOLD 2"])
+    #expect(hour[0].celsius == 25 && hour[0].right == 1 && hour[0].of == 2)
+    #expect(hour[1].right == 2 && hour[1].of == 3) // still on
+    #expect(r.marked(marks, hours: 3).map(\.mark.name) == ["LONG AGO", "FOLD 1", "FOLD 2"])
+    #expect(r.marked([mark("IN THE GAP", 40, 30)], hours: 1).first?.celsius == nil)
+    #expect(try reading("null").marked(marks, hours: 1).isEmpty)
 }
 
 @MainActor @Test func aShortGapIsNotToldAndALongOneIs() async throws {
@@ -136,9 +155,10 @@ private func reading(_ celsius: String, readAgo: Double = 1, minutes: Minutes = 
         box(reading("24.1", minutes: cooling, other: "21.3", otherMinutes: warming.map { ($0.ago, $0.celsius - 6) })),
         box(reading("null", readAgo: 900, minutes: cooling.filter { !(100...130).contains($0.ago) && $0.ago > 15 })),
     ]
+    let folds = [mark("FIRST STRETCH", 165, 135), mark("COIL FOLD 1", 135, 75), mark("COIL FOLD 2", 75, 15)]
     let sheet = HStack(alignment: .top, spacing: 20) {
         ForEach(0..<boxes.count, id: \.self) {
-            ProofingView(box: boxes[$0]).frame(width: 375, height: 700)
+            ProofingView(box: boxes[$0], marks: $0 == 2 ? folds : []).frame(width: 375, height: 900)
                 .clipShape(RoundedRectangle(cornerRadius: 30))
         }
     }

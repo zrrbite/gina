@@ -83,7 +83,7 @@ private let t0 = Date(timeIntervalSince1970: 1_000_000)
     var isAway = false
     var running: [DisplayTimer] = []
     var asked: [DisplayRequest] = []
-    func timers() async throws -> [DisplayTimer] { running }
+    func page() async throws -> DisplayPage { DisplayPage(timers: running) }
     func brews() async throws -> String { "" }
     func ask(_ r: DisplayRequest) async throws -> DisplayAnswer {
         asked.append(r)

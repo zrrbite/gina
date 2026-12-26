@@ -25,10 +25,14 @@ extension ProofingReading.Place {
 /// the other one, and how both have gone.
 public struct ProofingView: View {
     @ObservedObject var box: ProofingBox
+    private let marks: [ProofingMark]
     @State private var hours = 3
     @State private var touched: Date?
 
-    public init(box: ProofingBox) { self.box = box }
+    public init(box: ProofingBox, marks: [ProofingMark] = []) {
+        self.box = box
+        self.marks = marks
+    }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 24) {
@@ -131,6 +135,7 @@ public struct ProofingView: View {
 
     private func history(_ reading: ProofingReading) -> some View {
         let lines = reading.lines(hours: hours).filter { $0.points.count > 1 }
+        let marked = reading.marked(marks, hours: hours)
         return VStack(alignment: .leading, spacing: 12) {
             Picker("Time shown", selection: $hours) {
                 ForEach([1, 3, 12], id: \.self) { Text("\($0) h").tag($0) }
@@ -141,11 +146,35 @@ public struct ProofingView: View {
                 Text("The graph starts after a couple of minutes.").foregroundStyle(Look.dim)
             } else {
                 right(reading.minutesRight(hours: hours))
-                graph(lines, reading.range, reading.scale(lines))
+                graph(lines, marked, reading.range, reading.scale(lines))
+                ForEach(marked) { during($0) }
             }
         }
         .padding()
         .background(Look.card, in: RoundedRectangle(cornerRadius: 18))
+    }
+
+    /// What a number on the graph is, and how warm the box was then.
+    private func during(_ it: ProofingReading.Marked) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text("\(it.id)").font(.caption.weight(.bold).monospacedDigit()).foregroundStyle(Look.dim)
+                .frame(minWidth: 16)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(it.mark.name).foregroundStyle(.white)
+                Text("\(clock(it.mark.from)) to \(clock(it.mark.to))").foregroundStyle(Look.dim)
+            }
+            Spacer()
+            if let celsius = it.celsius {
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text("\(degrees(celsius)) on average").foregroundStyle(.white)
+                    Text("\(length(it.right)) of \(length(it.of)) in the green").foregroundStyle(Look.dim)
+                }
+            }
+        }
+        .font(.subheadline.monospacedDigit())
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .accessibilityElement(children: .combine)
     }
 
     /// How long the box was in the green part of the graph.
@@ -172,7 +201,7 @@ public struct ProofingView: View {
         let point: ProofingReading.Point
     }
 
-    private func graph(_ lines: [ProofingReading.Line], _ range: ClosedRange<Double>,
+    private func graph(_ lines: [ProofingReading.Line], _ marked: [ProofingReading.Marked], _ range: ClosedRange<Double>,
                        _ scale: ClosedRange<Double>) -> some View {
         let shown: [Touched] = touched.map { at in
             lines.compactMap { line in nearest(line.points, at).map { Touched(id: line.id, name: line.name, point: $0) } }
@@ -196,6 +225,16 @@ public struct ProofingView: View {
                             .foregroundStyle(line.id.colour)
                             .accessibilityLabel(line.name)
                     }
+                }
+                // Where each began; one from before the graph has only its line in the list.
+                ForEach(marked.filter { $0.mark.from >= from && $0.mark.from <= to }) { it in
+                    RuleMark(x: .value("Time", it.mark.from))
+                        .foregroundStyle(Look.dim.opacity(0.7))
+                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 4]))
+                        .annotation(position: .top, spacing: 2) {
+                            Text("\(it.id)").font(.caption.weight(.bold)).foregroundStyle(Look.dim)
+                        }
+                        .accessibilityLabel(it.mark.name)
                 }
                 if let first = shown.first {
                     RuleMark(x: .value("Time", first.point.at)).foregroundStyle(Look.rule)
@@ -256,6 +295,6 @@ public struct ProofingView: View {
     private func length(_ minutes: Int) -> String {
         minutes < 60 ? "\(minutes) min" : "\(minutes / 60) h \(minutes % 60) min"
     }
-    private func degrees(_ celsius: Double) -> String { String(format: "%.1f°", celsius) }
+    private func degrees(_ celsius: Double) -> String { String(format: "%.1f°", ProofingReading.shown(celsius)) }
     private func whole(_ celsius: Double) -> String { String(format: "%g", celsius) }
 }

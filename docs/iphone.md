@@ -146,8 +146,13 @@ for the dough, how long it has been, and a graph. It finds the box's server
 on the home Wi-Fi, and asks it only while the page is up. The page is
 `ios/GinaKit/Sources/ProofingKit`, a module that knows nothing of bakes: the
 same files are the whole of an app of its own, Proofing, in a private repo.
-Change them there first and copy them here, tests too. Not tied to SOURDOUGH's
-steps yet.
+Change them there first and copy them here, tests too.
+
+The timers are marked on the graph, the phone's and the kitchen display's, the
+steps of a bake among them, with how warm the box was during each. Both keep
+the ones that are over for two days; the display's come with `timers.json`
+(`log`), once *Show its timers here* is on under TIMERS and the Pi has a console
+that keeps them.
 
 **By voice:** "Start a Gina timer", and Siri asks for the minutes; "Gina time
 left" says what is running. Both are in the Shortcuts app too, where a timer

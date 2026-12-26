@@ -19,9 +19,10 @@ import Wrist
     var running: [DisplayTimer] = []
     var whileAsked: (() -> Void)?
 
-    func timers() async throws -> [DisplayTimer] {
+    var past: [TimerRun] = []
+    func page() async throws -> DisplayPage {
         if isAway { throw Away() }
-        return running
+        return DisplayPage(timers: running, past: past)
     }
 
     var log = ""
@@ -86,6 +87,37 @@ import Wrist
     #expect(h.link.running.isEmpty && h.display.timers.isEmpty)
     await h.display.refresh()
     #expect(h.link.asked.map(\.kind) == [.start, .stop])
+}
+
+@Test func thePageTellsOfTheTimersThatAreOver() throws {
+    let json = #"{"now": 1, "timers": [], "recents": [], "log": [{"step": "OVEN", "startedAt": 100, "endedAt": 200}]}"#
+    let page = try JSONDecoder().decode(DisplayPage.self, from: Data(json.utf8))
+    #expect(page.past == [TimerRun(title: "OVEN", from: Date(timeIntervalSince1970: 100), to: Date(timeIntervalSince1970: 200))])
+    let older = try JSONDecoder().decode(DisplayPage.self, from: Data(#"{"timers": []}"#.utf8))
+    #expect(older.past.isEmpty)
+}
+
+@MainActor @Test func everyTimerIsMarkedOnce() async {
+    let h = Home()
+    let start = Date(timeIntervalSince1970: Date.now.timeIntervalSince1970.rounded(.down) - 600)
+    func at(_ minutes: Double) -> Date { start.addingTimeInterval(minutes * 60) }
+    // A step of the phone's bake, there under a name of its own.
+    await h.book.startStep(Bake.steps[1], now: start)
+    h.link.past = [TimerRun(title: "OVEN", from: at(-60), to: at(-40))]
+    await h.display.refresh()
+    #expect(h.link.running.map(\.step) == ["BREAD STRETCH"])
+    #expect(timerRuns(book: h.book, display: h.display).map(\.title) == ["FIRST STRETCH", "OVEN"])
+    // Taken away here, and a little later there.
+    h.book.remove(h.book.timers[0], now: at(9))
+    h.link.running = []
+    h.link.past.append(TimerRun(title: "BREAD STRETCH", from: start, to: at(9.1)))
+    await h.display.refresh()
+    let runs = timerRuns(book: h.book, display: h.display)
+    #expect(runs.map(\.title) == ["FIRST STRETCH", "OVEN"] && runs[0].to == at(9))
+    // Out of reach, what is known stays.
+    h.link.isAway = true
+    await h.display.refresh()
+    #expect(timerRuns(book: h.book, display: h.display).count == 2)
 }
 
 @MainActor @Test func onceConnectedTheKitchenRingsUnlessToldNotTo() async {
