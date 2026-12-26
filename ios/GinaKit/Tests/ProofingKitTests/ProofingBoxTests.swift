@@ -54,7 +54,7 @@ private func reading(_ celsius: String, readAgo: Double = 1, minutes: Minutes = 
 
 @Test func theHoursShownEndTogether() throws {
     let r = try reading("27", minutes: [(90, 24), (70, 25), (30, 26), (10, 27)], other: "27", otherMinutes: [(80, 20), (65, 21), (40, 22)])
-    #expect(r.lines(hours: 1).map { $0.points.map(\.celsius) } == [[25, 26, 27], [21, 22]])
+    #expect(r.lines(hours: 1).map { $0.points.map(\.celsius) } == [[26, 27], [21, 22]]) // sixty minutes, not sixty-one
     #expect(try reading("null").lines(hours: 1).isEmpty)
 }
 

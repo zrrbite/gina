@@ -56,7 +56,7 @@ public struct ProofingReading: Decodable, Equatable, Sendable {
         guard let last = sensors.compactMap(\.points.last?.at).max() else { return [] }
         return sensors.map { sensor in
             Line(id: sensor.id, name: sensor.name,
-                 points: sensor.points.filter { last.timeIntervalSince($0.at) <= Double(hours) * 3600 })
+                 points: sensor.points.filter { last.timeIntervalSince($0.at) < Double(hours) * 3600 })
         }
     }
 
