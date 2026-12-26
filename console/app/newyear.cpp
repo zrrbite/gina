@@ -1,5 +1,7 @@
 #include "newyear.hpp"
 
+#include "huge.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <iterator>
@@ -33,6 +35,20 @@ constexpr double EVE[][2] = {
     {2 * HOUR_S, NY_EVENING_PER_S},    // 02:00
     {NY_DAY_S, NEW_YEARS_NIGHT_PER_S}, // the end of New Year's Day
 };
+
+// The words: from when, seconds from midnight, a show how often. Each divides
+// an hour, so that one starts at midnight.
+constexpr double WORDS[][2] = {
+    {-8 * HOUR_S, 120.0},            // 16:00
+    {-1 * HOUR_S, NY_WORDS_EVERY_S}, // 23:00
+    {0.0, 20.0},                     // midnight: one after another
+    {15 * 60.0, NY_WORDS_EVERY_S},   // 00:15
+    {2 * HOUR_S, 300.0},             // 02:00
+};
+constexpr int LETTERS[] = {196, 226, 46, 51, 201}; // all different on the Pi's 16 colours too
+constexpr double LETTER_EVERY_S = 0.4;             // a letter bursts this often
+constexpr double LETTER_OPENS_S = 0.6;             // its sparks' flight into place
+constexpr double WORDS_FALL_S = 13.5;              // when they let go and fall
 
 // A number from _n that looks random and is the same every time.
 unsigned scramble(unsigned _n)
@@ -162,6 +178,149 @@ std::vector<Spark> pickShow(double _agoS, int _picks, int _cols, int _rows)
         else if (age >= 0.0 && age < ROCKET_BURST_S)
         {
             addBurst(out, _cols, _rows, x, y, age, colour);
+        }
+    }
+    return out;
+}
+
+double wordsT(double _s)
+{
+    if (_s < WORDS[0][0] || _s >= NY_DAY_S)
+    {
+        return -1.0;
+    }
+    double every = 0.0;
+    for (const auto &w : WORDS)
+    {
+        every = _s >= w[0] ? w[1] : every;
+    }
+    const double t = _s - std::floor(_s / every) * every;
+    return t < NY_WORDS_S ? t : -1.0;
+}
+
+bool isNewYearsNight(double _s)
+{
+    return _s >= -6 * HOUR_S && _s < 2 * HOUR_S;
+}
+
+int WordsLayout::cols() const
+{
+    int wide = 0;
+    for (const std::string &l : lines)
+    {
+        wide = std::max(wide, hugeWidth(l, across) - across); // no gap after the last
+    }
+    return wide;
+}
+
+int WordsLayout::rows() const
+{
+    return static_cast<int>(lines.size()) * (HUGE_PIXEL_ROWS + 1) - 1;
+}
+
+const std::vector<WordsLayout> &wordsLayouts()
+{
+    static const std::vector<WordsLayout> LAYOUTS = {
+        {{"HAPPY", "NEW YEAR"}, 2},
+        {{"HAPPY", "NEW YEAR"}, 1},
+        {{"HAPPY  NEW  YEAR"}, 1},
+    };
+    return LAYOUTS;
+}
+
+WordsShow wordsShow(double _t, const WordsLayout &_layout, int _row, int _col, int _cols, int _rows)
+{
+    WordsShow out;
+    if (_t < 0.0 || _t >= NY_WORDS_S)
+    {
+        return out;
+    }
+    const int across = _layout.across;
+    int k = 0; // the letter, over all the lines
+    for (std::size_t line = 0; line < _layout.lines.size(); ++line)
+    {
+        const std::string &text = _layout.lines[line];
+        const int top = _row + static_cast<int>(line) * (HUGE_PIXEL_ROWS + 1);
+        int left = _col + (_layout.cols() - (hugeWidth(text, across) - across)) / 2;
+        for (const char c : text)
+        {
+            const std::string letter(1, c);
+            const int step = hugeWidth(letter, across); // with the gap after it
+            const int at = left;
+            left += step;
+            if (c == ' ')
+            {
+                // Dark with the letter before it, so the words stand apart.
+                if (_t >= ROCKET_TRAIL_S + (k - 1) * LETTER_EVERY_S && _t < WORDS_FALL_S)
+                {
+                    out.dark.push_back({top, at, HUGE_PIXEL_ROWS, step});
+                }
+                continue;
+            }
+            const int colour = LETTERS[k % 5]; // never two alike side by side
+            const double x = at + (step - across) / 2.0;
+            const double y = top + HUGE_PIXEL_ROWS / 2;
+            const double age = _t - ROCKET_TRAIL_S - k * LETTER_EVERY_S;
+            const unsigned seed = static_cast<unsigned>(++k) * 1000u;
+            if (age < 0.0)
+            {
+                if (age >= -ROCKET_TRAIL_S)
+                {
+                    addTrail(out.rockets, _cols, _rows, x, y, -age);
+                }
+                continue;
+            }
+            if (age < ROCKET_BURST_S)
+            {
+                addBurst(out.rockets, _cols, _rows, x, y, age, colour);
+            }
+            const double fallen = _t - WORDS_FALL_S;
+            if (fallen < 0.0)
+            {
+                out.dark.push_back({top, at - across, HUGE_PIXEL_ROWS, step + across});
+            }
+            const double open = std::min(1.0, age / LETTER_OPENS_S);
+            const double way = 1.0 - (1.0 - open) * (1.0 - open) * (1.0 - open); // fast, then slow
+            for (int r = 0; r < HUGE_PIXEL_ROWS; ++r)
+            {
+                for (int i = 0; i < step; ++i)
+                {
+                    if (!hugePixel(letter, r, i / across))
+                    {
+                        continue;
+                    }
+                    const unsigned h = scramble(seed + static_cast<unsigned>(r * 40 + i));
+                    double col = x + (at + i - x) * way;
+                    double row = y + (top + r - y) * way;
+                    char glyph = '*';
+                    int shade = colour;
+                    if (fallen >= 0.0)
+                    {
+                        // Let go, each a moment after another, and going out.
+                        const double f = std::max(0.0, fallen - 0.6 * unit(h));
+                        if (f > 0.9 + unit(scramble(h)))
+                        {
+                            continue;
+                        }
+                        col += 6.0 * (unit(scramble(h + 1u)) - 0.5) * f;
+                        row += 4.0 * f * f;
+                        glyph = f < 0.4 ? '*' : f < 0.9 ? '+' : '.';
+                    }
+                    else if (open >= 1.0)
+                    {
+                        // Glittering: here and there a spark flares white.
+                        const auto tick = static_cast<unsigned>(_t * 4.0 + unit(h));
+                        const unsigned g = scramble(h + tick);
+                        shade = g % 16 == 0 ? 231 : colour;
+                    }
+                    const int c2 = static_cast<int>(std::lround(col));
+                    const int r2 = static_cast<int>(std::lround(row));
+                    if (c2 >= 0 && c2 < _cols && r2 >= 0 && r2 < _rows)
+                    {
+                        out.letters.push_back({c2, r2, glyph, shade});
+                    }
+                }
+            }
         }
     }
     return out;
