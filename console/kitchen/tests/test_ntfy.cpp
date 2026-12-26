@@ -67,6 +67,17 @@ static void testAStartIsAQuietPush()
     CHECK(p.tags == "hourglass_flowing_sand");
 }
 
+static void testAColdBoxsPush()
+{
+    const NtfyPush p = kitchen::ntfyCold("https://ntfy.sh", "kitchen-abc",
+                                         {kitchen::Proofing::State::Ok, 24.58, 25.0, 29.0});
+    CHECK(p.url == "https://ntfy.sh/kitchen-abc");
+    CHECK(p.title == "PROOFING BOX too cold");
+    CHECK(p.body == "24.6\xC2\xB0, below 25\xC2\xB0 for 10 min");
+    CHECK(p.priority == "high");
+    CHECK(p.tags == "snowflake");
+}
+
 static void testATestPush()
 {
     const NtfyPush p = kitchen::ntfyTest("https://ntfy.sh", "kitchen-abc");
@@ -122,6 +133,7 @@ int main()
     testAStoppedStopwatchSaysItsTotal();
     testALateOneSaysSo();
     testAStartIsAQuietPush();
+    testAColdBoxsPush();
     testATestPush();
     testTheServerKeepsOneSlash();
     testThePushSaysTheMessage();

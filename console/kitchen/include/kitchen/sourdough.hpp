@@ -70,6 +70,10 @@ BakeStep stepAfter(BakeStep _s);
 // Which step a timer is, by its title: "PREFERMENT", "FIRST STRETCH" or
 // "COIL FOLD <n>". Empty for any other title.
 std::optional<BakeStep> bakeStepOf(const std::string &_title);
+// Whether a timer is a step of a bake, this one's or the phone's, whose steps
+// ring here under names of their own: "BREAD PREFERMENT", "BREAD STRETCH",
+// "BREAD FOLD <n>".
+bool isBread(const std::string &_title);
 // Where the bake's running timer is in _timers; empty if none runs.
 std::optional<std::size_t> bakeTimer(const std::vector<Timer> &_timers);
 

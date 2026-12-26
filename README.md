@@ -534,6 +534,12 @@ from the bar. Like the weather it takes only room nothing else wants.
 sensor's dock is plugged into the Pi itself, with its server running there,
 it is `/set proofing localhost`. After `/set proofing` the message line says
 what came, or why nothing did. By hand: `tools/proofing.py kitchen-mac.local`.
+While a bake is under way and the box has been below its range for ten
+minutes, the phone gets a push (`PROOFING BOX too cold`, `24.6°, below 25° for
+10 min`), to the same ntfy topic as the timers', and once for each time it gets
+cold. A bake is SOURDOUGH's here, until COLD RETARD, or one on the phone whose
+steps ring here too: while a step's timer runs, and half an hour after it
+rang.
 [Design](docs/superpowers/specs/2026-12-26-proofing-box-design.md)
 
 **The timers on the phone.** `tools/timer_page.py` serves a page with the

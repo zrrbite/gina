@@ -1,12 +1,13 @@
 #pragma once
 
 /*
- * A timer's push to a phone through ntfy (ntfy.sh): what it says and where
- * it goes. Sending it is the console's job (curl, not waited for); this only
- * builds it, so it can be tested. The topic is the settings' to check: it
- * goes into the URL as it is.
+ * A push to a phone, a timer's or the proofing box's, through ntfy
+ * (ntfy.sh): what it says and where it goes. Sending it is the console's job
+ * (curl, not waited for); this only builds it, so it can be tested. The
+ * topic is the settings' to check: it goes into the URL as it is.
  */
 
+#include "kitchen/proofing.hpp"
 #include "kitchen/timers.hpp"
 
 #include <optional>
@@ -35,6 +36,8 @@ NtfyPush ntfyStarted(const std::string &_server, const std::string &_topic, cons
 // A stopwatch stopped: "DOUGH: 26 h 14 min", "started 09:12", quietly.
 NtfyPush ntfyStopwatch(const std::string &_server, const std::string &_topic, const Stopwatch &_w,
                        double _now, const std::string &_started);
+// "PROOFING BOX too cold", "24.6°, below 25° for 10 min": as loud as a timer.
+NtfyPush ntfyCold(const std::string &_server, const std::string &_topic, const Proofing &_p);
 // Seconds from the _failed-th failed try at a done push to the next, sooner
 // at first; nothing after about ten minutes: given up. A muted timer has no
 // other alarm, and Wi-Fi that drops out is mostly back within that.

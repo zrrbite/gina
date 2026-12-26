@@ -22,7 +22,7 @@ kitchen screen is where they are looking while baking.
 
 - A graph, or the second sensor, the one outside the box. The Mac's page and
   the phone have them.
-- An alarm on the speakers or a push. The box's own server can push.
+- An alarm on the speakers. (A push came the same evening: below.)
 - Reading the sensor here. Only one program can have the dock.
 - Changes to the iPhone app: the box has an app of its own.
 
@@ -51,3 +51,20 @@ kitchen screen is where they are looking while baking.
   line, or what went wrong.
 - **The top bar**: at the right, before the weather. Both take only room
   nothing else wants, and the weather gives way first.
+
+## The push when it is cold
+
+Martin: "Would it make sense to create a notification/alarm when the temp
+drops below the green", as an ntfy push like the timers'.
+
+- `kitchen::ColdWatch` says when: a bake is under way, and the box has been
+  below its range for ten minutes, so a lid lifted for a fold isn't told. Once
+  for each time: around the limit the temperature goes to and fro, so it has to
+  have been right for ten minutes before it is told again. Five minutes without
+  a reading and the count starts over.
+- A bake is under way when SOURDOUGH here says so, or a step's timer runs,
+  the phone's among them (`BREAD FOLD 1`), or rang within half an hour. The
+  phone doesn't tell the console of the fridge, so after that the dough may be
+  there, and the box is cooling because it is empty.
+- The push goes where the timers' go, as loud, and is tried again as theirs.
+- Not when it is too warm, or silent: the top bar says those.

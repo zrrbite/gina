@@ -41,6 +41,36 @@ std::string proofingText(const Proofing &_p);
 // range. Judged on the tenth that is shown, so 25.0 is never called cold.
 bool proofingWrong(const Proofing &_p);
 
+// Whether it is colder than the dough wants, judged the same way.
+bool proofingCold(const Proofing &_p);
+
+// When to tell the phone that the box is too cold: while a bake is under way,
+// once it has been cold for COLD_S (a lid lifted for a fold isn't that), and
+// once for each time it gets cold. _now is any clock that only goes forward.
+class ColdWatch
+{
+public:
+    static constexpr double COLD_S = 600.0;
+    // After a step's timer has rung the next is awaited: still a bake. Longer
+    // than this and the dough may be in the fridge: the phone doesn't say.
+    static constexpr double RANG_S = 1800.0;
+
+    // A reading, and whether a step runs or the bake says it's under way.
+    // True: tell the phone now.
+    bool cold(double _now, const Proofing &_p, bool _baking);
+    // The timer of a step has rung.
+    void rang(double _now);
+
+private:
+    static constexpr double GAP_S = 300.0; // longer without one, nothing is known of between
+
+    std::optional<double> coldSince_;
+    std::optional<double> rightSince_;
+    std::optional<double> rangAt_;
+    double last_ = 0.0;
+    bool told_ = false;
+};
+
 // When to ask: every 20 s, and a minute after a failure (the computer it is on
 // may be off for days). A reading goes after two minutes.
 struct ProofingSchedule : AskSchedule
