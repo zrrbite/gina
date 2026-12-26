@@ -166,13 +166,3 @@ private func pouring(_ grams: Double, at elapsed: Double, zone: WristBrew.Zone =
     done.phase = .done
     #expect(done.elapsed(at: t0.addingTimeInterval(3)) == 57)
 }
-
-@Test func theWristFeelsWhatCounts() {
-    #expect(pouring(250, at: 110, zone: .on).buzz(since: pouring(247, at: 109)) == .onTarget)
-    #expect(pouring(250, at: 111, zone: .on).buzz(since: pouring(250, at: 110, zone: .on)) == nil)
-    #expect(pouring(249, at: 112, zone: .on).buzz(since: pouring(254, at: 111, zone: .over)) == nil)
-    #expect(pouring(200, at: 105).buzz(since: pouring(199, at: 104.6)) == .windowOpens)
-    #expect(pouring(201, at: 105.5).buzz(since: pouring(200, at: 105)) == nil)
-    #expect(pouring(150, at: 75, step: 2).buzz(since: pouring(149, at: 74, step: 1)) == .step)
-    #expect(pouring(200, at: 105).buzz(since: nil) == nil) // looked at first now
-}

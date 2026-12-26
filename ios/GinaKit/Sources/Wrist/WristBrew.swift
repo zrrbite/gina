@@ -62,6 +62,9 @@ extension WristBrew {
     /// The water is going in, or about to.
     public var isOn: Bool { phase == .ready || phase == .brewing }
 
+    /// Something is being weighed out: worth following closely.
+    public var isUnderWay: Bool { isOn || (phase == .coffee && grams >= 1) }
+
     /// Counts on between readings, and stops with them.
     public func elapsed(at now: Date) -> Double {
         guard phase == .brewing else { return elapsedS }
@@ -74,18 +77,5 @@ extension WristBrew {
     public func chase(at now: Date) -> Chase? {
         guard phase != .coffee, let pourWindow else { return nil }
         return Chase(window: pourWindow, elapsedS: elapsed(at: now), pouredS: pouredS, isDone: phase == .done)
-    }
-
-    /// What is felt on the wrist, with the eyes on the kettle.
-    public enum Buzz: Sendable { case step, windowOpens, onTarget }
-
-    /// What has happened since the last reading worth feeling; the target first.
-    public func buzz(since old: WristBrew?) -> Buzz? {
-        guard let old, old.isOn, phase == .brewing else { return nil }
-        if zone == .on, old.zone == .under { return .onTarget }
-        if let step, let before = old.step, step > before { return .step }
-        if let opens = pourWindow?.lowerBound, pouredS == nil, zone == .under,
-           old.elapsedS < opens, elapsedS >= opens { return .windowOpens }
-        return nil
     }
 }
