@@ -141,7 +141,8 @@ in the fridge. The new screen has not been used for a bake yet.
 ![SOURDOUGH through a bake](iphone-sourdough.png)
 
 **PROOFING** shows the temperature in the proofing box, whether that is right
-for the dough, how long it has been, and a graph. It finds the box's server
+for the dough, how long it has been, and a graph. Scrolled down, a bar at the
+top keeps the temperature in sight. It finds the box's server
 (`proofing_box.py`, on whichever computer the sensor's dock is plugged into)
 on the home Wi-Fi, and asks it only while the page is up. The page is
 `ios/GinaKit/Sources/ProofingKit`, a module that knows nothing of bakes: the

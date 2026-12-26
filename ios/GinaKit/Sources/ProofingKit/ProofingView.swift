@@ -36,12 +36,19 @@ extension ProofingReading.Marked {
 public struct ProofingView: View {
     @ObservedObject var box: ProofingBox
     private let marks: [ProofingMark]
+    @Binding private var isNumberAway: Bool
     @State private var hours = 3
     @State private var touched: Date?
 
     public init(box: ProofingBox, marks: [ProofingMark] = []) {
+        self.init(box: box, marks: marks, isNumberAway: .constant(false))
+    }
+
+    /// `isNumberAway` is told whether the large number is scrolled out of sight.
+    init(box: ProofingBox, marks: [ProofingMark], isNumberAway: Binding<Bool>) {
         self.box = box
         self.marks = marks
+        _isNumberAway = isNumberAway
     }
 
     public var body: some View {
@@ -80,25 +87,15 @@ public struct ProofingView: View {
                 .foregroundStyle(state == nil ? Look.dim : .white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
-            switch state {
-            case .right: word("Just right", "checkmark.circle.fill", Look.right)
-            case .cold: word("Too cold", "thermometer.snowflake", Look.cold)
-            case .warm: word("Too warm", "thermometer.sun.fill", Look.warm)
-            case nil: word(silence(reading.main), "exclamationmark.triangle.fill", Look.unsure)
-            }
+                .onGeometryChange(for: Bool.self) {
+                    $0.frame(in: .named(ProofingScreen.space)).maxY < ProofingScreen.barHeight
+                } action: { isNumberAway = $0 }
+            Verdict(reading: reading, isFound: box.isFound).font(.title2.weight(.semibold))
             Text("Should be \(whole(reading.range.lowerBound)) to \(whole(reading.range.upperBound)) °C")
                 .foregroundStyle(Look.dim)
             lastSeen(reading.main)
         }
         .accessibilityElement(children: .combine)
-    }
-
-    private func word(_ text: String, _ symbol: String, _ colour: Color) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: symbol).foregroundStyle(colour)
-            Text(text).foregroundStyle(.white)
-        }
-        .font(.title2.weight(.semibold))
     }
 
     /// Its name, with the colour of its line: the graph's legend.
@@ -119,16 +116,10 @@ public struct ProofingView: View {
             if box.isFound, let celsius = sensor.celsius {
                 Text(degrees(celsius)).font(.title2.weight(.semibold).monospacedDigit()).foregroundStyle(.white)
             } else {
-                Text(silence(sensor)).foregroundStyle(Look.dim)
+                Text(silence(sensor, isFound: box.isFound)).foregroundStyle(Look.dim)
             }
         }
         .accessibilityElement(children: .combine)
-    }
-
-    private func silence(_ sensor: ProofingReading.Sensor) -> String {
-        guard box.isFound else { return "Not in reach" }
-        if sensor.isFaulty { return "Sensor fault" }
-        return sensor.seenAt == nil ? "No reading yet" : "Silent"
     }
 
     /// To the second: one that is well is seen every few.
@@ -344,6 +335,79 @@ public struct ProofingView: View {
     private func length(_ minutes: Int) -> String {
         minutes < 60 ? "\(minutes) min" : "\(minutes / 60) h \(minutes % 60) min"
     }
-    private func degrees(_ celsius: Double) -> String { String(format: "%.1f°", ProofingReading.shown(celsius)) }
     private func whole(_ celsius: Double) -> String { String(format: "%g", celsius) }
+}
+
+private func degrees(_ celsius: Double) -> String { String(format: "%.1f°", ProofingReading.shown(celsius)) }
+
+private func silence(_ sensor: ProofingReading.Sensor, isFound: Bool) -> String {
+    guard isFound else { return "Not in reach" }
+    if sensor.isFaulty { return "Sensor fault" }
+    return sensor.seenAt == nil ? "No reading yet" : "Silent"
+}
+
+/// Whether the main one is right, or why there is nothing to say of it.
+private struct Verdict: View {
+    let reading: ProofingReading
+    let isFound: Bool
+
+    var body: some View {
+        switch isFound ? reading.state : nil {
+        case .right: word("Just right", "checkmark.circle.fill", Look.right)
+        case .cold: word("Too cold", "thermometer.snowflake", Look.cold)
+        case .warm: word("Too warm", "thermometer.sun.fill", Look.warm)
+        case nil: word(silence(reading.main, isFound: isFound), "exclamationmark.triangle.fill", Look.unsure)
+        }
+    }
+
+    private func word(_ text: String, _ symbol: String, _ colour: Color) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol).foregroundStyle(colour)
+            Text(text).foregroundStyle(.white)
+        }
+    }
+}
+
+/// The view, scrolling: for where marks make it longer than the phone. Once
+/// the large number is out of sight, a bar at the top has it.
+public struct ProofingScreen: View {
+    static let space = "proofing"
+    static let barHeight: CGFloat = 48
+
+    @ObservedObject var box: ProofingBox
+    private let marks: [ProofingMark]
+    @State private var isNumberAway = false
+
+    public init(box: ProofingBox, marks: [ProofingMark] = []) {
+        self.box = box
+        self.marks = marks
+    }
+
+    public var body: some View {
+        ScrollView { ProofingView(box: box, marks: marks, isNumberAway: $isNumberAway) }
+            .coordinateSpace(.named(Self.space))
+            .background(Look.paper)
+            .overlay(alignment: .top) {
+                if isNumberAway, let reading = box.reading { bar(reading).transition(.opacity) }
+            }
+            .animation(.easeOut(duration: 0.15), value: isNumberAway)
+    }
+
+    private func bar(_ reading: ProofingReading) -> some View {
+        HStack(spacing: 14) {
+            Text(box.isFound ? reading.main.celsius.map(degrees) ?? "–" : "–")
+                .font(.system(.title, design: .rounded).weight(.bold).monospacedDigit())
+                .foregroundStyle(.white)
+            Spacer()
+            Verdict(reading: reading, isFound: box.isFound).font(.headline)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .padding(.horizontal, 20)
+        .frame(height: Self.barHeight)
+        // Up under the clock too, or the page would show there above it.
+        .background(Look.card, ignoresSafeAreaEdges: .top)
+        .overlay(alignment: .bottom) { Rectangle().fill(Look.rule).frame(height: 1) }
+        .accessibilityElement(children: .combine)
+    }
 }

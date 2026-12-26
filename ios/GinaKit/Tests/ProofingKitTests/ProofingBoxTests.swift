@@ -203,4 +203,25 @@ private func mark(_ name: String, _ from: Double, _ to: Double) -> ProofingMark 
     let image = try #require(renderer.cgImage)
     let png = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
     try png.write(to: folder.appending(path: "proofing.png"))
+
+    // Scrolled as on a phone: the bar is there only once the number is away.
+    for (name, down) in [("top", 0.0), ("scrolled", 520.0)] {
+        let page = NSHostingView(rootView: ProofingScreen(box: boxes[2], marks: folds).environment(\.colorScheme, .dark))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 375, height: 680), styleMask: .borderless,
+                              backing: .buffered, defer: false)
+        window.contentView = page
+        page.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(300))
+        func scroller(_ view: NSView) -> NSScrollView? {
+            view as? NSScrollView ?? view.subviews.lazy.compactMap(scroller).first
+        }
+        let scroll = try #require(scroller(page))
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: down))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        try await Task.sleep(for: .milliseconds(600))
+        let bitmap = try #require(page.bitmapImageRepForCachingDisplay(in: page.bounds))
+        page.cacheDisplay(in: page.bounds, to: bitmap)
+        try #require(bitmap.representation(using: .png, properties: [:]))
+            .write(to: folder.appending(path: "proofing-\(name).png"))
+    }
 }
