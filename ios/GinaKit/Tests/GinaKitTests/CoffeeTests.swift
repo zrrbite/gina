@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import Wrist
 
 @testable import GinaKit
 
@@ -71,6 +72,35 @@ import Testing
     #expect(abs(b.coffee.look.elapsedS - 95) < 2)
     b.coffee.stop()
     #expect(b.coffee.look.phase == .done)
+}
+
+@MainActor @Test func thePhonesOwnPourIsFelt() {
+    let b = Bench().connected()
+    var felt: [Buzz] = []
+    let display = KitchenDisplay(link: NetworkDisplay(), store: UserDefaults(suiteName: "gina-\(UUID().uuidString)")!)
+    let feel = PourFeel(coffee: b.coffee, display: display) { buzz, _ in felt.append(buzz) }
+    let start = Date.now, startS = b.now
+    func step(to grams: Double, over seconds: Double) {
+        let from = b.grams
+        for i in 1...Int(seconds * 10) {
+            b.grams = from + (grams - from) * Double(i) / (seconds * 10)
+            b.hold(0.1)
+            feel.look(at: start.addingTimeInterval(b.now - startS))
+        }
+    }
+    step(to: 15.5, over: 15)
+    step(to: 15.5, over: 4)
+    #expect(felt.last == .next && felt.filter { $0 == .enough }.count == 1 && felt.contains(.near))
+    felt = []
+    step(to: 15.5 + 250, over: 50)
+    step(to: 15.5 + 250, over: 3)
+    #expect(felt.first == .clockStarts && felt.last == .enough)
+    #expect(Set(felt) == [.clockStarts, .near, .enough] && felt.filter { $0 == .enough }.count == 1)
+    felt = []
+    b.link.onEvent?(.lost)
+    b.now += 0.3
+    feel.look(at: start.addingTimeInterval(b.now - startS))
+    #expect(felt == [.lost])
 }
 
 @MainActor @Test func theRealRecordingReadsRight() throws {

@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import Wrist
 
 @testable import GinaKit
 
@@ -274,6 +275,42 @@ private func brew(_ json: String) throws -> KitchenBrew {
     #expect(free.look.phase == .weighingCoffee && free.profile == nil && free.look.doseG == nil)
     #expect(free.look.doseRange == 15...15 && free.look.pourWindow == nil)
     #expect(throws: (any Error).self) { try brew(#"{"phase": "brewing"}"#) }
+}
+
+@MainActor @Test func theKitchensPourIsFeltOnThePhone() async throws {
+    let h = Home()
+    let t = Date.now
+    let coffee = Coffee(link: NoScale(), store: h.store)
+    var felt: [(s: Double, buzz: Buzz, near: Double)] = []
+    var now = 0.0
+    let feel = PourFeel(coffee: coffee, display: h.display) { felt.append((now, $0, $1)) }
+    // 6 g a second to 250 g at 41.7 s, seen 0.3 s old every 0.3 s; away from 60 s.
+    for i in 0...1400 {
+        now = Double(i) / 20
+        if i % 6 == 0 {
+            let grams = min(max(now - 0.3, 0) * 6, 250)
+            h.link.isAway = now >= 60
+            h.link.brewing = try brew("""
+                {"abandoned": false, "phase": "brewing", "netG": \(grams + 15), "waterG": \(grams), "targetG": 250,
+                 "doseMinG": 15, "doseMaxG": 16, "elapsedS": \(now), "zone": "\(grams < 248 ? "under" : "on")"}
+                """)
+            await h.display.refreshBrew(now: t.addingTimeInterval(now))
+        }
+        feel.look(at: t.addingTimeInterval(now))
+    }
+    let ticks = felt.filter { $0.buzz == .near }
+    #expect((6...16).contains(ticks.count))
+    #expect((35.5...37.5).contains(ticks.first?.s ?? 0))
+    #expect(zip(ticks, ticks.dropFirst()).allSatisfy { $1.near >= $0.near - 0.05 } && (ticks.last?.near ?? 0) > 0.75)
+    let words = felt.filter { $0.buzz != .near }
+    #expect(words.map(\.buzz) == [.enough, .lost])
+    #expect((40.5...41.7).contains(words.first?.s ?? 0) && (62.5...64).contains(words.last?.s ?? 0))
+}
+
+@MainActor private final class NoScale: ScaleLink {
+    var onEvent: ((ScaleEvent) -> Void)?
+    func connect() {}
+    func disconnect() {}
 }
 
 @MainActor @Test func aShortGapKeepsTheKitchensBrewAndALongOneDoesNot() async throws {
