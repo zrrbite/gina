@@ -86,7 +86,7 @@ public struct ProofingView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .onGeometryChange(for: Bool.self) {
-                    $0.frame(in: .named(ProofingScreen.space)).maxY < ProofingScreen.barHeight
+                    $0.frame(in: .named(pageSpace)).maxY < barHeight
                 } action: { isNumberAway = $0 }
             Verdict(reading: reading, isFound: box.isFound).font(.title2.weight(.semibold))
             Text("Should be \(whole(reading.range.lowerBound)) to \(whole(reading.range.upperBound)) °C")
@@ -179,29 +179,37 @@ private struct Verdict: View {
     }
 }
 
-/// The view, scrolling: for where marks make it longer than the phone. Once
-/// the large number is out of sight, a bar at the top has it.
-public struct ProofingScreen: View {
-    static let space = "proofing"
-    static let barHeight: CGFloat = 48
+private let pageSpace = "proofing"
+private let barHeight: CGFloat = 48
 
+/// The view, scrolling: for where marks make it longer than the phone. Once
+/// the large number is out of sight, a bar at the top has it. The footer comes
+/// after it all.
+public struct ProofingScreen<Footer: View>: View {
     @ObservedObject var box: ProofingBox
     private let marks: [ProofingMark]
+    private let footer: Footer
     @State private var isNumberAway = false
 
-    public init(box: ProofingBox, marks: [ProofingMark] = []) {
+    public init(box: ProofingBox, marks: [ProofingMark] = [], @ViewBuilder footer: () -> Footer) {
         self.box = box
         self.marks = marks
+        self.footer = footer()
     }
 
     public var body: some View {
-        ScrollView { ProofingView(box: box, marks: marks, isNumberAway: $isNumberAway) }
-            .coordinateSpace(.named(Self.space))
-            .background(Look.paper)
-            .overlay(alignment: .top) {
-                if isNumberAway, let reading = box.reading { bar(reading).transition(.opacity) }
+        ScrollView {
+            VStack(spacing: 0) {
+                ProofingView(box: box, marks: marks, isNumberAway: $isNumberAway)
+                footer
             }
-            .animation(.easeOut(duration: 0.15), value: isNumberAway)
+        }
+        .coordinateSpace(.named(pageSpace))
+        .background(Look.paper)
+        .overlay(alignment: .top) {
+            if isNumberAway, let reading = box.reading { bar(reading).transition(.opacity) }
+        }
+        .animation(.easeOut(duration: 0.15), value: isNumberAway)
     }
 
     private func bar(_ reading: ProofingReading) -> some View {
@@ -215,10 +223,16 @@ public struct ProofingScreen: View {
         .lineLimit(1)
         .minimumScaleFactor(0.7)
         .padding(.horizontal, 20)
-        .frame(height: Self.barHeight)
+        .frame(height: barHeight)
         // Up under the clock too, or the page would show there above it.
         .background(Look.card, ignoresSafeAreaEdges: .top)
         .overlay(alignment: .bottom) { Rectangle().fill(Look.rule).frame(height: 1) }
         .accessibilityElement(children: .combine)
+    }
+}
+
+extension ProofingScreen where Footer == EmptyView {
+    public init(box: ProofingBox, marks: [ProofingMark] = []) {
+        self.init(box: box, marks: marks) { EmptyView() }
     }
 }

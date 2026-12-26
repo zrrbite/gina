@@ -129,10 +129,10 @@ import Wrist
     await h.display.refresh()
     await h.book.startStep(Bake.steps[2], now: at(0))
     await h.book.startStep(Bake.steps[2], now: at(60))
+    #expect(titles() == ["COIL FOLD 2", "COIL FOLD 1", "TEA"])
     await h.book.startStep(Bake.steps[3], now: at(120))
-    #expect(titles() == ["COIL FOLD 1", "COIL FOLD 2", "TEA"]) // in the fridge it is still to be seen
-    h.book.newBake()
-    #expect(titles().count == 3)
+    #expect(titles().isEmpty) // its record has them
+    h.book.newBake(now: at(290))
     await h.book.startStep(Bake.steps[1], now: at(300))
     #expect(titles() == ["FIRST STRETCH"])
 }
