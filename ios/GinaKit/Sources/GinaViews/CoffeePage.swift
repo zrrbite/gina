@@ -9,12 +9,15 @@ public struct CoffeePage: View {
     @ObservedObject var coffee: Coffee
     @ObservedObject var log: BrewLog
     @ObservedObject var display: KitchenDisplay
+    let feel: PourFeel
     @State private var showsLog = false
+    @State private var showsFeel = false
 
-    public init(coffee: Coffee, log: BrewLog, display: KitchenDisplay) {
+    public init(coffee: Coffee, log: BrewLog, display: KitchenDisplay, feel: PourFeel) {
         self.coffee = coffee
         self.log = log
         self.display = display
+        self.feel = feel
     }
 
     /// The kitchen's brew, when the phone has none of its own on.
@@ -79,10 +82,12 @@ public struct CoffeePage: View {
                 WideButton(title: "BREWS", detail: log.count.brews > 0 ? "\(log.count.brews)" : "none yet") {
                     showsLog = true
                 }
+                WideButton(title: "WHAT YOU FEEL", detail: "while pouring") { showsFeel = true }
             }
         }
         .padding()
         .sheet(isPresented: $showsLog) { BrewLogPage(log: log) }
+        .sheet(isPresented: $showsFeel) { FeelPage(feel: feel) }
     }
 
     private var isWatering: Bool { look.phase == .brewing || look.phase == .done || look.phase == .ready }

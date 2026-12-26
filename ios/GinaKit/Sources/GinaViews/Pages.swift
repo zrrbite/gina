@@ -236,7 +236,7 @@ public struct RootView: View {
 
     public var body: some View {
         TabView {
-            page { CoffeePage(coffee: coffee, log: log, display: display) }
+            page { CoffeePage(coffee: coffee, log: log, display: display, feel: feel) }
                 .tabItem { Label("Coffee", systemImage: "cup.and.saucer") }
             page { TimelineView(.periodic(from: .now, by: 1)) { TimersPage(book: book, display: display, now: $0.date) } }
                 .tabItem { Label("Timers", systemImage: "timer") }
