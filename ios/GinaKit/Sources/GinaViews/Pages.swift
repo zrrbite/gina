@@ -224,7 +224,7 @@ public struct PizzaPage: View {
 
 /// The proofing box, asked for only while its page is up, and once more when a
 /// bake is over (BoxForBakes): until then nothing is looked for on the network.
-/// The timers are marked on its graph, the phone's and the kitchen display's.
+/// The steps of the bake are marked on its graph.
 private struct ProofingPage: View {
     let box: ProofingBox
     @ObservedObject var book: TimerBook
@@ -234,7 +234,7 @@ private struct ProofingPage: View {
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        let marks = timerRuns(book: book, display: display).map {
+        let marks = bakeRuns(book: book, display: display).map {
             ProofingMark(name: $0.title, from: $0.from, to: $0.to)
         }
         ProofingScreen(box: box, marks: marks) {

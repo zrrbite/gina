@@ -97,39 +97,38 @@ import Wrist
     #expect(older.past.isEmpty)
 }
 
-@MainActor @Test func everyTimerIsMarkedOnce() async {
+@MainActor @Test func onlyTheBakesStepsAreOnTheGraph() async {
     let h = Home()
     let start = Date(timeIntervalSince1970: Date.now.timeIntervalSince1970.rounded(.down) - 600)
     func at(_ minutes: Double) -> Date { start.addingTimeInterval(minutes * 60) }
-    // A step of the phone's bake, there under a name of its own.
+    func titles() -> [String] { bakeRuns(book: h.book, display: h.display).map(\.title) }
+    await h.book.start(title: "rice", minutes: 20, now: at(-5))
+    #expect(titles().isEmpty)
     await h.book.startStep(Bake.steps[1], now: start)
-    h.link.past = [TimerRun(title: "OVEN", from: at(-60), to: at(5))]
+    await h.book.startStep(Bake.steps[2], now: at(9))
+    // There under names of their own, beside the display's own bake.
+    h.link.past = [TimerRun(title: "OVEN", from: at(-60), to: at(5)), TimerRun(title: "COIL FOLD 1", from: at(-60), to: at(2)),
+                   TimerRun(title: "BREAD STRETCH", from: start, to: at(9.1))]
     await h.display.refresh()
-    #expect(h.link.running.map(\.step) == ["BREAD STRETCH"])
-    #expect(timerRuns(book: h.book, display: h.display).map(\.title) == ["FIRST STRETCH", "OVEN"])
-    // Taken away here, and a little later there.
-    h.book.remove(h.book.timers[0], now: at(9))
-    h.link.running = []
-    h.link.past.append(TimerRun(title: "BREAD STRETCH", from: start, to: at(9.1)))
-    await h.display.refresh()
-    let runs = timerRuns(book: h.book, display: h.display)
-    #expect(runs.map(\.title) == ["FIRST STRETCH", "OVEN"] && runs[0].to == at(9))
+    #expect(h.link.running.map(\.step).contains("BREAD FOLD 1"))
+    #expect(titles() == ["FIRST STRETCH", "COIL FOLD 1", "COIL FOLD 1"])
+    #expect(bakeRuns(book: h.book, display: h.display)[0].to == at(9))
     // Out of reach, what is known stays.
     h.link.isAway = true
     await h.display.refresh()
-    #expect(timerRuns(book: h.book, display: h.display).count == 2)
+    #expect(titles().count == 3)
 }
 
 @MainActor @Test func aNewBakeHasTheGraphToItself() async {
     let h = Home()
     let start = Date(timeIntervalSince1970: Date.now.timeIntervalSince1970.rounded(.down) - 600 * 60)
     func at(_ minutes: Double) -> Date { start.addingTimeInterval(minutes * 60) }
-    func titles() -> [String] { timerRuns(book: h.book, display: h.display).map(\.title) }
-    h.link.past = [TimerRun(title: "TEA", from: at(5), to: at(9))]
+    func titles() -> [String] { bakeRuns(book: h.book, display: h.display).map(\.title) }
+    h.link.past = [TimerRun(title: "PREFERMENT", from: at(5), to: at(9))]
     await h.display.refresh()
     await h.book.startStep(Bake.steps[2], now: at(0))
     await h.book.startStep(Bake.steps[2], now: at(60))
-    #expect(titles() == ["COIL FOLD 2", "COIL FOLD 1", "TEA"])
+    #expect(titles() == ["COIL FOLD 1", "COIL FOLD 2", "PREFERMENT"])
     await h.book.startStep(Bake.steps[3], now: at(120))
     #expect(titles().isEmpty) // its record has them
     h.book.newBake(now: at(290))

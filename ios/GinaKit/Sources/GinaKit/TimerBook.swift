@@ -54,14 +54,13 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
     @Published private var fridge: Int? { didSet { save() } }
     /// The steps started in this bake and when, for its record.
     private var laps: [BakeRecord.Lap] = []
-    /// What was over by then is no longer of the graph: a bake went into the
-    /// fridge, which has it in its record, or a new one began.
+    /// Of the bake under way; one in the fridge has them in its record.
+    var steps: [TimerRun] { bake.isUnderWay ? laps.map(\.run) : [] }
+    /// What the kitchen display baked by then is no longer of the graph: a bake
+    /// went into the fridge here, or a new one began.
     @Published private(set) var graphFrom: Date? { didSet { save() } }
     /// The record of the bake in the fridge.
     public private(set) var kept: UUID?
-    /// The timers put away or taken away, of the last two days, for the
-    /// proofing box's graph.
-    public private(set) var past: [TimerRun] = []
     /// What went wrong last, for the screen; nil when all is well.
     @Published public var trouble: String?
 
@@ -82,7 +81,6 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
         var stepTimer: UUID?
         var begun: [Int]?
         var fridge: Int?
-        var past: [TimerRun]?
         var laps: [BakeRecord.Lap]?
         var kept: UUID?
         var graphFrom: Date?
@@ -103,7 +101,6 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
             stepTimer = saved.stepTimer
             begun = saved.begun ?? []
             fridge = saved.fridge
-            past = saved.past ?? []
             laps = saved.laps ?? []
             kept = saved.kept
             graphFrom = saved.graphFrom
@@ -218,11 +215,6 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
     private func drop(_ timer: KitchenTimer, now: Date) {
         alarms.cancel(timer.id)
         timers.removeAll { $0.id == timer.id }
-        // Taken away within a minute it was a slip, as on the display.
-        if timer.isDone(at: now) || now.timeIntervalSince(timer.startedAt) >= 60 {
-            past.append(TimerRun(title: timer.title, from: timer.startedAt, to: min(timer.endsAt, now)))
-        }
-        past.removeAll { now.timeIntervalSince($0.to) > 48 * 3600 }
         if !timer.isDone(at: now) { onRemove?(timer) }
         save()
     }
@@ -257,7 +249,7 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
                                                     withIntermediateDirectories: true)
             let saved = Saved(timers: timers, recents: recents, bake: bake.file, pizza: pizza.file,
-                              stepTimer: stepTimer, begun: begun, fridge: fridge, past: past,
+                              stepTimer: stepTimer, begun: begun, fridge: fridge,
                               laps: laps, kept: kept, graphFrom: graphFrom)
             try JSONEncoder().encode(saved).write(to: file, options: .atomic)
         } catch {

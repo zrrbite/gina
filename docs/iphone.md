@@ -158,13 +158,14 @@ on the home Wi-Fi, and asks it only while the page is up. The page is
 same files are the whole of an app of its own, Proofing, in a private repo.
 Change them there first and copy them here, tests too.
 
-The timers are marked on the graph, the phone's and the kitchen display's, the
-steps of a bake among them, with how warm the box was during each. Each has a
+The steps of the bake under way are marked on the graph, the phone's and the
+kitchen display's own, with how warm the box was during each. Other timers
+aren't. Each has a
 colour, for its stretch of the box's line, its number there and in the list.
 Where two were on at once, the later one's colour is on top. One that is over,
 as a step is when the next one starts, is summed up in the list: average,
-lowest and highest, up or down, and the time in the green. Both keep
-the ones that are over for two days; the display's come with `timers.json`
+lowest and highest, up or down, and the time in the green. The
+display keeps the ones that are over for two days and tells them in `timers.json`
 (`log`), once *Show its timers here* is on under TIMERS and the Pi has a console
 that keeps them.
 

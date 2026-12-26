@@ -18,21 +18,17 @@ extension KitchenTimer {
     var run: TimerRun { TimerRun(title: title, from: startedAt, to: endsAt) }
 }
 
-/// The phone's timers and the kitchen display's, running and over, each once.
-/// What was over when a bake went into the fridge is left out: its record has
-/// those, and the list would grow with every bake.
-@MainActor public func timerRuns(book: TimerBook, display: KitchenDisplay) -> [TimerRun] {
-    let own = book.timers.map(\.run) + book.past
+/// The steps of the bake under way, running and over, the phone's and the
+/// kitchen display's own, for the proofing box's graph. Other timers have
+/// nothing to do with the box.
+@MainActor public func bakeRuns(book: TimerBook, display: KitchenDisplay) -> [TimerRun] {
     let theirs = display.timers.map {
         TimerRun(title: $0.step, from: $0.ends.addingTimeInterval(-Double($0.lengthS)), to: $0.ends)
     } + display.past
-    // One of the phone's that is there as well goes by the phone's name. The
-    // display takes a stop a little later, so its start tells them apart.
-    let all = own + theirs.filter { their in
-        !own.contains {
-            [$0.title, kitchenTitle($0.title)].contains(their.title) && abs($0.from.timeIntervalSince(their.from)) < 2
-        }
+    // The phone's steps are there too, under names of their own ("BREAD FOLD
+    // 1"), and so are left out here with the rest.
+    return book.steps + theirs.filter { run in
+        Bake.steps.contains { run.title == $0.name || run.title.hasPrefix($0.name + " ") }
+            && run.to > book.graphFrom ?? .distantPast
     }
-    guard let from = book.graphFrom else { return all }
-    return all.filter { $0.to > from }
 }
