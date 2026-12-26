@@ -4,6 +4,7 @@
  */
 
 #include "../../core/tests/check.hpp"
+#include "huge.hpp"
 #include "newyear.hpp"
 
 #include <algorithm>
@@ -203,6 +204,104 @@ static void testAMoveSetsOffAShow()
     CHECK(differ);
 }
 
+// HAPPY NEW YEAR on the stroke of midnight, and how often before and after;
+// never before four on New Year's Eve, nor after New Year's Day.
+static void testTheWordsComeOnTheStroke()
+{
+    using gina::wordsT;
+    CHECK(wordsT(0.0) == 0.0);
+    CHECK(wordsT(5.0) == 5.0);
+    CHECK(wordsT(-0.5) < 0.0); // the one before is over
+    CHECK(wordsT(17.0) < 0.0);
+    CHECK(wordsT(20.0) == 0.0); // one after another
+    CHECK(wordsT(-60.0) == 0.0);
+    CHECK(wordsT(dec(31, 15.99)) < 0.0);
+    CHECK(wordsT(dec(31, 16.0)) == 0.0);
+    CHECK(wordsT(dec(31, 16.0) + 60.0) < 0.0);
+    CHECK(wordsT(dec(31, 16.0) + 120.0) == 0.0);
+    CHECK(wordsT(dec(30, 20.0)) < 0.0);
+    CHECK(wordsT(jan(1, 1.0) + 60.0) == 0.0);
+    CHECK(wordsT(jan(1, 12.0)) == 0.0);
+    CHECK(wordsT(jan(1, 12.0) + 60.0) < 0.0);
+    CHECK(wordsT(jan(2, 0.0)) < 0.0);
+    CHECK(wordsT(gina::NY_FAR_S) < 0.0);
+}
+
+// The screen stays on for it from six on New Year's Eve until two.
+static void testNewYearsNightIsSixToTwo()
+{
+    CHECK(!gina::isNewYearsNight(dec(31, 17.99)));
+    CHECK(gina::isNewYearsNight(dec(31, 18.0)));
+    CHECK(gina::isNewYearsNight(0.0));
+    CHECK(gina::isNewYearsNight(jan(1, 1.99)));
+    CHECK(!gina::isNewYearsNight(jan(1, 2.0)));
+    CHECK(!gina::isNewYearsNight(dec(30, 20.0)));
+    CHECK(!gina::isNewYearsNight(gina::NY_FAR_S));
+}
+
+// Once every letter has opened the sparks are the words, every pixel of them
+// and nothing else, in five colours, none beside its like; and by the end
+// they are gone. Never outside the screen.
+static void testTheSparksSpellTheWords()
+{
+    for (const gina::WordsLayout &l : gina::wordsLayouts())
+    {
+        const int top = 2;
+        const int left = (COLS - l.cols()) / 2;
+        CHECK(left >= 0);
+        std::vector<std::vector<int>> lit(30, std::vector<int>(COLS, 0));
+        for (const gina::Spark &sp : gina::wordsShow(9.0, l, top, left, COLS, 30).letters)
+        {
+            lit[static_cast<std::size_t>(sp.row)][static_cast<std::size_t>(sp.col)] = sp.colour;
+        }
+        int row = top;
+        int wanted = 0;
+        for (const std::string &line : l.lines)
+        {
+            int col = left + (l.cols() - (gina::hugeWidth(line, l.across) - l.across)) / 2;
+            for (const char c : line)
+            {
+                const std::string letter(1, c);
+                const int wide = gina::hugeWidth(letter, l.across);
+                for (int r = 0; r < gina::HUGE_PIXEL_ROWS; ++r)
+                {
+                    for (int i = 0; i < wide - l.across; ++i)
+                    {
+                        const bool ink = gina::hugePixel(letter, r, i / l.across);
+                        const int is = lit[static_cast<std::size_t>(row + r)]
+                                          [static_cast<std::size_t>(col + i)];
+                        CHECK((is != 0) == ink);
+                        wanted += ink ? 1 : 0;
+                    }
+                }
+                col += wide;
+            }
+            row += gina::HUGE_PIXEL_ROWS + 1;
+        }
+        int all = 0;
+        for (const auto &r : lit)
+        {
+            all +=
+                static_cast<int>(std::count_if(r.begin(), r.end(), [](int c) { return c != 0; }));
+        }
+        CHECK(all == wanted);
+        CHECK(gina::wordsShow(-0.1, l, top, left, COLS, 30).letters.empty());
+        CHECK(gina::wordsShow(gina::NY_WORDS_S, l, top, left, COLS, 30).letters.empty());
+        CHECK(gina::wordsShow(gina::NY_WORDS_S - 0.05, l, top, left, COLS, 30).letters.empty());
+        for (double t = 0.0; t < gina::NY_WORDS_S; t += 0.1)
+        {
+            const gina::WordsShow show = gina::wordsShow(t, l, top, left, COLS, 18);
+            for (const auto *sparks : {&show.rockets, &show.letters})
+            {
+                for (const gina::Spark &sp : *sparks)
+                {
+                    CHECK(sp.col >= 0 && sp.col < COLS && sp.row >= 0 && sp.row < 18);
+                }
+            }
+        }
+    }
+}
+
 int main()
 {
     testTheTimeCountsFromNewYearsMidnight();
@@ -215,5 +314,8 @@ int main()
     testRocketsStayInTheSky();
     testTheSameTimeIsTheSameSky();
     testAMoveSetsOffAShow();
+    testTheWordsComeOnTheStroke();
+    testNewYearsNightIsSixToTwo();
+    testTheSparksSpellTheWords();
     return ginatest::summary("newyear");
 }

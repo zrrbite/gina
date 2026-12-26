@@ -8,11 +8,15 @@
  * sky, then fewer and fewer through New Year's Day. And at New Year an arrow
  * that moves a list sets off a show of its own.
  *
+ * On New Year's Eve and New Year's Day some of them spell HAPPY NEW YEAR: a
+ * rocket for each letter, its sparks flying out into the shape of it.
+ *
  * Pure functions of the time, so they can be tested and every screen agrees.
  */
 
 #include "fireworks.hpp"
 
+#include <string>
 #include <vector>
 
 namespace gina
@@ -44,5 +48,52 @@ std::vector<Spark> rockets(double _t, double _perS, int _cols, int _rows);
 // NY_PICK_SHOW_S.
 constexpr double NY_PICK_SHOW_S = 2.5;
 std::vector<Spark> pickShow(double _agoS, int _picks, int _cols, int _rows);
+
+// HAPPY NEW YEAR, spelled by rockets: a show of NY_WORDS_S seconds.
+constexpr double NY_WORDS_S = 16.0;
+constexpr double NY_WORDS_EVERY_S = 60.0; // and with the theme at new-year, all year
+
+// How far into a show it is, _s from New Year's midnight; < 0: none now. Every
+// two minutes from four on New Year's Eve and every minute from eleven; at
+// midnight one starts on the stroke, and they follow each other until a
+// quarter past; every minute until two, then every five through the day.
+double wordsT(double _s);
+
+// Whether the screen stays on for it, _s from midnight: from six on New
+// Year's Eve until two. It would be dark after sleep-after minutes, and
+// nobody would see the New Year in.
+bool isNewYearsNight(double _s);
+
+// Where the words may go: on how many lines, and how many columns a pixel of
+// the big font takes (a row is one high).
+struct WordsLayout
+{
+    std::vector<std::string> lines;
+    int across = 1;
+
+    int cols() const;
+    int rows() const; // a blank one between lines
+};
+
+// The layouts, the biggest first: the first there is room for is the one.
+const std::vector<WordsLayout> &wordsLayouts();
+
+// The show _t seconds in, its words' top left at (_row, _col).
+struct WordsShow
+{
+    // A letter burst open: the sky behind it goes dark, so that it reads.
+    struct Dark
+    {
+        int row = 0;
+        int col = 0;
+        int rows = 0;
+        int cols = 0;
+    };
+    std::vector<Spark> rockets; // trails, and the ring round each letter as it bursts
+    std::vector<Dark> dark;
+    std::vector<Spark> letters; // the sparks that spell; the last ones fall
+};
+WordsShow wordsShow(double _t, const WordsLayout &_layout, int _row, int _col, int _cols,
+                    int _rows);
 
 } // namespace gina

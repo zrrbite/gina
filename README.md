@@ -268,6 +268,17 @@ sizes, or who's brewing, up or down sets off three rockets, beside the
 list on either side and over it. Rockets keep to the open space like the
 rest of Christmas, go up behind the trees, and the snow falls around them.
 
+On New Year's Eve and New Year's Day the fireworks also spell HAPPY NEW
+YEAR: a rocket for each letter, its sparks flying out into the shape of it,
+each letter a colour of its own, glittering for a while and then falling. It
+starts on New Year's Eve at four, every other minute, every minute from
+eleven, and on the stroke of midnight, one after another until a quarter past;
+then every minute until two and every five through the day. The screensaver
+has room for the big letters; a screen with a list on it gets smaller ones
+where they fit, or none, and a brew none. So that nobody misses it, the screen
+doesn't go dark that night: from six until two it stays on the screensaver,
+and a dark one comes on, `sleep-after` or not. The Gina is let go of as ever.
+
 **The theme.** `theme` says what the screens dress for: `seasonal` (the
 default) goes by the calendar, Christmas from 25 November to New Year's
 Day with a rocket now and then from the 20th and New Year's fireworks from

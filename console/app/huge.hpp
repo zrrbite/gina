@@ -29,6 +29,10 @@ constexpr const char *HUGE_CROSS = "\xC3\x97";
 // Display columns _s takes at _scale (each glyph plus one pixel of spacing).
 int hugeWidth(const std::string &_s, int _scale);
 
+// Whether the font's letter _letter is inked at pixel (_row, _col) of it: for
+// drawing it in something other than blocks. False outside it.
+bool hugePixel(const std::string &_letter, int _row, int _col);
+
 // Terminal rows a number takes at _scale.
 int hugeRows(int _scale);
 

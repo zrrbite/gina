@@ -4279,6 +4279,81 @@ static void testAMoveSetsOffRocketsAtNewYear()
     }
 }
 
+// The cells of HAPPY NEW YEAR on a screen: those that the same screen
+// without it doesn't have.
+static int wordCells(View _v)
+{
+    _v.mode = textkit::Mode::ANSI256;
+    View none = _v;
+    none.wordsT = -1.0;
+    const auto with = gina::render(_v);
+    const auto without = gina::render(none);
+    int n = 0;
+    for (std::size_t r = 0; r < with.size(); ++r)
+    {
+        const auto a = colouredCells(with[r]);
+        const auto b = colouredCells(without[r]);
+        for (std::size_t c = 0; c < a.size() && c < b.size(); ++c)
+        {
+            n += a[c] != b[c] && a[c].first == "*" ? 1 : 0;
+        }
+    }
+    return n;
+}
+
+// HAPPY NEW YEAR over the screensaver, whole, Santa and the star or not; over
+// a list where there is room, never on a word of it; never over a brew.
+static void testFireworksSpellHappyNewYear()
+{
+    View saver = quiet();
+    saver.phase = Phase::Done;
+    saver.saver = true;
+    saver.season = gina::Season::Christmas;
+    saver.decemberDay = 31;
+    saver.newYear = true;
+    saver.rocketsPerS = 4.0;
+    saver.wordsT = 9.0;
+    const gina::WordsLayout &big = gina::wordsLayouts().front();
+    const auto show = gina::wordsShow(9.0, big, 3, (saver.cols - big.cols()) / 2, saver.cols, 30);
+    CHECK(show.letters.size() > 300);
+    for (double t = 60.0; t < 110.0; t += 5.0) // a round of the sleigh
+    {
+        saver.saverT = t;
+        saver.cols = 100;
+        saver.rows = 30;
+        const auto g = gridOf(gina::render(saver));
+        int there = 0;
+        for (const gina::Spark &sp : show.letters)
+        {
+            there += cellAt(g, sp.row, sp.col) == "*" ? 1 : 0;
+        }
+        CHECK(there == static_cast<int>(show.letters.size()));
+        checkSize(saver);
+    }
+    View list = choosing();
+    list.phase = Phase::Done;
+    list.season = gina::Season::Christmas;
+    list.newYear = true;
+    list.cols = 100;
+    list.rows = 30;
+    for (double t = 0.0; t < gina::NY_WORDS_S; t += 0.5)
+    {
+        list.wordsT = t;
+        list.animT = 30.0 + t;
+        CHECK(christmasKeepsClear(list));
+    }
+    list.wordsT = 9.0;
+    CHECK(wordCells(list) > 100);
+    View brew = quiet(); // mid-pour
+    brew.season = gina::Season::Christmas;
+    brew.wordsT = 9.0;
+    CHECK(wordCells(brew) == 0);
+    View small = saver;
+    small.cols = 40;
+    small.rows = 12;
+    CHECK(wordCells(small) == 0);
+}
+
 // The rockets and the show keep to the open space, like the rest of
 // Christmas: never on a word.
 static void testRocketsNeverCoverAWord()
@@ -5999,6 +6074,7 @@ int main()
     testRocketsOverChristmasAtNewYear();
     testRocketsOverTheScreensaverAtNewYear();
     testAMoveSetsOffRocketsAtNewYear();
+    testFireworksSpellHappyNewYear();
     testRocketsNeverCoverAWord();
     return ginatest::summary("screen");
 }

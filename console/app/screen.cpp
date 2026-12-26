@@ -2402,6 +2402,30 @@ public:
         }
     }
 
+    // The sky dark at (_row, _col), where it is open: nothing of the scene's
+    // or the animation's there.
+    void darken(int _row, int _col)
+    {
+        put(_row, _col, ' ', -1);
+    }
+
+    // Whether there is nothing of the screen's own in _box, nor within CLEAR
+    // columns of it.
+    bool clear(const Box &_box) const
+    {
+        for (int r = _box.top; r <= _box.bottom; ++r)
+        {
+            for (int c = _box.left; c <= _box.right; ++c)
+            {
+                if (!onScreen(r, c) || near(r, c, CLEAR, false))
+                {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     // A flake falls where it is open sky: clear of the scene as well, and
     // behind the letters in the box snowBehind gives.
     void flake(int _row, int _col, char _glyph, int _colour)
@@ -4393,6 +4417,51 @@ void addRockets(Scene &_s, const View &_v, double _t)
     }
 }
 
+// HAPPY NEW YEAR in fireworks, on New Year's Eve and New Year's Day, in the
+// biggest letters there is room for in the open sky, from row _top down:
+// whole or not at all, and never over a brew. In front of all the scene, and
+// last: Santa, the star and the snow give way to them.
+void addWords(Scene &_s, const View &_v, int _top)
+{
+    if (_v.wordsT < 0.0 || _v.catchGame.on || _v.phase == Phase::Ready ||
+        _v.phase == Phase::Brewing)
+    {
+        return;
+    }
+    const int sky = skyRows(_s);
+    for (const WordsLayout &l : wordsLayouts())
+    {
+        const int left = (_s.cols() - l.cols()) / 2;
+        for (int top = _top; left >= 0 && top + l.rows() <= sky; ++top)
+        {
+            if (!_s.clear({top, left, top + l.rows() - 1, left + l.cols() - 1}))
+            {
+                continue;
+            }
+            const WordsShow show = wordsShow(_v.wordsT, l, top, left, _s.cols(), _s.rows());
+            for (const Spark &sp : show.rockets)
+            {
+                _s.spark(sp.row, sp.col, sp.glyph, sp.colour);
+            }
+            for (const WordsShow::Dark &d : show.dark)
+            {
+                for (int r = d.row; r < d.row + d.rows; ++r)
+                {
+                    for (int c = d.col; c < d.col + d.cols; ++c)
+                    {
+                        _s.darken(r, c);
+                    }
+                }
+            }
+            for (const Spark &sp : show.letters)
+            {
+                _s.put(sp.row, sp.col, sp.glyph, sp.colour);
+            }
+            return;
+        }
+    }
+}
+
 // The whole of it, over rows _first on of _out; _still is those rows drawn
 // without animation. A screen too small for the forest and the sleigh still
 // gets the snow. _shaken: the snow an arrow has just shaken off the sizes.
@@ -4560,6 +4629,7 @@ void addChristmasScene(std::vector<std::string> &_out, int _first,
             addStarlight(s, starlight, _v.decemberDay, _v.animT);
         }
         addSky(s, _v.animT);
+        addWords(s, _v, 0);
     }
     s.paintInto(_out, _v.mode);
 }
@@ -4803,6 +4873,7 @@ std::vector<std::string> saverScreen(const View &_v, int _cols, int _rows)
         {
             addStarlight(world, starlight, _v.decemberDay, _v.saverT);
             addSky(world, _v.saverT, greeting);
+            addWords(world, _v, 3); // under the line that says what wakes it, and the timers'
         }
         world.paintInto(scene, _v.mode);
         if (_rows >= 8)

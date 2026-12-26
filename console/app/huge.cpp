@@ -122,6 +122,12 @@ int hugeWidth(const std::string &_s, int _scale)
     return px * _scale;
 }
 
+bool hugePixel(const std::string &_letter, int _row, int _col)
+{
+    return _row >= 0 && _row < HUGE_PIXEL_ROWS && _col >= 0 && _col < glyphPixels(_letter) &&
+           glyphFor(_letter)[_row][_col] == '#';
+}
+
 int hugeRows(int _scale)
 {
     return (HUGE_PIXEL_ROWS * _scale + 1) / 2;
