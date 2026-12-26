@@ -3,7 +3,6 @@ import Foundation
 /// The kitchen display's page (tools/timer_page.py), found on the home
 /// network by the name it gives itself there, so there is no address to type.
 @MainActor public final class NetworkDisplay: NSObject, DisplayLink {
-    private struct Page: Decodable { let timers: [DisplayTimer] }
     private struct BrewPage: Decodable { let brew: KitchenBrew? }
     private struct NotFound: Error {}
 
@@ -23,8 +22,8 @@ import Foundation
         return URLSession(configuration: how)
     }()
 
-    public func timers() async throws -> [DisplayTimer] {
-        try await JSONDecoder().decode(Page.self, from: send(URLRequest(url: url("timers.json"))).0).timers
+    public func page() async throws -> DisplayPage {
+        try await JSONDecoder().decode(DisplayPage.self, from: send(URLRequest(url: url("timers.json"))).0)
     }
 
     public func brews() async throws -> String {

@@ -1,7 +1,8 @@
 """The kitchen timers on a phone: a page the Pi serves on the home Wi-Fi.
 
 gina-console keeps its running timers in ~/.config/gina/timers, the recent
-ones in recent-timers and a stopwatch in stopwatch; this reads those files
+ones in recent-timers, the ones that are over in timer-log and a stopwatch
+in stopwatch; this reads those files
 and serves a page with the countdowns, and the stopwatch counting up, laid
 out like the phone's own timers. The page only shows them. Save it to the
 home screen and it opens like an app.
@@ -102,6 +103,21 @@ def parse_stopwatch(text):
     return None
 
 
+def parse_log(text):
+    """The timer-log file: "<started_at> <ended_at> <step>" a line, the timers
+    that are over, as the console keeps them for two days."""
+    out = []
+    for line in text.splitlines():
+        parts = line.split(None, 2)
+        try:
+            started, ended = int(parts[0]), int(parts[1])
+        except (ValueError, IndexError):
+            continue
+        if 0 < started <= ended and len(parts) == 3:
+            out.append({"step": parts[2].strip(), "startedAt": started, "endedAt": ended})
+    return out
+
+
 def _read(path):
     try:
         with open(path, encoding="utf-8") as f:
@@ -111,12 +127,14 @@ def _read(path):
 
 
 def state(folder, now):
-    """What the page shows: the time, the running timers and the recent ones."""
+    """What the page shows: the time, the running timers and the recent ones;
+    and the ones that are over, which only the iPhone app shows."""
     return {
         "now": now,
         "timers": parse_timers(_read(os.path.join(folder, "timers"))),
         "recents": parse_recents(_read(os.path.join(folder, "recent-timers"))),
         "stopwatch": parse_stopwatch(_read(os.path.join(folder, "stopwatch"))),
+        "log": parse_log(_read(os.path.join(folder, "timer-log"))),
     }
 
 
@@ -445,9 +463,11 @@ def selftest():
     check(w == {"name": "PIZZA DOUGH", "startedAt": 900}, "the stopwatch is read: %r" % (w,))
     check(parse_stopwatch("# stopwatch: started_at name\n") is None, "no stopwatch: None")
     check(parse_stopwatch("x DOUGH\n") is None, "a bad line: None")
+    g = parse_log("# timer log: started_at ended_at step\n100 200 COIL FOLD 1\nx 2 A\n5 4 B\n5 6\n")
+    check(g == [{"step": "COIL FOLD 1", "startedAt": 100, "endedAt": 200}], "the log is read: %r" % (g,))
     with tempfile.TemporaryDirectory() as d:
         s = state(d, 1000.0)
-        check(s == {"now": 1000.0, "timers": [], "recents": [], "stopwatch": None},
+        check(s == {"now": 1000.0, "timers": [], "recents": [], "stopwatch": None, "log": []},
               "no files: nothing runs: %r" % (s,))
         with open(os.path.join(d, "stopwatch"), "w") as f:
             f.write("900 DOUGH\n")

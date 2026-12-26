@@ -1,4 +1,5 @@
 import GinaKit
+import ProofingKit
 import SwiftUI
 
 /// The running timers, a new one, and the recent ones. `now` comes from
@@ -204,7 +205,24 @@ public struct PizzaPage: View {
     }
 }
 
-/// The whole app: a tab for each page.
+/// The proofing box, asked for only while its page is up: until it is opened
+/// once, nothing is looked for on the network.
+/// The timers are marked on its graph, the phone's and the kitchen display's.
+private struct ProofingPage: View {
+    let box: ProofingBox
+    @ObservedObject var book: TimerBook
+    @ObservedObject var display: KitchenDisplay
+    @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+        let marks = timerRuns(book: book, display: display).map {
+            ProofingMark(name: $0.title, from: $0.from, to: $0.to)
+        }
+        ProofingView(box: box, marks: marks)
+            .task(id: phase) { if phase == .active { await box.follow() } }
+    }
+}
+
 /// The kitchen's brew is followed and felt whichever page is up, with nothing
 /// to press: brewing there, the phone is what is felt as the Sonos is what is
 /// heard.
@@ -219,14 +237,18 @@ private struct Companion: View {
     }
 }
 
+/// The whole app: a tab for each page.
 public struct RootView: View {
     @ObservedObject var book: TimerBook
     let coffee: Coffee
     let log: BrewLog
     let display: KitchenDisplay
     let feel: PourFeel
+    let proofing: ProofingBox
 
-    public init(book: TimerBook, coffee: Coffee, log: BrewLog, display: KitchenDisplay, feel: PourFeel) {
+    public init(book: TimerBook, coffee: Coffee, log: BrewLog, display: KitchenDisplay, feel: PourFeel,
+                proofing: ProofingBox) {
+        self.proofing = proofing
         self.feel = feel
         self.log = log
         self.book = book
@@ -242,6 +264,8 @@ public struct RootView: View {
                 .tabItem { Label("Timers", systemImage: "timer") }
             page { TimelineView(.periodic(from: .now, by: 1)) { SourdoughPage(book: book, now: $0.date) } }
                 .tabItem { Label("Sourdough", systemImage: "birthday.cake") }
+            page { ProofingPage(box: proofing, book: book, display: display) }
+                .tabItem { Label("Proofing", systemImage: "thermometer.medium") }
             page { PizzaPage(book: book) }
                 .tabItem { Label("Pizza", systemImage: "circle.grid.2x2") }
         }
