@@ -104,13 +104,22 @@ private func mark(_ name: String, _ from: Double, _ to: Double) -> ProofingMark 
     let r = try reading("27", minutes: [(100, 20), (50, 24), (49, 26), (20, 27), (19, 28), (1, 30)], other: "27",
                         otherMinutes: [(50, 5)])
     let marks = [mark("FOLD 2", 20.5, -40), mark("FOLD 1", 50.5, 20.5), mark("LONG AGO", 200, 90), mark("AHEAD", -5, -9)]
-    let hour = r.marked(marks, hours: 1)
+    let hour = r.marked(marks, hours: 1, now: now)
     #expect(hour.map(\.id) == [1, 2] && hour.map(\.mark.name) == ["FOLD 1", "FOLD 2"])
-    #expect(hour[0].celsius == 25 && hour[0].right == 1 && hour[0].of == 2)
-    #expect(hour[1].right == 2 && hour[1].of == 3) // still on
+    #expect(hour.map(\.isOver) == [true, false])
+    #expect(hour[0].summary?.mean == 25 && hour[0].summary?.right == 1 && hour[0].summary?.of == 2)
+    #expect(hour[1].summary?.right == 2 && hour[1].summary?.of == 3) // still on
     #expect(r.marked(marks, hours: 3).map(\.mark.name) == ["LONG AGO", "FOLD 1", "FOLD 2"])
-    #expect(r.marked([mark("IN THE GAP", 40, 30)], hours: 1).first?.celsius == nil)
+    #expect(r.marked([mark("IN THE GAP", 40, 30)], hours: 1).first?.summary == nil)
     #expect(try reading("null").marked(marks, hours: 1).isEmpty)
+}
+
+@Test func aWhileIsSummedUp() throws {
+    let it = try #require(ProofingReading.Summary([24.94, 24.98, 26, 29.3, 27.1], range: 25...29))
+    #expect(it.lowest == 24.9 && it.highest == 29.3 && it.rise == 2.2)
+    #expect(it.cold == 1 && it.right == 3 && it.warm == 1 && it.of == 5) // as shown: 25.0 is right
+    #expect(ProofingReading.Summary([27, 26.5], range: 25...29)?.rise == -0.5)
+    #expect(ProofingReading.Summary([], range: 25...29) == nil)
 }
 
 @Test func aMarkHasItsStretchOfTheLine() throws {
@@ -178,10 +187,12 @@ private func mark(_ name: String, _ from: Double, _ to: Double) -> ProofingMark 
         box(reading("24.1", minutes: cooling, other: "21.3", otherMinutes: warming.map { ($0.ago, $0.celsius - 6) })),
         box(reading("null", readAgo: 900, minutes: cooling.filter { !(100...130).contains($0.ago) && $0.ago > 15 })),
     ]
-    let folds = [mark("FIRST STRETCH", 165, 135), mark("COIL FOLD 1", 135, 75), mark("COIL FOLD 2", 75, 15), mark("COIL FOLD 3", 0, -60)]
+    let folds = [mark("FIRST STRETCH", 165, 135), mark("COIL FOLD 1", 135, 75), mark("COIL FOLD 2", 75, 15),
+                 // The view goes by the clock: this one is still on.
+                 ProofingMark(name: "COIL FOLD 3", from: now, to: Date.now.addingTimeInterval(3600))]
     let sheet = HStack(alignment: .top, spacing: 20) {
         ForEach(0..<boxes.count, id: \.self) {
-            ProofingView(box: boxes[$0], marks: $0 == 2 ? folds : []).frame(width: 375, height: 900)
+            ProofingView(box: boxes[$0], marks: $0 == 2 ? folds : []).frame(width: 375, height: 1100)
                 .clipShape(RoundedRectangle(cornerRadius: 30))
         }
     }

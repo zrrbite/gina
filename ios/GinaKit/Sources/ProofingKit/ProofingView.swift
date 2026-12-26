@@ -174,7 +174,8 @@ public struct ProofingView: View {
             .background(it.colour, in: Capsule())
     }
 
-    /// What a number on the graph is, and how warm the box was then.
+    /// What a number on the graph is, and how warm the box was then: summed up
+    /// once it is over, and until then how it goes.
     private func during(_ it: ProofingReading.Marked) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             badge(it)
@@ -182,20 +183,40 @@ public struct ProofingView: View {
                 HStack {
                     Text(it.mark.name)
                     Spacer()
-                    if let celsius = it.celsius { Text("\(degrees(celsius)) on average") }
+                    if let summary = it.summary {
+                        Text("\(degrees(summary.mean)) \(it.isOver ? "on average" : "so far")")
+                    }
                 }
                 .foregroundStyle(.white)
-                Text("\(clock(it.mark.from)) to \(clock(it.mark.to))").foregroundStyle(Look.dim)
-                // A line of its own: beside the times it is too wide for a small phone.
-                if it.celsius != nil {
-                    Text("\(length(it.right)) of \(length(it.of)) in the green").foregroundStyle(Look.dim)
+                Text("\(clock(it.mark.from)) to \(clock(it.mark.to))")
+                // Lines of their own: beside the times they are too wide for a small phone.
+                if let summary = it.summary {
+                    if it.isOver {
+                        Text("\(degrees(summary.lowest)) to \(degrees(summary.highest)), \(change(summary.rise))")
+                        Text(minutes(summary)).lineLimit(2)
+                    } else {
+                        Text("\(length(summary.right)) of \(length(summary.of)) in the green")
+                    }
+                } else if it.isOver {
+                    Text("No readings then")
                 }
             }
+            .foregroundStyle(Look.dim)
         }
         .font(.subheadline.monospacedDigit())
         .lineLimit(1)
         .minimumScaleFactor(0.8)
         .accessibilityElement(children: .combine)
+    }
+
+    private func change(_ rise: Double) -> String {
+        rise == 0 ? "ended as it began" : "\(rise > 0 ? "up" : "down") \(degrees(abs(rise)))"
+    }
+
+    /// "52 min in the green, 8 min too cold", without what there was none of.
+    private func minutes(_ summary: ProofingReading.Summary) -> String {
+        [(summary.right, "in the green"), (summary.cold, "too cold"), (summary.warm, "too warm")]
+            .filter { $0.0 > 0 }.map { "\(length($0.0)) \($0.1)" }.joined(separator: ", ")
     }
 
     /// How long the box was in the green part of the graph.

@@ -151,7 +151,9 @@ Change them there first and copy them here, tests too.
 The timers are marked on the graph, the phone's and the kitchen display's, the
 steps of a bake among them, with how warm the box was during each. Each has a
 colour, for its stretch of the box's line, its number there and in the list.
-Where two were on at once, the later one's colour is on top. Both keep
+Where two were on at once, the later one's colour is on top. One that is over,
+as a step is when the next one starts, is summed up in the list: average,
+lowest and highest, up or down, and the time in the green. Both keep
 the ones that are over for two days; the display's come with `timers.json`
 (`log`), once *Show its timers here* is on under TIMERS and the Pi has a console
 that keeps them.

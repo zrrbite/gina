@@ -24,13 +24,39 @@ extension ProofingReading {
         /// stays the same whichever hours are shown.
         let place: Int
         let mark: ProofingMark
-        /// The mean; nil without a reading in that time.
-        let celsius: Double?
-        /// Minutes in the range, and minutes there are readings of.
-        let right: Int
-        let of: Int
+        /// It is over, and so summed up; else this is how it goes so far.
+        let isOver: Bool
+        /// nil without a reading in that time.
+        let summary: Summary?
         /// Its stretch of the main one's line, in the hours shown.
         let points: [Point]
+    }
+
+    /// How warm the box was in a while, from its mean a minute.
+    struct Summary: Equatable {
+        let mean: Double
+        let lowest: Double
+        let highest: Double
+        /// From its first minute to its last, below zero if it fell.
+        let rise: Double
+        /// Minutes in the range, below it and above it.
+        let right: Int
+        let cold: Int
+        let warm: Int
+        var of: Int { right + cold + warm }
+
+        /// As they are shown, to a tenth: what is said here adds up with it.
+        init?(_ celsius: [Double], range: ClosedRange<Double>) {
+            let shown = celsius.map(ProofingReading.shown)
+            guard let first = shown.first, let last = shown.last,
+                  let lowest = shown.min(), let highest = shown.max() else { return nil }
+            mean = celsius.reduce(0, +) / Double(celsius.count)
+            (self.lowest, self.highest) = (lowest, highest)
+            rise = ProofingReading.shown(last - first)
+            cold = shown.filter { $0 < range.lowerBound }.count
+            warm = shown.filter { $0 > range.upperBound }.count
+            right = shown.count - cold - warm
+        }
     }
 
     /// What the graph goes from and to in time. With marks there is room after
@@ -46,7 +72,7 @@ extension ProofingReading {
 
     /// The marks that touch the last so many hours, the first begun first.
     /// One that is still on counts what there is of it.
-    func marked(_ marks: [ProofingMark], hours: Int) -> [Marked] {
+    func marked(_ marks: [ProofingMark], hours: Int, now: Date = .now) -> [Marked] {
         guard let last = sensors.compactMap(\.points.last?.at).max() else { return [] }
         let start = last.addingTimeInterval(-Double(hours) * 3600)
         // Up to a minute after the newest reading: one just begun is on the graph.
@@ -57,8 +83,7 @@ extension ProofingReading {
             let mark = it.element
             let during = main.points.filter { $0.at >= mark.from && $0.at < mark.to }.map(\.celsius)
             return Marked(id: number, place: it.offset, mark: mark,
-                          celsius: during.isEmpty ? nil : during.reduce(0, +) / Double(during.count),
-                          right: during.filter { range.contains(Self.shown($0)) }.count, of: during.count,
+                          isOver: mark.to <= now, summary: Summary(during, range: range),
                           // And the minute after it, or a line would break between two in a row.
                           points: line.filter { $0.at >= mark.from && $0.at < mark.to.addingTimeInterval(60) })
         }
