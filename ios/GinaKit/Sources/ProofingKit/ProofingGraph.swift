@@ -20,6 +20,54 @@ extension ProofingReading.Summary {
     }
 }
 
+extension ProofingReading.Marked {
+    /// What the bar's colours come to: "17 min too warm", "✓ all in the green".
+    var verdict: String {
+        guard let summary else { return isOver ? "No readings then" : "" }
+        let (cold, warm) = (summary.cold, summary.warm)
+        // "too" twice doesn't fit between the times.
+        if cold > 0, warm > 0 { return "\(length(cold)) cold, \(length(warm)) warm" }
+        if cold > 0 { return "\(length(cold)) too cold" }
+        if warm > 0 { return "\(length(warm)) too warm" }
+        let missing = Int((mark.to.timeIntervalSince(mark.from) / 60).rounded()) - summary.of
+        if isOver, missing > 2 { return "\(length(missing)) without readings" }
+        return "✓ all in the green" + (isOver ? "" : " so far")
+    }
+}
+
+/// A while as a bar: green, blue where the box was too cold and red where too
+/// warm; dark where there is no reading, or none yet.
+private struct GreenBar: View {
+    let spans: [ProofingReading.Span]
+    let from: Date
+    let to: Date
+
+    var body: some View {
+        Canvas { canvas, size in
+            let whole = to.timeIntervalSince(from)
+            guard whole > 0 else { return }
+            func x(_ at: Date) -> CGFloat { size.width * min(max(at.timeIntervalSince(from) / whole, 0), 1) }
+            for (i, span) in spans.enumerated() where span.to > from && span.from < to {
+                let touches = i + 1 < spans.count && spans[i + 1].from == span.to
+                let width = max(x(span.to) - x(span.from) - (touches ? 2 : 0), 1.5)
+                canvas.fill(Path(CGRect(x: x(span.from), y: 0, width: width, height: size.height)),
+                            with: .color(colour(span.state)))
+            }
+        }
+        .background(Look.grid)
+        .clipShape(RoundedRectangle(cornerRadius: 4))
+        .accessibilityHidden(true) // what it says is beside it in words
+    }
+
+    private func colour(_ state: ProofingReading.State) -> Color {
+        switch state {
+        case .right: Look.right
+        case .cold: Look.cold
+        case .warm: Look.warm
+        }
+    }
+}
+
 /// How warm the box was in a while that is over, a bake: summed up, with its
 /// graph and its marks. The same as on the box's own page, but kept.
 public struct PastProofing: View {
@@ -94,18 +142,15 @@ struct ProofingGraph: View {
                     }
                 }
                 .foregroundStyle(.white)
-                Text("\(clock(it.mark.from)) to \(clock(it.mark.to))")
-                // Lines of their own: beside the times they are too wide for a small phone.
-                if let summary = it.summary {
-                    if it.isOver {
-                        Text(summary.extent)
-                        Text(summary.minutes).lineLimit(2)
-                    } else {
-                        Text("\(length(summary.right)) of \(length(summary.of)) in the green")
-                    }
-                } else if it.isOver {
-                    Text("No readings then")
+                GreenBar(spans: it.spans, from: it.mark.from, to: it.mark.to).frame(height: 12).padding(.vertical, 3)
+                HStack {
+                    Text(clock(it.mark.from))
+                    Spacer()
+                    Text(it.verdict)
+                    Spacer()
+                    Text(clock(it.mark.to))
                 }
+                if it.isOver, let summary = it.summary { Text(summary.extent) }
             }
             .foregroundStyle(Look.dim)
         }
@@ -119,7 +164,6 @@ struct ProofingGraph: View {
     @ViewBuilder private func right(_ minutes: (right: Int, of: Int)) -> some View {
         if minutes.of > 0 {
             HStack(spacing: 8) {
-                RoundedRectangle(cornerRadius: 3).fill(Look.right.opacity(0.5)).frame(width: 16, height: 12)
                 Text("Box in the green").foregroundStyle(Look.dim)
                 Spacer()
                 Text(length(minutes.right)).fontWeight(.semibold).foregroundStyle(.white)
@@ -149,8 +193,11 @@ struct ProofingGraph: View {
         let row = marked.filter { !$0.mark.isBeside }
         // The foot of the graph, for what goes on beside them.
         let foot = scale.lowerBound + 0.05 * (scale.upperBound - scale.lowerBound)
-        // The marks' numbers stand above the graph: room for them under the readout.
-        return VStack(alignment: .leading, spacing: row.isEmpty ? 8 : 28) {
+        // Above the graph stand the marks' numbers, and over them the bar: room
+        // for both under the readout.
+        let above: CGFloat = row.isEmpty ? 8 : 28
+        let spans = reading.spans(lines.first { $0.id == reading.main.id }?.points ?? [])
+        return VStack(alignment: .leading, spacing: above + 16) {
             readout(shown)
             Chart {
                 RectangleMark(yStart: .value("From", range.lowerBound), yEnd: .value("To", range.upperBound))
@@ -218,6 +265,17 @@ struct ProofingGraph: View {
                 }
             }
             .chartXSelection(value: $touched)
+            // As wide as the graph's own plot, so that it lines up with the line.
+            .chartOverlay { chart in
+                GeometryReader { box in
+                    if let plot = chart.plotFrame.map({ box[$0] }) {
+                        GreenBar(spans: spans, from: span.lowerBound, to: span.upperBound)
+                            .frame(width: plot.width, height: 12)
+                            .offset(x: plot.minX, y: plot.minY - above - 8)
+                    }
+                }
+                .allowsHitTesting(false)
+            }
             .frame(height: 220)
             .accessibilityLabel("Temperature in the proofing box")
         }

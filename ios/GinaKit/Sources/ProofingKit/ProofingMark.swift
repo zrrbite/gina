@@ -35,8 +35,37 @@ extension ProofingReading {
         let isOver: Bool
         /// nil without a reading in that time.
         let summary: Summary?
+        /// How it went, for its bar.
+        let spans: [Span]
         /// Its stretch of the main one's line, in the hours shown.
         let points: [Point]
+    }
+
+    /// Minutes in a row that were all right, or all too cold or too warm.
+    struct Span: Equatable {
+        let from: Date
+        let to: Date
+        let state: State
+    }
+
+    /// How it went minute by minute, as the numbers are shown. As on the line,
+    /// a minute or two missed isn't a gap; a longer one has nothing.
+    func spans(_ points: [Point]) -> [Span] {
+        var spans: [Span] = []
+        var run: Int?
+        for point in points {
+            let c = Self.shown(point.celsius)
+            let state: State = c < range.lowerBound ? .cold : c > range.upperBound ? .warm : .right
+            let end = point.at.addingTimeInterval(60)
+            if let last = spans.last, run == point.run {
+                spans[spans.count - 1] = Span(from: last.from, to: last.state == state ? end : point.at, state: last.state)
+                if last.state != state { spans.append(Span(from: point.at, to: end, state: state)) }
+            } else {
+                spans.append(Span(from: point.at, to: end, state: state))
+            }
+            run = point.run
+        }
+        return spans
     }
 
     /// How warm the box was in a while, from its mean a minute.
@@ -94,9 +123,10 @@ extension ProofingReading {
         let line = lines(hours: hours).first?.points ?? []
         return zip(1..., shown).map { number, it in
             let mark = it.element
-            let during = main.points.filter { $0.at >= mark.from && $0.at < mark.to }.map(\.celsius)
+            let during = main.points.filter { $0.at >= mark.from && $0.at < mark.to }
             return Marked(id: sign * number, place: it.offset, mark: mark,
-                          isOver: mark.to <= now, summary: Summary(during, range: range),
+                          isOver: mark.to <= now, summary: Summary(during.map(\.celsius), range: range),
+                          spans: spans(during),
                           // And the minute after it, or a line would break between two in a row.
                           points: line.filter { $0.at >= mark.from && $0.at < mark.to.addingTimeInterval(60) })
         }
