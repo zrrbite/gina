@@ -91,24 +91,16 @@ import Wrist
     /// The brew, or why there is none to see; neither: none is on.
     private func look() async -> (WristBrew?, String?) {
         if let coffee, coffee.link != .idle || coffee.look.phase == .brewing {
-            var brew = WristBrew(coffee.look)
-            if let profile = coffee.profile {
-                let step = coffee.look.step
-                func words(_ i: Int) -> String? { profile.steps.indices.contains(i) ? profile.steps[i] : nil }
-                brew?.follow(profile.name, step: step, of: profile.steps.count, now: words(step), then: words(step + 1))
-            }
-            return (brew, nil)
+            // Without her the weight stands still, and would pass for now's.
+            guard coffee.link == .connected else { return (nil, "The phone is looking for the Gina.") }
+            return (WristBrew(coffee), nil)
         }
         guard let display, display.isOn else {
             return (nil, "Connect the kitchen display first: on the phone, at the bottom of TIMERS.")
         }
         do {
             guard let theirs = try await display.lookAtBrew() else { return (nil, nil) }
-            var brew = WristBrew(theirs.look)
-            if let profile = theirs.profile {
-                brew?.follow(profile, step: theirs.look.step, of: theirs.steps, now: theirs.now, then: theirs.then)
-            }
-            return (brew, nil)
+            return (WristBrew(theirs), nil)
         } catch {
             return (nil, "Looking for the kitchen display on the home Wi-Fi.")
         }
@@ -116,6 +108,22 @@ import Wrist
 }
 
 extension WristBrew {
+    /// The phone's own brew.
+    @MainActor init?(_ coffee: Coffee, readAt: Date = .now) {
+        self.init(coffee.look, readAt: readAt)
+        guard let profile = coffee.profile else { return }
+        let step = coffee.look.step
+        func words(_ i: Int) -> String? { profile.steps.indices.contains(i) ? profile.steps[i] : nil }
+        follow(profile.name, step: step, of: profile.steps.count, now: words(step), then: words(step + 1))
+    }
+
+    /// The kitchen display's.
+    init?(_ theirs: KitchenBrew, readAt: Date = .now) {
+        self.init(theirs.look, readAt: readAt)
+        guard let profile = theirs.profile else { return }
+        follow(profile, step: theirs.look.step, of: theirs.steps, now: theirs.now, then: theirs.then)
+    }
+
     /// Nil without a reading.
     init?(_ look: CoffeeLook, readAt: Date = .now) {
         let phase: Phase
