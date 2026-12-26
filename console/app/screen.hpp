@@ -140,6 +140,7 @@ struct View
     Season season = Season::None;   // what the screensaver wears
     int decemberDay = 0;            // the day of the month in December, 1-31; 0 otherwise
     double rocketsPerS = 0.0;       // rockets going up a second over Christmas (newyear.hpp)
+    double wordsT = -1.0;           // seconds into HAPPY NEW YEAR (newyear.hpp); < 0: none
     bool newYear = false;           // 27 December to New Year's Day, or the theme says so
     CatchView catchGame;            // the catching game, at Christmas
     bool saverConnected = true;     // still connected: a cup wakes it
