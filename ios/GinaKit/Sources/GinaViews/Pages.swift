@@ -228,15 +228,23 @@ public struct PizzaPage: View {
 private struct ProofingPage: View {
     let box: ProofingBox
     @ObservedObject var book: TimerBook
+    @ObservedObject var bakes: BakeLog
     @ObservedObject var display: KitchenDisplay
+    @State private var showsBakes = false
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
         let marks = timerRuns(book: book, display: display).map {
             ProofingMark(name: $0.title, from: $0.from, to: $0.to)
         }
-        ProofingScreen(box: box, marks: marks)
-            .task(id: phase) { if phase == .active { await box.follow() } }
+        ProofingScreen(box: box, marks: marks) {
+            if !bakes.bakes.isEmpty {
+                WideButton(title: "BAKES", detail: "\(bakes.bakes.count)") { showsBakes = true }
+                    .padding([.horizontal, .bottom], 20)
+            }
+        }
+        .sheet(isPresented: $showsBakes) { BakesPage(log: bakes) }
+        .task(id: phase) { if phase == .active { await box.follow() } }
     }
 }
 
@@ -283,7 +291,7 @@ public struct RootView: View {
                 .tabItem { Label("Timers", systemImage: "timer") }
             page { TimelineView(.periodic(from: .now, by: 1)) { SourdoughPage(book: book, bakes: bakes, now: $0.date) } }
                 .tabItem { Label("Sourdough", systemImage: "birthday.cake") }
-            ProofingPage(box: proofing, book: book, display: display)
+            ProofingPage(box: proofing, book: book, bakes: bakes, display: display)
                 .tabItem { Label("Proofing", systemImage: "thermometer.medium") }
             page { PizzaPage(book: book) }
                 .tabItem { Label("Pizza", systemImage: "circle.grid.2x2") }

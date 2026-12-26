@@ -54,8 +54,9 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
     @Published private var fridge: Int? { didSet { save() } }
     /// The steps started in this bake and when, for its record.
     private var laps: [BakeRecord.Lap] = []
-    /// When the bake under way began, with its first step.
-    var bakeBegan: Date? { bake.isUnderWay ? laps.first?.run.from : nil }
+    /// What was over by then is no longer of the graph: a bake went into the
+    /// fridge, which has it in its record, or a new one began.
+    @Published private(set) var graphFrom: Date? { didSet { save() } }
     /// The record of the bake in the fridge.
     public private(set) var kept: UUID?
     /// The timers put away or taken away, of the last two days, for the
@@ -84,6 +85,7 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
         var past: [TimerRun]?
         var laps: [BakeRecord.Lap]?
         var kept: UUID?
+        var graphFrom: Date?
     }
 
     private let file: URL
@@ -104,6 +106,7 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
             past = saved.past ?? []
             laps = saved.laps ?? []
             kept = saved.kept
+            graphFrom = saved.graphFrom
         }
         isLoading = false
     }
@@ -146,11 +149,13 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
             if !record.laps.isEmpty { onBaked?(record) }
             if record.laps.isEmpty { begun = [] } // of a bake that ended before
             fridge = folds
+            graphFrom = now
             return
         }
         guard let timer = await add(title: title, minutes: step.minutes, now: now) else { return }
         begun = (bake.isUnderWay ? begun.filter { $0 < step.id } : []) + [step.id]
         fridge = nil
+        if !bake.isUnderWay { graphFrom = now }
         endLap(now: now)
         laps = (bake.isUnderWay ? laps : []) + [.init(step: step.id, run: timer.run)]
         stopStep(now: now)
@@ -176,7 +181,10 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
     }
 
     /// The one in the fridge is seen: back to the recipe.
-    public func newBake() { (begun, fridge) = ([], nil) }
+    public func newBake(now: Date = .now) {
+        (begun, fridge) = ([], nil)
+        graphFrom = now
+    }
 
     /// Takes a timer away, or puts away one that has rung.
     public func remove(_ timer: KitchenTimer, now: Date = .now) {
@@ -250,7 +258,7 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
                                                     withIntermediateDirectories: true)
             let saved = Saved(timers: timers, recents: recents, bake: bake.file, pizza: pizza.file,
                               stepTimer: stepTimer, begun: begun, fridge: fridge, past: past,
-                              laps: laps, kept: kept)
+                              laps: laps, kept: kept, graphFrom: graphFrom)
             try JSONEncoder().encode(saved).write(to: file, options: .atomic)
         } catch {
             trouble = "Couldn't save: the timers will ring, but may be missing here next time."
