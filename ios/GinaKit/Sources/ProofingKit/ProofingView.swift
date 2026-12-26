@@ -81,7 +81,13 @@ public struct ProofingView: View {
     private func figure(_ reading: ProofingReading) -> some View {
         let state = box.isFound ? reading.state : nil
         return VStack(alignment: .leading, spacing: 4) {
-            name(reading.main)
+            HStack(alignment: .firstTextBaseline) {
+                name(reading.main)
+                Spacer()
+                lastSeen(reading.main)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
             Text(state == nil ? "–" : degrees(reading.main.celsius ?? 0))
                 .font(.system(size: 96, weight: .bold, design: .rounded).monospacedDigit())
                 .foregroundStyle(state == nil ? Look.dim : .white)
@@ -91,9 +97,6 @@ public struct ProofingView: View {
                     $0.frame(in: .named(pageSpace)).maxY < barHeight
                 } action: { isNumberAway = $0 }
             Verdict(reading: reading, isFound: box.isFound).font(.title2.weight(.semibold))
-            Text("Should be \(whole(reading.range.lowerBound)) to \(whole(reading.range.upperBound)) °C")
-                .foregroundStyle(Look.dim)
-            lastSeen(reading.main)
         }
         .accessibilityElement(children: .combine)
     }
