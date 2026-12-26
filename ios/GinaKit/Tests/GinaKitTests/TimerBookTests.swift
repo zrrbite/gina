@@ -150,3 +150,45 @@ private let t0 = Date(timeIntervalSince1970: 1_000_000)
     #expect(await book.start(title: "RICE", minutes: 1, now: t0)) // it rings all the same
     #expect(alarms.set.count == 1 && book.trouble != nil)
 }
+
+@MainActor @Test func theStarterCountsFromWhenItWasFed() async {
+    let (folder, alarms) = (freshFolder(), FakeAlarms())
+    let book = TimerBook(folder: folder, alarms: alarms)
+    var told: [String] = []
+    book.onStart = { told.append($0.title) }
+    book.adjustStarter(-1)
+    #expect(book.starterMinutes == 345)
+    await book.startStarter(fedAt: t0.addingTimeInterval(-7200), now: t0)
+    let ends = t0.addingTimeInterval(345 * 60 - 7200)
+    #expect(book.starter?.endsAt == ends && book.starter?.startedAt == t0.addingTimeInterval(-7200))
+    #expect(Array(alarms.set.values) == [ends] && told == ["STARTER"])
+    #expect(book.recents.isEmpty)
+    // One at a time, and the same one after the app was away.
+    await book.startStarter(fedAt: t0, now: t0)
+    let again = TimerBook(folder: folder, alarms: alarms)
+    #expect(again.timers.count == 1 && again.starter == book.starter && again.starterMinutes == 345)
+    again.remove(again.starter!, now: t0)
+    #expect(again.starter == nil && again.timers.isEmpty && alarms.set.isEmpty)
+    #expect(again.starterRun == nil) // a slip
+    // Fed so long ago that it would have rung.
+    await again.startStarter(fedAt: t0.addingTimeInterval(-345 * 60), now: t0)
+    #expect(again.starter == nil && alarms.set.isEmpty)
+}
+
+@MainActor @Test func theStarterIsOfNoBake() async {
+    let book = TimerBook(folder: freshFolder(), alarms: FakeAlarms())
+    var baked: [BakeRecord] = []
+    book.onBaked = { baked.append($0) }
+    await book.startStarter(fedAt: t0, now: t0)
+    #expect(!book.bake.isUnderWay && !book.line(at: t0).isUnderWay && book.steps.isEmpty)
+    // A bake begins and ends beside it, and leaves it be.
+    await book.startStep(Bake.steps[2], now: t0.addingTimeInterval(60))
+    #expect(book.starter != nil && book.steps.map(\.title) == ["COIL FOLD 1"])
+    await book.startStep(Bake.steps[3], now: t0.addingTimeInterval(1800))
+    #expect(baked.first?.laps.map(\.run.title) == ["COIL FOLD 1"])
+    #expect(book.timers == [book.starter])
+    book.remove(book.starter!, now: t0.addingTimeInterval(1900))
+    #expect(book.timers.isEmpty && !book.bake.isUnderWay)
+    // Ripe early: when it fermented is kept for the graph.
+    #expect(book.starterRun == TimerRun(title: "STARTER", from: t0, to: t0.addingTimeInterval(1900)))
+}

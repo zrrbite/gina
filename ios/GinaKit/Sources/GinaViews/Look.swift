@@ -23,6 +23,8 @@ enum Look {
 struct SetRow: View {
     let name: String
     let value: String
+    /// Behind - and +: on a card, Look.raised.
+    var fill = Look.card
     let change: (Int) -> Void
 
     var body: some View {
@@ -43,7 +45,7 @@ struct SetRow: View {
             Image(systemName: symbol)
                 .font(.title2.weight(.bold))
                 .frame(width: 56, height: 48)
-                .background(Look.card, in: RoundedRectangle(cornerRadius: 12))
+                .background(fill, in: RoundedRectangle(cornerRadius: 12))
                 .foregroundStyle(Look.coffee)
         }
         .buttonStyle(.plain)

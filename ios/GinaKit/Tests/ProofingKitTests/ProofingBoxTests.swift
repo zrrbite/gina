@@ -134,6 +134,17 @@ private func mark(_ name: String, _ from: Double, _ to: Double) -> ProofingMark 
     #expect(r.marked(marks, hours: 12).map(\.place) == [0, 1, 2])
 }
 
+@Test func oneBesideLeavesTheOthersTheirs() throws {
+    let r = try reading("27", minutes: [(50, 25), (40, 26), (20, 27)])
+    let folds = [mark("FOLD 1", 45, 30), mark("FOLD 2", 30, -30)]
+    let from = now.addingTimeInterval(-55 * 60)
+    let starter = ProofingMark(name: "STARTER", from: from, to: now.addingTimeInterval(3600), isBeside: true)
+    let both = r.marked([starter] + folds, hours: 1, now: now)
+    #expect(Array(both.prefix(2)) == r.marked(folds, hours: 1, now: now))
+    #expect(both.map(\.label) == ["1", "2", "S"] && Set(both.map(\.id)).count == 3)
+    #expect(both.last?.summary?.mean == 26 && both.last?.isOver == false)
+}
+
 @Test func whatIsKeptIsReadAgain() throws {
     let r = try reading("27", minutes: [(50, 25), (49, 26), (20, 27)])
     let kept = ProofingReading(past: r.main.points.map { ($0.at, $0.celsius) }, range: r.range)
@@ -197,7 +208,9 @@ private func mark(_ name: String, _ from: Double, _ to: Double) -> ProofingMark 
     ]
     let folds = [mark("FIRST STRETCH", 165, 135), mark("COIL FOLD 1", 135, 75), mark("COIL FOLD 2", 75, 15),
                  // The view goes by the clock: this one is still on.
-                 ProofingMark(name: "COIL FOLD 3", from: now, to: Date.now.addingTimeInterval(3600))]
+                 ProofingMark(name: "COIL FOLD 3", from: now, to: Date.now.addingTimeInterval(3600)),
+                 ProofingMark(name: "STARTER", from: now.addingTimeInterval(-110 * 60),
+                              to: Date.now.addingTimeInterval(4 * 3600), isBeside: true)]
     let sheet = HStack(alignment: .top, spacing: 20) {
         ForEach(0..<boxes.count, id: \.self) {
             ProofingView(box: boxes[$0], marks: $0 == 2 ? folds : []).frame(width: 375, height: 1100)

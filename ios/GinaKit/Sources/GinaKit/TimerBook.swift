@@ -61,6 +61,16 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
     @Published private(set) var graphFrom: Date? { didSet { save() } }
     /// The record of the bake in the fridge.
     public private(set) var kept: UUID?
+    /// How long the starter is given after it is fed.
+    @Published public private(set) var starterMinutes = 6 * 60 { didSet { save() } }
+    @Published private var starterTimer: UUID? { didSet { save() } }
+    /// The starter's timer, until it is put away. It is of no bake: it moves
+    /// none on, and is in none's record.
+    public var starter: KitchenTimer? { timers.first { $0.id == starterTimer } }
+    /// When it fermented, for the proofing box's graph: kept once its timer is
+    /// away, until the next one.
+    @Published public private(set) var starterRun: TimerRun? { didSet { save() } }
+    private var starterSetAt: Date?
     /// What went wrong last, for the screen; nil when all is well.
     @Published public var trouble: String?
 
@@ -84,6 +94,10 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
         var laps: [BakeRecord.Lap]?
         var kept: UUID?
         var graphFrom: Date?
+        var starterMinutes: Int?
+        var starterTimer: UUID?
+        var starterRun: TimerRun?
+        var starterSetAt: Date?
     }
 
     private let file: URL
@@ -104,6 +118,10 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
             laps = saved.laps ?? []
             kept = saved.kept
             graphFrom = saved.graphFrom
+            starterMinutes = saved.starterMinutes ?? starterMinutes
+            starterTimer = saved.starterTimer
+            starterRun = saved.starterRun
+            starterSetAt = saved.starterSetAt
         }
         isLoading = false
     }
@@ -121,6 +139,21 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
         save()
         onStart?(timer)
         return true
+    }
+
+    public func adjustStarter(_ direction: Int) {
+        starterMinutes = Kitchen.adjust(minutes: starterMinutes, by: direction)
+    }
+
+    /// Starts the starter's timer, counted from when it was fed. Not one that
+    /// would have rung by now, or a second one.
+    public func startStarter(fedAt: Date, now: Date = .now) async {
+        guard starter == nil, fedAt.addingTimeInterval(Double(starterMinutes) * 60) > now,
+              let timer = await add(title: "STARTER", minutes: starterMinutes, now: fedAt) else { return }
+        starterTimer = timer.id
+        starterSetAt = now
+        starterRun = timer.run
+        onStart?(timer)
     }
 
     /// A timer from the kitchen display, to ring here at the same moment.
@@ -196,6 +229,14 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
             }
             stepTimer = nil
         }
+        if timer.id == starterTimer {
+            starterTimer = nil
+            if !timer.isDone(at: now) {
+                // Taken away within a minute it was a slip.
+                let isSlip = starterSetAt.map { now.timeIntervalSince($0) < 60 } ?? false
+                starterRun = isSlip ? nil : TimerRun(title: timer.title, from: timer.startedAt, to: max(timer.startedAt, now))
+            }
+        }
         drop(timer, now: now)
     }
 
@@ -221,7 +262,7 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
 
     /// When the app comes up: a bake forgotten in the fridge ends.
     public func wake(now: Date = .now) {
-        let running = timers.contains { !$0.isDone(at: now) }
+        let running = timers.contains { $0.id != starterTimer && !$0.isDone(at: now) }
         bake.expire(running: running, now: now)
     }
 
@@ -250,7 +291,9 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
                                                     withIntermediateDirectories: true)
             let saved = Saved(timers: timers, recents: recents, bake: bake.file, pizza: pizza.file,
                               stepTimer: stepTimer, begun: begun, fridge: fridge,
-                              laps: laps, kept: kept, graphFrom: graphFrom)
+                              laps: laps, kept: kept, graphFrom: graphFrom,
+                              starterMinutes: starterMinutes, starterTimer: starterTimer,
+                              starterRun: starterRun, starterSetAt: starterSetAt)
             try JSONEncoder().encode(saved).write(to: file, options: .atomic)
         } catch {
             trouble = "Couldn't save: the timers will ring, but may be missing here next time."
