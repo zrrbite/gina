@@ -151,6 +151,8 @@ public struct ProofingView: View {
             }
         }
         .padding()
+        // Else the texts shrink to save height, with room to spare.
+        .fixedSize(horizontal: false, vertical: true)
         .background(Look.card, in: RoundedRectangle(cornerRadius: 18))
     }
 
@@ -160,13 +162,15 @@ public struct ProofingView: View {
             Text("\(it.id)").font(.caption.weight(.bold).monospacedDigit()).foregroundStyle(Look.dim)
                 .frame(minWidth: 16)
             VStack(alignment: .leading, spacing: 2) {
-                Text(it.mark.name).foregroundStyle(.white)
+                HStack {
+                    Text(it.mark.name)
+                    Spacer()
+                    if let celsius = it.celsius { Text("\(degrees(celsius)) on average") }
+                }
+                .foregroundStyle(.white)
                 Text("\(clock(it.mark.from)) to \(clock(it.mark.to))").foregroundStyle(Look.dim)
-            }
-            Spacer()
-            if let celsius = it.celsius {
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text("\(degrees(celsius)) on average").foregroundStyle(.white)
+                // A line of its own: beside the times it is too wide for a small phone.
+                if it.celsius != nil {
                     Text("\(length(it.right)) of \(length(it.of)) in the green").foregroundStyle(Look.dim)
                 }
             }
@@ -211,7 +215,8 @@ public struct ProofingView: View {
         let to = points.map(\.at).max() ?? .now
         // A time is written from its place rightwards: past here it would be cut off.
         let lastLabel = from.addingTimeInterval(0.82 * to.timeIntervalSince(from))
-        return VStack(alignment: .leading, spacing: 8) {
+        // The marks' numbers stand above the graph: room for them under the readout.
+        return VStack(alignment: .leading, spacing: marked.isEmpty ? 8 : 24) {
             readout(shown)
             Chart {
                 RectangleMark(yStart: .value("From", range.lowerBound), yEnd: .value("To", range.upperBound))
