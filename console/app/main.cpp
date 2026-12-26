@@ -37,6 +37,7 @@
 #include "kitchen/pizza.hpp"
 #include "kitchen/proofing.hpp"
 #include "kitchen/sourdough.hpp"
+#include "kitchen/timerlog.hpp"
 #include "kitchen/timers.hpp"
 #include "kitchen/voice.hpp"
 #include "kitchen/weather.hpp"
@@ -536,6 +537,10 @@ public:
         {
             timers_.set(kitchen::parseTimers(text));
         }
+        timerLogPath_ = (dir / "timer-log").string();
+        timerLog_.load(timers_.all(), readFile(timerLogPath_, text)
+                                          ? kitchen::parseTimerLog(text)
+                                          : std::vector<kitchen::TimerRun>{});
         if (readFile(recentsPath_, text))
         {
             recents_ = kitchen::parseRecents(text);
@@ -3682,6 +3687,11 @@ private:
     void saveTimers()
     {
         writeText(timersPath_, kitchen::formatTimers(timers_.all()));
+        // Every timer that comes or goes passes here.
+        if (timerLog_.note(timers_.all(), unixNow()))
+        {
+            writeText(timerLogPath_, kitchen::formatTimerLog(timerLog_.all()));
+        }
     }
 
     void saveRecents()
@@ -4289,6 +4299,8 @@ private:
     std::deque<kitchen::TimerDone> done_; // ended, not yet seen
     bool timersChecked_ = false;          // the first check finds those ended while off
     std::string timersPath_;
+    kitchen::TimerLog timerLog_; // the ones that are over, for the phone
+    std::string timerLogPath_;
     std::string inboxPath_; // what a phone asks (kitchen/inbox.hpp)
     double inboxAt_ = -1.0; // when it was last looked in
     double liveAt_ = -1.0;  // when the brew was last told to the phone's page; < 0: it isn't
