@@ -218,7 +218,7 @@ private struct ProofingPage: View {
         let marks = timerRuns(book: book, display: display).map {
             ProofingMark(name: $0.title, from: $0.from, to: $0.to)
         }
-        ProofingView(box: box, marks: marks)
+        ProofingScreen(box: box, marks: marks)
             .task(id: phase) { if phase == .active { await box.follow() } }
     }
 }
@@ -264,7 +264,7 @@ public struct RootView: View {
                 .tabItem { Label("Timers", systemImage: "timer") }
             page { TimelineView(.periodic(from: .now, by: 1)) { SourdoughPage(book: book, now: $0.date) } }
                 .tabItem { Label("Sourdough", systemImage: "birthday.cake") }
-            page { ProofingPage(box: proofing, book: book, display: display) }
+            ProofingPage(box: proofing, book: book, display: display)
                 .tabItem { Label("Proofing", systemImage: "thermometer.medium") }
             page { PizzaPage(book: book) }
                 .tabItem { Label("Pizza", systemImage: "circle.grid.2x2") }
