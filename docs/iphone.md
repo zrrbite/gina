@@ -138,6 +138,14 @@ a later step goes straight there, after asking. As on the
 console one step runs at a time, so a fold's alarm can't ring with the dough
 in the fridge. The new screen has not been used for a bake yet.
 
+With the dough in the fridge the page sums the bake up: the coil folds, the
+bulk fermentation (from the first stretch, or the first fold, to the fridge),
+the recipe, and the proofing box's temperature with every step on its graph.
+The bakes are kept for good, under BAKES, in the phone's `bakes.json`.
+The box keeps its readings for half a day only, so the phone asks for them when
+the bake ends, or at the next visit if the box can't be reached then. Bakes
+counted on the kitchen display aren't in it.
+
 ![SOURDOUGH through a bake](iphone-sourdough.png)
 
 **PROOFING** shows the temperature in the proofing box, whether that is right

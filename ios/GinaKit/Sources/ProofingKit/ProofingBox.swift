@@ -74,6 +74,24 @@ public struct ProofingReading: Decodable, Equatable, Sendable {
         return ((all.min() ?? 0) - 0.5).rounded(.down)...((all.max() ?? 0) + 0.5).rounded(.up)
     }
 
+    /// Minutes, oldest first, as a line with its gaps.
+    private static func points(_ minutes: [(at: Date, celsius: Double)]) -> [Point] {
+        var points: [Point] = []
+        for minute in minutes {
+            let run = points.last.map { minute.at.timeIntervalSince($0.at) > 180 ? $0.run + 1 : $0.run } ?? 0
+            points.append(Point(at: minute.at, celsius: minute.celsius, run: run))
+        }
+        return points
+    }
+
+    /// The box's minutes in a while that is over.
+    init(past minutes: [(at: Date, celsius: Double)], range: ClosedRange<Double>) {
+        self.range = range
+        main = Sensor(id: .box, name: "Box", celsius: nil, isFaulty: false, readAt: minutes.last?.at,
+                      seenAt: minutes.last?.at, points: Self.points(minutes))
+        others = []
+    }
+
     private enum Key: String, CodingKey { case now, low, high, sensors }
 
     private struct Told: Decodable {
@@ -99,13 +117,7 @@ public struct ProofingReading: Decodable, Equatable, Sendable {
         range = try low...max(low, c.decode(Double.self, forKey: .high))
         let all = try c.decode([Told].self, forKey: .sensors).compactMap { told in
             Place(rawValue: told.id).map { place in
-                var (run, last) = (0, -Double.infinity)
-                var points: [Point] = []
-                for minute in told.minutes where minute.count == 2 {
-                    if minute[0] - last > 180, !points.isEmpty { run += 1 }
-                    last = minute[0]
-                    points.append(Point(at: date(last), celsius: minute[1], run: run))
-                }
+                let points = Self.points(told.minutes.filter { $0.count == 2 }.map { (at: date($0[0]), celsius: $0[1]) })
                 return Sensor(id: place, name: told.name, celsius: told.celsius, isFaulty: told.fault ?? false,
                               readAt: told.readAt.map(date), seenAt: (told.seenAt ?? told.readAt).map(date),
                               points: points)
