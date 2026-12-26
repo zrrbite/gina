@@ -113,6 +113,18 @@ private func mark(_ name: String, _ from: Double, _ to: Double) -> ProofingMark 
     #expect(try reading("null").marked(marks, hours: 1).isEmpty)
 }
 
+@Test func aMarkHasItsStretchOfTheLine() throws {
+    let r = try reading("27", minutes: [(70, 24), (50, 25), (31, 26), (30, 27), (29, 28), (1, 27)], other: "20",
+                        otherMinutes: [(50, 20), (30, 20)])
+    let marks = [mark("FOLD 1", 75, 30.5), mark("FOLD 2", 30.5, 5), mark("LONG AGO", 300, 200)]
+    let hour = r.marked(marks, hours: 1)
+    // The hour's only, and up to where the next one begins: no break between them.
+    #expect(hour.map { $0.points.map(\.celsius) } == [[25, 26, 27], [27, 28]])
+    // The number is of those shown; the colour is its own, whichever are.
+    #expect(hour.map(\.id) == [1, 2] && hour.map(\.place) == [1, 2])
+    #expect(r.marked(marks, hours: 12).map(\.place) == [0, 1, 2])
+}
+
 @Test func oneJustBegunIsClearOfTheEdge() throws {
     let r = try reading("27", minutes: [(61, 26), (31, 27), (1, 27)])
     let lines = r.lines(hours: 3)

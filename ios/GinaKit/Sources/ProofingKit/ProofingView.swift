@@ -14,12 +14,21 @@ enum Look {
     static let cold = Color(red: 0.53, green: 0.69, blue: 0.87)
     static let dim = Color(white: 0.62)
     static let grid = Color(red: 0.29, green: 0.26, blue: 0.23)
-    static let mark = Color(white: 0.88)
+    /// The marks', in turn: light and dark by turns, so that neighbours are
+    /// told apart by colour-blind eyes too. None is a line's, or the green.
+    static let marks = [
+        Color(red: 0.95, green: 0.82, blue: 0.24), Color(red: 0.71, green: 0.37, blue: 0.84),
+        Color(red: 0.37, green: 0.85, blue: 0.88), Color(red: 0.93, green: 0.36, blue: 0.58),
+    ]
     static let rule = Color(red: 0.42, green: 0.38, blue: 0.35)
 }
 
 extension ProofingReading.Place {
     var colour: Color { self == .box ? Look.box : Look.other }
+}
+
+extension ProofingReading.Marked {
+    var colour: Color { Look.marks[place % Look.marks.count] }
 }
 
 /// The app's one screen: the main temperature large, whether that is right,
@@ -158,17 +167,17 @@ public struct ProofingView: View {
     }
 
     /// A mark's number, the same on the graph and in the list.
-    private func badge(_ number: Int) -> some View {
-        Text("\(number)").font(.caption2.weight(.bold).monospacedDigit()).foregroundStyle(.black)
+    private func badge(_ it: ProofingReading.Marked) -> some View {
+        Text("\(it.id)").font(.caption2.weight(.bold).monospacedDigit()).foregroundStyle(.black)
             .padding(.horizontal, 5)
             .frame(minWidth: 17, minHeight: 17)
-            .background(Look.mark, in: Capsule())
+            .background(it.colour, in: Capsule())
     }
 
     /// What a number on the graph is, and how warm the box was then.
     private func during(_ it: ProofingReading.Marked) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            badge(it.id)
+            badge(it)
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
                     Text(it.mark.name)
@@ -236,12 +245,22 @@ public struct ProofingView: View {
                             .accessibilityLabel(line.name)
                     }
                 }
+                // Each mark's stretch of the box's line, in its colour.
+                ForEach(marked) { it in
+                    ForEach(it.points) { point in
+                        LineMark(x: .value("Time", point.at), y: .value("Temperature", point.celsius),
+                                 series: .value("Run", "mark \(it.id) \(point.run)"))
+                            .lineStyle(StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+                            .foregroundStyle(it.colour)
+                            .accessibilityHidden(true)
+                    }
+                }
                 // Where each began; one from before the graph has only its line in the list.
                 ForEach(marked.filter { span.contains($0.mark.from) }) { it in
                     RuleMark(x: .value("Time", it.mark.from))
-                        .foregroundStyle(Look.mark)
+                        .foregroundStyle(it.colour)
                         .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
-                        .annotation(position: .top, spacing: 2) { badge(it.id) }
+                        .annotation(position: .top, spacing: 2) { badge(it) }
                         .accessibilityLabel(it.mark.name)
                 }
                 if let first = shown.first {
