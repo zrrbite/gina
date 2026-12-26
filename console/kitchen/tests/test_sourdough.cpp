@@ -83,6 +83,14 @@ static void testATimersTitleSaysItsStep()
     CHECK(!kitchen::bakeStepOf("COIL FOLD X"));
     CHECK(!kitchen::bakeStepOf("COLD RETARD")); // it never has a timer
     CHECK(!kitchen::bakeStepOf("OVEN"));
+    // The phone's steps ring here under names of their own.
+    for (const char *t :
+         {"COIL FOLD 2", "PREFERMENT", "BREAD FOLD 1", "BREAD STRETCH", "BREAD PREFERMENT"})
+    {
+        CHECK(kitchen::isBread(t));
+    }
+    CHECK(!kitchen::isBread("BREAD") && !kitchen::isBread("BREAD FOLD ") &&
+          !kitchen::isBread("OVEN"));
     CHECK(kitchen::bakeTimer({{"OVEN", 600, 10.0}, {"COIL FOLD 2", 3600, 20.0}}) == 1u);
     CHECK(!kitchen::bakeTimer({{"OVEN", 600, 10.0}}));
 }

@@ -73,8 +73,74 @@ static void testItAsksThreeTimesAMinute()
     CHECK(!s.fresh(121.0)); // an old temperature isn't shown as now's
 }
 
+// Readings every 20 s from _from to _to; how many times the phone is told.
+static int told(kitchen::ColdWatch &_w, double _from, double _to, double _celsius, bool _baking)
+{
+    int n = 0;
+    for (double t = _from; t < _to; t += 20.0)
+    {
+        n += _w.cold(t, {State::Ok, _celsius, 25.0, 29.0}, _baking) ? 1 : 0;
+    }
+    return n;
+}
+
+static void testAColdBoxIsToldOnce()
+{
+    kitchen::ColdWatch w;
+    CHECK(told(w, 0.0, 600.0, 24.0, true) == 0);
+    CHECK(told(w, 600.0, 620.0, 24.0, true) == 1);
+    CHECK(told(w, 620.0, 9000.0, 24.0, true) == 0);
+    // To and fro around the limit is the same time; right for a while, it isn't.
+    CHECK(told(w, 9000.0, 9100.0, 25.0, true) == 0);
+    CHECK(told(w, 9100.0, 12000.0, 24.9, true) == 0);
+    CHECK(told(w, 12000.0, 12700.0, 27.0, true) == 0);
+    CHECK(told(w, 12700.0, 14000.0, 24.9, true) == 1);
+}
+
+static void testALidLiftedIsNotCold()
+{
+    kitchen::ColdWatch w;
+    CHECK(told(w, 0.0, 500.0, 23.0, true) == 0);
+    CHECK(told(w, 500.0, 520.0, 25.0, true) == 0);
+    CHECK(told(w, 520.0, 1100.0, 23.0, true) == 0);
+    CHECK(told(w, 1100.0, 1140.0, 23.0, true) == 1);
+    CHECK(told(w, 1140.0, 9000.0, 24.96, true) == 0); // shown as 25.0
+    kitchen::ColdWatch warm;
+    CHECK(told(warm, 0.0, 5000.0, 31.0, true) == 0);
+}
+
+static void testOnlyDuringABake()
+{
+    kitchen::ColdWatch w;
+    CHECK(told(w, 0.0, 9000.0, 20.0, false) == 0);
+    CHECK(told(w, 9000.0, 9600.0, 20.0, true) == 0); // counted from the bake's start
+    CHECK(told(w, 9600.0, 9620.0, 20.0, true) == 1);
+    // Rung, and the next step yet to be started: for half an hour.
+    kitchen::ColdWatch rung;
+    rung.rang(100.0);
+    CHECK(told(rung, 100.0, 800.0, 24.0, false) == 1);
+    kitchen::ColdWatch over;
+    over.rang(100.0);
+    CHECK(told(over, 1400.0, 9000.0, 24.0, false) == 0);
+}
+
+static void testWithoutReadingsNothingIsKnown()
+{
+    kitchen::ColdWatch w;
+    CHECK(told(w, 0.0, 500.0, 24.0, true) == 0);
+    CHECK(!w.cold(510.0, {State::Silent, 0.0, 25.0, 29.0}, true));
+    CHECK(told(w, 600.0, 620.0, 24.0, true) == 1); // a short silence changes nothing
+    kitchen::ColdWatch away;
+    CHECK(told(away, 0.0, 500.0, 24.0, true) == 0);
+    CHECK(told(away, 5000.0, 5020.0, 24.0, true) == 0);
+}
+
 int main()
 {
+    testAColdBoxIsToldOnce();
+    testALidLiftedIsNotCold();
+    testOnlyDuringABake();
+    testWithoutReadingsNothingIsKnown();
     testTheScriptsLine();
     testAnythingElseIsNoReading();
     testTheText();

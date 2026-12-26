@@ -3009,6 +3009,10 @@ private:
         }
         for (const kitchen::Timer &t : ended)
         {
+            if (kitchen::isBread(t.step))
+            {
+                coldWatch_.rang(_now - (unixNow() - t.endsAt));
+            }
             if (const auto step = kitchen::bakeStepOf(t.step))
             {
                 // The bake moves on: the cursor waits on the next step.
@@ -3524,8 +3528,35 @@ private:
                         {
                             say("proofing at " + settings_.proofing + ": " + text, false, true);
                         }
+                        if (coldWatch_.cold(_now, *p, baking()))
+                        {
+                            tellCold(*p);
+                        }
                         return true;
                     });
+    }
+
+    // Whether a bake is under way, this one's or the phone's: of the phone's
+    // only the timer that runs is known here.
+    bool baking() const
+    {
+        const std::vector<kitchen::Timer> &all = timers_.all();
+        return bake_.next.has_value() ||
+               std::any_of(all.begin(), all.end(),
+                           [](const kitchen::Timer &_t) { return kitchen::isBread(_t.step); });
+    }
+
+    void tellCold(const kitchen::Proofing &_p)
+    {
+        trace(now_, std::string("the proofing box is too cold") +
+                        (settings_.ntfy.empty() ? ", and no phone is set" : ""));
+        if (!settings_.ntfy.empty())
+        {
+            Push p;
+            p.push = kitchen::ntfyCold(opts_.ntfyServer, settings_.ntfy, _p);
+            p.alarm = true;
+            sendPush(std::move(p));
+        }
     }
 
     // A push on its way, or waiting for its next try.
@@ -3533,7 +3564,7 @@ private:
     {
         pid_t pid = 0;
         kitchen::NtfyPush push;
-        bool alarm = false; // a timer's end: tried again when it fails
+        bool alarm = false; // a timer's end, a cold box: tried again when it fails
         std::string step;   // whose, with endedAt, for its done screen
         double endedAt = 0.0;
         int failed = 0;     // tries that did
@@ -4164,6 +4195,7 @@ private:
             if (_cmd.args[0] == "proofing")
             {
                 askProofing_.change(!settings_.proofing.empty());
+                coldWatch_ = kitchen::ColdWatch();
             }
             applySettings();
             save();
@@ -4319,11 +4351,12 @@ private:
     // The proofing box (docs/superpowers/specs/2026-12-26-proofing-box-design.md).
     // proofing.py, asking the box's server.
     Asking askProofing_{"proofing", kitchen::ProofingSchedule(), {}};
-    kitchen::Proofing proofing_;  // the top bar's, while askProofing_ says it's fresh
-    int listsAsked_ = 0;          // lists asked for: the newest one's answer counts
-    kitchen::VolumeSteps volume_; // Left and Right, one run at a time
-    bool musicList_ = false;      // WHAT ARE WE PLAYING?
-    bool scale_ = false;          // SCALE: the weight, nothing else
+    kitchen::Proofing proofing_;   // the top bar's, while askProofing_ says it's fresh
+    kitchen::ColdWatch coldWatch_; // when the phone is told of it
+    int listsAsked_ = 0;           // lists asked for: the newest one's answer counts
+    kitchen::VolumeSteps volume_;  // Left and Right, one run at a time
+    bool musicList_ = false;       // WHAT ARE WE PLAYING?
+    bool scale_ = false;           // SCALE: the weight, nothing else
     std::vector<kitchen::Favorite> favorites_;
     bool musicLooking_ = false; // a list asked for, not answered yet
     std::string musicProblem_;  // why there's no list

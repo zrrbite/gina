@@ -1,6 +1,7 @@
 #include "kitchen/ntfy.hpp"
 
 #include <algorithm>
+#include <cstdio>
 
 namespace kitchen
 {
@@ -58,6 +59,20 @@ NtfyPush ntfyStopwatch(const std::string &_server, const std::string &_topic, co
     p.body = "started " + _started;
     p.priority = "low";
     p.tags = "stopwatch";
+    return p;
+}
+
+NtfyPush ntfyCold(const std::string &_server, const std::string &_topic, const Proofing &_p)
+{
+    char body[96];
+    std::snprintf(body, sizeof body, "%.1f\xC2\xB0, below %g\xC2\xB0 for %d min", _p.celsius,
+                  _p.low, static_cast<int>(ColdWatch::COLD_S / 60.0));
+    NtfyPush p;
+    p.url = topicUrl(_server, _topic);
+    p.title = "PROOFING BOX too cold";
+    p.body = body;
+    p.priority = "high";
+    p.tags = "snowflake";
     return p;
 }
 

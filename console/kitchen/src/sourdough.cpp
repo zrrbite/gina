@@ -165,6 +165,13 @@ std::optional<BakeStep> bakeStepOf(const std::string &_title)
     return std::nullopt;
 }
 
+bool isBread(const std::string &_title)
+{
+    const std::string fold = "BREAD FOLD ";
+    return bakeStepOf(_title) || _title == "BREAD PREFERMENT" || _title == "BREAD STRETCH" ||
+           (_title.size() > fold.size() && _title.compare(0, fold.size(), fold) == 0);
+}
+
 std::optional<std::size_t> bakeTimer(const std::vector<Timer> &_timers)
 {
     for (std::size_t i = 0; i < _timers.size(); ++i)

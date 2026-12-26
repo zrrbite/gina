@@ -71,7 +71,7 @@ yet; each gets its own design before it's built.
 - **The proofing box, further.** Its temperature is in the top bar
   (`docs/superpowers/specs/2026-12-26-proofing-box-design.md`). Still to
   come, if wanted: on the screensaver too, where most of a proof is spent,
-  and an alarm on the speakers when it goes cold.
+  and an alarm on the speakers when it goes cold: the phone gets a push now.
 - `/check` and `/calibrate` exist; a drift log over time would use them.
 
 ## The protocol

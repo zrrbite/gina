@@ -85,6 +85,51 @@ std::string proofingText(const Proofing &_p)
     return std::string("proof ") + number + "\xC2\xB0" + word; // °
 }
 
+bool proofingCold(const Proofing &_p)
+{
+    return _p.state == Proofing::State::Ok && tenths(_p.celsius) < tenths(_p.low);
+}
+
+bool ColdWatch::cold(double _now, const Proofing &_p, bool _baking)
+{
+    if (!_baking && !(rangAt_ && _now - *rangAt_ < RANG_S))
+    {
+        *this = ColdWatch();
+        return false;
+    }
+    if (_p.state != Proofing::State::Ok)
+    {
+        return false; // it says nothing of the box
+    }
+    if (_now - last_ > GAP_S)
+    {
+        coldSince_.reset();
+        rightSince_.reset();
+    }
+    last_ = _now;
+    if (!proofingCold(_p))
+    {
+        coldSince_.reset();
+        rightSince_ = rightSince_.value_or(_now);
+        // Around the limit it goes to and fro: that is one time, not many.
+        told_ = told_ && _now - *rightSince_ < COLD_S;
+        return false;
+    }
+    rightSince_.reset();
+    coldSince_ = coldSince_.value_or(_now);
+    if (told_ || _now - *coldSince_ < COLD_S)
+    {
+        return false;
+    }
+    told_ = true;
+    return true;
+}
+
+void ColdWatch::rang(double _now)
+{
+    rangAt_ = _now;
+}
+
 bool proofingWrong(const Proofing &_p)
 {
     return _p.state != Proofing::State::Ok || tenths(_p.celsius) < tenths(_p.low) ||
