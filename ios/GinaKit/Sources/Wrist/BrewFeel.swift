@@ -22,6 +22,8 @@ public struct BrewFeel: Sendable {
         static let lagS = 0.5
         /// The flow is taken over this long, longer than the noise.
         static let flowOverS = 1.5
+        /// No pour is quicker: something was lifted, or put down.
+        static let jumpGPerS = 40.0
     }
 
     private var last: WristBrew?
@@ -31,6 +33,9 @@ public struct BrewFeel: Sendable {
     /// about the target isn't there again and again.
     private var isEnough = false
     private var isOver = false
+    /// The most there has been since then: far less is a carafe lifted, not a
+    /// pour that stopped short.
+    private var mostG = 0.0
     private var feltAt = Date.distantPast
 
     public init() {}
@@ -50,6 +55,7 @@ public struct BrewFeel: Sendable {
         guard let old else {
             isEnough = new.isThere
             isOver = new.zone == .over
+            mostG = new.grams
             return nil
         }
         let buzz = news(new, since: old)
@@ -82,8 +88,8 @@ public struct BrewFeel: Sendable {
         return over >= 0.3 ? (last.grams - first.grams) / over : 0
     }
 
-    /// Slower is noise, or a hand on the way; quicker is a thing put down.
-    private var isFlowing: Bool { ((last?.phase == .coffee ? 0.3 : 1)...40).contains(flowGPerS) }
+    /// Slower is noise, or a hand on the way.
+    private var isFlowing: Bool { ((last?.phase == .coffee ? 0.3 : 1)...Design.jumpGPerS).contains(flowGPerS) }
 
     private mutating func remember(_ new: WristBrew, after old: WristBrew?, at now: Date) {
         // The coffee's grams and the water's are not one weight.
@@ -95,7 +101,10 @@ public struct BrewFeel: Sendable {
 
     private mutating func news(_ new: WristBrew, since old: WristBrew) -> Buzz? {
         // Another goal, to be reached anew; or a pour that stopped short of it.
-        if new.goalG != old.goalG || (new.isWellShort && !isFlowing) { (isEnough, isOver) = (false, false) }
+        if new.goalG != old.goalG || (new.isWellShort && !isFlowing && new.grams > mostG - 5) {
+            (isEnough, isOver) = (false, false)
+        }
+        mostG = isEnough ? max(mostG, new.grams) : new.grams
 
         if new.phase != old.phase {
             switch new.phase {
@@ -105,11 +114,13 @@ public struct BrewFeel: Sendable {
             case .done: return .done
             }
         }
-        if new.isOn, new.zone == .over, !isOver {
+        // A thing put down weighs more for a moment: wait until it's still.
+        let isJumping = abs(flowGPerS) > Design.jumpGPerS
+        if new.isOn, new.zone == .over, !isOver, !isJumping {
             (isEnough, isOver) = (true, true)
             return .over
         }
-        if new.isThere, !isEnough {
+        if new.isThere, !isEnough, !isJumping {
             isEnough = true
             return .enough
         }

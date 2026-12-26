@@ -91,6 +91,16 @@ private func after(_ readings: [WristBrew?]) -> [Buzz?] {
     #expect(feel.hear(water(0, at: 1, phase: .ready), at: at(1)) == .next)
 }
 
+@Test func aCarafeLiftedAndPutBackIsQuiet() {
+    // Poured to 250 g, lifted at 50 s, set down hard at 54 s and at rest a moment later.
+    let all = felt(for: 70) { s in
+        let grams = s < 50 ? min(s * 6, 250) : s < 54 ? -310 : s < 54.5 ? 290 : 250
+        return water(grams, at: s)
+    }
+    #expect(all.filter { $0.buzz != .near }.map(\.buzz) == [.enough])
+    #expect(all.allSatisfy { $0.s < 42 })
+}
+
 @Test func theTimeToPourIsFelt() {
     #expect(after([water(200, at: 104.6), water(202, at: 105), water(204, at: 105.4)]) == [nil, .windowOpens, nil])
     #expect(after([water(230, at: 119.8), water(231, at: 120.2)]) == [nil, .timeIsUp])
