@@ -200,6 +200,34 @@ bool setOne(Settings &_s, const std::string &_key, const std::string &_value, st
         return true;
     }
 
+    if (_key == "proofing")
+    {
+        if (lv == "none" || v.empty())
+        {
+            _s.proofing.clear();
+            return true;
+        }
+        // A name or an address, and maybe a port; tools/proofing.py makes
+        // the rest of the URL.
+        const std::size_t colon = v.find(':');
+        const std::string host = v.substr(0, colon);
+        const std::string port = colon == std::string::npos ? "8081" : v.substr(colon + 1);
+        const auto inName = [](char _c)
+        { return std::isalnum(static_cast<unsigned char>(_c)) || _c == '.' || _c == '-'; };
+        const auto digit = [](char _c) { return _c >= '0' && _c <= '9'; };
+        const bool ok = v.size() <= 64 && !host.empty() && host[0] != '-' && host[0] != '.' &&
+                        std::all_of(host.begin(), host.end(), inName) && !port.empty() &&
+                        port.size() <= 5 && std::all_of(port.begin(), port.end(), digit) &&
+                        std::atoi(port.c_str()) > 0 && std::atoi(port.c_str()) < 65536;
+        if (!ok)
+        {
+            _error = "a computer's name or address, and :port if it isn't 8081; up to 64";
+            return false;
+        }
+        _s.proofing = v;
+        return true;
+    }
+
     if (_key == "voice")
     {
         if (lv != "da" && lv != "dk" && lv != "en")
@@ -438,7 +466,7 @@ const std::vector<std::string> &settingKeys()
         "tolerance",   "calibration",     "profile",    "saver-after", "saver-disconnect",
         "sleep-after", "backlight",       "pour-goal",  "finish-goal", "guide",
         "theme",       "scale",           "scale-name", "ntfy",        "sonos",
-        "voice",       "weather",
+        "voice",       "weather",         "proofing",
     };
     return keys;
 }
@@ -512,6 +540,10 @@ std::string settingValue(const Settings &_s, const std::string &_key)
     if (_key == "weather")
     {
         return _s.weather.empty() ? "none" : _s.weather;
+    }
+    if (_key == "proofing")
+    {
+        return _s.proofing.empty() ? "none" : _s.proofing;
     }
     if (_key == "theme")
     {

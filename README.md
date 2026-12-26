@@ -522,6 +522,20 @@ Odense, South Denmark, Denmark: 5° · overcast`), or why there is none; if
 the search found another town of that name first, give `lat,lon`. By hand:
 `tools/weather.py Odense`; `--selftest` checks it without the network.
 
+**The proofing box.** `/set proofing kitchen-mac.local` (the computer that
+serves the box's temperature, and `:port` if it isn't 8081) puts the
+temperature where the dough is rising in the top bar, before the weather:
+`proof 26.9°`, and in yellow `proof 24.2° cold` or `proof 29.6° warm` when it is out
+of the range the box's server gives. A sensor that says what can't be is `proof
+sensor fault`, and one that has said nothing for a minute `proof silent`; half
+an hour of that, or a server that doesn't answer for two minutes, and it goes
+from the bar. Like the weather it takes only room nothing else wants.
+`tools/proofing.py` asks every 20 seconds, over the home Wi-Fi only. If the
+sensor's dock is plugged into the Pi itself, with its server running there,
+it is `/set proofing localhost`. After `/set proofing` the message line says
+what came, or why nothing did. By hand: `tools/proofing.py kitchen-mac.local`.
+[Design](docs/superpowers/specs/2026-12-26-proofing-box-design.md)
+
 **The timers on the phone.** `tools/timer_page.py` serves a page with the
 stopwatch, the running timers and the recent ones, counting, at
 `http://raspberrypi.local:8080` on the home Wi-Fi (in Safari: Share → Add to

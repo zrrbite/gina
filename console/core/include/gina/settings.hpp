@@ -51,6 +51,9 @@
  *   weather          none | town   the town the top bar's weather is for, as
  *                                  Open-Meteo's place search knows it, or
  *                                  lat,lon; up to 64
+ *   proofing         none | host[:port]   the computer that serves the proofing
+ *                                  box's temperature, for the top bar; port
+ *                                  8081 unless it says; up to 64
  */
 
 #include "gina/pourgoal.hpp"
@@ -100,6 +103,7 @@ struct Settings
     std::string sonos;        // empty: no chime on the speakers when one does
     std::string voice = "en"; // "en" or "da"
     std::string weather;      // empty: no weather in the top bar
+    std::string proofing;     // empty: no proofing box in the top bar
 };
 
 const std::vector<std::string> &settingKeys();

@@ -1732,6 +1732,7 @@ std::vector<Line> settingsLines(const View &_v)
         {"sonos", "speakers that chime when a timer ends: names, or all"},
         {"voice", "da or en: the alarm's voice, unless dk or en says"},
         {"weather", "the town the top bar's weather is for, or lat,lon; none"},
+        {"proofing", "the computer the proofing box's temperature is on; none"},
     };
     auto about = [](const std::string &_key) -> const char *
     {
@@ -5025,18 +5026,23 @@ std::string titleRow(const View &_v)
         right += "  \xC2\xB7  " + std::to_string(_v.streak) + " in a row";
     }
     Row left = titleLeft(_v, textkit::displayWidth(right + " "));
-    if (!_v.weather.empty())
+    // The proofing box and the weather take only room nothing else wants: a
+    // timer, the weight and the link come first, and the box before the
+    // weather. Kept if the left comes out the same with it as without.
+    const auto addIfRoom = [&](const std::string &_text)
     {
-        // The weather takes only room nothing else wants: a timer, the
-        // weight and the link come first. Kept if the left comes out the
-        // same with it as without.
-        const std::string with = right + (right.empty() ? "" : "  \xC2\xB7  ") + _v.weather;
+        const std::string with = right + (right.empty() ? "" : "  \xC2\xB7  ") + _text;
         const int withW = textkit::displayWidth(with + " ");
-        if (titleLeft(_v, withW).segs == left.segs && left.w + withW <= _v.cols)
+        if (_text.empty() || titleLeft(_v, withW).segs != left.segs || left.w + withW > _v.cols)
         {
-            right = with;
+            return false;
         }
-    }
+        right = with;
+        return true;
+    };
+    const bool box = addIfRoom(_v.proofing);
+    const std::size_t boxEnd = right.size();
+    addIfRoom(_v.weather);
     right += " ";
     const int rightW = textkit::displayWidth(right);
     if (_v.season == Season::Christmas)
@@ -5044,7 +5050,17 @@ std::string titleRow(const View &_v)
         addGarland(left, _v, _v.cols - rightW);
     }
     left.pad(_v.cols - rightW);
-    left.add(right, TITLE);
+    if (box && _v.proofingWrong)
+    {
+        const std::size_t boxAt = boxEnd - _v.proofing.size();
+        left.add(right.substr(0, boxAt), TITLE);
+        left.add(_v.proofing, YELLOW);
+        left.add(right.substr(boxEnd), TITLE);
+    }
+    else
+    {
+        left.add(right, TITLE);
+    }
     return left.finish(_v.cols);
 }
 
