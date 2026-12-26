@@ -39,6 +39,8 @@ private func freshFolder() -> URL {
     #expect(bake.laps.map(\.step) == [0, 1, 2, 2])
     #expect(bake.laps[1].run.to == at(320) && bake.laps[2].run.to == at(380))
     #expect(bake.bulk == DateInterval(start: at(300), end: at(455))) // without the preferment
+    // The steps done stay ticked until the next.
+    #expect(second.line(at: at(456)).rows.map(\.place) == [.done, .done, .done, .over])
     // The next bake has nothing of this one.
     await second.startStep(Bake.steps[2], now: at(2000))
     await second.startStep(Bake.steps[3], now: at(2030))

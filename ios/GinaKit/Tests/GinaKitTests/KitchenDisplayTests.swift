@@ -103,7 +103,7 @@ import Wrist
     func at(_ minutes: Double) -> Date { start.addingTimeInterval(minutes * 60) }
     // A step of the phone's bake, there under a name of its own.
     await h.book.startStep(Bake.steps[1], now: start)
-    h.link.past = [TimerRun(title: "OVEN", from: at(-60), to: at(-40))]
+    h.link.past = [TimerRun(title: "OVEN", from: at(-60), to: at(5))]
     await h.display.refresh()
     #expect(h.link.running.map(\.step) == ["BREAD STRETCH"])
     #expect(timerRuns(book: h.book, display: h.display).map(\.title) == ["FIRST STRETCH", "OVEN"])
@@ -118,6 +118,23 @@ import Wrist
     h.link.isAway = true
     await h.display.refresh()
     #expect(timerRuns(book: h.book, display: h.display).count == 2)
+}
+
+@MainActor @Test func aNewBakeHasTheGraphToItself() async {
+    let h = Home()
+    let start = Date(timeIntervalSince1970: Date.now.timeIntervalSince1970.rounded(.down) - 600 * 60)
+    func at(_ minutes: Double) -> Date { start.addingTimeInterval(minutes * 60) }
+    func titles() -> [String] { timerRuns(book: h.book, display: h.display).map(\.title) }
+    h.link.past = [TimerRun(title: "TEA", from: at(5), to: at(9))]
+    await h.display.refresh()
+    await h.book.startStep(Bake.steps[2], now: at(0))
+    await h.book.startStep(Bake.steps[2], now: at(60))
+    await h.book.startStep(Bake.steps[3], now: at(120))
+    #expect(titles() == ["COIL FOLD 1", "COIL FOLD 2", "TEA"]) // in the fridge it is still to be seen
+    h.book.newBake()
+    #expect(titles().count == 3)
+    await h.book.startStep(Bake.steps[1], now: at(300))
+    #expect(titles() == ["FIRST STRETCH"])
 }
 
 @MainActor @Test func onceConnectedTheKitchenRingsUnlessToldNotTo() async {

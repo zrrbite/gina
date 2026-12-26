@@ -54,6 +54,8 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
     @Published private var fridge: Int? { didSet { save() } }
     /// The steps started in this bake and when, for its record.
     private var laps: [BakeRecord.Lap] = []
+    /// When the bake under way began, with its first step.
+    var bakeBegan: Date? { bake.isUnderWay ? laps.first?.run.from : nil }
     /// The record of the bake in the fridge.
     public private(set) var kept: UUID?
     /// The timers put away or taken away, of the last two days, for the
@@ -142,7 +144,8 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
             stopStep(now: now)
             bake = next
             if !record.laps.isEmpty { onBaked?(record) }
-            (begun, fridge) = ([], folds)
+            if record.laps.isEmpty { begun = [] } // of a bake that ended before
+            fridge = folds
             return
         }
         guard let timer = await add(title: title, minutes: step.minutes, now: now) else { return }
@@ -173,7 +176,7 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
     }
 
     /// The one in the fridge is seen: back to the recipe.
-    public func newBake() { fridge = nil }
+    public func newBake() { (begun, fridge) = ([], nil) }
 
     /// Takes a timer away, or puts away one that has rung.
     public func remove(_ timer: KitchenTimer, now: Date = .now) {
