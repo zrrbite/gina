@@ -32,8 +32,8 @@ extension ProofingReading.Marked {
     var colour: Color { mark.isBeside ? Look.beside : Look.marks[place % Look.marks.count] }
 }
 
-/// The app's one screen: the main temperature large, whether that is right,
-/// the other one, and how both have gone.
+/// The app's one screen: the main temperature large with the other one small
+/// beside it, whether that is right, and how both have gone.
 public struct ProofingView: View {
     @ObservedObject var box: ProofingBox
     private let marks: [ProofingMark]
@@ -56,7 +56,6 @@ public struct ProofingView: View {
             Text("PROOFING BOX").font(.headline).foregroundStyle(Look.dim)
             if let reading = box.reading {
                 figure(reading)
-                ForEach(reading.others) { other($0) }
                 history(reading)
             } else {
                 searching
@@ -88,14 +87,17 @@ public struct ProofingView: View {
             }
             .lineLimit(1)
             .minimumScaleFactor(0.8)
-            Text(state == nil ? "–" : degrees(reading.main.celsius ?? 0))
-                .font(.system(size: 96, weight: .bold, design: .rounded).monospacedDigit())
-                .foregroundStyle(state == nil ? Look.dim : .white)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .onGeometryChange(for: Bool.self) {
-                    $0.frame(in: .named(pageSpace)).maxY < barHeight
-                } action: { isNumberAway = $0 }
+            HStack(alignment: .lastTextBaseline, spacing: 12) {
+                Text(state == nil ? "–" : degrees(reading.main.celsius ?? 0))
+                    .font(.system(size: 96, weight: .bold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(state == nil ? Look.dim : .white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .onGeometryChange(for: Bool.self) {
+                        $0.frame(in: .named(pageSpace)).maxY < barHeight
+                    } action: { isNumberAway = $0 }
+                ForEach(reading.others) { other($0) }
+            }
             Verdict(reading: reading, isFound: box.isFound).font(.title2.weight(.semibold))
         }
         .accessibilityElement(children: .combine)
@@ -109,20 +111,29 @@ public struct ProofingView: View {
         }
     }
 
+    /// Small beside the large number, and on its line. Only one that has gone
+    /// quiet says since when.
     private func other(_ sensor: ProofingReading.Sensor) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 4) {
-                name(sensor)
-                lastSeen(sensor)
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 5) {
+                Capsule().fill(sensor.id.colour).frame(width: 10, height: 3)
+                Text(sensor.name)
             }
-            Spacer()
+            .font(.footnote)
             if box.isFound, let celsius = sensor.celsius {
-                Text(degrees(celsius)).font(.title2.weight(.semibold).monospacedDigit()).foregroundStyle(.white)
+                Text(degrees(celsius)).font(.title3.weight(.medium).monospacedDigit())
+            } else if box.isFound {
+                Text(silence(sensor, isFound: true)).font(.footnote)
+                if let at = sensor.seenAt {
+                    Text("since \(at.formatted(date: .omitted, time: .shortened))").font(.footnote.monospacedDigit())
+                }
             } else {
-                Text(silence(sensor, isFound: box.isFound)).foregroundStyle(Look.dim)
+                Text("–").font(.title3) // the large one says why
             }
         }
-        .accessibilityElement(children: .combine)
+        .foregroundStyle(Look.dim)
+        .lineLimit(1)
+        .fixedSize()
     }
 
     /// To the second: one that is well is seen every few.
