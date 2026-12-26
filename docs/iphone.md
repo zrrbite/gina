@@ -156,13 +156,34 @@ countdowns go on without it.
 Coffee shows the brew, the phone's own or the kitchen display's: the coffee as
 it goes in, then the grams to go, the clock and two rings that race, the water
 outside and the time to pour inside; and at the end how it went. The crown
-turns down to the recipe's step and the next, the dose and the battery. The
-wrist buzzes when a step is done, at 1:45 when the water should soon be in, and
-on the target. It only shows. The app stays in front with the wrist down during
+turns down to the recipe's step and the next, the dose and the battery. It only
+shows. The app stays in front with the wrist down during
 a brew, up to 10 minutes, and a brew under way comes up when you open the app.
 The watch asks the phone, and the phone asks the display, so both have to be at
 home; the phone can stay in the pocket. While the phone has the Gina itself,
 its app has to be open.
+
+**What the wrist feels,** in the watch's own haptics:
+
+| When | What |
+|---|---|
+| the last 3 g of coffee or 30 g of water (less for a small pour) | ticks, from one a second to three, while it goes in |
+| enough: the coffee is in, or the water at its target | *success* |
+| too much water | *failure*, twice |
+| pour now, or the recipe's next step | *up* |
+| the clock starts with the water | *start* |
+| 1:45, the water should soon be in; 2:00, and it isn't | *notification*; *retry* |
+| the brew is done | *stop* |
+| the weight is lost, so nothing more will be felt | *down*, twice |
+| a timer's last three seconds, and its end, with the app open | ticks, *notification* |
+| what you asked for is started, stopped or changed; it failed | *start*, *stop*, a tick; *failure* |
+
+The weight comes about twice a second, so the ticks go by where it will be, from
+how quickly it rises, and *enough* comes about 2 g early for the water still in
+the air. They stop when the pouring does. Too much coffee isn't told: a wet filter weighs too. None of it
+knows which scale it is, so another one is felt the same once the phone or the
+display reads it. How it feels has not been tried: the numbers are in
+`BrewFeel.swift`.
 
 ![The watch's screens, drawn on the Mac](iphone-watch.png)
 
