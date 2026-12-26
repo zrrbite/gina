@@ -1,5 +1,8 @@
 import SwiftUI
 import Wrist
+#if os(watchOS)
+import WatchKit
+#endif
 
 /// A new timer: the crown, or - and +, picks the time.
 public struct NewTimerPage: View {
@@ -54,7 +57,12 @@ public struct NewTimerPage: View {
     }
 
     private func press(_ symbol: String, _ label: String, _ by: Int) -> some View {
-        Button { crown = Double(WristTime.clamp(Int(crown.rounded()) + by)) } label: {
+        Button {
+            crown = Double(WristTime.clamp(Int(crown.rounded()) + by))
+            #if os(watchOS)
+            WKInterfaceDevice.current().play(.click) // as a stop of the crown
+            #endif
+        } label: {
             Image(systemName: symbol).words(16, .bold).foregroundStyle(WristLook.coffee)
                 .frame(width: 38, height: 38)
                 .background(WristLook.card, in: Circle())

@@ -156,13 +156,45 @@ countdowns go on without it.
 Coffee shows the brew, the phone's own or the kitchen display's: the coffee as
 it goes in, then the grams to go, the clock and two rings that race, the water
 outside and the time to pour inside; and at the end how it went. The crown
-turns down to the recipe's step and the next, the dose and the battery. The
-wrist buzzes when a step is done, at 1:45 when the water should soon be in, and
-on the target. It only shows. The app stays in front with the wrist down during
+turns down to the recipe's step and the next, the dose and the battery. It only
+shows. The app stays in front with the wrist down during
 a brew, up to 10 minutes, and a brew under way comes up when you open the app.
 The watch asks the phone, and the phone asks the display, so both have to be at
 home; the phone can stay in the pocket. While the phone has the Gina itself,
 its app has to be open.
+
+**What the hand feels.** Brew on the kitchen display with this app open, on any
+page, and the phone taps along; or brew with the phone itself. There is nothing
+to press, and the screen stays on. The rules are the wrist's, below, without the
+timers, which ring. The taps are the phone's own: ticks that come faster and
+harder, one long hum for *enough*, knocks for the rest. WHAT YOU FEEL under
+COFFEE has each of them to try, and a pour that isn't there. iOS lets no app be
+felt while locked or behind another. The hum and the knocks are in
+`ios/App/Haptics.swift`. Not felt in a brew yet.
+
+**What the wrist feels,** in the watch's own haptics:
+
+| When | What |
+|---|---|
+| the last 3 g of coffee or 30 g of water (less for a small pour) | ticks, from one a second to three, while it goes in |
+| enough: the coffee is in, or the water at its target | *success* |
+| too much water | *failure*, twice |
+| pour now, or the recipe's next step | *up* |
+| the clock starts with the water | *start* |
+| 1:45, the water should soon be in; 2:00, and it isn't | *notification*; *retry* |
+| the brew is done | *stop* |
+| that was no pour: the clock is off again | *down* |
+| the weight is lost, so nothing more will be felt | *down*, twice |
+| a timer's last three seconds, and its end, with the app open | ticks, *notification* |
+| what you asked for is started, stopped or changed; it failed | *start*, *stop*, a tick; *failure* |
+
+The weight comes about twice a second, so the ticks go by where it will be, from
+how quickly it rises, and *enough* comes about 2 g early for the water still in
+the air. They stop when the pouring does. Too much coffee isn't told: a wet filter weighs
+too; nor is a carafe lifted and put back, or a brew nobody came back to. None of it
+knows which scale it is, so another one is felt the same once the phone or the
+display reads it. How it feels has not been tried: the numbers are in
+`BrewFeel.swift`.
 
 ![The watch's screens, drawn on the Mac](iphone-watch.png)
 
@@ -180,8 +212,7 @@ water's bar runs the time to have it all in, 2:00 whatever the size, its last
 
 RECIPE has the console's four [profiles](brew-profiles.md), a step at a time:
 pours and waits go on by themselves, and what the Gina can't sense (the valve,
-a stir, the drawdown) waits for DONE. The phone gives a small buzz when a step
-is done and when the water is on target. BREWS keeps every finished brew, by
+a stir, the drawdown) waits for DONE. BREWS keeps every finished brew, by
 the console's rules and in its file format. Once the kitchen display is
 connected (under TIMERS), its brews are shown and counted along with the
 phone's; each keeps its own log, and only the phone's can be removed here. The
@@ -190,8 +221,8 @@ arrow shares them all as a file.
 ![A profile: weighing, the first step, a pour, and the log](iphone-profiles.png)
 
 **The kitchen's brew.** While the kitchen display has the Gina, COFFEE shows
-its brew: the weight, the clock, the target and the recipe's step, about twice
-a second over the home Wi-Fi. It only shows; the buttons are on the display.
+its brew: the weight, the clock, the target and the recipe's step, a few
+times a second over the home Wi-Fi. It only shows; the buttons are on the display.
 It needs the display connected (under TIMERS). Not tried on a phone yet.
 
 The Gina takes one connection at a time, so the phone and the kitchen display

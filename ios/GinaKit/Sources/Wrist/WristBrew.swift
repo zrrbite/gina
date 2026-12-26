@@ -28,11 +28,13 @@ public struct WristBrew: Codable, Equatable, Sendable {
     public var profile: String?
     public var doseG: Double?
     public var battery: Int?
+    /// Done because nobody came back to it; nil from a phone that doesn't say.
+    public var isAbandoned: Bool?
 
     public init(phase: Phase, zone: Zone, grams: Double, targetG: Double, doseMinG: Double, doseMaxG: Double,
                 elapsedS: Double, readAt: Date, pouredS: Double? = nil, pourWindow: ClosedRange<Double>? = nil,
                 step: Int? = nil, now: String? = nil, then: String? = nil, steps: Int? = nil, profile: String? = nil,
-                doseG: Double? = nil, battery: Int? = nil) {
+                doseG: Double? = nil, battery: Int? = nil, isAbandoned: Bool? = nil) {
         self.phase = phase
         self.zone = zone
         self.grams = grams
@@ -50,6 +52,7 @@ public struct WristBrew: Codable, Equatable, Sendable {
         self.profile = profile
         self.doseG = doseG
         self.battery = battery
+        self.isAbandoned = isAbandoned
     }
 }
 
@@ -61,6 +64,9 @@ extension WristBrew {
 
     /// The water is going in, or about to.
     public var isOn: Bool { phase == .ready || phase == .brewing }
+
+    /// Something is being weighed out: worth following closely.
+    public var isUnderWay: Bool { isOn || (phase == .coffee && grams >= 1) }
 
     /// Counts on between readings, and stops with them.
     public func elapsed(at now: Date) -> Double {
@@ -74,18 +80,5 @@ extension WristBrew {
     public func chase(at now: Date) -> Chase? {
         guard phase != .coffee, let pourWindow else { return nil }
         return Chase(window: pourWindow, elapsedS: elapsed(at: now), pouredS: pouredS, isDone: phase == .done)
-    }
-
-    /// What is felt on the wrist, with the eyes on the kettle.
-    public enum Buzz: Sendable { case step, windowOpens, onTarget }
-
-    /// What has happened since the last reading worth feeling; the target first.
-    public func buzz(since old: WristBrew?) -> Buzz? {
-        guard let old, old.isOn, phase == .brewing else { return nil }
-        if zone == .on, old.zone == .under { return .onTarget }
-        if let step, let before = old.step, step > before { return .step }
-        if let opens = pourWindow?.lowerBound, pouredS == nil, zone == .under,
-           old.elapsedS < opens, elapsedS >= opens { return .windowOpens }
-        return nil
     }
 }

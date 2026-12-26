@@ -1,4 +1,5 @@
 import Foundation
+import Wrist
 
 /// The brew on the kitchen display, as its page tells it (/brew.json). It is
 /// only looked at from here: the Gina is the display's.
@@ -10,6 +11,9 @@ public struct KitchenBrew: Decodable, Equatable {
     /// What to do, and what comes after.
     public let now: String?
     public let then: String?
+
+    /// Something is being weighed out there: worth following closely.
+    public var isUnderWay: Bool { WristBrew(self)?.isUnderWay == true }
 
     private enum Key: String, CodingKey {
         case phase, netG, waterG, targetG, doseMinG, doseMaxG, doseG, elapsedS, pouredS, pourFromS, pourToS

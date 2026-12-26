@@ -9,12 +9,15 @@ public struct CoffeePage: View {
     @ObservedObject var coffee: Coffee
     @ObservedObject var log: BrewLog
     @ObservedObject var display: KitchenDisplay
+    let feel: PourFeel
     @State private var showsLog = false
+    @State private var showsFeel = false
 
-    public init(coffee: Coffee, log: BrewLog, display: KitchenDisplay) {
+    public init(coffee: Coffee, log: BrewLog, display: KitchenDisplay, feel: PourFeel) {
         self.coffee = coffee
         self.log = log
         self.display = display
+        self.feel = feel
     }
 
     /// The kitchen's brew, when the phone has none of its own on.
@@ -38,7 +41,7 @@ public struct CoffeePage: View {
             case .idle where kitchens != nil:
                 reading
                 if let brew = kitchens, look.phase == .ready || look.phase == .brewing { kitchenStep(brew) }
-                Text("On the kitchen display: she takes one connection at a time, so brew there and watch here.")
+                Text("On the kitchen display: brew there, and keep the phone in your hand. It taps along while it shows this app.")
                     .font(.footnote).foregroundStyle(Look.dim)
                 if let battery = look.batteryText {
                     Text("Her " + battery).font(.footnote).foregroundStyle(look.batteryIsLow ? Look.done : Look.dim)
@@ -79,15 +82,12 @@ public struct CoffeePage: View {
                 WideButton(title: "BREWS", detail: log.count.brews > 0 ? "\(log.count.brews)" : "none yet") {
                     showsLog = true
                 }
+                WideButton(title: "WHAT YOU FEEL", detail: "while pouring") { showsFeel = true }
             }
         }
         .padding()
-        // Felt, not heard: the eyes are on the kettle.
-        .sensoryFeedback(.impact(weight: .heavy), trigger: look.step) { _, new in new > 0 && look.phase == .brewing }
-        .sensoryFeedback(.success, trigger: look.zone) { _, new in new == .on && look.phase == .brewing }
         .sheet(isPresented: $showsLog) { BrewLogPage(log: log) }
-        // Only while this page is up: it asks twice a second.
-        .task(id: display.isOn) { if display.isOn { await display.followBrew() } }
+        .sheet(isPresented: $showsFeel) { FeelPage(feel: feel) }
     }
 
     private var isWatering: Bool { look.phase == .brewing || look.phase == .done || look.phase == .ready }

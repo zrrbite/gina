@@ -91,7 +91,7 @@ public enum DisplayAnswer: Sendable {
     private var sending: DisplayRequest?
     private var isBusy = false
     private var brewsAt: Date?
-    private var brewSeen: Date?
+    private(set) var brewSeen: Date?
     /// A brew not heard of for this long is no longer shown: a short gap in
     /// the Wi-Fi doesn't blank the page, and an old weight isn't taken for now's.
     static let brewKeptS = 3.0
@@ -218,11 +218,12 @@ public enum DisplayAnswer: Sendable {
     }
 
     /// Asks for the brew there again and again, until the task is cancelled:
-    /// often while there is one, now and then while there is none.
+    /// often while there is one, more so while it is poured by, and now and
+    /// then while there is none.
     public func followBrew() async {
         while !Task.isCancelled {
             await refreshBrew()
-            try? await Task.sleep(for: .seconds(brew == nil ? 3 : 0.5))
+            try? await Task.sleep(for: .seconds(brew.map { $0.isUnderWay ? 0.25 : 0.5 } ?? 3))
         }
         brew = nil
     }
