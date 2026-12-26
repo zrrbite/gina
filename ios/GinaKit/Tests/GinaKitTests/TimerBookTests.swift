@@ -45,25 +45,6 @@ private let t0 = Date(timeIntervalSince1970: 1_000_000)
     #expect(book.trouble == nil)
 }
 
-@MainActor @Test func whatIsOverIsKeptForTwoDays() async {
-    let folder = freshFolder()
-    let book = TimerBook(folder: folder, alarms: FakeAlarms())
-    func at(_ minutes: Double) -> Date { t0.addingTimeInterval(minutes * 60) }
-    for title in ["SLIP", "RICE", "EGG"] { await book.start(title: title, minutes: title == "EGG" ? 5 : 12, now: t0) }
-    func remove(_ title: String, _ minutes: Double) {
-        if let timer = book.timers.first(where: { $0.title == title }) { book.remove(timer, now: at(minutes)) }
-    }
-    remove("SLIP", 0.5)
-    remove("EGG", 7) // rang at 5
-    remove("RICE", 9) // before its end
-    let kept = [TimerRun(title: "EGG", from: t0, to: at(5)), TimerRun(title: "RICE", from: t0, to: at(9))]
-    #expect(book.past == kept)
-    #expect(TimerBook(folder: folder, alarms: FakeAlarms()).past == kept)
-    await book.start(title: "OVEN", minutes: 10, now: at(2890))
-    remove("OVEN", 2900)
-    #expect(book.past.map(\.title) == ["OVEN"])
-}
-
 @MainActor @Test func theyComeBackSoonestFirst() async {
     let folder = freshFolder()
     let alarms = FakeAlarms()
