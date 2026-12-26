@@ -113,6 +113,17 @@ private func mark(_ name: String, _ from: Double, _ to: Double) -> ProofingMark 
     #expect(try reading("null").marked(marks, hours: 1).isEmpty)
 }
 
+@Test func oneJustBegunIsClearOfTheEdge() throws {
+    let r = try reading("27", minutes: [(61, 26), (31, 27), (1, 27)])
+    let lines = r.lines(hours: 3)
+    let whole = now.addingTimeInterval(-61 * 60)...now.addingTimeInterval(-60)
+    #expect(r.span(lines, []) == whole)
+    // Begun after the newest reading, as they mostly are.
+    let span = r.span(lines, r.marked([mark("COIL FOLD 3", 0, -60)], hours: 3))
+    #expect(span.lowerBound == whole.lowerBound && span.contains(now))
+    #expect(abs(span.upperBound.timeIntervalSince(now) - 183) < 1) // a twentieth of 61 minutes
+}
+
 @MainActor @Test func aShortGapIsNotToldAndALongOneIs() async throws {
     let link = FakeBox(try reading("27"))
     let box = ProofingBox(link: link)
@@ -155,7 +166,7 @@ private func mark(_ name: String, _ from: Double, _ to: Double) -> ProofingMark 
         box(reading("24.1", minutes: cooling, other: "21.3", otherMinutes: warming.map { ($0.ago, $0.celsius - 6) })),
         box(reading("null", readAgo: 900, minutes: cooling.filter { !(100...130).contains($0.ago) && $0.ago > 15 })),
     ]
-    let folds = [mark("FIRST STRETCH", 165, 135), mark("COIL FOLD 1", 135, 75), mark("COIL FOLD 2", 75, 15)]
+    let folds = [mark("FIRST STRETCH", 165, 135), mark("COIL FOLD 1", 135, 75), mark("COIL FOLD 2", 75, 15), mark("COIL FOLD 3", 0, -60)]
     let sheet = HStack(alignment: .top, spacing: 20) {
         ForEach(0..<boxes.count, id: \.self) {
             ProofingView(box: boxes[$0], marks: $0 == 2 ? folds : []).frame(width: 375, height: 900)

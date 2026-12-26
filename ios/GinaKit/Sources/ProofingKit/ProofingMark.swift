@@ -28,6 +28,17 @@ extension ProofingReading {
         let of: Int
     }
 
+    /// What the graph goes from and to in time. With marks there is room after
+    /// the newest reading, or one just begun would be lost against the edge.
+    func span(_ lines: [Line], _ marked: [Marked]) -> ClosedRange<Date> {
+        let times = lines.flatMap(\.points).map(\.at)
+        let from = times.min() ?? .now
+        let to = times.max() ?? from
+        guard let newest = marked.map(\.mark.from).max() else { return from...to }
+        let end = max(to, newest)
+        return from...end.addingTimeInterval(0.05 * end.timeIntervalSince(from))
+    }
+
     /// The marks that touch the last so many hours, the first begun first.
     /// One that is still on counts what there is of it.
     func marked(_ marks: [ProofingMark], hours: Int) -> [Marked] {
