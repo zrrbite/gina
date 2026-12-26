@@ -4,7 +4,8 @@ import Foundation
 /// come about twice a second and are a little old, so between them the weight
 /// is taken to go on as it went: at 6 g a second, half a second is 3 g.
 ///
-/// It knows only the brew, not the scale it is weighed on.
+/// It knows only the brew, not the scale it is weighed on, nor whether it is
+/// the phone or the watch that is felt.
 public struct BrewFeel: Sendable {
     /// The numbers to change once it has been felt on a wrist.
     enum Design {
@@ -17,15 +18,13 @@ public struct BrewFeel: Sendable {
         static let quickS = 0.3
         /// The water is told to stop this early: some is still in the air.
         static let stopEarlyG = 2.0
-        /// How old a weight is when it gets here, about: the display writes
-        /// it four times a second, and it goes by the phone. Not measured yet.
-        static let lagS = 0.5
         /// The flow is taken over this long, longer than the noise.
         static let flowOverS = 1.5
         /// No pour is quicker: something was lifted, or put down.
         static let jumpGPerS = 40.0
     }
 
+    private let lagS: Double
     private var last: WristBrew?
     private var heardAt = Date.distantPast
     private var past: [WristBrew] = []
@@ -37,8 +36,13 @@ public struct BrewFeel: Sendable {
     /// pour that stopped short.
     private var mostG = 0.0
     private var feltAt = Date.distantPast
+    /// How close the last tick was, from 0 to 1 at the target.
+    public private(set) var nearness = 0.0
 
-    public init() {}
+    /// `lagS`: how old a weight is when it gets here, about. On the watch it
+    /// has come from the display, which writes it four times a second, and by
+    /// the phone. Not measured yet.
+    public init(lagS: Double = 0.5) { self.lagS = lagS }
 
     /// A reading, or none any more; the one thing about it most worth feeling.
     public mutating func hear(_ new: WristBrew?, at now: Date) -> Buzz? {
@@ -46,7 +50,7 @@ public struct BrewFeel: Sendable {
         guard let new else {
             // Long after, nobody is pouring by it.
             let wasUnderWay = last?.isUnderWay == true && silentS < 30
-            self = BrewFeel()
+            self = BrewFeel(lagS: lagS)
             return wasUnderWay ? .lost : nil
         }
         // What happened while nobody looked is no news.
@@ -69,15 +73,16 @@ public struct BrewFeel: Sendable {
         guard let last, !isEnough, isFlowing, let goal = last.goalG, sinceS < Design.flowOverS else { return nil }
         let isCoffee = last.phase == .coffee
         let reach = min(goal * 0.3, isCoffee ? Design.coffeeNearG : Design.waterNearG)
-        let left = goal - last.grams - flowGPerS * (sinceS + Design.lagS)
+        let left = goal - last.grams - flowGPerS * (sinceS + lagS)
         guard left <= reach else { return nil }
         if !isCoffee, left <= Design.stopEarlyG {
             isEnough = true
             feltAt = now
             return .enough
         }
-        let pause = Design.quickS + (Design.slowS - Design.quickS) * max(left, 0) / reach
-        guard now.timeIntervalSince(feltAt) >= pause else { return nil }
+        let near = 1 - max(left, 0) / reach
+        guard now.timeIntervalSince(feltAt) >= Design.slowS - (Design.slowS - Design.quickS) * near else { return nil }
+        nearness = near
         feltAt = now
         return .near
     }
