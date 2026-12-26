@@ -8,8 +8,8 @@ public struct ProofingMark: Equatable, Sendable {
     /// When it was over, or will be.
     public let to: Date
     /// Goes on beside the others and isn't one of their row, as a starter is
-    /// beside a dough: a bar along the foot of the graph, and the box's line
-    /// stays the others' to colour.
+    /// beside a dough: it goes by its letter, and colours the box's line only
+    /// where none of the others does.
     public let isBeside: Bool
 
     public init(name: String, from: Date, to: Date, isBeside: Bool = false) {

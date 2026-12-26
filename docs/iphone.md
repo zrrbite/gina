@@ -165,8 +165,8 @@ Change them there first and copy them here, tests too.
 
 The steps of the bake under way are marked on the graph, the phone's and the
 kitchen display's own, with how warm the box was during each. The starter is
-there beside them, as a bar along the foot of the graph marked S, so a dough and
-a starter can ferment at once. Other timers aren't. Each has a
+there beside them, marked S, and colours the line where no step does, so a dough
+and a starter can ferment at once. Other timers aren't. Each has a
 colour, for its stretch of the box's line, its number there and in the list.
 Where two were on at once, the later one's colour is on top. One that is over,
 as a step is when the next one starts, is summed up in the list: average,
