@@ -205,13 +205,29 @@ public struct PizzaPage: View {
 }
 
 /// The whole app: a tab for each page.
+/// The kitchen's brew is followed and felt whichever page is up, with nothing
+/// to press: brewing there, the phone is what is felt as the Sonos is what is
+/// heard.
+private struct Companion: View {
+    @ObservedObject var display: KitchenDisplay
+    let feel: PourFeel
+
+    var body: some View {
+        Color.clear
+            .task { await feel.follow() }
+            .task(id: display.isOn) { if display.isOn { await display.followBrew() } }
+    }
+}
+
 public struct RootView: View {
     @ObservedObject var book: TimerBook
     let coffee: Coffee
     let log: BrewLog
     let display: KitchenDisplay
+    let feel: PourFeel
 
-    public init(book: TimerBook, coffee: Coffee, log: BrewLog, display: KitchenDisplay) {
+    public init(book: TimerBook, coffee: Coffee, log: BrewLog, display: KitchenDisplay, feel: PourFeel) {
+        self.feel = feel
         self.log = log
         self.book = book
         self.coffee = coffee
@@ -231,6 +247,7 @@ public struct RootView: View {
         }
         .tint(Look.coffee)
         .preferredColorScheme(.dark)
+        .background { Companion(display: display, feel: feel) }
     }
 
     private func page(@ViewBuilder _ content: () -> some View) -> some View {

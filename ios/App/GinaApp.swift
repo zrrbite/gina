@@ -9,6 +9,7 @@ import SwiftUI
     @StateObject private var coffee: Coffee
     @StateObject private var log: BrewLog
     @StateObject private var display: KitchenDisplay
+    @StateObject private var feel: PourFeel
     private let wrist: WristLink
     @Environment(\.scenePhase) private var phase
     @State private var grace: Task<Void, Never>?
@@ -36,6 +37,8 @@ import SwiftUI
         _log = StateObject(wrappedValue: log)
         _book = StateObject(wrappedValue: book)
         _display = StateObject(wrappedValue: display)
+        let haptics = Haptics()
+        _feel = StateObject(wrappedValue: PourFeel(coffee: coffee, display: display) { haptics.play($0, nearness: $1) })
         let desk = WristDesk(book: book, coffee: coffee, display: display)
         wrist = WristLink(desk: desk, book: book, display: display)
         AppDependencyManager.shared.add(dependency: desk)
@@ -43,7 +46,7 @@ import SwiftUI
 
     var body: some Scene {
         WindowGroup {
-            RootView(book: book, coffee: coffee, log: log, display: display)
+            RootView(book: book, coffee: coffee, log: log, display: display, feel: feel)
                 .onChange(of: phase, initial: true) { _, now in
                     switch now {
                     case .active: back()
@@ -52,7 +55,7 @@ import SwiftUI
                     }
                 }
                 // A brew is watched, not touched: the screen stays on.
-                .onChange(of: coffee.link == .connected || display.brew?.look.phase == .brewing, initial: true) {
+                .onChange(of: coffee.link == .connected || display.brew?.isUnderWay == true, initial: true) {
                     UIApplication.shared.isIdleTimerDisabled = $1
                 }
                 .onReceive(second) { _ in if phase != .background { coffee.tick() } }

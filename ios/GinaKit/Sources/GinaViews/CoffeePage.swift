@@ -38,7 +38,7 @@ public struct CoffeePage: View {
             case .idle where kitchens != nil:
                 reading
                 if let brew = kitchens, look.phase == .ready || look.phase == .brewing { kitchenStep(brew) }
-                Text("On the kitchen display: she takes one connection at a time, so brew there and watch here.")
+                Text("On the kitchen display: brew there, and keep the phone in your hand. It taps along while it shows this app.")
                     .font(.footnote).foregroundStyle(Look.dim)
                 if let battery = look.batteryText {
                     Text("Her " + battery).font(.footnote).foregroundStyle(look.batteryIsLow ? Look.done : Look.dim)
@@ -82,12 +82,7 @@ public struct CoffeePage: View {
             }
         }
         .padding()
-        // Felt, not heard: the eyes are on the kettle.
-        .sensoryFeedback(.impact(weight: .heavy), trigger: look.step) { _, new in new > 0 && look.phase == .brewing }
-        .sensoryFeedback(.success, trigger: look.zone) { _, new in new == .on && look.phase == .brewing }
         .sheet(isPresented: $showsLog) { BrewLogPage(log: log) }
-        // Only while this page is up: it asks twice a second.
-        .task(id: display.isOn) { if display.isOn { await display.followBrew() } }
     }
 
     private var isWatering: Bool { look.phase == .brewing || look.phase == .done || look.phase == .ready }
