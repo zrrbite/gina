@@ -14,11 +14,21 @@ enum Look {
     static let cold = Color(red: 0.53, green: 0.69, blue: 0.87)
     static let dim = Color(white: 0.62)
     static let grid = Color(red: 0.29, green: 0.26, blue: 0.23)
+    /// The marks', in turn: light and dark by turns, so that neighbours are
+    /// told apart by colour-blind eyes too. None is a line's, or the green.
+    static let marks = [
+        Color(red: 0.95, green: 0.82, blue: 0.24), Color(red: 0.71, green: 0.37, blue: 0.84),
+        Color(red: 0.37, green: 0.85, blue: 0.88), Color(red: 0.93, green: 0.36, blue: 0.58),
+    ]
     static let rule = Color(red: 0.42, green: 0.38, blue: 0.35)
 }
 
 extension ProofingReading.Place {
     var colour: Color { self == .box ? Look.box : Look.other }
+}
+
+extension ProofingReading.Marked {
+    var colour: Color { Look.marks[place % Look.marks.count] }
 }
 
 /// The app's one screen: the main temperature large, whether that is right,
@@ -146,7 +156,7 @@ public struct ProofingView: View {
                 Text("The graph starts after a couple of minutes.").foregroundStyle(Look.dim)
             } else {
                 right(reading.minutesRight(hours: hours))
-                graph(lines, marked, reading.range, reading.scale(lines))
+                graph(lines, marked, reading.range, reading.scale(lines), reading.span(lines, marked))
                 ForEach(marked) { during($0) }
             }
         }
@@ -156,29 +166,57 @@ public struct ProofingView: View {
         .background(Look.card, in: RoundedRectangle(cornerRadius: 18))
     }
 
-    /// What a number on the graph is, and how warm the box was then.
+    /// A mark's number, the same on the graph and in the list.
+    private func badge(_ it: ProofingReading.Marked) -> some View {
+        Text("\(it.id)").font(.caption2.weight(.bold).monospacedDigit()).foregroundStyle(.black)
+            .padding(.horizontal, 5)
+            .frame(minWidth: 17, minHeight: 17)
+            .background(it.colour, in: Capsule())
+    }
+
+    /// What a number on the graph is, and how warm the box was then: summed up
+    /// once it is over, and until then how it goes.
     private func during(_ it: ProofingReading.Marked) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text("\(it.id)").font(.caption.weight(.bold).monospacedDigit()).foregroundStyle(Look.dim)
-                .frame(minWidth: 16)
+            badge(it)
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
                     Text(it.mark.name)
                     Spacer()
-                    if let celsius = it.celsius { Text("\(degrees(celsius)) on average") }
+                    if let summary = it.summary {
+                        Text("\(degrees(summary.mean)) \(it.isOver ? "on average" : "so far")")
+                    }
                 }
                 .foregroundStyle(.white)
-                Text("\(clock(it.mark.from)) to \(clock(it.mark.to))").foregroundStyle(Look.dim)
-                // A line of its own: beside the times it is too wide for a small phone.
-                if it.celsius != nil {
-                    Text("\(length(it.right)) of \(length(it.of)) in the green").foregroundStyle(Look.dim)
+                Text("\(clock(it.mark.from)) to \(clock(it.mark.to))")
+                // Lines of their own: beside the times they are too wide for a small phone.
+                if let summary = it.summary {
+                    if it.isOver {
+                        Text("\(degrees(summary.lowest)) to \(degrees(summary.highest)), \(change(summary.rise))")
+                        Text(minutes(summary)).lineLimit(2)
+                    } else {
+                        Text("\(length(summary.right)) of \(length(summary.of)) in the green")
+                    }
+                } else if it.isOver {
+                    Text("No readings then")
                 }
             }
+            .foregroundStyle(Look.dim)
         }
         .font(.subheadline.monospacedDigit())
         .lineLimit(1)
         .minimumScaleFactor(0.8)
         .accessibilityElement(children: .combine)
+    }
+
+    private func change(_ rise: Double) -> String {
+        rise == 0 ? "ended as it began" : "\(rise > 0 ? "up" : "down") \(degrees(abs(rise)))"
+    }
+
+    /// "52 min in the green, 8 min too cold", without what there was none of.
+    private func minutes(_ summary: ProofingReading.Summary) -> String {
+        [(summary.right, "in the green"), (summary.cold, "too cold"), (summary.warm, "too warm")]
+            .filter { $0.0 > 0 }.map { "\(length($0.0)) \($0.1)" }.joined(separator: ", ")
     }
 
     /// How long the box was in the green part of the graph.
@@ -206,17 +244,14 @@ public struct ProofingView: View {
     }
 
     private func graph(_ lines: [ProofingReading.Line], _ marked: [ProofingReading.Marked], _ range: ClosedRange<Double>,
-                       _ scale: ClosedRange<Double>) -> some View {
+                       _ scale: ClosedRange<Double>, _ span: ClosedRange<Date>) -> some View {
         let shown: [Touched] = touched.map { at in
             lines.compactMap { line in nearest(line.points, at).map { Touched(id: line.id, name: line.name, point: $0) } }
         } ?? []
-        let points = lines.flatMap(\.points)
-        let from = points.map(\.at).min() ?? .now
-        let to = points.map(\.at).max() ?? .now
         // A time is written from its place rightwards: past here it would be cut off.
-        let lastLabel = from.addingTimeInterval(0.82 * to.timeIntervalSince(from))
+        let lastLabel = span.lowerBound.addingTimeInterval(0.82 * span.upperBound.timeIntervalSince(span.lowerBound))
         // The marks' numbers stand above the graph: room for them under the readout.
-        return VStack(alignment: .leading, spacing: marked.isEmpty ? 8 : 24) {
+        return VStack(alignment: .leading, spacing: marked.isEmpty ? 8 : 28) {
             readout(shown)
             Chart {
                 RectangleMark(yStart: .value("From", range.lowerBound), yEnd: .value("To", range.upperBound))
@@ -231,14 +266,22 @@ public struct ProofingView: View {
                             .accessibilityLabel(line.name)
                     }
                 }
+                // Each mark's stretch of the box's line, in its colour.
+                ForEach(marked) { it in
+                    ForEach(it.points) { point in
+                        LineMark(x: .value("Time", point.at), y: .value("Temperature", point.celsius),
+                                 series: .value("Run", "mark \(it.id) \(point.run)"))
+                            .lineStyle(StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+                            .foregroundStyle(it.colour)
+                            .accessibilityHidden(true)
+                    }
+                }
                 // Where each began; one from before the graph has only its line in the list.
-                ForEach(marked.filter { $0.mark.from >= from && $0.mark.from <= to }) { it in
+                ForEach(marked.filter { span.contains($0.mark.from) }) { it in
                     RuleMark(x: .value("Time", it.mark.from))
-                        .foregroundStyle(Look.dim.opacity(0.7))
-                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 4]))
-                        .annotation(position: .top, spacing: 2) {
-                            Text("\(it.id)").font(.caption.weight(.bold)).foregroundStyle(Look.dim)
-                        }
+                        .foregroundStyle(it.colour)
+                        .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                        .annotation(position: .top, spacing: 2) { badge(it) }
                         .accessibilityLabel(it.mark.name)
                 }
                 if let first = shown.first {
@@ -251,6 +294,7 @@ public struct ProofingView: View {
                         .foregroundStyle(it.id.colour)
                 }
             }
+            .chartXScale(domain: span)
             .chartYScale(domain: scale)
             .chartYAxis {
                 AxisMarks(values: [scale.lowerBound, range.lowerBound, range.upperBound, scale.upperBound]) { mark in
