@@ -122,6 +122,19 @@ private func mark(_ name: String, _ from: Double, _ to: Double) -> ProofingMark 
     #expect(ProofingReading.Summary([], range: 25...29) == nil)
 }
 
+@Test func aWhileIsABarOfSpans() throws {
+    let r = try reading("27", minutes: [(50, 24.94), (49, 24.96), (47, 27), (46, 29.2), (20, 27)])
+    let spans = r.spans(r.main.points)
+    #expect(spans.map(\.state) == [.cold, .right, .warm, .right]) // as shown: 24.96 is 25.0
+    // A minute missed isn't a gap; 25 of them are.
+    #expect(spans.map { $0.to.timeIntervalSince($0.from) / 60 } == [1, 3, 1, 1])
+    #expect(spans[1].to == spans[2].from && spans[2].to < spans[3].from)
+    #expect(r.spans([]).isEmpty)
+    let hour = r.marked([mark("FOLD 1", 50, 45), mark("FOLD 2", 45, 30), mark("FOLD 3", 21, 19)], hours: 1, now: now)
+    #expect(hour.map(\.spans.count) == [3, 0, 1])
+    #expect(hour.map(\.verdict) == ["1 min cold, 1 min warm", "No readings then", "✓ all in the green"])
+}
+
 @Test func aMarkHasItsStretchOfTheLine() throws {
     let r = try reading("27", minutes: [(70, 24), (50, 25), (31, 26), (30, 27), (29, 28), (1, 27)], other: "20",
                         otherMinutes: [(50, 20), (30, 20)])
