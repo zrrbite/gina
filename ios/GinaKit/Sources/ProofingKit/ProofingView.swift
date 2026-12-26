@@ -19,6 +19,8 @@ enum Look {
         Color(red: 0.95, green: 0.82, blue: 0.24), Color(red: 0.71, green: 0.37, blue: 0.84),
         Color(red: 0.37, green: 0.85, blue: 0.88), Color(red: 0.93, green: 0.36, blue: 0.58),
     ]
+    /// One beside the others.
+    static let beside = Color(red: 0.90, green: 0.88, blue: 0.82)
     static let rule = Color(red: 0.42, green: 0.38, blue: 0.35)
 }
 
@@ -27,7 +29,7 @@ extension ProofingReading.Place {
 }
 
 extension ProofingReading.Marked {
-    var colour: Color { Look.marks[place % Look.marks.count] }
+    var colour: Color { mark.isBeside ? Look.beside : Look.marks[place % Look.marks.count] }
 }
 
 /// The app's one screen: the main temperature large, whether that is right,

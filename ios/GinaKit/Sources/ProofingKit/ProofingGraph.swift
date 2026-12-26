@@ -72,9 +72,9 @@ struct ProofingGraph: View {
         }
     }
 
-    /// A mark's number, the same on the graph and in the list.
+    /// A mark's number or letter, the same on the graph and in the list.
     private func badge(_ it: ProofingReading.Marked) -> some View {
-        Text("\(it.id)").font(.caption2.weight(.bold).monospacedDigit()).foregroundStyle(.black)
+        Text(it.label).font(.caption2.weight(.bold).monospacedDigit()).foregroundStyle(.black)
             .padding(.horizontal, 5)
             .frame(minWidth: 17, minHeight: 17)
             .background(it.colour, in: Capsule())
@@ -146,8 +146,11 @@ struct ProofingGraph: View {
         } ?? []
         // A time is written from its place rightwards: past here it would be cut off.
         let lastLabel = span.lowerBound.addingTimeInterval(0.82 * span.upperBound.timeIntervalSince(span.lowerBound))
+        let row = marked.filter { !$0.mark.isBeside }
+        // The foot of the graph, for what goes on beside them.
+        let foot = scale.lowerBound + 0.05 * (scale.upperBound - scale.lowerBound)
         // The marks' numbers stand above the graph: room for them under the readout.
-        return VStack(alignment: .leading, spacing: marked.isEmpty ? 8 : 28) {
+        return VStack(alignment: .leading, spacing: row.isEmpty ? 8 : 28) {
             readout(shown)
             Chart {
                 RectangleMark(yStart: .value("From", range.lowerBound), yEnd: .value("To", range.upperBound))
@@ -163,7 +166,7 @@ struct ProofingGraph: View {
                     }
                 }
                 // Each mark's stretch of the box's line, in its colour.
-                ForEach(marked) { it in
+                ForEach(row) { it in
                     ForEach(it.points) { point in
                         LineMark(x: .value("Time", point.at), y: .value("Temperature", point.celsius),
                                  series: .value("Run", "mark \(it.id) \(point.run)"))
@@ -173,11 +176,20 @@ struct ProofingGraph: View {
                     }
                 }
                 // Where each began; one from before the graph has only its line in the list.
-                ForEach(marked.filter { span.contains($0.mark.from) }) { it in
+                ForEach(row.filter { span.contains($0.mark.from) }) { it in
                     RuleMark(x: .value("Time", it.mark.from))
                         .foregroundStyle(it.colour)
                         .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                         .annotation(position: .top, spacing: 2) { badge(it) }
+                        .accessibilityLabel(it.mark.name)
+                }
+                ForEach(marked.filter(\.mark.isBeside)) { it in
+                    let from = max(it.mark.from, span.lowerBound)
+                    RuleMark(xStart: .value("From", from), xEnd: .value("To", max(from, min(it.mark.to, span.upperBound))),
+                             y: .value("Beside", foot))
+                        .foregroundStyle(it.colour)
+                        .lineStyle(StrokeStyle(lineWidth: 5, lineCap: .round))
+                        .annotation(position: .overlay, alignment: .leading) { badge(it) }
                         .accessibilityLabel(it.mark.name)
                 }
                 if let first = shown.first {

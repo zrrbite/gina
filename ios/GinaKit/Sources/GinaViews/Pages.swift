@@ -164,12 +164,15 @@ public struct SourdoughPage: View {
     @ObservedObject var bakes: BakeLog
     let now: Date
     private let asked: Int?
+    private let setsStarter: Bool
     @State private var showsBakes = false
 
     public init(book: TimerBook, bakes: BakeLog, now: Date) { self.init(book: book, bakes: bakes, now: now, asked: nil) }
 
-    /// With a step tapped out of turn, for a picture of it.
-    init(book: TimerBook, bakes: BakeLog, now: Date, asked: Int?) {
+    /// With a step tapped out of turn, or the starter about to be set, for a
+    /// picture of it.
+    init(book: TimerBook, bakes: BakeLog, now: Date, asked: Int?, setsStarter: Bool = false) {
+        self.setsStarter = setsStarter
         self.book = book
         self.bakes = bakes
         self.now = now
@@ -186,6 +189,7 @@ public struct SourdoughPage: View {
                 SetRow(name: "WATER", value: "\(book.bake.waterPct) %") { book.bake.adjustWater($0) }
             }
             BakeSteps(book: book, line: line, now: now, asked: asked)
+            StarterCard(book: book, now: now, isOpen: setsStarter)
             if line.rows.last?.place == .over, let bake = bakes.bakes.first(where: { $0.id == book.kept }) {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("THIS BAKE").font(.caption.weight(.semibold)).foregroundStyle(Look.dim)
@@ -224,7 +228,7 @@ public struct PizzaPage: View {
 
 /// The proofing box, asked for only while its page is up, and once more when a
 /// bake is over (BoxForBakes): until then nothing is looked for on the network.
-/// The steps of the bake are marked on its graph.
+/// The steps of the bake are marked on its graph, and the starter beside them.
 private struct ProofingPage: View {
     let box: ProofingBox
     @ObservedObject var book: TimerBook
@@ -236,6 +240,8 @@ private struct ProofingPage: View {
     var body: some View {
         let marks = bakeRuns(book: book, display: display).map {
             ProofingMark(name: $0.title, from: $0.from, to: $0.to)
+        } + [book.starterRun].compactMap { $0 }.map {
+            ProofingMark(name: $0.title, from: $0.from, to: $0.to, isBeside: true)
         }
         ProofingScreen(box: box, marks: marks) {
             if !bakes.bakes.isEmpty {

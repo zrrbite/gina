@@ -14,7 +14,7 @@ public struct TimerRun: Codable, Equatable, Sendable {
 }
 
 extension KitchenTimer {
-    var startedAt: Date { endsAt.addingTimeInterval(-Double(minutes) * 60) }
+    public var startedAt: Date { endsAt.addingTimeInterval(-Double(minutes) * 60) }
     var run: TimerRun { TimerRun(title: title, from: startedAt, to: endsAt) }
 }
 

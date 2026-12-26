@@ -51,6 +51,18 @@ import Testing
         Shot(name: "Out of turn, nothing running", page: SourdoughPage(book: await book([]), bakes: none, now: at(0), asked: 1)),
         Shot(name: "Over", page: SourdoughPage(book: await book([(1, 20), (2, 50), (2, 110), (3, 171)]), bakes: none, now: at(171))),
     ]
+    let fed = await book([])
+    await fed.startStarter(fedAt: at(-90), now: at(0))
+    let both = await book([(0, 0)])
+    await both.startStarter(fedAt: at(-90), now: at(0))
+    let starters = [
+        Shot(name: "The starter, to be set", page: SourdoughPage(book: await book([]), bakes: none, now: at(0), asked: nil, setsStarter: true), height: 940),
+        Shot(name: "It ferments", page: SourdoughPage(book: fed, bakes: bakes, now: at(0))),
+        Shot(name: "Beside a bake", page: SourdoughPage(book: both, bakes: bakes, now: at(7))),
+        Shot(name: "It rang", page: SourdoughPage(book: fed, bakes: bakes, now: at(300))),
+    ]
+    let row = HStack(alignment: .top, spacing: 20) { ForEach(0..<4) { starters[$0] } }
+    try draw(row.padding(20).background(Color(white: 0.25)), to: folder.appending(path: "starter.png"))
     let list = HStack(alignment: .top, spacing: 20) {
         SourdoughPage(book: over, bakes: bakes, now: at(232)).frame(width: 375, height: 1500, alignment: .top)
             .background(Look.paper)
@@ -78,10 +90,11 @@ import Testing
 private struct Shot: View {
     let name: String
     let page: SourdoughPage
+    var height: CGFloat = 860
 
     var body: some View {
         VStack(spacing: 8) {
-            page.frame(width: 375, height: 700, alignment: .top)
+            page.frame(width: 375, height: height, alignment: .top)
                 .background(Look.paper, in: RoundedRectangle(cornerRadius: 30))
             Text(name).foregroundStyle(.white)
         }

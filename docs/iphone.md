@@ -138,6 +138,11 @@ a later step goes straight there, after asking. As on the
 console one step runs at a time, so a fold's alarm can't ring with the dough
 in the fridge. The new screen has not been used for a bake yet.
 
+Under the steps, STARTER times the sourdough starter: how long it is given (6
+hours at first; the last choice is kept), and when it was fed, so the timer can
+be started late. It then says when it was fed, how long ago that is and when it
+rings. It belongs to no bake: it moves none on, and is in no summary.
+
 With the dough in the fridge the page sums the bake up: the coil folds, the
 bulk fermentation (from the first stretch, or the first fold, to the fridge),
 the recipe, and the proofing box's temperature with every step on its graph.
@@ -159,8 +164,9 @@ same files are the whole of an app of its own, Proofing, in a private repo.
 Change them there first and copy them here, tests too.
 
 The steps of the bake under way are marked on the graph, the phone's and the
-kitchen display's own, with how warm the box was during each. Other timers
-aren't. Each has a
+kitchen display's own, with how warm the box was during each. The starter is
+there beside them, as a bar along the foot of the graph marked S, so a dough and
+a starter can ferment at once. Other timers aren't. Each has a
 colour, for its stretch of the box's line, its number there and in the list.
 Where two were on at once, the later one's colour is on top. One that is over,
 as a step is when the next one starts, is summed up in the list: average,
