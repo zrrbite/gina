@@ -106,6 +106,12 @@ private func after(_ readings: [WristBrew?]) -> [Buzz?] {
     #expect(after([water(4, at: 1), coffee(0, at: 2)]) == [nil, .back])
 }
 
+@Test func aBrewNobodyCameBackToEndsQuietly() {
+    var ended = water(120, at: 900, phase: .done)
+    ended.isAbandoned = true
+    #expect(after([water(120, at: 899), ended]) == [nil, nil])
+}
+
 @Test func coffeeThatIsNoLongerWeighedIsTold() {
     var feel = BrewFeel()
     #expect(feel.hear(coffee(8, at: 0), at: at(0)) == nil)

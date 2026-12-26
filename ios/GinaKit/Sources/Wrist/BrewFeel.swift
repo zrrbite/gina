@@ -111,7 +111,7 @@ public struct BrewFeel: Sendable {
             case .coffee: return old.phase == .brewing ? .back : nil
             case .ready: return old.phase == .coffee ? .next : old.phase == .brewing ? .back : nil
             case .brewing: return .clockStarts
-            case .done: return .done
+            case .done: return new.isAbandoned == true ? nil : .done
             }
         }
         // A thing put down weighs more for a moment: wait until it's still.

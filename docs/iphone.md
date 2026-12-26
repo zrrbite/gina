@@ -182,7 +182,7 @@ its app has to be open.
 The weight comes about twice a second, so the ticks go by where it will be, from
 how quickly it rises, and *enough* comes about 2 g early for the water still in
 the air. They stop when the pouring does. Too much coffee isn't told: a wet filter weighs
-too; nor is a carafe lifted and put back. None of it
+too; nor is a carafe lifted and put back, or a brew nobody came back to. None of it
 knows which scale it is, so another one is felt the same once the phone or the
 display reads it. How it feels has not been tried: the numbers are in
 `BrewFeel.swift`.

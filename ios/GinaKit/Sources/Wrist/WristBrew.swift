@@ -28,11 +28,13 @@ public struct WristBrew: Codable, Equatable, Sendable {
     public var profile: String?
     public var doseG: Double?
     public var battery: Int?
+    /// Done because nobody came back to it; nil from a phone that doesn't say.
+    public var isAbandoned: Bool?
 
     public init(phase: Phase, zone: Zone, grams: Double, targetG: Double, doseMinG: Double, doseMaxG: Double,
                 elapsedS: Double, readAt: Date, pouredS: Double? = nil, pourWindow: ClosedRange<Double>? = nil,
                 step: Int? = nil, now: String? = nil, then: String? = nil, steps: Int? = nil, profile: String? = nil,
-                doseG: Double? = nil, battery: Int? = nil) {
+                doseG: Double? = nil, battery: Int? = nil, isAbandoned: Bool? = nil) {
         self.phase = phase
         self.zone = zone
         self.grams = grams
@@ -50,6 +52,7 @@ public struct WristBrew: Codable, Equatable, Sendable {
         self.profile = profile
         self.doseG = doseG
         self.battery = battery
+        self.isAbandoned = isAbandoned
     }
 }
 
