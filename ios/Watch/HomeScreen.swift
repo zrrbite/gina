@@ -26,6 +26,9 @@ struct HomeScreen: View {
         .onChange(of: phase) { _, now in
             if now == .active { Task { await wake() } }
         }
+        .task(id: phase == .background) {
+            if phase != .background { await phone.feelTimers() }
+        }
         // The card with the brew, while the home page is looked at.
         .task(id: phase == .active && path.isEmpty) {
             if phase == .active, path.isEmpty { await phone.followBrew(staysInFront: false) }
