@@ -5435,6 +5435,78 @@ static void testTheWeatherGivesWayToTheWeightAndTheLink()
     CHECK(countOf(gina::render(v)[0], "overcast") == 1);
 }
 
+// The proofing box (docs/superpowers/specs/2026-12-26-proofing-box-design.md).
+static const std::string BOX = "proof 26.9\xC2\xB0";
+
+static void testTheProofingBoxIsInTheTopBar()
+{
+    View v = timerList();
+    CHECK(gina::render(v)[0].find("proof") == std::string::npos);
+    v.proofing = BOX;
+    CHECK(endsWith(gina::render(v)[0], " " + BOX + " "));
+    v.weather = WEATHER; // after the box
+    std::string top = gina::render(v)[0];
+    CHECK(endsWith(top, " " + BOX + "  \xC2\xB7  " + WEATHER + " "));
+    CHECK(textkit::displayWidth(top) == 100);
+
+    View coffee = quiet();
+    coffee.proofing = BOX;
+    CHECK(endsWith(gina::render(coffee)[0], "free brew  \xC2\xB7  " + BOX + " "));
+}
+
+// Out of its range it is yellow, and nothing else in the bar is.
+static void testAProofingBoxGoneColdIsYellow()
+{
+    View v = timerList();
+    v.mode = textkit::Mode::ANSI256;
+    v.proofing = "proof 24.2\xC2\xB0 cold";
+    v.weather = WEATHER;
+    const std::string calm = gina::render(v)[0];
+    v.proofingWrong = true;
+    const std::string wrong = gina::render(v)[0];
+    CHECK(countOf(calm, "38;5;226m") == 0);
+    CHECK(countOf(wrong, "38;5;226m" + v.proofing) == 1);
+    CHECK(countOf(wrong, "38;5;226m") == 1);
+}
+
+// Narrower and narrower: the weather goes first, then the box, and never a
+// timer or the weight for either.
+static void testTheProofingBoxGivesWayAfterTheWeather()
+{
+    bool both = false;
+    bool boxOnly = false;
+    bool neither = false;
+    for (int cols = 30; cols <= 100; ++cols)
+    {
+        for (int n = 0; n <= 3; ++n)
+        {
+            View v = quiet();
+            v.cols = cols;
+            v.choosingSize = true; // the weight in the top bar
+            v.wallNow = 1000.0;
+            for (int i = 0; i < n; ++i)
+            {
+                v.timers.push_back({"PIZZA", 600, 1060.0 + 60.0 * i});
+            }
+            const std::string without = gina::render(v)[0];
+            v.proofing = BOX;
+            const std::string alone = gina::render(v)[0];
+            v.weather = WEATHER;
+            const std::string with = gina::render(v)[0];
+            CHECK(countOf(with, "135.4 g") == countOf(without, "135.4 g"));
+            CHECK(countOf(with, "PIZZA") == countOf(without, "PIZZA"));
+            CHECK(countOf(with, BOX) == countOf(alone, BOX)); // the weather never costs the box
+            CHECK(textkit::displayWidth(with) == cols);
+            const bool box = countOf(with, BOX) == 1;
+            const bool weather = countOf(with, "overcast") == 1;
+            both = both || (box && weather);
+            boxOnly = boxOnly || (box && !weather);
+            neither = neither || (!box && !weather);
+        }
+    }
+    CHECK(both && boxOnly && neither);
+}
+
 // Where _text in the big font at _scale best matches the screen: its top
 // left, and the share of its lit cells found there.
 struct BigMatch
@@ -5753,6 +5825,9 @@ int main()
     testTheWeatherAtChristmas();
     testTheWeatherGivesWayToTheTimers();
     testTheWeatherGivesWayToTheWeightAndTheLink();
+    testTheProofingBoxIsInTheTopBar();
+    testAProofingBoxGoneColdIsYellow();
+    testTheProofingBoxGivesWayAfterTheWeather();
     testWhatsOnHasBaking();
     testTheBakingListHasSourdough();
     testWhatsOnHasMusic();

@@ -41,7 +41,7 @@ endforeach()
 
 # -- the kitchen ------------------------------------------------------------------
 # kitchen_core: what the console does that isn't coffee: the timers, the
-# recipes (sourdough, pizza), the music and the weather. Plain C++17, tested the same way.
+# recipes (sourdough, pizza), the music, the weather and the proofing box. Plain C++17, tested the same way.
 add_library(kitchen_core STATIC
     kitchen/src/timers.cpp
     kitchen/src/inbox.cpp
@@ -51,12 +51,14 @@ add_library(kitchen_core STATIC
     kitchen/src/pizza.cpp
     kitchen/src/voice.cpp
     kitchen/src/music.cpp
+    kitchen/src/ask.cpp
     kitchen/src/weather.cpp
+    kitchen/src/proofing.cpp
 )
 target_include_directories(kitchen_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/kitchen/include)
 target_compile_options(kitchen_core PRIVATE -Wall -Wextra)
 
-foreach(suite timers inbox ntfy recipe sourdough pizza voice music weather)
+foreach(suite timers inbox ntfy recipe sourdough pizza voice music weather proofing)
     add_executable(kitchen-test-${suite} kitchen/tests/test_${suite}.cpp)
     target_compile_options(kitchen-test-${suite} PRIVATE -Wall -Wextra)
     target_include_directories(kitchen-test-${suite} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/core/tests)
@@ -156,11 +158,11 @@ foreach(suite screen mouse keyinput roll savefile backlight huge fireworks saver
 endforeach()
 
 # -- the Python tools' own checks ------------------------------------------------
-# Each tool the console runs has a --selftest: fakes for the speakers and the
-# weather service, nothing played and nobody asked.
+# Each tool the console runs has a --selftest: fakes for the speakers, the
+# weather service and the proofing box, nothing played and nobody asked.
 find_package(Python3 3.7 COMPONENTS Interpreter)
 if(Python3_Interpreter_FOUND)
-    foreach(tool sonos_chime sonos_music weather timer_page)
+    foreach(tool sonos_chime sonos_music weather proofing timer_page)
         add_test(NAME tools_${tool}
             COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/${tool}.py --selftest)
         set_tests_properties(tools_${tool} PROPERTIES

@@ -143,42 +143,4 @@ std::string weatherText(const Weather &_w)
     return out;
 }
 
-bool WeatherSchedule::due(double _now) const
-{
-    return !asking_ && _now >= next_;
-}
-
-void WeatherSchedule::asked(double _now)
-{
-    asking_ = true;
-    next_ = _now + EVERY_S;
-}
-
-void WeatherSchedule::answered(double _now, bool _ok)
-{
-    asking_ = false;
-    if (_ok)
-    {
-        have_ = true;
-        at_ = _now;
-        next_ = _now + EVERY_S;
-    }
-    else
-    {
-        next_ = _now + RETRY_S;
-    }
-}
-
-bool WeatherSchedule::fresh(double _now) const
-{
-    return have_ && _now - at_ < FRESH_S;
-}
-
-void WeatherSchedule::reset()
-{
-    asking_ = false;
-    next_ = 0.0;
-    have_ = false;
-}
-
 } // namespace kitchen

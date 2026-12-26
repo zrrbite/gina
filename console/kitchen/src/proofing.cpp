@@ -1,0 +1,94 @@
+#include "kitchen/proofing.hpp"
+
+#include <cerrno>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <vector>
+
+namespace kitchen
+{
+
+namespace
+{
+
+// The whole of _field as a temperature, or false.
+bool degrees(const std::string &_field, double &_out)
+{
+    if (_field.empty())
+    {
+        return false;
+    }
+    char *end = nullptr;
+    errno = 0;
+    _out = std::strtod(_field.c_str(), &end);
+    return errno == 0 && end == _field.c_str() + _field.size() && std::isfinite(_out) &&
+           std::fabs(_out) <= 100.0;
+}
+
+// In tenths, as it is shown.
+long tenths(double _celsius)
+{
+    return std::lround(_celsius * 10.0);
+}
+
+} // namespace
+
+std::optional<Proofing> parseProofing(const std::string &_out)
+{
+    const std::string line = _out.substr(0, _out.find('\n'));
+    std::vector<std::string> fields;
+    for (std::size_t from = 0;;)
+    {
+        const std::size_t tab = line.find('\t', from);
+        fields.push_back(line.substr(from, tab == std::string::npos ? tab : tab - from));
+        if (tab == std::string::npos)
+        {
+            break;
+        }
+        from = tab + 1;
+    }
+    Proofing p;
+    if (fields.size() != 4 || !degrees(fields[2], p.low) || !degrees(fields[3], p.high) ||
+        p.low >= p.high)
+    {
+        return std::nullopt;
+    }
+    if (fields[0] == "ok")
+    {
+        p.state = Proofing::State::Ok;
+        return degrees(fields[1], p.celsius) ? std::optional<Proofing>(p) : std::nullopt;
+    }
+    if (fields[1] != "-" || (fields[0] != "fault" && fields[0] != "silent"))
+    {
+        return std::nullopt;
+    }
+    p.state = fields[0] == "fault" ? Proofing::State::Fault : Proofing::State::Silent;
+    return p;
+}
+
+std::string proofingText(const Proofing &_p)
+{
+    if (_p.state == Proofing::State::Fault)
+    {
+        return "proof sensor fault";
+    }
+    if (_p.state == Proofing::State::Silent)
+    {
+        return "proof silent";
+    }
+    const long t = tenths(_p.celsius);
+    char number[32];
+    std::snprintf(number, sizeof number, "%s%ld.%ld", t < 0 ? "-" : "", std::labs(t) / 10,
+                  std::labs(t) % 10);
+    const char *word = t < tenths(_p.low) ? " cold" : t > tenths(_p.high) ? " warm" : "";
+    return std::string("proof ") + number + "\xC2\xB0" + word; // °
+}
+
+bool proofingWrong(const Proofing &_p)
+{
+    return _p.state != Proofing::State::Ok || tenths(_p.celsius) < tenths(_p.low) ||
+           tenths(_p.celsius) > tenths(_p.high);
+}
+
+} // namespace kitchen

@@ -35,6 +35,7 @@
 #include "kitchen/music.hpp"
 #include "kitchen/ntfy.hpp"
 #include "kitchen/pizza.hpp"
+#include "kitchen/proofing.hpp"
 #include "kitchen/sourdough.hpp"
 #include "kitchen/timers.hpp"
 #include "kitchen/voice.hpp"
@@ -132,6 +133,8 @@ struct Options
     std::string musicCommand = GINA_TOOLS_DIR "/sonos_music.py";
     // What asks for the top bar's weather.
     std::string weatherCommand = GINA_TOOLS_DIR "/weather.py";
+    // What asks for the proofing box's temperature there.
+    std::string proofingCommand = GINA_TOOLS_DIR "/proofing.py";
 };
 
 void usage()
@@ -166,6 +169,7 @@ void usage()
                 "  --chime-command p  what chimes the speakers (tools/sonos_chime.py)\n"
                 "  --music-command p  what plays their favorites (tools/sonos_music.py)\n"
                 "  --weather-command p  what asks for the weather (tools/weather.py)\n"
+                "  --proofing-command p what asks the proofing box (tools/proofing.py)\n"
                 "  --date D         pretend it is day D (and time, 2026-12-31T23:58), the\n"
                 "                   clock running on from there: the season and its\n"
                 "                   fireworks, before they come\n");
@@ -250,6 +254,13 @@ bool parseArgs(int _argc, char **_argv, Options &_o)
         else if (a == "--weather-command")
         {
             if (!next(_o.weatherCommand))
+            {
+                return false;
+            }
+        }
+        else if (a == "--proofing-command")
+        {
+            if (!next(_o.proofingCommand))
             {
                 return false;
             }
@@ -1019,6 +1030,7 @@ public:
         checkInbox(_now);
         checkTimers(_now);
         checkWeather(_now);
+        checkProofing(_now);
         tellLive(_now);
 
         if (touch_ && touch_->taps() > 0)
@@ -1471,7 +1483,12 @@ public:
         v.newMinutes = newMinutes_;
         v.newMuted = newMuted_;
         v.wallNow = unixNow();
-        v.weather = weatherWhen_.fresh(now_) ? weather_ : "";
+        v.weather = askWeather_.when.fresh(now_) ? weather_ : "";
+        if (askProofing_.when.fresh(now_))
+        {
+            v.proofing = kitchen::proofingText(proofing_);
+            v.proofingWrong = kitchen::proofingWrong(proofing_);
+        }
         v.showDone = doneShowing();
         if (v.showDone)
         {
@@ -3364,22 +3381,46 @@ private:
         }
     }
 
-    // A run of tools/weather.py, for the top bar.
-    struct WeatherRun
+    // A run of a script that asks for something the top bar shows:
+    // tools/weather.py or tools/proofing.py.
+    struct AskRun
     {
         pid_t pid = 0;
         int fd = -1;       // its stdout, never blocking
         std::string out;   // what it has said so far
-        int place = 0;     // weatherPlace_ when it started: an older one's is set aside
-        bool tell = false; // the first after /set weather: what went wrong is said
+        int place = 0;     // Asking::place when it started: an older one's is set aside
+        bool tell = false; // the first after /set: what came of it is said
     };
 
-    // Once a frame: the weather's runs read, the ended one's answer kept,
-    // and the next started when kitchen::WeatherSchedule says so. Never
-    // waited for: the screen doesn't stop for the network.
-    void checkWeather(double _now)
+    // One such thing: what it is called in the trace, its runs, and when to
+    // ask. place counts the changes of whom to ask.
+    struct Asking
     {
-        for (auto it = weatherRuns_.begin(); it != weatherRuns_.end();)
+        std::string what;
+        kitchen::AskSchedule when;
+        std::vector<AskRun> runs;
+        int place = 0;
+        bool tell = false;
+
+        // Somebody else to ask, after /set, or nobody.
+        void change(bool _tell)
+        {
+            when.reset();
+            ++place;
+            tell = _tell;
+        }
+    };
+
+    // Once a frame: _a's runs read, the ended one's answer given to _took
+    // (its output, and whether to say what came; false when it can't be
+    // read), and the next started when the schedule says so. Never waited
+    // for: the screen doesn't stop for the network. _whom empty: nobody to
+    // ask.
+    template <class Took>
+    void checkAsking(double _now, Asking &_a, const std::string &_command, const std::string &_whom,
+                     Took _took)
+    {
+        for (auto it = _a.runs.begin(); it != _a.runs.end();)
         {
             readSome(it->fd, it->out);
             int status = 0;
@@ -3392,60 +3433,94 @@ private:
             readSome(it->fd, it->out); // what came between the read and the end
             close(it->fd);
             const bool ok = r == it->pid && WIFEXITED(status) && WEXITSTATUS(status) == 0;
-            const std::optional<kitchen::Weather> w =
-                ok ? kitchen::parseWeather(it->out) : std::nullopt;
-            if (it->place != weatherPlace_)
+            if (it->place != _a.place)
             {
-                trace(_now, "weather: an older town's, set aside");
+                trace(_now, _a.what + ": an older one's, set aside");
             }
-            else if (w)
+            else if (ok && _took(it->out, it->tell))
             {
-                weatherWhen_.answered(_now, true);
-                weather_ = kitchen::weatherText(*w);
-                trace(_now, "weather: " + weather_);
-                const std::string place = kitchen::weatherPlace(it->out);
-                if (it->tell && !place.empty())
-                {
-                    // Where it was found: a town of the same name elsewhere
-                    // shows here, not only as the wrong weather.
-                    say("weather for " + place + ": " + weather_, false, true);
-                }
+                _a.when.answered(_now, true);
             }
             else
             {
-                weatherWhen_.answered(_now, false);
+                _a.when.answered(_now, false);
                 const std::string why =
-                    kitchen::musicReply(it->out, "no weather from " + opts_.weatherCommand);
-                trace(_now, "weather: " + why);
+                    kitchen::musicReply(it->out, "no " + _a.what + " from " + _command);
+                trace(_now, _a.what + ": " + why);
                 if (it->tell)
                 {
                     say(why, true, true);
                 }
             }
-            it = weatherRuns_.erase(it);
+            it = _a.runs.erase(it);
         }
-        if (settings_.weather.empty() || !weatherWhen_.due(_now))
+        if (_whom.empty() || !_a.when.due(_now))
         {
             return;
         }
-        weatherWhen_.asked(_now);
+        _a.when.asked(_now);
         std::string error;
         int fd = -1;
-        const pid_t pid = spawnReading({opts_.weatherCommand, "--", settings_.weather}, fd, error);
-        const bool tell = weatherTell_;
-        weatherTell_ = false;
+        const pid_t pid = spawnReading({_command, "--", _whom}, fd, error);
+        const bool tell = _a.tell;
+        _a.tell = false;
         if (pid <= 0)
         {
-            weatherWhen_.answered(_now, false);
-            trace(_now, "weather: couldn't run " + opts_.weatherCommand + ": " + error);
+            _a.when.answered(_now, false);
+            trace(_now, _a.what + ": couldn't run " + _command + ": " + error);
             if (tell)
             {
-                say("no weather: couldn't run " + opts_.weatherCommand, true, true);
+                say("no " + _a.what + ": couldn't run " + _command, true, true);
             }
             return;
         }
-        weatherRuns_.push_back({pid, fd, "", weatherPlace_, tell});
-        trace(_now, "weather asked");
+        _a.runs.push_back({pid, fd, "", _a.place, tell});
+        trace(_now, _a.what + " asked");
+    }
+
+    void checkWeather(double _now)
+    {
+        checkAsking(_now, askWeather_, opts_.weatherCommand, settings_.weather,
+                    [&](const std::string &_out, bool _tell)
+                    {
+                        const std::optional<kitchen::Weather> w = kitchen::parseWeather(_out);
+                        if (!w)
+                        {
+                            return false;
+                        }
+                        weather_ = kitchen::weatherText(*w);
+                        trace(_now, "weather: " + weather_);
+                        const std::string place = kitchen::weatherPlace(_out);
+                        if (_tell && !place.empty())
+                        {
+                            // Where it was found: a town of the same name
+                            // elsewhere shows here, not only as the wrong
+                            // weather.
+                            say("weather for " + place + ": " + weather_, false, true);
+                        }
+                        return true;
+                    });
+    }
+
+    void checkProofing(double _now)
+    {
+        checkAsking(_now, askProofing_, opts_.proofingCommand, settings_.proofing,
+                    [&](const std::string &_out, bool _tell)
+                    {
+                        const std::optional<kitchen::Proofing> p = kitchen::parseProofing(_out);
+                        if (!p)
+                        {
+                            return false;
+                        }
+                        proofing_ = *p;
+                        const std::string text = kitchen::proofingText(*p);
+                        trace(_now, "proofing: " + text);
+                        if (_tell)
+                        {
+                            say("proofing at " + settings_.proofing + ": " + text, false, true);
+                        }
+                        return true;
+                    });
     }
 
     // A push on its way, or waiting for its next try.
@@ -4074,10 +4149,11 @@ private:
             if (_cmd.args[0] == "weather")
             {
                 // A new town: its weather, asked at once; the old one's gone.
-                weatherWhen_.reset();
-                weather_.clear();
-                ++weatherPlace_;
-                weatherTell_ = !settings_.weather.empty();
+                askWeather_.change(!settings_.weather.empty());
+            }
+            if (_cmd.args[0] == "proofing")
+            {
+                askProofing_.change(!settings_.proofing.empty());
             }
             applySettings();
             save();
@@ -4226,11 +4302,12 @@ private:
     // MUSIC (docs/superpowers/specs/2026-12-20-music-design.md).
     std::vector<MusicRun> musicRuns_; // sonos_music.py, asking the speakers
     // The weather (docs/superpowers/specs/2026-12-20-weather-design.md).
-    std::vector<WeatherRun> weatherRuns_; // weather.py, asking Open-Meteo
-    kitchen::WeatherSchedule weatherWhen_;
-    std::string weather_;         // the top bar's, while weatherWhen_ says it's fresh
-    int weatherPlace_ = 0;        // the town's changes: a run for an older one is set aside
-    bool weatherTell_ = false;    // after /set weather: the next run's problem is said
+    Asking askWeather_{"weather", kitchen::WeatherSchedule(), {}}; // weather.py, asking Open-Meteo
+    std::string weather_; // the top bar's, while askWeather_ says it's fresh
+    // The proofing box (docs/superpowers/specs/2026-12-26-proofing-box-design.md).
+    // proofing.py, asking the box's server.
+    Asking askProofing_{"proofing", kitchen::ProofingSchedule(), {}};
+    kitchen::Proofing proofing_;  // the top bar's, while askProofing_ says it's fresh
     int listsAsked_ = 0;          // lists asked for: the newest one's answer counts
     kitchen::VolumeSteps volume_; // Left and Right, one run at a time
     bool musicList_ = false;      // WHAT ARE WE PLAYING?

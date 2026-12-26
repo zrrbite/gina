@@ -41,7 +41,7 @@ static void testEveryKeyIsInTheFile()
     {
         CHECK(text.find(k + " = ") != std::string::npos);
     }
-    CHECK(gina::settingKeys().size() == 22);
+    CHECK(gina::settingKeys().size() == 23);
 }
 
 static void testSetAcceptsGoodValues()
@@ -369,8 +369,35 @@ static void testTheWeatherIsForATown()
     CHECK(s.weather.empty());
 }
 
+// The computer the proofing box's temperature comes from: a name or an
+// address, and maybe a port.
+static void testTheProofingBoxIsOnAComputer()
+{
+    gina::Settings s;
+    std::string err;
+    CHECK(s.proofing.empty() && gina::settingValue(s, "proofing") == "none");
+    for (const char *good : {"kitchen-mac.local", "localhost", "192.0.2.7:9000", "pi:8081"})
+    {
+        CHECK(gina::setSetting(s, "proofing", good, err));
+        CHECK(s.proofing == good);
+        CHECK(gina::parseSettings(gina::formatSettings(s)).proofing == good);
+    }
+    for (const char *bad : {"http://pi", "pi/x", "pi:", "pi:0", "pi:65536", "pi:123456", "pi:x",
+                            ":8081", "-pi", "a b", "a@b", "pi\nsonos = all"})
+    {
+        err.clear();
+        CHECK(!gina::setSetting(s, "proofing", bad, err));
+        CHECK(!err.empty());
+        CHECK(s.proofing == "pi:8081");
+    }
+    CHECK(!gina::setSetting(s, "proofing", std::string(65, 'a'), err));
+    CHECK(gina::setSetting(s, "proofing", "none", err));
+    CHECK(s.proofing.empty());
+}
+
 int main()
 {
+    testTheProofingBoxIsOnAComputer();
     testTheWeatherIsForATown();
     testTheChosenScaleIsASetting();
     testTheNtfyTopicIsASetting();

@@ -239,6 +239,11 @@ struct View
     // The top bar's weather, "5° · overcast"; empty: none (docs/superpowers/
     // specs/2026-12-20-weather-design.md).
     std::string weather;
+    // The proofing box's temperature there, "proof 26.9°", and whether it is
+    // something to see to; empty: none (docs/superpowers/
+    // specs/2026-12-26-proofing-box-design.md).
+    std::string proofing;
+    bool proofingWrong = false;
     // A timer that has ended, over everything until a key puts it away.
     bool showDone = false;
     kitchen::TimerDone done;

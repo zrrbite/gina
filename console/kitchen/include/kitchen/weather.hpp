@@ -6,6 +6,8 @@
  * the screen, and says when to ask again, so all of it can be tested.
  */
 
+#include "kitchen/ask.hpp"
+
 #include <optional>
 #include <string>
 
@@ -38,30 +40,11 @@ std::string weatherWords(int _code, bool _day);
 // when the code has no words.
 std::string weatherText(const Weather &_w);
 
-// When to ask, on a clock no change of the time of day moves (the
-// console's seconds since it started). At the start, then every 15
-// minutes, one ask at a time; 5 minutes after a failure. A reading is shown
-// for an hour after it came.
-class WeatherSchedule
+// When to ask: every 15 minutes, and 5 minutes after a failure. A reading is
+// shown for an hour after it came.
+struct WeatherSchedule : AskSchedule
 {
-public:
-    static constexpr double EVERY_S = 900.0;
-    static constexpr double RETRY_S = 300.0;
-    static constexpr double FRESH_S = 3600.0;
-
-    bool due(double _now) const;
-    void asked(double _now);
-    void answered(double _now, bool _ok);
-    bool fresh(double _now) const;
-    // A new place: ask at once, and the old place's reading is gone. An ask
-    // still out is the old place's; its answer isn't this schedule's.
-    void reset();
-
-private:
-    bool asking_ = false;
-    double next_ = 0.0;
-    bool have_ = false;
-    double at_ = 0.0;
+    WeatherSchedule() : AskSchedule(900.0, 300.0, 3600.0) {}
 };
 
 } // namespace kitchen
