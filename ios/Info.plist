@@ -3,10 +3,11 @@
 <plist version="1.0">
 <dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Gina shows the kitchen display's timers and shares yours with it.</string>
+	<string>Gina shows the kitchen display's timers, shares yours with it, and reads the proofing box's temperature.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_gina-timers._tcp</string>
+		<string>_proofing-box._tcp</string>
 	</array>
 	<key>NSAppTransportSecurity</key>
 	<dict>

@@ -109,7 +109,7 @@ carry the whole kitchen display through a short cut, with no app.
 
 ## Our app
 
-In [`ios/`](../ios): COFFEE, TIMERS, SOURDOUGH and PIZZA. The
+In [`ios/`](../ios): COFFEE, TIMERS, SOURDOUGH, PROOFING and PIZZA. The
 timers ring as the phone's own alarms; one whose alarm can't be set doesn't
 start, and says why. It needs no network and no Pi.
 
@@ -139,6 +139,15 @@ console one step runs at a time, so a fold's alarm can't ring with the dough
 in the fridge. The new screen has not been used for a bake yet.
 
 ![SOURDOUGH through a bake](iphone-sourdough.png)
+
+**PROOFING** shows the temperature in the proofing box, whether that is right
+for the dough, how long it has been, and a graph. It finds the box's server
+(`proofing_box.py`, on whichever computer the sensor's dock is plugged into)
+on the home Wi-Fi, and asks it only while the page is up. The page is
+`ios/GinaKit/Sources/ProofingKit`, a module that knows nothing of bakes: the
+same files are the whole of an app of its own, Proofing, in a private repo.
+Change them there first and copy them here, tests too. Not tied to SOURDOUGH's
+steps yet.
 
 **By voice:** "Start a Gina timer", and Siri asks for the minutes; "Gina time
 left" says what is running. Both are in the Shortcuts app too, where a timer

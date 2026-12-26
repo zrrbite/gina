@@ -1,0 +1,261 @@
+import Charts
+import SwiftUI
+
+/// Dark, large and few, to be read across a kitchen.
+enum Look {
+    static let paper = Color(red: 0.07, green: 0.06, blue: 0.05)
+    static let card = Color(red: 0.15, green: 0.13, blue: 0.11)
+    // The two lines, told apart by colour-blind eyes too.
+    static let box = Color(red: 0.79, green: 0.51, blue: 0.22)
+    static let other = Color(red: 0.36, green: 0.56, blue: 0.82)
+    static let warm = Color(red: 0.95, green: 0.36, blue: 0.30)
+    static let unsure = Color(red: 0.97, green: 0.80, blue: 0.30)
+    static let right = Color(red: 0.42, green: 0.82, blue: 0.45)
+    static let cold = Color(red: 0.53, green: 0.69, blue: 0.87)
+    static let dim = Color(white: 0.62)
+    static let grid = Color(red: 0.29, green: 0.26, blue: 0.23)
+    static let rule = Color(red: 0.42, green: 0.38, blue: 0.35)
+}
+
+extension ProofingReading.Place {
+    var colour: Color { self == .box ? Look.box : Look.other }
+}
+
+/// The app's one screen: the main temperature large, whether that is right,
+/// the other one, and how both have gone.
+public struct ProofingView: View {
+    @ObservedObject var box: ProofingBox
+    @State private var hours = 3
+    @State private var touched: Date?
+
+    public init(box: ProofingBox) { self.box = box }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            Text("PROOFING BOX").font(.headline).foregroundStyle(Look.dim)
+            if let reading = box.reading {
+                figure(reading)
+                ForEach(reading.others) { other($0) }
+                history(reading)
+            } else {
+                searching
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Look.paper)
+    }
+
+    private var searching: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Looking for the box…").font(.title2.weight(.semibold)).foregroundStyle(.white)
+            Text("The Shimmer's dock has to be plugged into the Mac or the Pi, with proofing_box.py running there, and the phone on the same Wi-Fi. If the phone asked about the local network, it needs a yes (Settings → Privacy & Security → Local Network).")
+                .foregroundStyle(Look.dim)
+        }
+    }
+
+    // MARK: The temperature
+
+    private func figure(_ reading: ProofingReading) -> some View {
+        let state = box.isFound ? reading.state : nil
+        return VStack(alignment: .leading, spacing: 4) {
+            name(reading.main)
+            Text(state == nil ? "–" : degrees(reading.main.celsius ?? 0))
+                .font(.system(size: 96, weight: .bold, design: .rounded).monospacedDigit())
+                .foregroundStyle(state == nil ? Look.dim : .white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            switch state {
+            case .right: word("Just right", "checkmark.circle.fill", Look.right)
+            case .cold: word("Too cold", "thermometer.snowflake", Look.cold)
+            case .warm: word("Too warm", "thermometer.sun.fill", Look.warm)
+            case nil: word(silence(reading.main), "exclamationmark.triangle.fill", Look.unsure)
+            }
+            Text("Should be \(whole(reading.range.lowerBound)) to \(whole(reading.range.upperBound)) °C")
+                .foregroundStyle(Look.dim)
+            lastSeen(reading.main)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func word(_ text: String, _ symbol: String, _ colour: Color) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol).foregroundStyle(colour)
+            Text(text).foregroundStyle(.white)
+        }
+        .font(.title2.weight(.semibold))
+    }
+
+    /// Its name, with the colour of its line: the graph's legend.
+    private func name(_ sensor: ProofingReading.Sensor) -> some View {
+        HStack(spacing: 8) {
+            Capsule().fill(sensor.id.colour).frame(width: 16, height: 4)
+            Text(sensor.name).foregroundStyle(Look.dim)
+        }
+    }
+
+    private func other(_ sensor: ProofingReading.Sensor) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                name(sensor)
+                lastSeen(sensor)
+            }
+            Spacer()
+            if box.isFound, let celsius = sensor.celsius {
+                Text(degrees(celsius)).font(.title2.weight(.semibold).monospacedDigit()).foregroundStyle(.white)
+            } else {
+                Text(silence(sensor)).foregroundStyle(Look.dim)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func silence(_ sensor: ProofingReading.Sensor) -> String {
+        guard box.isFound else { return "Not in reach" }
+        if sensor.isFaulty { return "Sensor fault" }
+        return sensor.seenAt == nil ? "No reading yet" : "Silent"
+    }
+
+    /// To the second: one that is well is seen every few.
+    @ViewBuilder private func lastSeen(_ sensor: ProofingReading.Sensor) -> some View {
+        if let at = sensor.seenAt {
+            let day: Date.FormatStyle.DateStyle = Calendar.current.isDateInToday(at) ? .omitted : .abbreviated
+            Text("Last seen \(at.formatted(date: day, time: .standard))")
+                .font(.subheadline.monospacedDigit())
+                .foregroundStyle(Look.dim)
+        }
+    }
+
+    // MARK: How it has gone
+
+    private func history(_ reading: ProofingReading) -> some View {
+        let lines = reading.lines(hours: hours).filter { $0.points.count > 1 }
+        return VStack(alignment: .leading, spacing: 12) {
+            Picker("Time shown", selection: $hours) {
+                ForEach([1, 3, 12], id: \.self) { Text("\($0) h").tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            if lines.isEmpty {
+                Text("The graph starts after a couple of minutes.").foregroundStyle(Look.dim)
+            } else {
+                right(reading.minutesRight(hours: hours))
+                graph(lines, reading.range, reading.scale(lines))
+            }
+        }
+        .padding()
+        .background(Look.card, in: RoundedRectangle(cornerRadius: 18))
+    }
+
+    /// How long the box was in the green part of the graph.
+    @ViewBuilder private func right(_ minutes: (right: Int, of: Int)) -> some View {
+        if minutes.of > 0 {
+            HStack(spacing: 8) {
+                RoundedRectangle(cornerRadius: 3).fill(Look.right.opacity(0.5)).frame(width: 16, height: 12)
+                Text("Box in the green").foregroundStyle(Look.dim)
+                Spacer()
+                Text(length(minutes.right)).fontWeight(.semibold).foregroundStyle(.white)
+                    + Text(" of \(length(minutes.of))").foregroundStyle(Look.dim)
+            }
+            .font(.subheadline.monospacedDigit())
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    /// What a line has at the time touched.
+    private struct Touched: Identifiable {
+        let id: ProofingReading.Place
+        let name: String
+        let point: ProofingReading.Point
+    }
+
+    private func graph(_ lines: [ProofingReading.Line], _ range: ClosedRange<Double>,
+                       _ scale: ClosedRange<Double>) -> some View {
+        let shown: [Touched] = touched.map { at in
+            lines.compactMap { line in nearest(line.points, at).map { Touched(id: line.id, name: line.name, point: $0) } }
+        } ?? []
+        let points = lines.flatMap(\.points)
+        let from = points.map(\.at).min() ?? .now
+        let to = points.map(\.at).max() ?? .now
+        // A time is written from its place rightwards: past here it would be cut off.
+        let lastLabel = from.addingTimeInterval(0.82 * to.timeIntervalSince(from))
+        return VStack(alignment: .leading, spacing: 8) {
+            readout(shown)
+            Chart {
+                RectangleMark(yStart: .value("From", range.lowerBound), yEnd: .value("To", range.upperBound))
+                    .foregroundStyle(Look.right.opacity(0.14))
+                    .accessibilityHidden(true)
+                ForEach(lines) { line in
+                    ForEach(line.points) { point in
+                        LineMark(x: .value("Time", point.at), y: .value("Temperature", point.celsius),
+                                 series: .value("Run", "\(line.id.rawValue) \(point.run)"))
+                            .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                            .foregroundStyle(line.id.colour)
+                            .accessibilityLabel(line.name)
+                    }
+                }
+                if let first = shown.first {
+                    RuleMark(x: .value("Time", first.point.at)).foregroundStyle(Look.rule)
+                        .lineStyle(StrokeStyle(lineWidth: 1))
+                }
+                ForEach(shown) { it in
+                    PointMark(x: .value("Time", it.point.at), y: .value("Temperature", it.point.celsius))
+                        .symbolSize(70)
+                        .foregroundStyle(it.id.colour)
+                }
+            }
+            .chartYScale(domain: scale)
+            .chartYAxis {
+                AxisMarks(values: [scale.lowerBound, range.lowerBound, range.upperBound, scale.upperBound]) { mark in
+                    AxisGridLine().foregroundStyle(Look.grid)
+                    AxisValueLabel { Text("\(whole(mark.as(Double.self) ?? 0))°").foregroundStyle(Look.dim) }
+                }
+            }
+            .chartXAxis {
+                AxisMarks(values: .automatic(desiredCount: 4)) { mark in
+                    AxisValueLabel {
+                        if let at = mark.as(Date.self), at <= lastLabel { Text(clock(at)).foregroundStyle(Look.dim) }
+                    }
+                }
+            }
+            .chartXSelection(value: $touched)
+            .frame(height: 220)
+            .accessibilityLabel("Temperature in the proofing box")
+        }
+    }
+
+    /// The one nearest in time; nil where that is in a gap, or before the line starts.
+    private func nearest(_ points: [ProofingReading.Point], _ at: Date) -> ProofingReading.Point? {
+        points.min { abs($0.at.timeIntervalSince(at)) < abs($1.at.timeIntervalSince(at)) }
+            .flatMap { abs($0.at.timeIntervalSince(at)) <= 180 ? $0 : nil }
+    }
+
+    private func readout(_ shown: [Touched]) -> some View {
+        HStack(spacing: 14) {
+            if let first = shown.first {
+                Text(clock(first.point.at)).foregroundStyle(Look.dim)
+                ForEach(shown) { it in
+                    HStack(spacing: 6) {
+                        Capsule().fill(it.id.colour).frame(width: 12, height: 4)
+                        Text(degrees(it.point.celsius)).foregroundStyle(.white)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(it.name) \(degrees(it.point.celsius))")
+                }
+            } else {
+                Text("Touch the graph for a time").foregroundStyle(Look.dim)
+            }
+        }
+        .font(.subheadline.monospacedDigit())
+    }
+
+    private func clock(_ at: Date) -> String { at.formatted(date: .omitted, time: .shortened) }
+    private func length(_ minutes: Int) -> String {
+        minutes < 60 ? "\(minutes) min" : "\(minutes / 60) h \(minutes % 60) min"
+    }
+    private func degrees(_ celsius: Double) -> String { String(format: "%.1f°", celsius) }
+    private func whole(_ celsius: Double) -> String { String(format: "%g", celsius) }
+}

@@ -2,6 +2,7 @@ import AppIntents
 import Combine
 import GinaKit
 import GinaViews
+import ProofingKit
 import SwiftUI
 
 @main struct GinaApp: App {
@@ -10,6 +11,7 @@ import SwiftUI
     @StateObject private var log: BrewLog
     @StateObject private var display: KitchenDisplay
     @StateObject private var feel: PourFeel
+    @StateObject private var proofing = ProofingBox(link: NetworkProofing())
     private let wrist: WristLink
     @Environment(\.scenePhase) private var phase
     @State private var grace: Task<Void, Never>?
@@ -46,7 +48,7 @@ import SwiftUI
 
     var body: some Scene {
         WindowGroup {
-            RootView(book: book, coffee: coffee, log: log, display: display, feel: feel)
+            RootView(book: book, coffee: coffee, log: log, display: display, feel: feel, proofing: proofing)
                 .onChange(of: phase, initial: true) { _, now in
                     switch now {
                     case .active: back()
