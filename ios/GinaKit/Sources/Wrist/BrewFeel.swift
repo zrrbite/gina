@@ -45,9 +45,9 @@ public struct BrewFeel: Sendable {
         let silentS = now.timeIntervalSince(heardAt)
         guard let new else {
             // Long after, nobody is pouring by it.
-            let wasPouring = last?.isOn == true && silentS < 30
+            let wasUnderWay = last?.isUnderWay == true && silentS < 30
             self = BrewFeel()
-            return wasPouring ? .lost : nil
+            return wasUnderWay ? .lost : nil
         }
         // What happened while nobody looked is no news.
         let old = silentS > WristBrew.keptS ? nil : last

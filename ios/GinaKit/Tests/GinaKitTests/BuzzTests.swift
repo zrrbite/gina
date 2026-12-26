@@ -106,6 +106,15 @@ private func after(_ readings: [WristBrew?]) -> [Buzz?] {
     #expect(after([water(4, at: 1), coffee(0, at: 2)]) == [nil, .back])
 }
 
+@Test func coffeeThatIsNoLongerWeighedIsTold() {
+    var feel = BrewFeel()
+    #expect(feel.hear(coffee(8, at: 0), at: at(0)) == nil)
+    #expect(feel.hear(nil, at: at(6)) == .lost)
+    // An empty scale is nobody's loss.
+    #expect(feel.hear(coffee(0, at: 10), at: at(10)) == nil)
+    #expect(feel.hear(nil, at: at(16)) == nil)
+}
+
 @Test func theTimeToPourIsFelt() {
     #expect(after([water(200, at: 104.6), water(202, at: 105), water(204, at: 105.4)]) == [nil, .windowOpens, nil])
     #expect(after([water(230, at: 119.8), water(231, at: 120.2)]) == [nil, .timeIsUp])
