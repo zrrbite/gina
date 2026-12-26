@@ -161,14 +161,17 @@ public struct TimersPage: View {
 /// The recipe until the first step starts, then the way to the fridge.
 public struct SourdoughPage: View {
     @ObservedObject var book: TimerBook
+    @ObservedObject var bakes: BakeLog
     let now: Date
     private let asked: Int?
+    @State private var showsBakes = false
 
-    public init(book: TimerBook, now: Date) { self.init(book: book, now: now, asked: nil) }
+    public init(book: TimerBook, bakes: BakeLog, now: Date) { self.init(book: book, bakes: bakes, now: now, asked: nil) }
 
     /// With a step tapped out of turn, for a picture of it.
-    init(book: TimerBook, now: Date, asked: Int?) {
+    init(book: TimerBook, bakes: BakeLog, now: Date, asked: Int?) {
         self.book = book
+        self.bakes = bakes
         self.now = now
         self.asked = asked
     }
@@ -183,8 +186,22 @@ public struct SourdoughPage: View {
                 SetRow(name: "WATER", value: "\(book.bake.waterPct) %") { book.bake.adjustWater($0) }
             }
             BakeSteps(book: book, line: line, now: now, asked: asked)
+            if line.rows.last?.place == .over, let bake = bakes.bakes.first(where: { $0.id == book.kept }) {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("THIS BAKE").font(.caption.weight(.semibold)).foregroundStyle(Look.dim)
+                    // Not drawn anew each second, with the page.
+                    BakeSummary(bake: bake).equatable()
+                }
+                .padding()
+                .background(Look.card, in: RoundedRectangle(cornerRadius: 18))
+            }
+            if let trouble = bakes.trouble { Text(trouble).font(.subheadline).foregroundStyle(Look.done) }
+            if !bakes.bakes.isEmpty {
+                WideButton(title: "BAKES", detail: "\(bakes.bakes.count)") { showsBakes = true }
+            }
         }
         .padding()
+        .sheet(isPresented: $showsBakes) { BakesPage(log: bakes) }
     }
 }
 
@@ -205,8 +222,8 @@ public struct PizzaPage: View {
     }
 }
 
-/// The proofing box, asked for only while its page is up: until it is opened
-/// once, nothing is looked for on the network.
+/// The proofing box, asked for only while its page is up, and once more when a
+/// bake is over (BoxForBakes): until then nothing is looked for on the network.
 /// The timers are marked on its graph, the phone's and the kitchen display's.
 private struct ProofingPage: View {
     let box: ProofingBox
@@ -242,12 +259,14 @@ public struct RootView: View {
     @ObservedObject var book: TimerBook
     let coffee: Coffee
     let log: BrewLog
+    let bakes: BakeLog
     let display: KitchenDisplay
     let feel: PourFeel
     let proofing: ProofingBox
 
-    public init(book: TimerBook, coffee: Coffee, log: BrewLog, display: KitchenDisplay, feel: PourFeel,
-                proofing: ProofingBox) {
+    public init(book: TimerBook, coffee: Coffee, log: BrewLog, bakes: BakeLog, display: KitchenDisplay,
+                feel: PourFeel, proofing: ProofingBox) {
+        self.bakes = bakes
         self.proofing = proofing
         self.feel = feel
         self.log = log
@@ -262,7 +281,7 @@ public struct RootView: View {
                 .tabItem { Label("Coffee", systemImage: "cup.and.saucer") }
             page { TimelineView(.periodic(from: .now, by: 1)) { TimersPage(book: book, display: display, now: $0.date) } }
                 .tabItem { Label("Timers", systemImage: "timer") }
-            page { TimelineView(.periodic(from: .now, by: 1)) { SourdoughPage(book: book, now: $0.date) } }
+            page { TimelineView(.periodic(from: .now, by: 1)) { SourdoughPage(book: book, bakes: bakes, now: $0.date) } }
                 .tabItem { Label("Sourdough", systemImage: "birthday.cake") }
             ProofingPage(box: proofing, book: book, display: display)
                 .tabItem { Label("Proofing", systemImage: "thermometer.medium") }
@@ -272,6 +291,7 @@ public struct RootView: View {
         .tint(Look.coffee)
         .preferredColorScheme(.dark)
         .background { Companion(display: display, feel: feel) }
+        .background { BoxForBakes(log: bakes, box: proofing) }
     }
 
     private func page(@ViewBuilder _ content: () -> some View) -> some View {

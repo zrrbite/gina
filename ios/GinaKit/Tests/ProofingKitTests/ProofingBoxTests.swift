@@ -134,6 +134,14 @@ private func mark(_ name: String, _ from: Double, _ to: Double) -> ProofingMark 
     #expect(r.marked(marks, hours: 12).map(\.place) == [0, 1, 2])
 }
 
+@Test func whatIsKeptIsReadAgain() throws {
+    let r = try reading("27", minutes: [(50, 25), (49, 26), (20, 27)])
+    let kept = ProofingReading(past: r.main.points.map { ($0.at, $0.celsius) }, range: r.range)
+    #expect(kept.main.points == r.main.points && kept.range == r.range) // its gap too
+    #expect(kept.marked([mark("FOLD 1", 50, 30)], hours: 24 * 365, now: now).first?.summary?.mean == 25.5)
+    #expect(ProofingReading(past: [], range: 25...29).lines(hours: 1).isEmpty)
+}
+
 @Test func oneJustBegunIsClearOfTheEdge() throws {
     let r = try reading("27", minutes: [(61, 26), (31, 27), (1, 27)])
     let lines = r.lines(hours: 3)

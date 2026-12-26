@@ -19,6 +19,8 @@ extension KitchenTimer {
 }
 
 /// The phone's timers and the kitchen display's, running and over, each once.
+/// Once a new bake begins, what was over before it is left out: the bake
+/// before has those in its record.
 @MainActor public func timerRuns(book: TimerBook, display: KitchenDisplay) -> [TimerRun] {
     let own = book.timers.map(\.run) + book.past
     let theirs = display.timers.map {
@@ -26,9 +28,11 @@ extension KitchenTimer {
     } + display.past
     // One of the phone's that is there as well goes by the phone's name. The
     // display takes a stop a little later, so its start tells them apart.
-    return own + theirs.filter { their in
+    let all = own + theirs.filter { their in
         !own.contains {
             [$0.title, kitchenTitle($0.title)].contains(their.title) && abs($0.from.timeIntervalSince(their.from)) < 2
         }
     }
+    guard let began = book.bakeBegan else { return all }
+    return all.filter { $0.to > began }
 }

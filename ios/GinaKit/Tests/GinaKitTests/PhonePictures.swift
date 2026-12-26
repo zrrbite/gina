@@ -25,16 +25,38 @@ import Testing
         return fresh
     }
     let folds: [(Int, Double)] = [(0, 0), (1, 20), (2, 50), (2, 110)]
+    // One that is over, with the box warming up through it.
+    let over = await book([])
+    let bakes = BakeLog(folder: .temporaryDirectory.appending(path: UUID().uuidString))
+    over.onBaked = { bakes.add($0) }
+    for (step, minute) in [(1, 20.0), (2, 50), (2, 110), (2, 171), (3, 231)] {
+        await over.startStep(Bake.steps[step], now: at(minute))
+    }
+    let bake = try #require(bakes.bakes.first)
+    bakes.keep(BoxReadings(low: 25, high: 29, minutes: (20...231).map { minute in
+        .init(at: at(Double(minute)), celsius: 27.3 - 4 * exp(-Double(minute - 20) / 30))
+    }), for: bake)
+    bakes.add(BakeRecord(flourG: 500, waterPct: 75, folds: 4, laps: [
+        .init(step: 1, run: TimerRun(title: "FIRST STRETCH", from: at(-4000), to: at(-3970))),
+        .init(step: 2, run: TimerRun(title: "COIL FOLD 1", from: at(-3970), to: at(-3910))),
+    ], fridgeAt: at(-3700)))
+    let none = BakeLog(folder: .temporaryDirectory.appending(path: UUID().uuidString))
     let shots = [
-        Shot(name: "Ready", page: SourdoughPage(book: await book([]), now: at(0))),
-        Shot(name: "The preferment skipped", page: SourdoughPage(book: await skipped(), now: at(1))),
-        Shot(name: "A step runs", page: SourdoughPage(book: await book([(0, 0), (1, 20)]), now: at(31.6))),
-        Shot(name: "A fold runs", page: SourdoughPage(book: await book(folds), now: at(126))),
-        Shot(name: "Fold again, or the fridge", page: SourdoughPage(book: await book(folds), now: at(171))),
-        Shot(name: "Out of turn", page: SourdoughPage(book: await book([(0, 0)]), now: at(7.6), asked: 2)),
-        Shot(name: "Out of turn, nothing running", page: SourdoughPage(book: await book([]), now: at(0), asked: 1)),
-        Shot(name: "Over", page: SourdoughPage(book: await book([(1, 20), (2, 50), (2, 110), (3, 171)]), now: at(171))),
+        Shot(name: "Ready", page: SourdoughPage(book: await book([]), bakes: none, now: at(0))),
+        Shot(name: "The preferment skipped", page: SourdoughPage(book: await skipped(), bakes: none, now: at(1))),
+        Shot(name: "A step runs", page: SourdoughPage(book: await book([(0, 0), (1, 20)]), bakes: none, now: at(31.6))),
+        Shot(name: "A fold runs", page: SourdoughPage(book: await book(folds), bakes: none, now: at(126))),
+        Shot(name: "Fold again, or the fridge", page: SourdoughPage(book: await book(folds), bakes: none, now: at(171))),
+        Shot(name: "Out of turn", page: SourdoughPage(book: await book([(0, 0)]), bakes: none, now: at(7.6), asked: 2)),
+        Shot(name: "Out of turn, nothing running", page: SourdoughPage(book: await book([]), bakes: none, now: at(0), asked: 1)),
+        Shot(name: "Over", page: SourdoughPage(book: await book([(1, 20), (2, 50), (2, 110), (3, 171)]), bakes: none, now: at(171))),
     ]
+    let list = HStack(alignment: .top, spacing: 20) {
+        SourdoughPage(book: over, bakes: bakes, now: at(232)).frame(width: 375, height: 1500, alignment: .top)
+            .background(Look.paper)
+        BakesPage(log: bakes).list.padding().frame(width: 375, height: 1500, alignment: .top).background(Look.paper)
+    }
+    try draw(list.padding(20).background(Color(white: 0.25)), to: folder.appending(path: "bakes.png"))
     // The width of an iPhone 13 mini.
     let sheet = Grid(horizontalSpacing: 20, verticalSpacing: 20) {
         GridRow { ForEach(0..<4) { shots[$0] } }
@@ -42,11 +64,15 @@ import Testing
     }
     .padding(20)
     .background(Color(white: 0.25))
-    let renderer = ImageRenderer(content: sheet.environment(\.colorScheme, .dark))
+    try draw(sheet, to: folder.appending(path: "sourdough.png"))
+}
+
+@MainActor private func draw(_ view: some View, to file: URL) throws {
+    let renderer = ImageRenderer(content: view.environment(\.colorScheme, .dark))
     renderer.scale = 2
     let image = try #require(renderer.cgImage)
     let png = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
-    try png.write(to: folder.appending(path: "sourdough.png"))
+    try png.write(to: file)
 }
 
 private struct Shot: View {
