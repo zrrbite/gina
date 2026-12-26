@@ -1584,10 +1584,13 @@ public:
             {
                 v.rocketsPerS = rocketsPerS(fromNewYear);
                 v.newYear = isNewYear(fromNewYear);
+                v.wordsT = wordsT(fromNewYear);
             }
             else if (settings_.theme == Theme::NewYear)
             {
                 v.rocketsPerS = NY_EVENING_PER_S;
+                const double words = std::fmod(dayS, NY_WORDS_EVERY_S);
+                v.wordsT = words < NY_WORDS_S ? words : -1.0;
                 v.newYear = true;
             }
         }
@@ -1617,6 +1620,20 @@ private:
         using namespace std::chrono;
         return system_clock::now() +
                duration_cast<system_clock::duration>(duration<double>(clockShiftS_));
+    }
+
+    // New Year's Eve, six o'clock to two, when the theme goes by the calendar.
+    bool newYearsNight() const
+    {
+        if (settings_.theme != Theme::Seasonal)
+        {
+            return false;
+        }
+        const std::time_t t = std::chrono::system_clock::to_time_t(wallNow());
+        std::tm tm{};
+        localtime_r(&t, &tm);
+        return isNewYearsNight(fromNewYearS(tm.tm_mon + 1, tm.tm_mday,
+                                            tm.tm_hour * 3600.0 + tm.tm_min * 60.0 + tm.tm_sec));
     }
 
     // The season, by today's date (Christmas from 25 November to New Year's Day).
@@ -1759,9 +1776,25 @@ private:
         // the saver's other job is done then, letting go of the Gina. A
         // recipe on the screen holds it the same way for RECIPE_HOLD_S after
         // the last key: it is read while the dough is weighed out.
-        const IdleStage stage = idleStage(
+        IdleStage stage = idleStage(
             session_.phase(), quiet, settings_.saverAfterMin * 60.0, settings_.sleepAfterMin * 60.0,
             timers_.any() || watch_.has_value() || !done_.empty(), sourdough_ || pizza_);
+        if (stage == IdleStage::Off && newYearsNight())
+        {
+            // New Year's Eve: the fireworks stay up all evening, and a dark
+            // screen comes on for them. The Gina is let go of as ever.
+            stage = IdleStage::Saver;
+            if (sleep_.asleep())
+            {
+                trace(_now, "woken by the New Year");
+                sleep_.wake(_now);
+                backlight_->set(true);
+            }
+            if (sleep_.saving())
+            {
+                setLink(false);
+            }
+        }
         if (stage == IdleStage::Off && !sleep_.asleep())
         {
             trace(_now, "screen off");
