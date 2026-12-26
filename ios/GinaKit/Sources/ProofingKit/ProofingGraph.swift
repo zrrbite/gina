@@ -111,8 +111,8 @@ struct ProofingGraph: View {
         let marked = reading.marked(marks, hours: shown)
         VStack(alignment: .leading, spacing: 12) {
             if !lines.isEmpty {
-                if hours != nil { right(reading.minutesRight(hours: shown)) }
-                graph(lines, marked, reading.range, reading.scale(lines), reading.span(lines, marked))
+                graph(lines, marked, reading.range, reading.scale(lines), reading.span(lines, marked),
+                      hours.map { reading.minutesRight(hours: $0) })
             } else if hours != nil {
                 Text("The graph starts after a couple of minutes.").foregroundStyle(Look.dim)
             }
@@ -160,22 +160,6 @@ struct ProofingGraph: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// How long the box was in the green part of the graph.
-    @ViewBuilder private func right(_ minutes: (right: Int, of: Int)) -> some View {
-        if minutes.of > 0 {
-            HStack(spacing: 8) {
-                Text("Box in the green").foregroundStyle(Look.dim)
-                Spacer()
-                Text(length(minutes.right)).fontWeight(.semibold).foregroundStyle(.white)
-                    + Text(" of \(length(minutes.of))").foregroundStyle(Look.dim)
-            }
-            .font(.subheadline.monospacedDigit())
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
-            .accessibilityElement(children: .combine)
-        }
-    }
-
     /// What a line has at the time touched.
     private struct Touched: Identifiable {
         let id: ProofingReading.Place
@@ -184,7 +168,8 @@ struct ProofingGraph: View {
     }
 
     private func graph(_ lines: [ProofingReading.Line], _ marked: [ProofingReading.Marked], _ range: ClosedRange<Double>,
-                       _ scale: ClosedRange<Double>, _ span: ClosedRange<Date>) -> some View {
+                       _ scale: ClosedRange<Double>, _ span: ClosedRange<Date>,
+                       _ right: (right: Int, of: Int)?) -> some View {
         let shown: [Touched] = touched.map { at in
             lines.compactMap { line in nearest(line.points, at).map { Touched(id: line.id, name: line.name, point: $0) } }
         } ?? []
@@ -197,7 +182,7 @@ struct ProofingGraph: View {
         let above: CGFloat = drawn.isEmpty ? 8 : 28
         let spans = reading.spans(lines.first { $0.id == reading.main.id }?.points ?? [])
         return VStack(alignment: .leading, spacing: above + 16) {
-            readout(shown)
+            readout(shown, right)
             Chart {
                 RectangleMark(yStart: .value("From", range.lowerBound), yEnd: .value("To", range.upperBound))
                     .foregroundStyle(Look.right.opacity(0.14))
@@ -277,7 +262,9 @@ struct ProofingGraph: View {
             .flatMap { abs($0.at.timeIntervalSince(at)) <= 180 ? $0 : nil }
     }
 
-    private func readout(_ shown: [Touched]) -> some View {
+    /// Right over the bar: how much of it is green, said by its colour alone;
+    /// while the graph is touched, what it has there.
+    private func readout(_ shown: [Touched], _ right: (right: Int, of: Int)?) -> some View {
         HStack(spacing: 14) {
             if let first = shown.first {
                 Text(clock(first.point.at)).foregroundStyle(Look.dim)
@@ -289,8 +276,12 @@ struct ProofingGraph: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("\(it.name) \(degrees(it.point.celsius))")
                 }
+            } else if let right, right.of > 0 {
+                (Text(length(right.right)).fontWeight(.semibold).foregroundStyle(Look.right)
+                    + Text(" of \(length(right.of))").foregroundStyle(Look.dim))
+                    .accessibilityLabel("In the green \(length(right.right)) of \(length(right.of))")
             } else {
-                Text("Touch the graph for a time").foregroundStyle(Look.dim)
+                Text(" ").accessibilityHidden(true) // its place, or the graph would jump when touched
             }
         }
         .font(.subheadline.monospacedDigit())
