@@ -174,6 +174,7 @@ its app has to be open.
 | the clock starts with the water | *start* |
 | 1:45, the water should soon be in; 2:00, and it isn't | *notification*; *retry* |
 | the brew is done | *stop* |
+| that was no pour: the clock is off again | *down* |
 | the weight is lost, so nothing more will be felt | *down*, twice |
 | a timer's last three seconds, and its end, with the app open | ticks, *notification* |
 | what you asked for is started, stopped or changed; it failed | *start*, *stop*, a tick; *failure* |

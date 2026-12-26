@@ -108,8 +108,8 @@ public struct BrewFeel: Sendable {
 
         if new.phase != old.phase {
             switch new.phase {
-            case .coffee: return nil
-            case .ready: return old.phase == .coffee ? .next : nil
+            case .coffee: return old.phase == .brewing ? .back : nil
+            case .ready: return old.phase == .coffee ? .next : old.phase == .brewing ? .back : nil
             case .brewing: return .clockStarts
             case .done: return .done
             }

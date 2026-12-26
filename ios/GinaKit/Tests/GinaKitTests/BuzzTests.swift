@@ -101,6 +101,11 @@ private func after(_ readings: [WristBrew?]) -> [Buzz?] {
     #expect(all.allSatisfy { $0.s < 42 })
 }
 
+@Test func aClockThatIsCalledOffIsFelt() {
+    #expect(after([water(4, at: 1), water(0, at: 0, phase: .ready)]) == [nil, .back])
+    #expect(after([water(4, at: 1), coffee(0, at: 2)]) == [nil, .back])
+}
+
 @Test func theTimeToPourIsFelt() {
     #expect(after([water(200, at: 104.6), water(202, at: 105), water(204, at: 105.4)]) == [nil, .windowOpens, nil])
     #expect(after([water(230, at: 119.8), water(231, at: 120.2)]) == [nil, .timeIsUp])

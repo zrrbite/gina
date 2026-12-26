@@ -149,6 +149,7 @@ private extension Buzz {
         case .over: [.failure, .failure]
         case .failed: [.failure]
         case .next: [.directionUp]
+        case .back: [.directionDown]
         case .lost: [.directionDown, .directionDown]
         case .clockStarts, .started: [.start]
         case .done, .stopped: [.stop]

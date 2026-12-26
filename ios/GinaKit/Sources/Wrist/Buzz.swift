@@ -9,6 +9,7 @@ public enum Buzz: CaseIterable, Equatable, Sendable {
     case over
     case next // pour now, or the recipe's next step
     case clockStarts
+    case back // that was no pour: the clock is off again
     case windowOpens // the water should soon be in
     case timeIsUp // and it isn't
     case done
