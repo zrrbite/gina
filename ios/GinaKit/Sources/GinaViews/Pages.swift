@@ -405,11 +405,7 @@ public struct PizzaPage: View {
             } else {
                 BoxGlance(box: box, celsius: celsius, now: now, marks: marks, onGraph: onGraph)
             }
-            if rise == nil {
-                Recipe(parts: book.pizza.parts)
-            } else {
-                SmallRecipe(parts: book.pizza.parts, isWeighed: true)
-            }
+            SmallRecipe(parts: book.pizza.parts, isWeighed: rise != nil)
             // How many and how big, until it is mixed; the dough itself is seldom another.
             let lines = book.pizza.lines, always = rise == nil ? 2 : 0
             ForEach(lines.prefix(always)) { row($0) }
