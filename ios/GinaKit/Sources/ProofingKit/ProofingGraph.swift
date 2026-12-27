@@ -270,7 +270,8 @@ struct ProofingGraph: View {
                 Text(clock(first.point.at)).foregroundStyle(Look.dim)
                 ForEach(shown) { it in
                     HStack(spacing: 6) {
-                        Capsule().fill(it.id.colour).frame(width: 12, height: 4)
+                        // The box's line takes the marks' colours: it has none to go by.
+                        if it.id != .box { Capsule().fill(it.id.colour).frame(width: 12, height: 4) }
                         Text(degrees(it.point.celsius)).foregroundStyle(.white)
                     }
                     .accessibilityElement(children: .ignore)

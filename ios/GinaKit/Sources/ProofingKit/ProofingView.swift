@@ -81,7 +81,8 @@ public struct ProofingView: View {
         let state = box.isFound ? reading.state : nil
         return VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
-                name(reading.main)
+                // No colour with it: its line takes the marks'.
+                Text(reading.main.name).foregroundStyle(Look.dim)
                 Spacer()
                 lastSeen(reading.main)
             }
@@ -103,15 +104,8 @@ public struct ProofingView: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// Its name, with the colour of its line: the graph's legend.
-    private func name(_ sensor: ProofingReading.Sensor) -> some View {
-        HStack(spacing: 8) {
-            Capsule().fill(sensor.id.colour).frame(width: 16, height: 4)
-            Text(sensor.name).foregroundStyle(Look.dim)
-        }
-    }
-
-    /// Small beside the large number, and on its line. Only one that has gone
+    /// Small beside the large number, and on its line, with the colour it has
+    /// on the graph. Only one that has gone
     /// quiet says since when.
     private func other(_ sensor: ProofingReading.Sensor) -> some View {
         VStack(alignment: .leading, spacing: 2) {
