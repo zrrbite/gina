@@ -27,7 +27,8 @@ struct LooseCard: View {
 
     var body: some View {
         if let timer = book.timer(of: kind) {
-            rising(timer).card()
+            // Else the texts shrink to save height, with room to spare.
+            rising(timer).fixedSize(horizontal: false, vertical: true).card()
         } else if isOpen {
             setting.card()
         } else {
