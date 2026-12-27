@@ -179,8 +179,8 @@ the length of each step.
 
 ![SOURDOUGH through a bake](iphone-sourdough.png)
 
-**PROOFING** shows the temperature in the proofing box, whether that is right
-for the dough, how long it has been, what is running with the time it has left,
+**PROOFING** shows the temperature in the proofing box, in the same colours and
+with the same lamp, how long it has been, what is running with the time it has left,
 and a graph. Scrolled down, a bar at the
 top keeps the temperature in sight. It finds the box's server
 (`proofing_box.py`, on whichever computer the sensor's dock is plugged into)
