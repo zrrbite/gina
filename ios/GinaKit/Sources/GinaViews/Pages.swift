@@ -168,6 +168,7 @@ public struct SourdoughPage: View {
     private let marks: [ProofingMark]
     private let onGraph: () -> Void
     private let plans: PlanBook?
+    private let backup: BakeBackup?
     private let asked: Int?
     private let setsStarter: Bool
     @State private var showsBakes = false
@@ -177,16 +178,19 @@ public struct SourdoughPage: View {
     /// `box`: the proofing box's temperatures, when they are known, and the one
     /// it has now; `marks` what is on its graph, and `onGraph` opens that.
     public init(book: TimerBook, bakes: BakeLog, now: Date, box: BoxReadings? = nil, celsius: Double? = nil,
-                marks: [ProofingMark] = [], plans: PlanBook? = nil, onGraph: @escaping () -> Void = {}) {
+                marks: [ProofingMark] = [], plans: PlanBook? = nil, backup: BakeBackup? = nil,
+                onGraph: @escaping () -> Void = {}) {
         self.init(book: book, bakes: bakes, now: now, box: box, celsius: celsius, marks: marks, plans: plans,
-                  onGraph: onGraph, asked: nil)
+                  backup: backup, onGraph: onGraph, asked: nil)
     }
 
     /// With a step tapped out of turn, or the starter about to be set, for a
     /// picture of it.
     init(book: TimerBook, bakes: BakeLog, now: Date, box: BoxReadings? = nil, celsius: Double? = nil,
-         marks: [ProofingMark] = [], plans: PlanBook? = nil, onGraph: @escaping () -> Void = {}, asked: Int?,
+         marks: [ProofingMark] = [], plans: PlanBook? = nil, backup: BakeBackup? = nil,
+                onGraph: @escaping () -> Void = {}, asked: Int?,
          setsStarter: Bool = false) {
+        self.backup = backup
         self.plans = plans
         self.marks = marks
         self.onGraph = onGraph
@@ -239,7 +243,7 @@ public struct SourdoughPage: View {
             }
         }
         .padding()
-        .sheet(isPresented: $showsBakes) { BakesPage(log: bakes) }
+        .sheet(isPresented: $showsBakes) { BakesPage(log: bakes, backup: backup) }
     }
 
     /// Folded away once the flour is in: a tap brings it back.
@@ -417,6 +421,7 @@ private struct ProofingPage: View {
     @ObservedObject var book: TimerBook
     @ObservedObject var bakes: BakeLog
     @ObservedObject var display: KitchenDisplay
+    let backup: BakeBackup
     @State private var showsBakes = false
     @Environment(\.scenePhase) private var phase
 
@@ -427,7 +432,7 @@ private struct ProofingPage: View {
                     .padding([.horizontal, .bottom], 20)
             }
         }
-        .sheet(isPresented: $showsBakes) { BakesPage(log: bakes) }
+        .sheet(isPresented: $showsBakes) { BakesPage(log: bakes, backup: backup) }
         .task(id: phase) { if phase == .active { await box.follow() } }
     }
 }
@@ -456,12 +461,14 @@ public struct RootView: View {
     let feel: PourFeel
     let proofing: ProofingBox
     let plans: PlanBook
+    let backup: BakeBackup
     @State private var tab = Tab.coffee
 
     private enum Tab { case coffee, timers, sourdough, proofing, pizza }
 
     public init(book: TimerBook, coffee: Coffee, log: BrewLog, bakes: BakeLog, display: KitchenDisplay,
-                feel: PourFeel, proofing: ProofingBox, plans: PlanBook) {
+                feel: PourFeel, proofing: ProofingBox, plans: PlanBook, backup: BakeBackup) {
+        self.backup = backup
         self.plans = plans
         self.bakes = bakes
         self.proofing = proofing
@@ -483,12 +490,12 @@ public struct RootView: View {
             page {
                 RisingTab(box: proofing, isRising: book.timer(of: .starter) != nil || !book.steps.isEmpty) {
                     SourdoughPage(book: book, bakes: bakes, now: $0, box: $1, celsius: $2,
-                                  marks: proofingMarks(book: book, display: display), plans: plans) { tab = .proofing }
+                                  marks: proofingMarks(book: book, display: display), plans: plans, backup: backup) { tab = .proofing }
                 }
             }
                 .tabItem { Label { Text("Sourdough") } icon: { Loaf.image } }
                 .tag(Tab.sourdough)
-            ProofingPage(box: proofing, book: book, bakes: bakes, display: display)
+            ProofingPage(box: proofing, book: book, bakes: bakes, display: display, backup: backup)
                 .tabItem { Label("Proofing", systemImage: "thermometer.medium") }
                 .tag(Tab.proofing)
             page {
@@ -503,6 +510,7 @@ public struct RootView: View {
         .preferredColorScheme(.dark)
         .background { Companion(display: display, feel: feel) }
         .background { BoxForBakes(log: bakes, box: proofing) }
+        .background { BakesToKitchen(backup: backup, log: bakes, display: display) }
     }
 
     private func page(@ViewBuilder _ content: () -> some View) -> some View {
