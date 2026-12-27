@@ -67,4 +67,15 @@ drops below the green", as an ntfy push like the timers'.
   phone doesn't tell the console of the fridge, so after that the dough may be
   there, and the box is cooling because it is empty.
 - The push goes where the timers' go, as loud, and is tried again as theirs.
-- Not when it is too warm, or silent: the top bar says those.
+- Not when it is too warm: the top bar says that.
+
+## The push when readings stop
+
+Martin, 2026-12-27: yes to an alert "when readings stop", since a sleeping Mac
+or a loose dock can go unnoticed.
+
+- `kitchen::SilentWatch` says when: something is in the box (as above, or the
+  phone's STARTER runs, which now counts for the cold push too), and there has
+  been no temperature for ten minutes, counted from the start of the bake at the
+  earliest. Once, until they have been back for ten minutes.
+- It says which: no answer, a silent sensor, or a fault.

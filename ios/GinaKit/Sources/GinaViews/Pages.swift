@@ -163,15 +163,20 @@ public struct SourdoughPage: View {
     @ObservedObject var book: TimerBook
     @ObservedObject var bakes: BakeLog
     let now: Date
+    private let box: BoxReadings?
     private let asked: Int?
     private let setsStarter: Bool
     @State private var showsBakes = false
 
-    public init(book: TimerBook, bakes: BakeLog, now: Date) { self.init(book: book, bakes: bakes, now: now, asked: nil) }
+    /// `box`: the proofing box's temperatures, when they are known.
+    public init(book: TimerBook, bakes: BakeLog, now: Date, box: BoxReadings? = nil) {
+        self.init(book: book, bakes: bakes, now: now, box: box, asked: nil)
+    }
 
     /// With a step tapped out of turn, or the starter about to be set, for a
     /// picture of it.
-    init(book: TimerBook, bakes: BakeLog, now: Date, asked: Int?, setsStarter: Bool = false) {
+    init(book: TimerBook, bakes: BakeLog, now: Date, box: BoxReadings? = nil, asked: Int?, setsStarter: Bool = false) {
+        self.box = box
         self.setsStarter = setsStarter
         self.book = book
         self.bakes = bakes
@@ -188,8 +193,8 @@ public struct SourdoughPage: View {
                 SetRow(name: "FLOUR", value: "\(book.bake.flourG) g") { book.bake.adjustFlour($0) }
                 SetRow(name: "WATER", value: "\(book.bake.waterPct) %") { book.bake.adjustWater($0) }
             }
-            BakeSteps(book: book, line: line, now: now, asked: asked)
-            StarterCard(book: book, now: now, isOpen: setsStarter)
+            BakeSteps(book: book, line: line, now: now, box: box, asked: asked)
+            StarterCard(book: book, now: now, box: box, isOpen: setsStarter)
             if line.rows.last?.place == .over, let bake = bakes.bakes.first(where: { $0.id == book.kept }) {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("THIS BAKE").font(.caption.weight(.semibold)).foregroundStyle(Look.dim)
@@ -226,8 +231,34 @@ public struct PizzaPage: View {
     }
 }
 
-/// The proofing box, asked for only while its page is up, and once more when a
-/// bake is over (BoxForBakes): until then nothing is looked for on the network.
+/// SOURDOUGH, which asks the proofing box how warm it is while something of its
+/// own ferments, to tell when that needs longer.
+private struct SourdoughTab: View {
+    let box: ProofingBox
+    @ObservedObject var book: TimerBook
+    @ObservedObject var bakes: BakeLog
+    @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { SourdoughPage(book: book, bakes: bakes, now: $0.date, box: readings) }
+            .task(id: phase == .active && (book.starter != nil || !book.steps.isEmpty)) {
+                while phase == .active, book.starter != nil || !book.steps.isEmpty, !Task.isCancelled {
+                    await box.refresh()
+                    try? await Task.sleep(for: .seconds(30))
+                }
+            }
+    }
+
+    /// None from a box that is silent now, or out of reach.
+    private var readings: BoxReadings? {
+        guard box.isFound, let reading = box.reading, reading.main.celsius != nil else { return nil }
+        return BoxForBakes.readings(reading, in: DateInterval(start: .distantPast, end: .distantFuture))
+    }
+}
+
+/// The proofing box, asked for while its page is up, by SOURDOUGH while
+/// something ferments, and once more when a bake is over (BoxForBakes): until
+/// then nothing is looked for on the network.
 /// The steps of the bake are marked on its graph, and the starter beside them.
 private struct ProofingPage: View {
     let box: ProofingBox
@@ -295,7 +326,7 @@ public struct RootView: View {
                 .tabItem { Label("Coffee", systemImage: "cup.and.saucer") }
             page { TimelineView(.periodic(from: .now, by: 1)) { TimersPage(book: book, display: display, now: $0.date) } }
                 .tabItem { Label("Timers", systemImage: "timer") }
-            page { TimelineView(.periodic(from: .now, by: 1)) { SourdoughPage(book: book, bakes: bakes, now: $0.date) } }
+            page { SourdoughTab(box: proofing, book: book, bakes: bakes) }
                 .tabItem { Label("Sourdough", systemImage: "birthday.cake") }
             ProofingPage(box: proofing, book: book, bakes: bakes, display: display)
                 .tabItem { Label("Proofing", systemImage: "thermometer.medium") }

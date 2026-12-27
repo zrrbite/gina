@@ -78,6 +78,22 @@ static void testAColdBoxsPush()
     CHECK(p.tags == "snowflake");
 }
 
+static void testTheSilentBoxsPush()
+{
+    using State = kitchen::Proofing::State;
+    const auto push = [](const std::optional<kitchen::Proofing> &_last)
+    { return kitchen::ntfySilent("https://ntfy.sh", "kitchen-abc", _last); };
+    const NtfyPush p = push(std::nullopt);
+    CHECK(p.url == "https://ntfy.sh/kitchen-abc");
+    CHECK(p.title == "PROOFING BOX no readings");
+    CHECK(p.body == "no answer for 10 min: is the computer its sensor is on awake?");
+    CHECK(p.priority == "high" && p.tags == "warning");
+    CHECK(push(kitchen::Proofing{State::Silent, 0.0, 25.0, 29.0}).body ==
+          "nothing from the sensor for 10 min: is its dock plugged in?");
+    CHECK(push(kitchen::Proofing{State::Fault, 0.0, 25.0, 29.0}).body ==
+          "a sensor fault for 10 min: a wire may be off");
+}
+
 static void testATestPush()
 {
     const NtfyPush p = kitchen::ntfyTest("https://ntfy.sh", "kitchen-abc");
@@ -134,6 +150,7 @@ int main()
     testALateOneSaysSo();
     testAStartIsAQuietPush();
     testAColdBoxsPush();
+    testTheSilentBoxsPush();
     testATestPush();
     testTheServerKeepsOneSlash();
     testThePushSaysTheMessage();

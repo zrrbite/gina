@@ -3546,6 +3546,11 @@ private:
 
     void checkProofing(double _now)
     {
+        const bool on = !settings_.proofing.empty() && coldWatch_.on(_now, baking());
+        if (silentWatch_.silent(_now, on))
+        {
+            tellSilent(_now);
+        }
         checkAsking(_now, askProofing_, opts_.proofingCommand, settings_.proofing,
                     [&](const std::string &_out, bool _tell)
                     {
@@ -3561,6 +3566,10 @@ private:
                         {
                             say("proofing at " + settings_.proofing + ": " + text, false, true);
                         }
+                        if (p->state == kitchen::Proofing::State::Ok)
+                        {
+                            silentWatch_.heard(_now);
+                        }
                         if (coldWatch_.cold(_now, *p, baking()))
                         {
                             tellCold(*p);
@@ -3569,24 +3578,40 @@ private:
                     });
     }
 
-    // Whether a bake is under way, this one's or the phone's: of the phone's
-    // only the timer that runs is known here.
+    // Whether something is in the proofing box: a bake is under way, this one's
+    // or the phone's, or the phone's STARTER ferments. Of the phone's only the
+    // timer that runs is known here.
     bool baking() const
     {
         const std::vector<kitchen::Timer> &all = timers_.all();
         return bake_.next.has_value() ||
                std::any_of(all.begin(), all.end(),
-                           [](const kitchen::Timer &_t) { return kitchen::isBread(_t.step); });
+                           [](const kitchen::Timer &_t)
+                           { return kitchen::isBread(_t.step) || _t.step == "STARTER"; });
     }
 
     void tellCold(const kitchen::Proofing &_p)
     {
         trace(now_, std::string("the proofing box is too cold") +
                         (settings_.ntfy.empty() ? ", and no phone is set" : ""));
+        alarmPush(kitchen::ntfyCold(opts_.ntfyServer, settings_.ntfy, _p));
+    }
+
+    void tellSilent(double _now)
+    {
+        trace(_now, std::string("no readings from the proofing box") +
+                        (settings_.ntfy.empty() ? ", and no phone is set" : ""));
+        const std::optional<kitchen::Proofing> last =
+            askProofing_.when.fresh(_now) ? std::optional<kitchen::Proofing>(proofing_) : std::nullopt;
+        alarmPush(kitchen::ntfySilent(opts_.ntfyServer, settings_.ntfy, last));
+    }
+
+    void alarmPush(kitchen::NtfyPush _push)
+    {
         if (!settings_.ntfy.empty())
         {
             Push p;
-            p.push = kitchen::ntfyCold(opts_.ntfyServer, settings_.ntfy, _p);
+            p.push = std::move(_push);
             p.alarm = true;
             sendPush(std::move(p));
         }
@@ -3597,7 +3622,7 @@ private:
     {
         pid_t pid = 0;
         kitchen::NtfyPush push;
-        bool alarm = false; // a timer's end, a cold box: tried again when it fails
+        bool alarm = false; // a timer's end, the proofing box: tried again when it fails
         std::string step;   // whose, with endedAt, for its done screen
         double endedAt = 0.0;
         int failed = 0;     // tries that did
@@ -4229,6 +4254,7 @@ private:
             {
                 askProofing_.change(!settings_.proofing.empty());
                 coldWatch_ = kitchen::ColdWatch();
+                silentWatch_ = kitchen::SilentWatch();
             }
             applySettings();
             save();
@@ -4386,6 +4412,7 @@ private:
     Asking askProofing_{"proofing", kitchen::ProofingSchedule(), {}};
     kitchen::Proofing proofing_;   // the top bar's, while askProofing_ says it's fresh
     kitchen::ColdWatch coldWatch_; // when the phone is told of it
+    kitchen::SilentWatch silentWatch_;
     int listsAsked_ = 0;           // lists asked for: the newest one's answer counts
     kitchen::VolumeSteps volume_;  // Left and Right, one run at a time
     bool musicList_ = false;       // WHAT ARE WE PLAYING?

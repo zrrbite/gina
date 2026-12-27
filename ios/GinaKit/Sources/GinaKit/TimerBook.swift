@@ -216,6 +216,25 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
         graphFrom = now
     }
 
+    /// Gives one that runs longer. It is the same step still, counted from the
+    /// same start; only its alarm is another.
+    public func extend(_ timer: KitchenTimer, by minutes: Int, now: Date = .now) async {
+        guard timers.contains(timer), !timer.isDone(at: now),
+              let longer = await add(title: timer.title, minutes: timer.minutes + minutes, now: timer.startedAt)
+        else { return }
+        guard timers.contains(timer) else { return drop(longer, now: now) } // taken away meanwhile
+        if timer.id == stepTimer {
+            stepTimer = longer.id
+            if laps.last?.run == timer.run { laps[laps.count - 1].run = longer.run }
+        }
+        if timer.id == starterTimer {
+            starterTimer = longer.id
+            starterRun = longer.run
+        }
+        drop(timer, now: now)
+        onStart?(longer)
+    }
+
     /// Takes a timer away, or puts away one that has rung.
     public func remove(_ timer: KitchenTimer, now: Date = .now) {
         if timer.id == stepTimer {

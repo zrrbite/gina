@@ -61,6 +61,14 @@ import Testing
         Shot(name: "Beside a bake", page: SourdoughPage(book: both, bakes: bakes, now: at(7))),
         Shot(name: "It rang", page: SourdoughPage(book: fed, bakes: bakes, now: at(300))),
     ]
+    let cold = BoxReadings(low: 25, high: 29, minutes: (-90...140).map { .init(at: at(Double($0)), celsius: 22.4) })
+    let slow = [
+        Shot(name: "A cold box, first stretch", page: SourdoughPage(book: await book([(0, 0), (1, 20)]), bakes: none, now: at(31.6), box: cold)),
+        Shot(name: "A cold box, a fold", page: SourdoughPage(book: await book(folds), bakes: none, now: at(126), box: cold)),
+        Shot(name: "A cold box, the starter", page: SourdoughPage(book: fed, bakes: bakes, now: at(0), box: cold)),
+    ]
+    let slowRow = HStack(alignment: .top, spacing: 20) { ForEach(0..<3) { slow[$0] } }
+    try draw(slowRow.padding(20).background(Color(white: 0.25)), to: folder.appending(path: "coldbox.png"))
     let row = HStack(alignment: .top, spacing: 20) { ForEach(0..<4) { starters[$0] } }
     try draw(row.padding(20).background(Color(white: 0.25)), to: folder.appending(path: "starter.png"))
     let list = HStack(alignment: .top, spacing: 20) {

@@ -192,3 +192,43 @@ private let t0 = Date(timeIntervalSince1970: 1_000_000)
     // Ripe early: when it fermented is kept for the graph.
     #expect(book.starterRun == TimerRun(title: "STARTER", from: t0, to: t0.addingTimeInterval(1900)))
 }
+
+@MainActor @Test func aStepGivenLongerIsTheSameStep() async {
+    let (folder, alarms) = (freshFolder(), FakeAlarms())
+    let book = TimerBook(folder: folder, alarms: alarms)
+    var told: [String] = []
+    var baked: [BakeRecord] = []
+    book.onStart = { told.append("+\($0.minutes)") }
+    book.onRemove = { told.append("-\($0.minutes)") }
+    book.onBaked = { baked.append($0) }
+    await book.startStep(Bake.steps[2], now: t0)
+    await book.startStarter(fedAt: t0, now: t0)
+    let fold = book.timers.first { $0.title == "COIL FOLD 1" }!
+    await book.extend(fold, by: 25, now: t0.addingTimeInterval(1200))
+    let longer = book.timers.first { $0.title == "COIL FOLD 1" }!
+    #expect(longer.minutes == 85 && longer.startedAt == t0 && book.timers.count == 2)
+    #expect(alarms.set[fold.id] == nil && alarms.set[longer.id] == t0.addingTimeInterval(85 * 60))
+    #expect(told == ["+60", "+360", "-60", "+85"])
+    let line = book.line(at: t0.addingTimeInterval(1200))
+    #expect(line.rows[2].place == .running(longer) && line.folds == 0)
+    #expect(book.steps.map(\.to) == [longer.endsAt])
+    await book.extend(book.starter!, by: 60, now: t0.addingTimeInterval(1200))
+    #expect(book.starter?.minutes == 420 && book.starterRun?.to == t0.addingTimeInterval(420 * 60))
+    #expect(TimerBook(folder: folder, alarms: alarms).starter == book.starter)
+    // One that rang, or that is gone, stays as it is.
+    await book.extend(longer, by: 5, now: longer.endsAt)
+    await book.extend(fold, by: 5, now: t0.addingTimeInterval(1200))
+    #expect(book.timers.map(\.minutes) == [85, 420])
+    await book.startStep(Bake.steps[3], now: longer.endsAt)
+    #expect(baked.first?.folds == 1 && baked.first?.laps.map(\.run) == [TimerRun(title: "COIL FOLD 1", from: t0, to: longer.endsAt)])
+}
+
+@MainActor @Test func noLongerAlarmLeavesTheOldOne() async {
+    let alarms = FakeAlarms()
+    let book = TimerBook(folder: freshFolder(), alarms: alarms)
+    await book.startStep(Bake.steps[2], now: t0)
+    let before = book.timers
+    alarms.refuse = .tooMany
+    await book.extend(before[0], by: 25, now: t0)
+    #expect(book.timers == before && alarms.set[before[0].id] != nil && book.trouble != nil)
+}

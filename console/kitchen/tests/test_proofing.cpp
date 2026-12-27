@@ -135,8 +135,64 @@ static void testWithoutReadingsNothingIsKnown()
     CHECK(told(away, 5000.0, 5020.0, 24.0, true) == 0);
 }
 
+// Every second from _from to _to; how many times the phone is told.
+static int quiet(kitchen::SilentWatch &_w, double _from, double _to, bool _on)
+{
+    int n = 0;
+    for (double t = _from; t < _to; t += 1.0)
+    {
+        n += _w.silent(t, _on) ? 1 : 0;
+    }
+    return n;
+}
+
+static void heard(kitchen::SilentWatch &_w, double _from, double _to)
+{
+    for (double t = _from; t < _to; t += 20.0)
+    {
+        CHECK(!_w.silent(t, true));
+        _w.heard(t);
+    }
+}
+
+static void testReadingsThatStopAreToldOnce()
+{
+    kitchen::SilentWatch w;
+    heard(w, 0.0, 1000.0); // the last at 980
+    CHECK(quiet(w, 1000.0, 1580.0, true) == 0);
+    CHECK(quiet(w, 1580.0, 1581.0, true) == 1);
+    CHECK(quiet(w, 1581.0, 9000.0, true) == 0);
+    // One reading, and silent again: the same time. Back for a while, it isn't.
+    w.heard(9000.0);
+    CHECK(quiet(w, 9000.0, 12000.0, true) == 0);
+    heard(w, 12000.0, 12800.0);
+    CHECK(quiet(w, 12800.0, 14000.0, true) == 1);
+}
+
+static void testSilenceMattersOnlyWithSomethingInTheBox()
+{
+    kitchen::SilentWatch w;
+    CHECK(quiet(w, 0.0, 9000.0, false) == 0);
+    // The computer slept all along: counted from the bake's start.
+    CHECK(quiet(w, 9000.0, 9600.0, true) == 0);
+    CHECK(quiet(w, 9600.0, 9700.0, true) == 1);
+    CHECK(quiet(w, 9700.0, 9800.0, false) == 0);
+    CHECK(quiet(w, 9800.0, 10500.0, true) == 1); // another bake
+}
+
+static void testTheBoxIsOnForAWhileAfterAStep()
+{
+    kitchen::ColdWatch w;
+    CHECK(w.on(0.0, true) && !w.on(0.0, false));
+    w.rang(100.0);
+    CHECK(w.on(1800.0, false) && !w.on(1900.0, false));
+}
+
 int main()
 {
+    testReadingsThatStopAreToldOnce();
+    testSilenceMattersOnlyWithSomethingInTheBox();
+    testTheBoxIsOnForAWhileAfterAStep();
     testAColdBoxIsToldOnce();
     testALidLiftedIsNotCold();
     testOnlyDuringABake();

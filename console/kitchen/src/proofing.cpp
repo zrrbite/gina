@@ -1,5 +1,6 @@
 #include "kitchen/proofing.hpp"
 
+#include <algorithm>
 #include <cerrno>
 #include <cmath>
 #include <cstdio>
@@ -92,7 +93,7 @@ bool proofingCold(const Proofing &_p)
 
 bool ColdWatch::cold(double _now, const Proofing &_p, bool _baking)
 {
-    if (!_baking && !(rangAt_ && _now - *rangAt_ < RANG_S))
+    if (!on(_now, _baking))
     {
         *this = ColdWatch();
         return false;
@@ -128,6 +129,40 @@ bool ColdWatch::cold(double _now, const Proofing &_p, bool _baking)
 void ColdWatch::rang(double _now)
 {
     rangAt_ = _now;
+}
+
+bool ColdWatch::on(double _now, bool _baking) const
+{
+    return _baking || (rangAt_ && _now - *rangAt_ < RANG_S);
+}
+
+void SilentWatch::heard(double _now)
+{
+    if (!heardAt_ || _now - *heardAt_ > GAP_S)
+    {
+        backSince_ = _now;
+    }
+    heardAt_ = _now;
+    // One that comes and goes is one time, not many.
+    told_ = told_ && _now - backSince_ < SILENT_S;
+}
+
+bool SilentWatch::silent(double _now, bool _on)
+{
+    if (!_on)
+    {
+        onSince_.reset();
+        told_ = false;
+        return false;
+    }
+    onSince_ = onSince_.value_or(_now);
+    const double last = std::max(*onSince_, heardAt_.value_or(*onSince_));
+    if (told_ || _now - last < SILENT_S)
+    {
+        return false;
+    }
+    told_ = true;
+    return true;
 }
 
 bool proofingWrong(const Proofing &_p)
