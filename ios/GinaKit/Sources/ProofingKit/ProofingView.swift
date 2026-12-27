@@ -85,7 +85,7 @@ public struct ProofingView: View {
         return VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .lastTextBaseline, spacing: 12) {
                 Text(state == nil ? "–" : degrees(reading.main.celsius ?? 0))
-                    .font(.system(size: 80, weight: .bold, design: .rounded).monospacedDigit())
+                    .font(.system(size: state == nil ? 48 : 80, weight: .bold, design: .rounded).monospacedDigit())
                     .foregroundStyle(state == nil ? Look.dim : .white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
@@ -165,11 +165,10 @@ public struct ProofingView: View {
         .fixedSize()
     }
 
-    /// To the second: one that is well is seen every few.
     @ViewBuilder private func lastSeen(_ sensor: ProofingReading.Sensor) -> some View {
         if let at = sensor.seenAt {
             let day: Date.FormatStyle.DateStyle = Calendar.current.isDateInToday(at) ? .omitted : .abbreviated
-            Text("Last seen \(at.formatted(date: day, time: .standard))")
+            Text("Last seen \(at.formatted(date: day, time: .shortened))")
                 .font(.subheadline.monospacedDigit())
                 .foregroundStyle(Look.dim)
         }

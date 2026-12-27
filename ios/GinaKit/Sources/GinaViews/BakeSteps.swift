@@ -55,6 +55,8 @@ struct BakeSteps: View {
             }
             if let row = line.rows.first(where: isAsked) { ask(row) }
         }
+        // Else the texts shrink to save height, with room to spare.
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func large(_ row: BakeLine.Row, _ timer: KitchenTimer) -> some View {
@@ -90,7 +92,8 @@ struct BakeSteps: View {
         .stepCard()
     }
 
-    /// A step's place in the row. Each fold has its own, until they are many.
+    /// A step's place in the row. The folds behind share one, or the names would
+    /// have no room.
     private struct Dot {
         let name: String
         let row: BakeLine.Row
@@ -101,8 +104,8 @@ struct BakeSteps: View {
         let names = ["Preferment", "Stretch", "Folds", "Fridge"]
         return line.rows.flatMap { row -> [Dot] in
             guard isFold(row) else { return [Dot(name: names[row.id], row: row, place: row.place)] }
-            let done = line.folds > 2 ? [Dot(name: "\(line.folds) folds", row: row, place: .done)]
-                : (0..<line.folds).map { Dot(name: "Fold \($0 + 1)", row: row, place: .done) }
+            let done = line.folds > 1 ? [Dot(name: "\(line.folds) folds", row: row, place: .done)]
+                : (0..<line.folds).map { _ in Dot(name: "Fold 1", row: row, place: .done) }
             return done + [Dot(name: row.isCurrent ? "Fold \(line.folds + 1)" : "Folds", row: row, place: row.place)]
         }
     }
@@ -117,7 +120,7 @@ struct BakeSteps: View {
                         thread(i == 0 ? .clear : isBehind || isNow ? Look.coffee : Look.thread, wide: true)
                         thread(i == dots.count - 1 ? .clear : isBehind ? Look.coffee : Look.thread, wide: true)
                     }
-                    StepMark(number: dot.row.id + 1, place: dot.place)
+                    StepMark(number: nil, place: dot.place)
                 }
                 Text(dot.name).font(.caption).foregroundStyle(isNow ? .white : Look.dim)
                     .lineLimit(1)
