@@ -131,12 +131,16 @@ sounds, and needs no Pi. The steps of SOURDOUGH ring there as well, under names
 of their own (BREAD FOLD 1): the display counts its own bake by its steps' names.
 A timer removed on the display still rings on the phone.
 
-**SOURDOUGH** shows the bake as one line of steps: ticked behind, large where
-it is now, quiet ahead. After a fold there are two ways on, another fold or
+**SOURDOUGH** counts the step under way down in large numbers, over a row of the
+steps: ticked behind, ringed where it is now, quiet ahead. At the top is the
+proofing box: its temperature, blue when too cold, green when right and red when
+too warm, a lamp that is lit while it is right, how long the bulk has been so far,
+and a small graph of the bake that opens PROOFING. The recipe is folded into a
+line. After a fold there are two ways on, another fold or
 the fridge. SKIP leaves out the preferment or the first stretch, and a tap on
 a later step goes straight there, after asking. As on the
 console one step runs at a time, so a fold's alarm can't ring with the dough
-in the fridge. The new screen has not been used for a bake yet.
+in the fridge.
 
 Under the steps, STARTER times the sourdough starter: how long it is given (6
 hours at first; the last choice is kept), and when it was fed, so the timer can
@@ -175,7 +179,8 @@ the length of each step.
 ![SOURDOUGH through a bake](iphone-sourdough.png)
 
 **PROOFING** shows the temperature in the proofing box, whether that is right
-for the dough, how long it has been, and a graph. Scrolled down, a bar at the
+for the dough, how long it has been, what is running with the time it has left,
+and a graph. Scrolled down, a bar at the
 top keeps the temperature in sight. It finds the box's server
 (`proofing_box.py`, on whichever computer the sensor's dock is plugged into)
 on the home Wi-Fi, and asks it only while the page is up, or SOURDOUGH's or
@@ -190,8 +195,8 @@ there beside them, marked S, and colours the line where no step does, so a dough
 and a starter can ferment at once. Other timers aren't. Each has a
 colour, for its stretch of the box's line, its number there and in the list.
 Where two were on at once, the later one's colour is on top. One that is over,
-as a step is when the next one starts, is summed up in the list: average,
-lowest and highest, up or down, and the time in the green. The
+as a step is when the next one starts, is summed up in the list. Each has one line there; a tap opens
+its times, average, lowest and highest, and the time in the green. The
 display keeps the ones that are over for two days and tells them in `timers.json`
 (`log`), once *Show its timers here* is on under TIMERS and the Pi has a console
 that keeps them.
