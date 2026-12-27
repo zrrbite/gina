@@ -156,41 +156,41 @@ private let t0 = Date(timeIntervalSince1970: 1_000_000)
     let book = TimerBook(folder: folder, alarms: alarms)
     var told: [String] = []
     book.onStart = { told.append($0.title) }
-    book.adjustStarter(-1)
-    #expect(book.starterMinutes == 345)
-    await book.startStarter(fedAt: t0.addingTimeInterval(-7200), now: t0)
+    book.adjust(.starter, -1)
+    #expect(book.minutes(of: .starter) == 345)
+    await book.start(.starter, from: t0.addingTimeInterval(-7200), now: t0)
     let ends = t0.addingTimeInterval(345 * 60 - 7200)
-    #expect(book.starter?.endsAt == ends && book.starter?.startedAt == t0.addingTimeInterval(-7200))
+    #expect(book.timer(of: .starter)?.endsAt == ends && book.timer(of: .starter)?.startedAt == t0.addingTimeInterval(-7200))
     #expect(Array(alarms.set.values) == [ends] && told == ["STARTER"])
     #expect(book.recents.isEmpty)
     // One at a time, and the same one after the app was away.
-    await book.startStarter(fedAt: t0, now: t0)
+    await book.start(.starter, from: t0, now: t0)
     let again = TimerBook(folder: folder, alarms: alarms)
-    #expect(again.timers.count == 1 && again.starter == book.starter && again.starterMinutes == 345)
-    again.remove(again.starter!, now: t0)
-    #expect(again.starter == nil && again.timers.isEmpty && alarms.set.isEmpty)
-    #expect(again.starterRun == nil) // a slip
+    #expect(again.timers.count == 1 && again.timer(of: .starter) == book.timer(of: .starter) && again.minutes(of: .starter) == 345)
+    again.remove(again.timer(of: .starter)!, now: t0)
+    #expect(again.timer(of: .starter) == nil && again.timers.isEmpty && alarms.set.isEmpty)
+    #expect(again.runs(of: .starter, at: t0).isEmpty) // a slip
     // Fed so long ago that it would have rung.
-    await again.startStarter(fedAt: t0.addingTimeInterval(-345 * 60), now: t0)
-    #expect(again.starter == nil && alarms.set.isEmpty)
+    await again.start(.starter, from: t0.addingTimeInterval(-345 * 60), now: t0)
+    #expect(again.timer(of: .starter) == nil && alarms.set.isEmpty)
 }
 
 @MainActor @Test func theStarterIsOfNoBake() async {
     let book = TimerBook(folder: freshFolder(), alarms: FakeAlarms())
     var baked: [BakeRecord] = []
     book.onBaked = { baked.append($0) }
-    await book.startStarter(fedAt: t0, now: t0)
+    await book.start(.starter, from: t0, now: t0)
     #expect(!book.bake.isUnderWay && !book.line(at: t0).isUnderWay && book.steps.isEmpty)
     // A bake begins and ends beside it, and leaves it be.
     await book.startStep(Bake.steps[2], now: t0.addingTimeInterval(60))
-    #expect(book.starter != nil && book.steps.map(\.title) == ["COIL FOLD 1"])
+    #expect(book.timer(of: .starter) != nil && book.steps.map(\.title) == ["COIL FOLD 1"])
     await book.startStep(Bake.steps[3], now: t0.addingTimeInterval(1800))
     #expect(baked.first?.laps.map(\.run.title) == ["COIL FOLD 1"])
-    #expect(book.timers == [book.starter])
-    book.remove(book.starter!, now: t0.addingTimeInterval(1900))
+    #expect(book.timers == [book.timer(of: .starter)])
+    book.remove(book.timer(of: .starter)!, now: t0.addingTimeInterval(1900))
     #expect(book.timers.isEmpty && !book.bake.isUnderWay)
     // Ripe early: when it fermented is kept for the graph.
-    #expect(book.starterRun == TimerRun(title: "STARTER", from: t0, to: t0.addingTimeInterval(1900)))
+    #expect(book.runs(of: .starter, at: t0) == [TimerRun(title: "STARTER", from: t0, to: t0.addingTimeInterval(1900))])
 }
 
 @MainActor @Test func aStepGivenLongerIsTheSameStep() async {
@@ -202,7 +202,7 @@ private let t0 = Date(timeIntervalSince1970: 1_000_000)
     book.onRemove = { told.append("-\($0.minutes)") }
     book.onBaked = { baked.append($0) }
     await book.startStep(Bake.steps[2], now: t0)
-    await book.startStarter(fedAt: t0, now: t0)
+    await book.start(.starter, from: t0, now: t0)
     let fold = book.timers.first { $0.title == "COIL FOLD 1" }!
     await book.extend(fold, by: 25, now: t0.addingTimeInterval(1200))
     let longer = book.timers.first { $0.title == "COIL FOLD 1" }!
@@ -212,9 +212,9 @@ private let t0 = Date(timeIntervalSince1970: 1_000_000)
     let line = book.line(at: t0.addingTimeInterval(1200))
     #expect(line.rows[2].place == .running(longer) && line.folds == 0)
     #expect(book.steps.map(\.to) == [longer.endsAt])
-    await book.extend(book.starter!, by: 60, now: t0.addingTimeInterval(1200))
-    #expect(book.starter?.minutes == 420 && book.starterRun?.to == t0.addingTimeInterval(420 * 60))
-    #expect(TimerBook(folder: folder, alarms: alarms).starter == book.starter)
+    await book.extend(book.timer(of: .starter)!, by: 60, now: t0.addingTimeInterval(1200))
+    #expect(book.timer(of: .starter)?.minutes == 420 && book.runs(of: .starter, at: t0).last?.to == t0.addingTimeInterval(420 * 60))
+    #expect(TimerBook(folder: folder, alarms: alarms).timer(of: .starter) == book.timer(of: .starter))
     // One that rang, or that is gone, stays as it is.
     await book.extend(longer, by: 5, now: longer.endsAt)
     await book.extend(fold, by: 5, now: t0.addingTimeInterval(1200))
@@ -231,4 +231,46 @@ private let t0 = Date(timeIntervalSince1970: 1_000_000)
     alarms.refuse = .tooMany
     await book.extend(before[0], by: 25, now: t0)
     #expect(book.timers == before && alarms.set[before[0].id] != nil && book.trouble != nil)
+}
+
+@MainActor @Test func aPizzasRisesAreOfOneDough() async {
+    let (folder, alarms) = (freshFolder(), FakeAlarms())
+    let book = TimerBook(folder: folder, alarms: alarms)
+    func at(_ minutes: Double) -> Date { t0.addingTimeInterval(minutes * 60) }
+    #expect(book.minutes(of: .pizza) == 120)
+    await book.start(.pizza, from: at(-10), now: at(0))
+    await book.start(.starter, from: at(0), now: at(0)) // each its own
+    let dough = book.timer(of: .pizza)!
+    #expect(dough.title == "PIZZA RISE" && dough.endsAt == at(110) && book.timers.count == 2)
+    #expect(!book.bake.isUnderWay && book.steps.isEmpty)
+    // Rang, put away, and the balls after it: both are on the graph.
+    book.remove(dough, now: at(115))
+    await book.start(.pizza, from: at(125), now: at(125))
+    #expect(book.runs(of: .pizza, at: at(130)).map(\.from) == [at(-10), at(125)])
+    // A slip takes its own away only.
+    book.remove(book.timer(of: .pizza)!, now: at(125.5))
+    #expect(book.runs(of: .pizza, at: at(130)).map(\.to) == [at(110)])
+    let again = TimerBook(folder: folder, alarms: alarms)
+    #expect(again.runs(of: .pizza, at: at(130)).count == 1 && again.timer(of: .starter) == book.timer(of: .starter))
+    // Eaten: off the graph, and the next one begins alone.
+    #expect(again.runs(of: .pizza, at: at(110 + 181)).isEmpty)
+    await again.start(.pizza, from: at(400), now: at(400))
+    #expect(again.runs(of: .pizza, at: at(400)).count == 1)
+}
+
+@MainActor @Test func aStarterFromBeforeThePizzaIsKept() async throws {
+    let (folder, alarms) = (freshFolder(), FakeAlarms())
+    let id = UUID()
+    let timer = KitchenTimer(id: id, title: "STARTER", minutes: 345, endsAt: t0)
+    struct Old: Encodable {
+        let timers: [KitchenTimer], recents: [Recent], bake = "", pizza = ""
+        let starterMinutes = 345, starterTimer: UUID, starterRun: TimerRun
+    }
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let run = TimerRun(title: "STARTER", from: timer.startedAt, to: t0)
+    try JSONEncoder().encode(Old(timers: [timer], recents: [], starterTimer: id, starterRun: run))
+        .write(to: folder.appending(path: "gina.json"))
+    let book = TimerBook(folder: folder, alarms: alarms)
+    #expect(book.timer(of: .starter) == timer && book.minutes(of: .starter) == 345)
+    #expect(book.runs(of: .starter, at: t0) == [run])
 }

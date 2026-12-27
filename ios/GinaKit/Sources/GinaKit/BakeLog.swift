@@ -22,9 +22,12 @@ public struct BakeRecord: Codable, Equatable, Identifiable, Sendable {
     public let fridgeAt: Date
     /// nil: the box hasn't been asked yet.
     public internal(set) var box: BoxReadings?
+    /// How it came out, 1 to 5 stars; nil: not said.
+    public internal(set) var stars: Int?
 
     public init(id: UUID = UUID(), flourG: Int, waterPct: Int, folds: Int, laps: [Lap], fridgeAt: Date,
-                box: BoxReadings? = nil) {
+                box: BoxReadings? = nil, stars: Int? = nil) {
+        self.stars = stars
         self.id = id
         self.flourG = flourG
         self.waterPct = waterPct
@@ -99,6 +102,13 @@ public struct BoxReadings: Codable, Equatable, Sendable {
     /// The bake whose temperatures the box can still tell.
     public func waiting(now: Date = .now) -> BakeRecord? {
         bakes.first { $0.box == nil && $0.bulk != nil && now.timeIntervalSince($0.fridgeAt) < Self.boxKeepsS }
+    }
+
+    /// The same number again takes it back.
+    public func rate(_ bake: BakeRecord, _ stars: Int) {
+        guard let i = bakes.firstIndex(where: { $0.id == bake.id }), (1...5).contains(stars) else { return }
+        bakes[i].stars = bakes[i].stars == stars ? nil : stars
+        save()
     }
 
     public func keep(_ box: BoxReadings, for bake: BakeRecord) {

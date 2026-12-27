@@ -96,3 +96,41 @@ private func record(_ fridge: Double) -> BakeRecord {
     let kept = BoxForBakes.readings(reading, in: DateInterval(start: at(30), end: at(150)))
     #expect(kept.minutes.map(\.celsius) == [26, 27] && kept.low == 25 && kept.high == 29)
 }
+
+@MainActor @Test func aBakeHasItsStars() {
+    let folder = freshFolder()
+    let log = BakeLog(folder: folder)
+    let bake = record(100)
+    log.add(bake)
+    log.rate(bake, 4)
+    #expect(BakeLog(folder: folder).bakes.first?.stars == 4)
+    log.rate(bake, 6)
+    #expect(log.bakes.first?.stars == 4)
+    log.rate(bake, 4)
+    #expect(log.bakes.first?.stars == nil)
+}
+
+@Test func twoBakesSideBySide() {
+    func lap(_ step: Int, _ title: String, _ from: Double, _ to: Double) -> BakeRecord.Lap {
+        .init(step: step, run: TimerRun(title: title, from: at(from), to: at(to)))
+    }
+    let one = BakeRecord(flourG: 500, waterPct: 75, folds: 2, laps: [
+        lap(0, "PREFERMENT", -20, 0), lap(1, "FIRST STRETCH", 0, 30),
+        lap(2, "COIL FOLD 1", 30, 90), lap(2, "COIL FOLD 2", 90, 150),
+    ], fridgeAt: at(150), box: BoxReadings(low: 25, high: 29, minutes: [
+        .init(at: at(0), celsius: 24.96), .init(at: at(1), celsius: 24.9),
+        .init(at: at(30), celsius: 27), .init(at: at(60), celsius: 27.1),
+    ]))
+    let two = BakeRecord(flourG: 500, waterPct: 80, folds: 1, laps: [lap(1, "FIRST STRETCH", 1000, 1045), lap(2, "COIL FOLD 1", 1045, 1105)],
+                         fridgeAt: at(1200))
+    let both = BakeComparison(one, two)
+    func line(_ name: String) -> [String?]? { both.lines.first { $0.name == name }.map { [$0.left, $0.right] } }
+    #expect(both.lines.map(\.name) == ["BULK", "COIL FOLDS", "BOX AVERAGE", "IN THE GREEN", "FLOUR", "WATER",
+                                       "PREFERMENT", "FIRST STRETCH", "COIL FOLD 1", "COIL FOLD 2"])
+    #expect(line("BULK") == [Kitchen.length(minutes: 150), Kitchen.length(minutes: 200)])
+    #expect(line("BOX AVERAGE") == ["26.0°", nil] && line("IN THE GREEN") == ["75 %", nil]) // 24.96 reads 25.0
+    #expect(line("FIRST STRETCH") == [Kitchen.length(minutes: 30), Kitchen.length(minutes: 45)])
+    #expect(line("COIL FOLD 2") == [Kitchen.length(minutes: 60), nil])
+    #expect(both.lines.first { $0.name == "FLOUR" }?.isSame == true)
+    #expect(both.left.map(\.run) == [0, 0, 1, 2] && both.left[2].hours == 0.5 && both.right.isEmpty)
+}

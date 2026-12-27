@@ -143,8 +143,13 @@ hours at first; the last choice is kept), and when it was fed, so the timer can
 be started late. It then says when it was fed, how long ago that is and when it
 rings. It belongs to no bake: it moves none on, and is in no summary.
 
+PIZZA has a timer of the same kind under its recipe, PIZZA RISE: two hours at
+first, and started again for the balls. Rises with less than three hours between
+them are of one dough, and three hours after the last they leave the graph. On
+the PROOFING graph they are numbered and coloured as a bake's steps are.
+
 A cold proofing box slows them all. When it has been below its range on average
-since the running step or the starter began, a button says so and offers more
+since the running step, the starter or the pizza began, a button says so and offers more
 time (`BOX AVG 22.4° · ADD 25 MIN`): twice as much for each 5° below, and never
 more than twice the time in all. Nothing gets longer by itself. It is a rough
 guide, since the box is measured and not the dough; look at the dough. The rule is
@@ -162,14 +167,19 @@ The box keeps its readings for half a day only, so the phone asks for them when
 the bake ends, or at the next visit if the box can't be reached then. Bakes
 counted on the kitchen display aren't in it.
 
+In BAKES a bake can be given one to five stars, and COMPARE TWO puts two of them
+side by side: the box's temperature on one graph, counted from the first step of
+the dough, and under it the bulk, the folds, how warm the box was, the recipe and
+the length of each step.
+
 ![SOURDOUGH through a bake](iphone-sourdough.png)
 
 **PROOFING** shows the temperature in the proofing box, whether that is right
 for the dough, how long it has been, and a graph. Scrolled down, a bar at the
 top keeps the temperature in sight. It finds the box's server
 (`proofing_box.py`, on whichever computer the sensor's dock is plugged into)
-on the home Wi-Fi, and asks it only while the page is up, or SOURDOUGH with
-something fermenting. The page is
+on the home Wi-Fi, and asks it only while the page is up, or SOURDOUGH's or
+PIZZA's with something rising. The page is
 `ios/GinaKit/Sources/ProofingKit`, a module that knows nothing of bakes: the
 same files are the whole of an app of its own, Proofing, in a private repo.
 Change them there first and copy them here, tests too.

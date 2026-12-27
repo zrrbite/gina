@@ -1,9 +1,11 @@
 import GinaKit
 import SwiftUI
 
-/// The sourdough starter's own timer, beside the bake and no part of it. It
-/// can be started late: it counts from when the starter was fed.
-struct StarterCard: View {
+/// The timer of what rises beside the bake and is no part of it: the sourdough
+/// starter, or a pizza dough. It can be started late: it counts from when the
+/// starter was fed, or the rise began.
+struct LooseCard: View {
+    let kind: Loose
     @ObservedObject var book: TimerBook
     let now: Date
     let box: BoxReadings?
@@ -11,7 +13,8 @@ struct StarterCard: View {
     @State private var agoMinutes = 0
     @State private var isBusy = false
 
-    init(book: TimerBook, now: Date, box: BoxReadings? = nil, isOpen: Bool = false) {
+    init(_ kind: Loose, book: TimerBook, now: Date, box: BoxReadings? = nil, isOpen: Bool = false) {
+        self.kind = kind
         self.book = book
         self.now = now
         self.box = box
@@ -19,31 +22,31 @@ struct StarterCard: View {
     }
 
     var body: some View {
-        if let timer = book.starter {
-            fermenting(timer).card()
+        if let timer = book.timer(of: kind) {
+            rising(timer).card()
         } else if isOpen {
             setting.card()
         } else {
-            WideButton(title: "STARTER", detail: "time it") { isOpen = true }
+            WideButton(title: kind.title, detail: "time it") { isOpen = true }
         }
     }
 
     private var setting: some View {
-        let fedAt = now.addingTimeInterval(Double(-agoMinutes) * 60)
-        let ringsAt = fedAt.addingTimeInterval(Double(book.starterMinutes) * 60)
+        let from = now.addingTimeInterval(Double(-agoMinutes) * 60)
+        let ringsAt = from.addingTimeInterval(Double(book.minutes(of: kind)) * 60)
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("STARTER").font(.title3.weight(.bold))
+                Text(kind.title).font(.title3.weight(.bold))
                 Spacer()
                 Button("NOT NOW") { (isOpen, agoMinutes) = (false, 0) }
                     .buttonStyle(.plain).font(.subheadline.weight(.semibold)).foregroundStyle(Look.dim)
                     .frame(minHeight: 44)
             }
             // + is further back, as the value says.
-            SetRow(name: "FED", value: agoMinutes == 0 ? "now" : "\(Kitchen.length(minutes: agoMinutes)) ago", fill: Look.raised) {
+            SetRow(name: kind == .starter ? "FED" : "BEGUN", value: agoMinutes == 0 ? "now" : "\(Kitchen.length(minutes: agoMinutes)) ago", fill: Look.raised) {
                 agoMinutes = min(24 * 60, max(0, agoMinutes + $0 * 15))
             }
-            SetRow(name: "GIVE IT", value: Kitchen.length(minutes: book.starterMinutes), fill: Look.raised) { book.adjustStarter($0) }
+            SetRow(name: "GIVE IT", value: Kitchen.length(minutes: book.minutes(of: kind)), fill: Look.raised) { book.adjust(kind, $0) }
             Text(ringsAt > now ? "Rings at \(clock(ringsAt))." : "That was over at \(clock(ringsAt)). Give it longer.")
                 .font(.subheadline).foregroundStyle(Look.dim)
             StepButton(title: "START", strong: true) { start() }
@@ -52,14 +55,14 @@ struct StarterCard: View {
         }
     }
 
-    private func fermenting(_ timer: KitchenTimer) -> some View {
+    private func rising(_ timer: KitchenTimer) -> some View {
         let left = timer.endsAt.timeIntervalSince(now)
         let isDone = timer.isDone(at: now)
         let age = Kitchen.length(minutes: max(0, Int(now.timeIntervalSince(timer.startedAt) / 60)))
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("STARTER").font(.headline)
+                    Text(kind.title).font(.headline)
                     Text(isDone ? "DONE" : Kitchen.left(left))
                         .font(.system(size: 40, weight: .bold, design: .rounded).monospacedDigit())
                         .foregroundStyle(isDone ? Look.done : .white)
@@ -75,18 +78,18 @@ struct StarterCard: View {
                         .background(isDone ? Look.coffee : Look.paper, in: Circle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(isDone ? "Put the starter's timer away" : "Stop the starter's timer")
+                .accessibilityLabel("\(isDone ? "Put away" : "Stop") the \(kind == .starter ? "starter" : "pizza")'s timer")
             }
             if !isDone { StepBar(gone: 1 - left / (Double(timer.minutes) * 60)) }
             HStack(alignment: .firstTextBaseline) {
-                Text("fed at \(clock(timer.startedAt)), \(age) ago")
+                Text("\(kind == .starter ? "fed" : "from") \(clock(timer.startedAt)), \(age) ago")
                 Spacer()
                 Text("\(isDone ? "rang" : "rings") at \(clock(timer.endsAt))")
             }
             .font(.subheadline).foregroundStyle(Look.dim)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
-            if let cool = box.flatMap({ CoolBox($0, timer: timer, meant: book.starterMinutes, now: now) }) {
+            if let cool = box.flatMap({ CoolBox($0, timer: timer, meant: book.minutes(of: kind), now: now) }) {
                 CoolBoxButton(cool: cool) { extend(timer, by: cool.moreMinutes) }
                     .disabled(isBusy)
             }
@@ -107,10 +110,10 @@ struct StarterCard: View {
     private func start() {
         guard !isBusy else { return }
         isBusy = true
-        let fedAt = Date.now.addingTimeInterval(Double(-agoMinutes) * 60)
+        let from = Date.now.addingTimeInterval(Double(-agoMinutes) * 60)
         Task {
-            await book.startStarter(fedAt: fedAt)
-            if book.starter != nil { (isOpen, agoMinutes) = (false, 0) }
+            await book.start(kind, from: from)
+            if book.timer(of: kind) != nil { (isOpen, agoMinutes) = (false, 0) }
             isBusy = false
         }
     }
