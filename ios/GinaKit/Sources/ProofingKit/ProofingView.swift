@@ -53,7 +53,6 @@ public struct ProofingView: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 24) {
-            Text("PROOFING BOX").font(.headline).foregroundStyle(Look.dim)
             if let reading = box.reading {
                 figure(reading)
                 history(reading)
