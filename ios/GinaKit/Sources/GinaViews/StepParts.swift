@@ -3,7 +3,8 @@ import SwiftUI
 
 /// A step's place on the line: its number, or a tick once it is behind.
 struct StepMark: View {
-    let number: Int
+    /// nil: an empty ring, or a full one for the step it has come to.
+    let number: Int?
     let place: BakeLine.Place
 
     var body: some View {
@@ -11,7 +12,7 @@ struct StepMark: View {
             switch place {
             case .done, .over: Image(systemName: "checkmark")
             case .skipped: Image(systemName: "minus")
-            default: Text("\(number)")
+            default: Text(number.map(String.init) ?? "")
             }
         }
         .font(.callout.weight(.bold))
