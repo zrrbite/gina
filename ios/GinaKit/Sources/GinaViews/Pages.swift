@@ -284,35 +284,33 @@ struct BoxGlance: View {
     let onGraph: () -> Void
 
     var body: some View {
-        if celsius != nil || since != nil {
-            Button(action: onGraph) {
-                VStack(spacing: 10) {
-                    HStack(spacing: 12) {
-                        temperature
-                        if let since {
-                            fact(name) {
-                                Text(Kitchen.length(minutes: max(0, Int(now.timeIntervalSince(since) / 60)))).foregroundStyle(.white)
-                            }
+        Button(action: onGraph) {
+            VStack(spacing: 10) {
+                HStack(spacing: 12) {
+                    temperature
+                    if let since {
+                        fact(name) {
+                            Text(Kitchen.length(minutes: max(0, Int(now.timeIntervalSince(since) / 60)))).foregroundStyle(.white)
                         }
-                        Image(systemName: "chevron.right").fontWeight(.semibold).foregroundStyle(Look.coffee)
                     }
-                    if let box, let last = box.minutes.last?.at {
-                        // All of it, or an hour while there is less of it.
-                        let shown = min(from ?? last, last.addingTimeInterval(-3600))
-                        // Not drawn anew each second, with the page.
-                        MiniGraph(box: BoxReadings(low: box.low, high: box.high, minutes: box.minutes.filter { $0.at >= shown }),
-                                  marks: marks).equatable()
-                            .frame(height: 64)
-                    }
+                    Image(systemName: "chevron.right").fontWeight(.semibold).foregroundStyle(Look.coffee)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-                .background(Look.card, in: RoundedRectangle(cornerRadius: 18))
-                .contentShape(Rectangle())
+                if let box, let last = box.minutes.last?.at {
+                    // All of it, or an hour while there is less of it.
+                    let shown = min(from ?? last, last.addingTimeInterval(-3600))
+                    // Not drawn anew each second, with the page.
+                    MiniGraph(box: BoxReadings(low: box.low, high: box.high, minutes: box.minutes.filter { $0.at >= shown }),
+                              marks: marks).equatable()
+                        .frame(height: 64)
+                }
             }
-            .buttonStyle(.plain)
-            .accessibilityHint("Opens the proofing box")
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(Look.card, in: RoundedRectangle(cornerRadius: 18))
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens the proofing box")
     }
 
     private var temperature: some View {

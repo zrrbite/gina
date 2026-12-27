@@ -2,7 +2,7 @@ import GinaKit
 import ProofingKit
 import SwiftUI
 
-/// Bread and pizza, one at a time, and at the top of both the proofing
+/// Bread and pizza, one at a time, and at the top of both the way to the proofing
 /// box's own page. The box is asked while any of them is up, and once more when
 /// a bake is over (BoxForBakes): until then nothing is looked for on the network.
 struct DoughPage: View {
