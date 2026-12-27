@@ -55,7 +55,7 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
     /// The steps started in this bake and when, for its record.
     private var laps: [BakeRecord.Lap] = []
     /// Of the bake under way; one in the fridge has them in its record.
-    var steps: [TimerRun] { bake.isUnderWay ? laps.map(\.run) : [] }
+    public var steps: [TimerRun] { bake.isUnderWay ? laps.map(\.run) : [] }
     /// What the kitchen display baked by then is no longer of the graph: a bake
     /// went into the fridge here, or a new one began.
     @Published private(set) var graphFrom: Date? { didSet { save() } }
