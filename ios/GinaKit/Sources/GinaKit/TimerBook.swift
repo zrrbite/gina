@@ -108,6 +108,8 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
     /// the bake among them, or taken away before its end.
     public var onStart: ((KitchenTimer) -> Void)?
     public var onRemove: ((KitchenTimer) -> Void)?
+    /// For the plans: something here is another than it was.
+    public var onChange: (() -> Void)?
     /// For the log of the bakes: one went into the fridge.
     public var onBaked: ((BakeRecord) -> Void)?
 
@@ -256,10 +258,11 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
         graphFrom = now
     }
 
-    /// Gives one that runs longer. It is the same step still, counted from the
+    /// Gives one that runs longer, or under 0 less. It is the same step still, counted from the
     /// same start; only its alarm is another.
     public func extend(_ timer: KitchenTimer, by minutes: Int, now: Date = .now) async {
         guard timers.contains(timer), !timer.isDone(at: now),
+              timer.endsAt.addingTimeInterval(Double(minutes) * 60) > now,
               let longer = await add(title: timer.title, minutes: timer.minutes + minutes, now: timer.startedAt)
         else { return }
         guard timers.contains(timer) else { return drop(longer, now: now) } // taken away meanwhile
@@ -350,6 +353,7 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
 
     private func save() {
         guard !isLoading else { return }
+        defer { onChange?() }
         do {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
                                                     withIntermediateDirectories: true)

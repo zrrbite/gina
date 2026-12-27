@@ -100,6 +100,13 @@ import Testing
     ]
     let lookRow = HStack(alignment: .top, spacing: 20) { ForEach(0..<4) { looks[$0] } }
     try draw(lookRow.padding(20).background(Color(white: 0.25)), to: folder.appending(path: "newlook.png"))
+    let hot = BoxReadings(low: 25, high: 29, minutes: (-90...140).map { .init(at: at(Double($0)), celsius: 31) })
+    let paces = [
+        Shot(name: "Cold: later", page: SourdoughPage(book: await book(folds), bakes: none, now: at(136), box: cold, celsius: 22.4)),
+        Shot(name: "Warm: sooner", page: SourdoughPage(book: await book(folds), bakes: none, now: at(136), box: hot, celsius: 31)),
+    ]
+    let paceRow = HStack(alignment: .top, spacing: 20) { ForEach(0..<2) { paces[$0] } }
+    try draw(paceRow.padding(20).background(Color(white: 0.25)), to: folder.appending(path: "pace.png"))
     let slowRow = HStack(alignment: .top, spacing: 20) { ForEach(0..<3) { slow[$0] } }
     try draw(slowRow.padding(20).background(Color(white: 0.25)), to: folder.appending(path: "coldbox.png"))
     let row = HStack(alignment: .top, spacing: 20) { ForEach(0..<4) { starters[$0] } }
@@ -155,6 +162,46 @@ import Testing
     .padding(20)
     .background(Color(white: 0.25))
     try draw(sheet, to: folder.appending(path: "sourdough.png"))
+}
+
+/// A plan, before it is on, under way and late, with its times, and a pizza's.
+@MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["GINA_PICTURES"] != nil)) func drawThePlans() async throws {
+    let folder = URL(filePath: ProcessInfo.processInfo.environment["GINA_PICTURES"]!)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let now = Calendar.current.date(bySettingHour: 8, minute: 30, second: 0, of: Date(timeIntervalSince1970: 1_798_200_000))!
+    func fresh() -> (TimerBook, PlanBook) {
+        let its = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        return (TimerBook(folder: its, alarms: Quiet()), PlanBook(folder: its, reminders: Silent()))
+    }
+    let (book, plans) = fresh()
+    plans.open(.bread, book: book, now: now)
+    plans.open(.pizza, book: book, now: now)
+    let (lateBook, late) = fresh()
+    late.open(.bread, book: lateBook, now: now)
+    late.start(.bread, book: lateBook, now: now)
+    await lateBook.start(.starter, from: now.addingTimeInterval(5400), now: now.addingTimeInterval(5400))
+    late.follow(lateBook, now: now.addingTimeInterval(5400))
+    let pages = [
+        PlanPage(kind: .bread, plans: plans, book: book, now: now),
+        PlanPage(kind: .bread, plans: late, book: lateBook, now: now.addingTimeInterval(7200)),
+        PlanPage(kind: .bread, plans: plans, book: book, now: now, setsTimes: true),
+        PlanPage(kind: .pizza, plans: plans, book: book, now: now),
+    ]
+    let row = HStack(alignment: .top, spacing: 20) {
+        ForEach(0..<4) { pages[$0].page.padding().frame(width: 375, height: 1250, alignment: .top).background(Look.paper) }
+    }
+    try draw(row.padding(20).background(Color(white: 0.25)), to: folder.appending(path: "plans.png"))
+    let buttons = HStack(alignment: .top, spacing: 20) {
+        SourdoughPage(book: lateBook, bakes: BakeLog(folder: .temporaryDirectory.appending(path: UUID().uuidString)),
+                      now: now.addingTimeInterval(7200), plans: late)
+            .frame(width: 375, height: 1100, alignment: .top).background(Look.paper)
+        PizzaPage(book: book, now: now, plans: plans).frame(width: 375, height: 1100, alignment: .top).background(Look.paper)
+    }
+    try draw(buttons.padding(20).background(Color(white: 0.25)), to: folder.appending(path: "planbutton.png"))
+}
+
+private final class Silent: Reminders {
+    func set(_ reminders: [Reminder]) async throws {}
 }
 
 @MainActor private func draw(_ view: some View, to file: URL) throws {
