@@ -331,21 +331,6 @@ private struct BoxGlance: View {
     }
 }
 
-/// Lit green while the box is where it should be, dark while it isn't.
-private struct Lamp: View {
-    let isLit: Bool
-
-    var body: some View {
-        Circle()
-            .fill(isLit ? Look.on : Look.raised)
-            .overlay { Circle().strokeBorder(isLit ? .clear : Look.ring, lineWidth: 1.5) }
-            .frame(width: 16, height: 16)
-            .shadow(color: isLit ? Look.on.opacity(0.9) : .clear, radius: 7)
-            .accessibilityLabel(isLit ? "just right" : "")
-            .accessibilityHidden(!isLit)
-    }
-}
-
 private struct MiniGraph: View, Equatable {
     let box: BoxReadings
     let marks: [ProofingMark]

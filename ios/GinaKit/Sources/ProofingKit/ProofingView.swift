@@ -28,6 +28,18 @@ extension ProofingReading.Place {
     var colour: Color { self == .box ? Look.box : Look.other }
 }
 
+private extension ProofingReading.State? {
+    /// Blue, green or red, and grey for one that is quiet.
+    var colour: Color {
+        switch self {
+        case .cold: Look.cold
+        case .right: Look.right
+        case .warm: Look.warm
+        case nil: Look.dim
+        }
+    }
+}
+
 extension ProofingReading.Marked {
     var colour: Color { mark.isBeside ? Look.beside : Look.marks[place % Look.marks.count] }
 }
@@ -78,7 +90,7 @@ public struct ProofingView: View {
 
     // MARK: The temperature
 
-    /// Well, it says so by a tick alone; else in words, and since when when the
+    /// Well, it says so by its colour and a lit lamp; else in words too, and since when when the
     /// box has gone quiet.
     private func figure(_ reading: ProofingReading) -> some View {
         let state = box.isFound ? reading.state : nil
@@ -86,7 +98,7 @@ public struct ProofingView: View {
             HStack(alignment: .lastTextBaseline, spacing: 12) {
                 Text(state == nil ? "–" : degrees(reading.main.celsius ?? 0))
                     .font(.system(size: state == nil ? 48 : 80, weight: .bold, design: .rounded).monospacedDigit())
-                    .foregroundStyle(state == nil ? Look.dim : .white)
+                    .foregroundStyle(state.colour)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     .accessibilityLabel("\(reading.main.name) \(state == nil ? "" : degrees(reading.main.celsius ?? 0))")
@@ -95,10 +107,7 @@ public struct ProofingView: View {
                     } action: { isNumberAway = $0 }
                 ForEach(reading.others) { other($0) }
                 Spacer(minLength: 0)
-                if state == .right {
-                    Image(systemName: "checkmark").font(.title.weight(.heavy)).foregroundStyle(Look.right)
-                        .accessibilityLabel("Just right")
-                }
+                if state != nil { Lamp(isLit: state == .right, size: 26) }
             }
             if state != .right {
                 HStack(alignment: .firstTextBaseline) {
@@ -201,6 +210,27 @@ func silence(_ sensor: ProofingReading.Sensor, isFound: Bool) -> String {
     return sensor.seenAt == nil ? "No reading yet" : "Silent"
 }
 
+/// Lit green while the box is where it should be, dark while it isn't.
+public struct Lamp: View {
+    private let isLit: Bool
+    private let size: CGFloat
+
+    public init(isLit: Bool, size: CGFloat = 16) {
+        self.isLit = isLit
+        self.size = size
+    }
+
+    public var body: some View {
+        Circle()
+            .fill(isLit ? Look.right : Look.grid)
+            .overlay { Circle().strokeBorder(isLit ? .clear : Look.rule, lineWidth: 1.5) }
+            .frame(width: size, height: size)
+            .shadow(color: isLit ? Look.right.opacity(0.9) : .clear, radius: size * 0.45)
+            .accessibilityLabel(isLit ? "Just right" : "")
+            .accessibilityHidden(!isLit)
+    }
+}
+
 /// Whether the main one is right, or why there is nothing to say of it.
 private struct Verdict: View {
     let reading: ProofingReading
@@ -260,7 +290,7 @@ public struct ProofingScreen<Footer: View>: View {
         HStack(spacing: 14) {
             Text(box.isFound ? reading.main.celsius.map(degrees) ?? "–" : "–")
                 .font(.system(.title, design: .rounded).weight(.bold).monospacedDigit())
-                .foregroundStyle(.white)
+                .foregroundStyle((box.isFound ? reading.state : nil).colour)
             Spacer()
             Verdict(reading: reading, isFound: box.isFound).font(.headline)
         }
