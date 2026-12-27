@@ -214,7 +214,7 @@ private let t0 = Date(timeIntervalSince1970: 1_000_000)
     #expect(book.steps.map(\.to) == [longer.endsAt])
     await book.extend(book.timer(of: .starter)!, by: 60, now: t0.addingTimeInterval(1200))
     #expect(book.timer(of: .starter)?.minutes == 420 && book.runs(of: .starter, at: t0).last?.to == t0.addingTimeInterval(420 * 60))
-    #expect(TimerBook(folder: folder, alarms: alarms).starter == book.timer(of: .starter))
+    #expect(TimerBook(folder: folder, alarms: alarms).timer(of: .starter) == book.timer(of: .starter))
     // One that rang, or that is gone, stays as it is.
     await book.extend(longer, by: 5, now: longer.endsAt)
     await book.extend(fold, by: 5, now: t0.addingTimeInterval(1200))

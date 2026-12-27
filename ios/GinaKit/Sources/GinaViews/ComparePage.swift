@@ -80,7 +80,7 @@ struct BakeCompare: View {
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             }
             .buttonStyle(.plain)
-            .disabled(bakes.count < 3)
+            .allowsHitTesting(bakes.count > 2) // not disabled: that would fade the day
             Text(bake.stars.map { String(repeating: "★", count: $0) + String(repeating: "☆", count: 5 - $0) } ?? "no stars yet")
                 .font(.subheadline).foregroundStyle(bake.stars == nil ? Look.dim : Look.coffee)
                 .accessibilityLabel(bake.stars.map { $0 == 1 ? "1 star" : "\($0) stars" } ?? "no stars yet")
@@ -89,7 +89,7 @@ struct BakeCompare: View {
     }
 
     private func day(_ bake: BakeRecord) -> String {
-        bake.fridgeAt.formatted(.dateTime.day().month(.abbreviated).hour().minute())
+        "\(bake.fridgeAt.formatted(.dateTime.day().month(.abbreviated))), \(bake.fridgeAt.formatted(date: .omitted, time: .shortened))"
     }
 
     private func graph(_ both: BakeComparison, _ box: BoxReadings?) -> some View {
