@@ -355,7 +355,7 @@ private func brew(_ json: String) throws -> KitchenBrew {
     #expect((40.5...41.7).contains(words.first?.s ?? 0) && (62.5...64).contains(words.last?.s ?? 0))
 }
 
-@MainActor private final class NoScale: ScaleLink {
+@MainActor final class NoScale: ScaleLink {
     var onEvent: ((ScaleEvent) -> Void)?
     func connect() {}
     func disconnect() {}

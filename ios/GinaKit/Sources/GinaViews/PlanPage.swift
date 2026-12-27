@@ -10,11 +10,10 @@ struct PlanButton: View {
     @State private var isOpen = false
 
     var body: some View {
-        WideButton(title: "PLAN", detail: detail) {
+        Tile(title: "PLAN", detail: detail) {
             plans.open(kind, book: book)
             isOpen = true
         }
-        .lineLimit(1)
         .sheet(isPresented: $isOpen) {
             TimelineView(.periodic(from: .now, by: 10)) { PlanPage(kind: kind, plans: plans, book: book, now: $0.date) }
         }

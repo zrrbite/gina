@@ -11,7 +11,6 @@ public struct CoffeePage: View {
     @ObservedObject var display: KitchenDisplay
     let feel: PourFeel
     @State private var showsLog = false
-    @State private var showsFeel = false
 
     public init(coffee: Coffee, log: BrewLog, display: KitchenDisplay, feel: PourFeel) {
         self.coffee = coffee
@@ -41,7 +40,7 @@ public struct CoffeePage: View {
             case .idle where kitchens != nil:
                 reading
                 if let brew = kitchens, look.phase == .ready || look.phase == .brewing { kitchenStep(brew) }
-                Text("On the kitchen display: brew there, and keep the phone in your hand. It taps along while it shows this app.")
+                Text("Brew there, with the phone in your hand.")
                     .font(.footnote).foregroundStyle(Look.dim)
                 if let battery = look.batteryText {
                     Text("Her " + battery).font(.footnote).foregroundStyle(look.batteryIsLow ? Look.done : Look.dim)
@@ -82,12 +81,10 @@ public struct CoffeePage: View {
                 WideButton(title: "BREWS", detail: log.count.brews > 0 ? "\(log.count.brews)" : "none yet") {
                     showsLog = true
                 }
-                WideButton(title: "WHAT YOU FEEL", detail: "while pouring") { showsFeel = true }
             }
         }
         .padding()
-        .sheet(isPresented: $showsLog) { BrewLogPage(log: log) }
-        .sheet(isPresented: $showsFeel) { FeelPage(feel: feel) }
+        .sheet(isPresented: $showsLog) { BrewLogPage(log: log, feel: feel) }
     }
 
     private var isWatering: Bool { look.phase == .brewing || look.phase == .done || look.phase == .ready }
@@ -173,7 +170,6 @@ public struct CoffeePage: View {
 
     private var recipe: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("RECIPE").font(.caption.weight(.semibold)).foregroundStyle(Look.dim)
             Menu {
                 Button("Free brew") { coffee.profile = nil }
                 ForEach(Coffee.profiles) { profile in
@@ -200,23 +196,21 @@ public struct CoffeePage: View {
     }
 
     private var sizes: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("WATER").font(.caption.weight(.semibold)).foregroundStyle(Look.dim)
-            HStack(spacing: 6) {
-                ForEach(Coffee.sizes) { size in
-                    let isChosen = size.id == coffee.size
-                    Button { coffee.size = size.id } label: {
-                        Text(size.name)
-                            .font(.subheadline.weight(.semibold))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                            .frame(maxWidth: .infinity, minHeight: 48)
-                            .background(isChosen ? Look.coffee : Look.card, in: RoundedRectangle(cornerRadius: 12))
-                            .foregroundStyle(isChosen ? .black : .white)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(isChosen ? .isSelected : [])
+        HStack(spacing: 6) {
+            ForEach(Coffee.sizes) { size in
+                let isChosen = size.id == coffee.size
+                Button { coffee.size = size.id } label: {
+                    Text(size.name)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .background(isChosen ? Look.coffee : Look.card, in: RoundedRectangle(cornerRadius: 12))
+                        .foregroundStyle(isChosen ? .black : .white)
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Water: \(size.name)")
+                .accessibilityAddTraits(isChosen ? .isSelected : [])
             }
         }
     }

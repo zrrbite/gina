@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The timer of what rises beside the bake and is no part of it: the sourdough
 /// starter, or a pizza dough. It can be started late: it counts from when the
-/// starter was fed, or the rise began.
+/// starter was fed, or the rise began. Nothing, until it is asked for.
 struct LooseCard: View {
     let kind: Loose
     @ObservedObject var book: TimerBook
@@ -11,18 +11,19 @@ struct LooseCard: View {
     let box: BoxReadings?
     /// The first thing on its page, with its age told above it.
     private let isLarge: Bool
-    @State private var isOpen: Bool
+    /// To be set, and started.
+    @Binding private var isOpen: Bool
     @State private var agoMinutes = 0
     @State private var isBusy = false
 
-    init(_ kind: Loose, book: TimerBook, now: Date, box: BoxReadings? = nil, isOpen: Bool = false,
+    init(_ kind: Loose, book: TimerBook, now: Date, box: BoxReadings? = nil, isOpen: Binding<Bool>,
          isLarge: Bool = false) {
         self.isLarge = isLarge
         self.kind = kind
         self.book = book
         self.now = now
         self.box = box
-        _isOpen = State(initialValue: isOpen)
+        _isOpen = isOpen
     }
 
     var body: some View {
@@ -31,8 +32,6 @@ struct LooseCard: View {
             rising(timer).fixedSize(horizontal: false, vertical: true).card()
         } else if isOpen {
             setting.card()
-        } else {
-            WideButton(title: kind.title, detail: "time it") { isOpen = true }
         }
     }
 

@@ -24,30 +24,36 @@ public struct TimersPage: View {
             ForEach(display.others(than: book.timers)) { timer in inTheKitchen(timer) }
 
             VStack(spacing: 10) {
-                SetRow(name: "NEW TIMER", value: Kitchen.length(minutes: minutes)) {
+                SetRow(name: "NEW TIMER", value: Kitchen.length(minutes: minutes), fill: Look.raised) {
                     minutes = Kitchen.adjust(minutes: minutes, by: $0)
                 }
-                TextField("", text: $name, prompt: Text("Name").foregroundStyle(Look.dim))
-                    .textFieldStyle(.plain)
-                    .padding(12)
-                    .foregroundStyle(.white)
-                    .background(Look.paper, in: RoundedRectangle(cornerRadius: 10))
-                    .accessibilityLabel("Name of the new timer")
-                WideButton(title: "START", strong: true) {
-                    let (title, length) = (name, minutes)
-                    Task {
-                        if await book.start(title: title, minutes: length) { name = "" }
+                HStack(spacing: 10) {
+                    TextField("", text: $name, prompt: Text("Name").foregroundStyle(Look.dim))
+                        .textFieldStyle(.plain)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 52)
+                        .foregroundStyle(.white)
+                        .background(Look.paper, in: RoundedRectangle(cornerRadius: 14))
+                        .accessibilityLabel("Name of the new timer")
+                    StepButton(title: "START", strong: true) {
+                        let (title, length) = (name, minutes)
+                        Task {
+                            if await book.start(title: title, minutes: length) { name = "" }
+                        }
                     }
+                    .frame(width: 128)
                 }
             }
             .padding()
-            .overlay(RoundedRectangle(cornerRadius: 18).stroke(Look.card, lineWidth: 2))
+            .background(Look.card, in: RoundedRectangle(cornerRadius: 18))
 
             if !book.recents.isEmpty {
-                Text("RECENT").font(.caption.weight(.semibold)).foregroundStyle(Look.dim)
-                ForEach(book.recents) { recent in
-                    WideButton(title: recent.title, detail: Kitchen.length(minutes: recent.minutes)) {
-                        Task { await book.start(title: recent.title, minutes: recent.minutes) }
+                Text("AGAIN").font(.caption.weight(.semibold)).foregroundStyle(Look.dim)
+                HStack(spacing: 10) {
+                    ForEach(book.recents.prefix(3)) { recent in
+                        Tile(title: recent.title, detail: Kitchen.length(minutes: recent.minutes)) {
+                            Task { await book.start(title: recent.title, minutes: recent.minutes) }
+                        }
                     }
                 }
             }
@@ -58,28 +64,20 @@ public struct TimersPage: View {
     }
 
     @ViewBuilder private var kitchen: some View {
-        Text("KITCHEN DISPLAY").font(.caption.weight(.semibold)).foregroundStyle(Look.dim)
         if display.isOn {
-            VStack(alignment: .leading, spacing: 12) {
-                Toggle(isOn: $display.ringsThere) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Ring in the kitchen too").foregroundStyle(.white)
-                        Text("The next timers you start here also show there and ring on its speakers.")
-                            .font(.footnote).foregroundStyle(Look.dim)
-                    }
-                }
-                .tint(Look.coffee)
-                HStack {
-                    Text(display.isFound ? "In reach" : "Not in reach").font(.footnote).foregroundStyle(Look.dim)
-                    Spacer()
-                    Button("Disconnect") { display.isOn = false }
-                        .buttonStyle(.plain).font(.footnote.weight(.semibold)).foregroundStyle(Look.coffee)
+            Toggle(isOn: $display.ringsThere) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Ring in the kitchen too").foregroundStyle(.white)
+                    if !display.isFound { Text("Not in reach").font(.footnote).foregroundStyle(Look.dim) }
                 }
             }
-            .padding()
+            .tint(Look.coffee)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 56)
             .background(Look.card, in: RoundedRectangle(cornerRadius: 14))
+            .contextMenu { Button("Disconnect", role: .destructive) { display.isOn = false } }
         } else {
-            WideButton(title: "SHOW ITS TIMERS HERE") {
+            WideButton(title: "SHOW THE KITCHEN'S TIMERS") {
                 display.isOn = true
                 Task { await display.refresh() }
             }
@@ -135,8 +133,7 @@ public struct TimersPage: View {
                     .foregroundStyle(isDone ? Look.done : .white)
                     .minimumScaleFactor(0.6)
                     .lineLimit(1)
-                Text("\(timer.title) · \(Kitchen.length(minutes: timer.minutes))"
-                    + (display.has(timer) ? " · also in the kitchen" : ""))
+                Text("\(timer.title) · \(Kitchen.length(minutes: timer.minutes))")
                     .foregroundStyle(Look.dim)
             }
             Spacer()
@@ -170,7 +167,7 @@ public struct SourdoughPage: View {
     private let plans: PlanBook?
     private let backup: BakeBackup?
     private let asked: Int?
-    private let setsStarter: Bool
+    @State private var setsStarter: Bool
     @State private var showsBakes = false
 
     @State private var showsRecipe = false
@@ -196,7 +193,7 @@ public struct SourdoughPage: View {
         self.onGraph = onGraph
         self.celsius = celsius
         self.box = box
-        self.setsStarter = setsStarter
+        _setsStarter = State(initialValue: setsStarter)
         self.book = book
         self.bakes = bakes
         self.now = now
@@ -216,7 +213,7 @@ public struct SourdoughPage: View {
                 if let starter {
                     BoxGlance(box: box, celsius: celsius, name: "Since feeding", since: starter.startedAt, now: now,
                               from: starter.startedAt, marks: marks, onGraph: onGraph)
-                    LooseCard(.starter, book: book, now: now, box: box, isLarge: true)
+                    LooseCard(.starter, book: book, now: now, box: box, isOpen: $setsStarter, isLarge: true)
                 }
                 SmallRecipe(parts: book.bake.parts, isWeighed: line.isUnderWay)
             }
@@ -226,8 +223,7 @@ public struct SourdoughPage: View {
             }
             BakeSteps(book: book, line: line, now: now, box: box, asked: asked)
             if line.isBaking { recipe }
-            if starter == nil { LooseCard(.starter, book: book, now: now, box: box, isOpen: setsStarter) }
-            if let plans { PlanButton(kind: .bread, plans: plans, book: book, now: now) }
+            if starter == nil { LooseCard(.starter, book: book, now: now, box: box, isOpen: $setsStarter) }
             if line.rows.last?.place == .over, let bake = bakes.bakes.first(where: { $0.id == book.kept }) {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("THIS BAKE").font(.caption.weight(.semibold)).foregroundStyle(Look.dim)
@@ -238,8 +234,14 @@ public struct SourdoughPage: View {
                 .background(Look.card, in: RoundedRectangle(cornerRadius: 18))
             }
             if let trouble = bakes.trouble { Text(trouble).font(.subheadline).foregroundStyle(Look.done) }
-            if !bakes.bakes.isEmpty {
-                WideButton(title: "BAKES", detail: "\(bakes.bakes.count)") { showsBakes = true }
+            HStack(spacing: 10) {
+                if book.timer(of: .starter) == nil, !setsStarter {
+                    Tile(title: "STARTER", detail: "time it") { setsStarter = true }
+                }
+                if let plans { PlanButton(kind: .bread, plans: plans, book: book, now: now) }
+                if !bakes.bakes.isEmpty {
+                    Tile(title: "BAKES", detail: "\(bakes.bakes.count)") { showsBakes = true }
+                }
             }
         }
         .padding()
@@ -269,7 +271,7 @@ public struct SourdoughPage: View {
 
 /// How warm the proofing box is now, and how long the dough or the starter has
 /// fermented.
-private struct BoxGlance: View {
+struct BoxGlance: View {
     let box: BoxReadings?
     let celsius: Double?
     /// What is counted, and since when; nil: the dough's first step is yet to come.
@@ -282,47 +284,41 @@ private struct BoxGlance: View {
     let onGraph: () -> Void
 
     var body: some View {
-        if celsius != nil || since != nil {
+        Button(action: onGraph) {
             VStack(spacing: 10) {
                 HStack(spacing: 12) {
-                    if let celsius { temperature(celsius) }
+                    temperature
                     if let since {
                         fact(name) {
                             Text(Kitchen.length(minutes: max(0, Int(now.timeIntervalSince(since) / 60)))).foregroundStyle(.white)
                         }
                     }
+                    Image(systemName: "chevron.right").fontWeight(.semibold).foregroundStyle(Look.coffee)
                 }
                 if let box, let last = box.minutes.last?.at {
                     // All of it, or an hour while there is less of it.
                     let shown = min(from ?? last, last.addingTimeInterval(-3600))
-                    Button(action: onGraph) {
-                        // Not drawn anew each second, with the page.
-                        MiniGraph(box: BoxReadings(low: box.low, high: box.high, minutes: box.minutes.filter { $0.at >= shown }),
-                                  marks: marks).equatable()
-                            .frame(height: 64)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("The proofing box's graph")
+                    // Not drawn anew each second, with the page.
+                    MiniGraph(box: BoxReadings(low: box.low, high: box.high, minutes: box.minutes.filter { $0.at >= shown }),
+                              marks: marks).equatable()
+                        .frame(height: 64)
                 }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
             .background(Look.card, in: RoundedRectangle(cornerRadius: 18))
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens the proofing box")
     }
 
-    /// Blue, green or red, as it is on the box's own page.
-    private func temperature(_ celsius: Double) -> some View {
-        // To a tenth, as the box's own page judges it.
-        let shown = (celsius * 10).rounded() / 10
-        let isCold = box.map { shown < $0.low } ?? false
-        let isWarm = box.map { shown > $0.high } ?? false
-        return fact(isCold ? "Box, too cold" : isWarm ? "Box, too warm" : "Box") {
+    private var temperature: some View {
+        let state = BoxState(celsius: celsius, box: box)
+        return fact(state.name) {
             HStack(spacing: 10) {
-                Text(String(format: "%.1f°", shown))
-                    .foregroundStyle(isCold ? Look.time : isWarm ? Look.done : box == nil ? .white : Look.on)
-                if box != nil { Lamp(isLit: !isCold && !isWarm) }
+                Text(state.number).foregroundStyle(state.colour)
+                if celsius != nil, box != nil { Lamp(isLit: state.isRight) }
             }
         }
     }
@@ -339,6 +335,60 @@ private struct BoxGlance: View {
     }
 }
 
+/// The box's temperature in words and colours: blue, green or red, as on its
+/// own page, which judges it to a tenth too.
+struct BoxState {
+    let number: String
+    let name: String
+    let colour: Color
+    let isRight: Bool
+
+    init(celsius: Double?, box: BoxReadings?) {
+        guard let celsius else {
+            (number, name, colour, isRight) = ("–", "Box, no reading", Look.dim, false)
+            return
+        }
+        let shown = (celsius * 10).rounded() / 10
+        number = String(format: "%.1f°", shown)
+        guard let box else {
+            (name, colour, isRight) = ("Box", .white, false)
+            return
+        }
+        isRight = (box.low...max(box.low, box.high)).contains(shown)
+        name = isRight ? "Box" : shown < box.low ? "Box, too cold" : "Box, too warm"
+        colour = isRight ? Look.on : shown < box.low ? Look.time : Look.done
+    }
+}
+
+/// The box in one line, while nothing rises: a tap opens its page.
+struct BoxRow: View {
+    let box: BoxReadings?
+    let celsius: Double?
+    let onTap: () -> Void
+
+    var body: some View {
+        let state = BoxState(celsius: celsius, box: box)
+        Button(action: onTap) {
+            HStack(spacing: 10) {
+                Text(state.name).font(.headline).foregroundStyle(.white)
+                Spacer()
+                Text(state.number)
+                    .font(.system(size: 28, weight: .bold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(state.colour)
+                if celsius != nil, box != nil { Lamp(isLit: state.isRight) }
+                Image(systemName: "chevron.right").fontWeight(.semibold).foregroundStyle(Look.coffee)
+            }
+            .lineLimit(1)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 56)
+            .background(Look.card, in: RoundedRectangle(cornerRadius: 18))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens the proofing box")
+    }
+}
+
 private struct MiniGraph: View, Equatable {
     let box: BoxReadings
     let marks: [ProofingMark]
@@ -348,24 +398,23 @@ private struct MiniGraph: View, Equatable {
     }
 }
 
-/// What goes on the box's graph: the steps of the bake with a pizza's rises,
-/// which are doughs too, and the starter beside them.
-@MainActor private func proofingMarks(book: TimerBook, display: KitchenDisplay) -> [ProofingMark] {
-    (bakeRuns(book: book, display: display) + book.runs(of: .pizza, at: .now)).map {
-        ProofingMark(name: $0.title, from: $0.from, to: $0.to)
-    } + book.runs(of: .starter, at: .now).map {
-        ProofingMark(name: $0.title, from: $0.from, to: $0.to, isBeside: true)
-    }
-}
-
 public struct PizzaPage: View {
     @ObservedObject var book: TimerBook
     let now: Date
     private let box: BoxReadings?
+    private let celsius: Double?
+    private let marks: [ProofingMark]
     private let plans: PlanBook?
+    private let onGraph: () -> Void
+    @State private var setsRise = false
+    @State private var showsMore = false
 
-    /// `box`: the proofing box's temperatures, when they are known.
-    public init(book: TimerBook, now: Date, box: BoxReadings? = nil, plans: PlanBook? = nil) {
+    /// `box`, `celsius`, `marks` and `onGraph` are as SOURDOUGH's.
+    public init(book: TimerBook, now: Date, box: BoxReadings? = nil, celsius: Double? = nil,
+                marks: [ProofingMark] = [], plans: PlanBook? = nil, onGraph: @escaping () -> Void = {}) {
+        self.celsius = celsius
+        self.marks = marks
+        self.onGraph = onGraph
         self.plans = plans
         self.book = book
         self.now = now
@@ -375,65 +424,42 @@ public struct PizzaPage: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             TroubleNote(book: book)
-            Recipe(parts: book.pizza.parts)
-            ForEach(book.pizza.lines) { line in
-                SetRow(name: line.name, value: line.value) { book.pizza.adjust(line, $0) }
+            let rise = book.timer(of: .pizza)
+            if let rise {
+                BoxGlance(box: box, celsius: celsius, name: "Rising so far", since: rise.startedAt, now: now,
+                          from: rise.startedAt, marks: marks, onGraph: onGraph)
+                LooseCard(.pizza, book: book, now: now, box: box, isOpen: $setsRise, isLarge: true)
             }
-            LooseCard(.pizza, book: book, now: now, box: box)
-            if let plans { PlanButton(kind: .pizza, plans: plans, book: book, now: now) }
+            if rise == nil {
+                Recipe(parts: book.pizza.parts)
+            } else {
+                SmallRecipe(parts: book.pizza.parts, isWeighed: true)
+            }
+            // How many and how big, until it is mixed; the dough itself is seldom another.
+            let lines = book.pizza.lines, always = rise == nil ? 2 : 0
+            ForEach(lines.prefix(always)) { row($0) }
+            WideButton(title: showsMore ? "LESS" : "MORE", detail: showsMore ? "" : Self.shares(lines.dropFirst(2))) {
+                showsMore.toggle()
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            if showsMore { ForEach(lines.dropFirst(always)) { row($0) } }
+            if rise == nil { LooseCard(.pizza, book: book, now: now, box: box, isOpen: $setsRise) }
+            HStack(spacing: 10) {
+                if rise == nil, !setsRise { Tile(title: "RISE", detail: "time it") { setsRise = true } }
+                if let plans { PlanButton(kind: .pizza, plans: plans, book: book, now: now) }
+            }
         }
         .padding()
     }
-}
 
-/// A page that asks the proofing box how warm it is while something of its own
-/// rises, to say so and to tell when that needs longer.
-private struct RisingTab<Page: View>: View {
-    let box: ProofingBox
-    let isRising: Bool
-    @ViewBuilder let page: (Date, BoxReadings?, Double?) -> Page
-    @Environment(\.scenePhase) private var phase
-
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { page($0.date, readings, readings == nil ? nil : box.reading?.main.celsius) }
-            .task(id: phase == .active && isRising) {
-                while phase == .active, isRising, !Task.isCancelled {
-                    await box.refresh()
-                    try? await Task.sleep(for: .seconds(10))
-                }
-            }
+    private func row(_ line: Pizza.Line) -> some View {
+        SetRow(name: line.name, value: line.value) { book.pizza.adjust(line, $0) }
     }
 
-    /// None from a box that is silent now, or out of reach.
-    private var readings: BoxReadings? {
-        guard box.isFound, let reading = box.reading, reading.main.celsius != nil else { return nil }
-        return BoxForBakes.readings(reading, in: DateInterval(start: .distantPast, end: .distantFuture))
-    }
-}
-
-/// The proofing box, asked for while its page is up, by SOURDOUGH and
-/// PIZZA while something of theirs rises, and once more when a bake is over (BoxForBakes): until
-/// then nothing is looked for on the network.
-/// The steps of the bake are marked on its graph with a pizza's rises, which are
-/// doughs too, and the starter beside them.
-private struct ProofingPage: View {
-    let box: ProofingBox
-    @ObservedObject var book: TimerBook
-    @ObservedObject var bakes: BakeLog
-    @ObservedObject var display: KitchenDisplay
-    let backup: BakeBackup
-    @State private var showsBakes = false
-    @Environment(\.scenePhase) private var phase
-
-    var body: some View {
-        ProofingScreen(box: box, marks: proofingMarks(book: book, display: display)) {
-            if !bakes.bakes.isEmpty {
-                WideButton(title: "BAKES", detail: "\(bakes.bakes.count)") { showsBakes = true }
-                    .padding([.horizontal, .bottom], 20)
-            }
-        }
-        .sheet(isPresented: $showsBakes) { BakesPage(log: bakes, backup: backup) }
-        .task(id: phase) { if phase == .active { await box.follow() } }
+    /// "62 % water, 20 % sourdough, 3.0 % salt"
+    private static func shares(_ lines: ArraySlice<Pizza.Line>) -> String {
+        lines.filter { $0.value.contains("%") }.map { "\($0.value) \($0.name.lowercased())" }.joined(separator: ", ")
     }
 }
 
@@ -464,7 +490,7 @@ public struct RootView: View {
     let backup: BakeBackup
     @State private var tab = Tab.coffee
 
-    private enum Tab { case coffee, timers, sourdough, proofing, pizza }
+    private enum Tab { case coffee, timers, dough }
 
     public init(book: TimerBook, coffee: Coffee, log: BrewLog, bakes: BakeLog, display: KitchenDisplay,
                 feel: PourFeel, proofing: ProofingBox, plans: PlanBook, backup: BakeBackup) {
@@ -487,24 +513,9 @@ public struct RootView: View {
             page { TimelineView(.periodic(from: .now, by: 1)) { TimersPage(book: book, display: display, now: $0.date) } }
                 .tabItem { Label("Timers", systemImage: "timer") }
                 .tag(Tab.timers)
-            page {
-                RisingTab(box: proofing, isRising: book.timer(of: .starter) != nil || !book.steps.isEmpty) {
-                    SourdoughPage(book: book, bakes: bakes, now: $0, box: $1, celsius: $2,
-                                  marks: proofingMarks(book: book, display: display), plans: plans, backup: backup) { tab = .proofing }
-                }
-            }
-                .tabItem { Label { Text("Sourdough") } icon: { Loaf.image } }
-                .tag(Tab.sourdough)
-            ProofingPage(box: proofing, book: book, bakes: bakes, display: display, backup: backup)
-                .tabItem { Label("Proofing", systemImage: "thermometer.medium") }
-                .tag(Tab.proofing)
-            page {
-                RisingTab(box: proofing, isRising: book.timer(of: .pizza) != nil) { now, box, _ in
-                    PizzaPage(book: book, now: now, box: box, plans: plans)
-                }
-            }
-                .tabItem { Label("Pizza", systemImage: "circle.grid.2x2") }
-                .tag(Tab.pizza)
+            DoughPage(book: book, bakes: bakes, display: display, box: proofing, plans: plans, backup: backup)
+                .tabItem { Label { Text("Dough") } icon: { Loaf.image } }
+                .tag(Tab.dough)
         }
         .tint(Look.coffee)
         .preferredColorScheme(.dark)
