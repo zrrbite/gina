@@ -87,28 +87,6 @@ struct ChaseBar: View {
     }
 }
 
-/// The recipe: the grams large, an ingredient a line.
-struct Recipe: View {
-    let parts: [Part]
-
-    var body: some View {
-        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 4) {
-            ForEach(parts) { part in
-                GridRow {
-                    Text("\(part.grams) g")
-                        .font(.system(size: 40, weight: .bold, design: .rounded).monospacedDigit())
-                        .foregroundStyle(.white)
-                        .gridColumnAlignment(.trailing)
-                    Text(part.name).font(.title3).foregroundStyle(Look.dim)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding()
-        .background(Look.card, in: RoundedRectangle(cornerRadius: 18))
-    }
-}
-
 /// The recipe in two columns, or all in one row once it has been weighed.
 struct SmallRecipe: View {
     let parts: [Part]
