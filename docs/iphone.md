@@ -153,15 +153,24 @@ first, and started again for the balls. Rises with less than three hours between
 them are of one dough, and three hours after the last they leave the graph. On
 the PROOFING graph they are numbered and coloured as a bake's steps are.
 
-A cold proofing box slows them all. When it has been below its range on average
-since the running step, the starter or the pizza began, a button says so and offers more
-time (`BOX AVG 22.4° · ADD 25 MIN`): twice as much for each 5° below, and never
-more than twice the time in all. Nothing gets longer by itself. It is a rough
+A cold proofing box slows them all, and a warm one hurries them. While it is
+out of its range, or has been, the running step, the starter and the pizza say when
+they will really be ready (`At this temperature, ready at 16:40`), and the alarm can be moved
+there or kept: twice the time for each 5° below the range, half for each 5° above, and
+never more than that. No alarm moves by itself. It is a rough
 guide, since the box is measured and not the dough; look at the dough. The rule is
 [Weekend Bakery's](https://www.weekendbakery.com/posts/the-temperature-equation-timing-your-fermentation/),
 and lies between the tables of
 [The Sourdough Journey](https://thesourdoughjourney.com/wp-content/uploads/2024/08/TSJ-Dough-Temping-Guide.pdf)
 and others.
+
+PLAN, on SOURDOUGH and on PIZZA, counts back from when it is to be ready to every
+step, from feeding the starter to the oven. It goes by your times, which can be changed
+there (at first 4 folds, 12 hours in the fridge, 45 minutes for the oven to heat and as
+long to bake, and an hour to cool). Followed, it sends a notification at each step but
+the ones a timer rings for, sees by the timers what has begun, and moves the rest when a
+step is late; a longer night in the fridge takes up what was early. A tap ticks a step
+that has no timer. The plans are in the phone's `plans.json`.
 
 With the dough in the fridge the page sums the bake up: the coil folds, the
 bulk fermentation (from the first stretch, or the first fold, to the fridge),

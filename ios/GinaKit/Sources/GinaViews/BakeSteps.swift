@@ -75,9 +75,9 @@ struct BakeSteps: View {
                 .minimumScaleFactor(0.5)
                 .frame(maxWidth: .infinity, minHeight: 96, maxHeight: 96, alignment: .leading)
             StepBar(gone: 1 - left / (Double(timer.minutes) * 60))
-            if let cool = box.flatMap({ CoolBox($0, timer: timer, meant: row.step.minutes, now: now) }) {
-                CoolBoxButton(cool: cool) { once { await book.extend(timer, by: cool.moreMinutes) } }
-                    .disabled(isBusy)
+            if let pace = box.flatMap({ BoxPace($0, timer: timer, meant: row.step.minutes, now: now) }) {
+                PaceOffer(pace: pace, timer: timer, isBusy: isBusy) { more in once { await book.extend(timer, by: more) } }
+                    .id(timer.id)
             }
             HStack(spacing: 10) {
                 StepButton(title: "STOP", strong: false) { book.remove(timer) }
@@ -225,9 +225,9 @@ struct BakeSteps: View {
                 Text("rings at \(timer.endsAt.formatted(date: .omitted, time: .shortened))")
                     .font(.subheadline).foregroundStyle(Look.dim)
             }
-            if let cool = box.flatMap({ CoolBox($0, timer: timer, meant: row.step.minutes, now: now) }) {
-                CoolBoxButton(cool: cool) { once { await book.extend(timer, by: cool.moreMinutes) } }
-                    .disabled(isBusy)
+            if let pace = box.flatMap({ BoxPace($0, timer: timer, meant: row.step.minutes, now: now) }) {
+                PaceOffer(pace: pace, timer: timer, isBusy: isBusy) { more in once { await book.extend(timer, by: more) } }
+                    .id(timer.id)
             }
             if isFold(row) {
                 FoldDots(done: line.folds, isFolding: true)
@@ -326,19 +326,6 @@ struct BakeSteps: View {
             try? await Task.sleep(for: .seconds(0.8))
             isBusy = false
         }
-    }
-}
-
-/// More time for what ferments in a cold box, and why.
-struct CoolBoxButton: View {
-    let cool: CoolBox
-    let action: () -> Void
-
-    var body: some View {
-        let celsius = String(format: "%.1f°", cool.celsius)
-        let more = Kitchen.length(minutes: cool.moreMinutes)
-        StepButton(title: "BOX AVG \(celsius) · ADD \(more.uppercased())", strong: false, action: action)
-            .accessibilityLabel("The box has been \(celsius) on average. Add \(more).")
     }
 }
 

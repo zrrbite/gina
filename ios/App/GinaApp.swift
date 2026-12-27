@@ -13,6 +13,7 @@ import SwiftUI
     @StateObject private var display: KitchenDisplay
     @StateObject private var feel: PourFeel
     @StateObject private var proofing = ProofingBox(link: NetworkProofing())
+    private let plans: PlanBook
     private let wrist: WristLink
     @Environment(\.scenePhase) private var phase
     @State private var grace: Task<Void, Never>?
@@ -32,6 +33,10 @@ import SwiftUI
             display.removed($0)
             Self.deliver(display)
         }
+        let plans = PlanBook(folder: .applicationSupportDirectory, reminders: PhoneReminders())
+        // Once what is under way in the book is done.
+        book.onChange = { [weak book] in Task { if let book { plans.follow(book) } } }
+        self.plans = plans
         let coffee = Coffee(link: GinaLink())
         let log = BrewLog(folder: .applicationSupportDirectory)
         coffee.onFinish = { log.add($0) }
@@ -53,7 +58,7 @@ import SwiftUI
     var body: some Scene {
         WindowGroup {
             RootView(book: book, coffee: coffee, log: log, bakes: bakes, display: display, feel: feel,
-                     proofing: proofing)
+                     proofing: proofing, plans: plans)
                 .onChange(of: phase, initial: true) { _, now in
                     switch now {
                     case .active: back()
@@ -85,6 +90,7 @@ import SwiftUI
         grace = nil
         coffee.resume()
         book.wake()
+        plans.follow(book)
         Task { await display.refresh() }
     }
 

@@ -167,6 +167,7 @@ public struct SourdoughPage: View {
     private let celsius: Double?
     private let marks: [ProofingMark]
     private let onGraph: () -> Void
+    private let plans: PlanBook?
     private let asked: Int?
     private let setsStarter: Bool
     @State private var showsBakes = false
@@ -176,15 +177,17 @@ public struct SourdoughPage: View {
     /// `box`: the proofing box's temperatures, when they are known, and the one
     /// it has now; `marks` what is on its graph, and `onGraph` opens that.
     public init(book: TimerBook, bakes: BakeLog, now: Date, box: BoxReadings? = nil, celsius: Double? = nil,
-                marks: [ProofingMark] = [], onGraph: @escaping () -> Void = {}) {
-        self.init(book: book, bakes: bakes, now: now, box: box, celsius: celsius, marks: marks, onGraph: onGraph,
-                  asked: nil)
+                marks: [ProofingMark] = [], plans: PlanBook? = nil, onGraph: @escaping () -> Void = {}) {
+        self.init(book: book, bakes: bakes, now: now, box: box, celsius: celsius, marks: marks, plans: plans,
+                  onGraph: onGraph, asked: nil)
     }
 
     /// With a step tapped out of turn, or the starter about to be set, for a
     /// picture of it.
     init(book: TimerBook, bakes: BakeLog, now: Date, box: BoxReadings? = nil, celsius: Double? = nil,
-         marks: [ProofingMark] = [], onGraph: @escaping () -> Void = {}, asked: Int?, setsStarter: Bool = false) {
+         marks: [ProofingMark] = [], plans: PlanBook? = nil, onGraph: @escaping () -> Void = {}, asked: Int?,
+         setsStarter: Bool = false) {
+        self.plans = plans
         self.marks = marks
         self.onGraph = onGraph
         self.celsius = celsius
@@ -220,6 +223,7 @@ public struct SourdoughPage: View {
             BakeSteps(book: book, line: line, now: now, box: box, asked: asked)
             if line.isBaking { recipe }
             if starter == nil { LooseCard(.starter, book: book, now: now, box: box, isOpen: setsStarter) }
+            if let plans { PlanButton(kind: .bread, plans: plans, book: book, now: now) }
             if line.rows.last?.place == .over, let bake = bakes.bakes.first(where: { $0.id == book.kept }) {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("THIS BAKE").font(.caption.weight(.semibold)).foregroundStyle(Look.dim)
@@ -354,9 +358,11 @@ public struct PizzaPage: View {
     @ObservedObject var book: TimerBook
     let now: Date
     private let box: BoxReadings?
+    private let plans: PlanBook?
 
     /// `box`: the proofing box's temperatures, when they are known.
-    public init(book: TimerBook, now: Date, box: BoxReadings? = nil) {
+    public init(book: TimerBook, now: Date, box: BoxReadings? = nil, plans: PlanBook? = nil) {
+        self.plans = plans
         self.book = book
         self.now = now
         self.box = box
@@ -370,6 +376,7 @@ public struct PizzaPage: View {
                 SetRow(name: line.name, value: line.value) { book.pizza.adjust(line, $0) }
             }
             LooseCard(.pizza, book: book, now: now, box: box)
+            if let plans { PlanButton(kind: .pizza, plans: plans, book: book, now: now) }
         }
         .padding()
     }
@@ -448,12 +455,14 @@ public struct RootView: View {
     let display: KitchenDisplay
     let feel: PourFeel
     let proofing: ProofingBox
+    let plans: PlanBook
     @State private var tab = Tab.coffee
 
     private enum Tab { case coffee, timers, sourdough, proofing, pizza }
 
     public init(book: TimerBook, coffee: Coffee, log: BrewLog, bakes: BakeLog, display: KitchenDisplay,
-                feel: PourFeel, proofing: ProofingBox) {
+                feel: PourFeel, proofing: ProofingBox, plans: PlanBook) {
+        self.plans = plans
         self.bakes = bakes
         self.proofing = proofing
         self.feel = feel
@@ -474,7 +483,7 @@ public struct RootView: View {
             page {
                 RisingTab(box: proofing, isRising: book.timer(of: .starter) != nil || !book.steps.isEmpty) {
                     SourdoughPage(book: book, bakes: bakes, now: $0, box: $1, celsius: $2,
-                                  marks: proofingMarks(book: book, display: display)) { tab = .proofing }
+                                  marks: proofingMarks(book: book, display: display), plans: plans) { tab = .proofing }
                 }
             }
                 .tabItem { Label { Text("Sourdough") } icon: { Loaf.image } }
@@ -484,7 +493,7 @@ public struct RootView: View {
                 .tag(Tab.proofing)
             page {
                 RisingTab(box: proofing, isRising: book.timer(of: .pizza) != nil) { now, box, _ in
-                    PizzaPage(book: book, now: now, box: box)
+                    PizzaPage(book: book, now: now, box: box, plans: plans)
                 }
             }
                 .tabItem { Label("Pizza", systemImage: "circle.grid.2x2") }

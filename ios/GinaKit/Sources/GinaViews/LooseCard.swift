@@ -94,9 +94,9 @@ struct LooseCard: View {
             .font(.subheadline).foregroundStyle(Look.dim)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
-            if let cool = box.flatMap({ CoolBox($0, timer: timer, meant: book.minutes(of: kind), now: now) }) {
-                CoolBoxButton(cool: cool) { extend(timer, by: cool.moreMinutes) }
-                    .disabled(isBusy)
+            if let pace = box.flatMap({ BoxPace($0, timer: timer, meant: book.minutes(of: kind), now: now) }) {
+                PaceOffer(pace: pace, timer: timer, isBusy: isBusy) { extend(timer, by: $0) }
+                    .id(timer.id)
             }
         }
     }
