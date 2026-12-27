@@ -274,3 +274,15 @@ private let t0 = Date(timeIntervalSince1970: 1_000_000)
     #expect(book.timer(of: .starter) == timer && book.minutes(of: .starter) == 345)
     #expect(book.runs(of: .starter, at: t0) == [run])
 }
+
+@MainActor @Test func theBulkCountsFromTheDoughsFirstStep() async {
+    let book = TimerBook(folder: freshFolder(), alarms: FakeAlarms())
+    #expect(book.bulkFrom == nil)
+    await book.startStep(Bake.steps[0], now: t0)
+    #expect(book.bulkFrom == nil) // the preferment isn't of it
+    await book.startStep(Bake.steps[1], now: t0.addingTimeInterval(1200))
+    await book.startStep(Bake.steps[2], now: t0.addingTimeInterval(3000))
+    #expect(book.bulkFrom == t0.addingTimeInterval(1200))
+    await book.startStep(Bake.steps[3], now: t0.addingTimeInterval(6600))
+    #expect(book.bulkFrom == nil)
+}

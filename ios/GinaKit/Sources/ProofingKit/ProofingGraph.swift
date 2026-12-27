@@ -97,6 +97,19 @@ public struct PastProofing: View {
     }
 }
 
+/// A mark's number or letter, the same on the graph, in the list and by its
+/// countdown.
+struct MarkBadge: View {
+    let it: ProofingReading.Marked
+
+    var body: some View {
+        Text(it.label).font(.caption2.weight(.bold).monospacedDigit()).foregroundStyle(.black)
+            .padding(.horizontal, 5)
+            .frame(minWidth: 17, minHeight: 17)
+            .background(it.colour, in: Capsule())
+    }
+}
+
 /// The graph, and what its numbers are.
 struct ProofingGraph: View {
     let reading: ProofingReading
@@ -104,6 +117,8 @@ struct ProofingGraph: View {
     /// The last so many; nil: all there is, of a while that is over.
     let hours: Int?
     @State private var touched: Date?
+    /// The mark whose line tells the rest.
+    @State private var opened: Int?
 
     var body: some View {
         let shown = hours ?? 24 * 365
@@ -116,48 +131,48 @@ struct ProofingGraph: View {
             } else if hours != nil {
                 Text("The graph starts after a couple of minutes.").foregroundStyle(Look.dim)
             }
-            if !lines.isEmpty { ForEach(marked) { during($0) } }
+            if !lines.isEmpty { VStack(spacing: 0) { ForEach(marked) { during($0) } } }
         }
     }
 
-    /// A mark's number or letter, the same on the graph and in the list.
-    private func badge(_ it: ProofingReading.Marked) -> some View {
-        Text(it.label).font(.caption2.weight(.bold).monospacedDigit()).foregroundStyle(.black)
-            .padding(.horizontal, 5)
-            .frame(minWidth: 17, minHeight: 17)
-            .background(it.colour, in: Capsule())
-    }
-
-    /// What a number on the graph is, and how warm the box was then: summed up
-    /// once it is over, and until then how it goes.
+    /// What a number on the graph is, and how warm the box was then, on one
+    /// line. A tap tells the rest: its times, and how far it went up or down.
     private func during(_ it: ProofingReading.Marked) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            badge(it)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack {
-                    Text(it.mark.name)
-                    Spacer()
-                    if let summary = it.summary {
-                        Text("\(degrees(summary.mean)) \(it.isOver ? "on average" : "so far")")
+        let isOpen = opened == it.id
+        return VStack(spacing: 0) {
+            Rectangle().fill(Look.grid).frame(height: 1)
+            Button { opened = isOpen ? nil : it.id } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 9) {
+                        MarkBadge(it: it)
+                        Text(it.mark.name).fontWeight(.semibold).foregroundStyle(.white)
+                            .frame(width: 122, alignment: .leading)
+                        GreenBar(spans: it.spans, from: it.mark.from, to: it.mark.to).frame(height: 9)
+                        Text(it.summary.map { degrees($0.mean) } ?? "–").fontWeight(.semibold).foregroundStyle(.white)
+                            .frame(width: 48, alignment: .trailing)
+                    }
+                    if isOpen {
+                        HStack {
+                            Text(clock(it.mark.from))
+                            Spacer()
+                            Text(it.verdict)
+                            Spacer()
+                            Text(clock(it.mark.to))
+                        }
+                        if let summary = it.summary { Text(summary.extent) }
                     }
                 }
-                .foregroundStyle(.white)
-                GreenBar(spans: it.spans, from: it.mark.from, to: it.mark.to).frame(height: 12).padding(.vertical, 3)
-                HStack {
-                    Text(clock(it.mark.from))
-                    Spacer()
-                    Text(it.verdict)
-                    Spacer()
-                    Text(clock(it.mark.to))
-                }
-                if it.isOver, let summary = it.summary { Text(summary.extent) }
+                .padding(.vertical, isOpen ? 10 : 0)
+                .frame(minHeight: 40)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
             .foregroundStyle(Look.dim)
+            .accessibilityValue(isOpen ? "Open" : "Closed")
         }
         .font(.subheadline.monospacedDigit())
         .lineLimit(1)
-        .minimumScaleFactor(0.8)
-        .accessibilityElement(children: .combine)
+        .minimumScaleFactor(0.7)
     }
 
     /// What a line has at the time touched.
@@ -211,7 +226,7 @@ struct ProofingGraph: View {
                     RuleMark(x: .value("Time", it.mark.from))
                         .foregroundStyle(it.colour)
                         .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
-                        .annotation(position: .top, spacing: 2) { badge(it) }
+                        .annotation(position: .top, spacing: 2) { MarkBadge(it: it) }
                         .accessibilityLabel(it.mark.name)
                 }
                 if let first = shown.first {
@@ -251,7 +266,7 @@ struct ProofingGraph: View {
                 }
                 .allowsHitTesting(false)
             }
-            .frame(height: 220)
+            .frame(height: 170)
             .accessibilityLabel("Temperature in the proofing box")
         }
     }

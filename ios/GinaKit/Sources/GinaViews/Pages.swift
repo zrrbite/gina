@@ -164,18 +164,24 @@ public struct SourdoughPage: View {
     @ObservedObject var bakes: BakeLog
     let now: Date
     private let box: BoxReadings?
+    private let celsius: Double?
     private let asked: Int?
     private let setsStarter: Bool
     @State private var showsBakes = false
 
-    /// `box`: the proofing box's temperatures, when they are known.
-    public init(book: TimerBook, bakes: BakeLog, now: Date, box: BoxReadings? = nil) {
-        self.init(book: book, bakes: bakes, now: now, box: box, asked: nil)
+    @State private var showsRecipe = false
+
+    /// `box`: the proofing box's temperatures, when they are known, and the one
+    /// it has now.
+    public init(book: TimerBook, bakes: BakeLog, now: Date, box: BoxReadings? = nil, celsius: Double? = nil) {
+        self.init(book: book, bakes: bakes, now: now, box: box, celsius: celsius, asked: nil)
     }
 
     /// With a step tapped out of turn, or the starter about to be set, for a
     /// picture of it.
-    init(book: TimerBook, bakes: BakeLog, now: Date, box: BoxReadings? = nil, asked: Int?, setsStarter: Bool = false) {
+    init(book: TimerBook, bakes: BakeLog, now: Date, box: BoxReadings? = nil, celsius: Double? = nil, asked: Int?,
+         setsStarter: Bool = false) {
+        self.celsius = celsius
         self.box = box
         self.setsStarter = setsStarter
         self.book = book
@@ -188,12 +194,18 @@ public struct SourdoughPage: View {
         let line = book.line(at: now)
         VStack(alignment: .leading, spacing: 14) {
             TroubleNote(book: book)
-            SmallRecipe(parts: book.bake.parts, isWeighed: line.isUnderWay)
+            if line.isBaking {
+                BakeGlance(range: box.map { ($0.low, $0.high) }, celsius: celsius,
+                           bulkS: book.bulkFrom.map { now.timeIntervalSince($0) })
+            } else {
+                SmallRecipe(parts: book.bake.parts, isWeighed: line.isUnderWay)
+            }
             if !line.isUnderWay {
                 SetRow(name: "FLOUR", value: "\(book.bake.flourG) g") { book.bake.adjustFlour($0) }
                 SetRow(name: "WATER", value: "\(book.bake.waterPct) %") { book.bake.adjustWater($0) }
             }
             BakeSteps(book: book, line: line, now: now, box: box, asked: asked)
+            if line.isBaking { recipe }
             LooseCard(.starter, book: book, now: now, box: box, isOpen: setsStarter)
             if line.rows.last?.place == .over, let bake = bakes.bakes.first(where: { $0.id == book.kept }) {
                 VStack(alignment: .leading, spacing: 14) {
@@ -211,6 +223,75 @@ public struct SourdoughPage: View {
         }
         .padding()
         .sheet(isPresented: $showsBakes) { BakesPage(log: bakes) }
+    }
+
+    /// Folded away once the flour is in: a tap brings it back.
+    private var recipe: some View {
+        Button { showsRecipe.toggle() } label: {
+            if showsRecipe {
+                SmallRecipe(parts: book.bake.parts, isWeighed: true)
+            } else {
+                HStack {
+                    Text("\(book.bake.flourG) g flour, \(book.bake.waterPct) % water").foregroundStyle(Look.dim)
+                    Spacer()
+                    Text("Recipe").fontWeight(.semibold).foregroundStyle(Look.coffee)
+                }
+                .font(.subheadline)
+                .padding(.horizontal, 4)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// How warm the proofing box is now, and how long the dough has fermented.
+private struct BakeGlance: View {
+    let range: (low: Double, high: Double)?
+    let celsius: Double?
+    /// nil: the dough's first step is yet to come.
+    let bulkS: TimeInterval?
+
+    var body: some View {
+        if celsius != nil || bulkS != nil {
+            HStack(spacing: 12) {
+                if let celsius { box(celsius) }
+                if let bulkS {
+                    fact("Bulk so far") { Text(Kitchen.length(minutes: max(0, Int(bulkS / 60)))).foregroundStyle(.white) }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(Look.card, in: RoundedRectangle(cornerRadius: 18))
+        }
+    }
+
+    private func box(_ celsius: Double) -> some View {
+        // To a tenth, as the box's own page judges it.
+        let shown = (celsius * 10).rounded() / 10
+        let isCold = range.map { shown < $0.low } ?? false
+        let isWarm = range.map { shown > $0.high } ?? false
+        return fact(isCold ? "Box, too cold" : isWarm ? "Box, too warm" : "Box") {
+            HStack(spacing: 8) {
+                Text(String(format: "%.1f°", shown)).foregroundStyle(isCold ? Look.time : isWarm ? Look.done : .white)
+                if range != nil, !isCold, !isWarm {
+                    Image(systemName: "checkmark").font(.headline.weight(.heavy)).foregroundStyle(Look.on)
+                        .accessibilityLabel("just right")
+                }
+            }
+        }
+    }
+
+    private func fact(_ name: String, @ViewBuilder _ value: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(name).font(.footnote).foregroundStyle(Look.dim)
+            value().font(.system(size: 28, weight: .bold, design: .rounded).monospacedDigit())
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -240,19 +321,19 @@ public struct PizzaPage: View {
 }
 
 /// A page that asks the proofing box how warm it is while something of its own
-/// rises, to tell when that needs longer.
+/// rises, to say so and to tell when that needs longer.
 private struct RisingTab<Page: View>: View {
     let box: ProofingBox
     let isRising: Bool
-    @ViewBuilder let page: (Date, BoxReadings?) -> Page
+    @ViewBuilder let page: (Date, BoxReadings?, Double?) -> Page
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { page($0.date, readings) }
+        TimelineView(.periodic(from: .now, by: 1)) { page($0.date, readings, readings == nil ? nil : box.reading?.main.celsius) }
             .task(id: phase == .active && isRising) {
                 while phase == .active, isRising, !Task.isCancelled {
                     await box.refresh()
-                    try? await Task.sleep(for: .seconds(30))
+                    try? await Task.sleep(for: .seconds(10))
                 }
             }
     }
@@ -337,14 +418,16 @@ public struct RootView: View {
                 .tabItem { Label("Timers", systemImage: "timer") }
             page {
                 RisingTab(box: proofing, isRising: book.timer(of: .starter) != nil || !book.steps.isEmpty) {
-                    SourdoughPage(book: book, bakes: bakes, now: $0, box: $1)
+                    SourdoughPage(book: book, bakes: bakes, now: $0, box: $1, celsius: $2)
                 }
             }
                 .tabItem { Label { Text("Sourdough") } icon: { Loaf.image } }
             ProofingPage(box: proofing, book: book, bakes: bakes, display: display)
                 .tabItem { Label("Proofing", systemImage: "thermometer.medium") }
             page {
-                RisingTab(box: proofing, isRising: book.timer(of: .pizza) != nil) { PizzaPage(book: book, now: $0, box: $1) }
+                RisingTab(box: proofing, isRising: book.timer(of: .pizza) != nil) { now, box, _ in
+                    PizzaPage(book: book, now: now, box: box)
+                }
             }
                 .tabItem { Label("Pizza", systemImage: "circle.grid.2x2") }
         }

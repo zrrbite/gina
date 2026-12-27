@@ -33,7 +33,7 @@ extension ProofingReading.Marked {
 }
 
 /// The app's one screen: the main temperature large with the other one small
-/// beside it, whether that is right, and how both have gone.
+/// beside it, whether that is right, what is on now, and how both have gone.
 public struct ProofingView: View {
     @ObservedObject var box: ProofingBox
     private let marks: [ProofingMark]
@@ -52,16 +52,18 @@ public struct ProofingView: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 24) {
+        VStack(alignment: .leading, spacing: 12) {
             if let reading = box.reading {
                 figure(reading)
+                running(reading)
                 history(reading)
             } else {
                 searching
             }
             Spacer(minLength: 0)
         }
-        .padding(20)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Look.paper)
     }
@@ -76,31 +78,65 @@ public struct ProofingView: View {
 
     // MARK: The temperature
 
+    /// Well, it says so by a tick alone; else in words, and since when when the
+    /// box has gone quiet.
     private func figure(_ reading: ProofingReading) -> some View {
         let state = box.isFound ? reading.state : nil
         return VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline) {
-                // No colour with it: its line takes the marks'.
-                Text(reading.main.name).foregroundStyle(Look.dim)
-                Spacer()
-                lastSeen(reading.main)
-            }
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
             HStack(alignment: .lastTextBaseline, spacing: 12) {
                 Text(state == nil ? "–" : degrees(reading.main.celsius ?? 0))
-                    .font(.system(size: 96, weight: .bold, design: .rounded).monospacedDigit())
+                    .font(.system(size: 80, weight: .bold, design: .rounded).monospacedDigit())
                     .foregroundStyle(state == nil ? Look.dim : .white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
+                    .accessibilityLabel("\(reading.main.name) \(state == nil ? "" : degrees(reading.main.celsius ?? 0))")
                     .onGeometryChange(for: Bool.self) {
                         $0.frame(in: .named(pageSpace)).maxY < barHeight
                     } action: { isNumberAway = $0 }
                 ForEach(reading.others) { other($0) }
+                Spacer(minLength: 0)
+                if state == .right {
+                    Image(systemName: "checkmark").font(.title.weight(.heavy)).foregroundStyle(Look.right)
+                        .accessibilityLabel("Just right")
+                }
             }
-            Verdict(reading: reading, isFound: box.isFound).font(.title2.weight(.semibold))
+            if state != .right {
+                HStack(alignment: .firstTextBaseline) {
+                    Verdict(reading: reading, isFound: box.isFound).font(.title2.weight(.semibold))
+                    Spacer()
+                    if state == nil { lastSeen(reading.main) }
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// What is on now, and how long it has left: the bake's step, and what
+    /// goes on beside it.
+    @ViewBuilder private func running(_ reading: ProofingReading) -> some View {
+        let on = reading.marked(marks, hours: hours).filter { !$0.isOver }
+        if !on.isEmpty {
+            VStack(spacing: 8) {
+                ForEach(on) { it in
+                    HStack(spacing: 10) {
+                        MarkBadge(it: it)
+                        Text(it.mark.name).font(.headline)
+                        Spacer()
+                        Text(timerInterval: min(it.mark.from, it.mark.to)...it.mark.to, countsDown: true)
+                            .font(.system(.title, design: .rounded).weight(.bold).monospacedDigit())
+                            .multilineTextAlignment(.trailing)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 9)
+            .background(Look.card, in: RoundedRectangle(cornerRadius: 18))
+        }
     }
 
     /// Small beside the large number, and on its line, with the colour it has

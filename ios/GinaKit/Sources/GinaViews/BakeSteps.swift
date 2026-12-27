@@ -3,7 +3,9 @@ import SwiftUI
 
 /// The bake's steps down one line: ticked behind, large where it is now, and
 /// quiet ahead. The next thing to do is the one button that stands out. One
-/// out of turn can still be started, but it asks first.
+/// out of turn can still be started, but it asks first. With the bake under way
+/// it is the step it has come to, as large as there is room for, over a row of
+/// them all.
 struct BakeSteps: View {
     @ObservedObject var book: TimerBook
     let line: BakeLine
@@ -22,6 +24,10 @@ struct BakeSteps: View {
     }
 
     var body: some View {
+        if line.isBaking { underWay } else { list }
+    }
+
+    private var list: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(line.rows) { row in
                 content(row)
@@ -30,6 +36,98 @@ struct BakeSteps: View {
                     .overlay(alignment: .topLeading) { mark(row) }
             }
         }
+    }
+
+    // MARK: Under way
+
+    private var underWay: some View {
+        VStack(spacing: 14) {
+            ForEach(line.rows) { row in
+                switch row.place {
+                case .running(let timer): large(row, timer)
+                case .ready: ready(row)
+                case .choice: StepButton(title: "INTO THE FRIDGE", strong: false) { start(row.step) }.disabled(isBusy)
+                default: EmptyView()
+                }
+            }
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(Array(dots.enumerated()), id: \.offset) { i, dot in stop(dot, i) }
+            }
+            if let row = line.rows.first(where: isAsked) { ask(row) }
+        }
+    }
+
+    private func large(_ row: BakeLine.Row, _ timer: KitchenTimer) -> some View {
+        let left = timer.endsAt.timeIntervalSince(now)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(timer.title).font(.title3.weight(.bold))
+                Spacer()
+                Text("rings at \(timer.endsAt.formatted(date: .omitted, time: .shortened))").foregroundStyle(Look.dim)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            Text(Kitchen.left(left))
+                .font(.system(size: 96, weight: .bold, design: .rounded).monospacedDigit())
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .frame(maxWidth: .infinity, minHeight: 96, maxHeight: 96, alignment: .leading)
+            StepBar(gone: 1 - left / (Double(timer.minutes) * 60))
+            if let cool = box.flatMap({ CoolBox($0, timer: timer, meant: row.step.minutes, now: now) }) {
+                CoolBoxButton(cool: cool) { once { await book.extend(timer, by: cool.moreMinutes) } }
+                    .disabled(isBusy)
+            }
+            HStack(spacing: 10) {
+                StepButton(title: "STOP", strong: false) { book.remove(timer) }
+                    .frame(maxWidth: isFold(row) ? 96 : .infinity)
+                    .accessibilityLabel("Stop \(timer.title)")
+                if isFold(row) {
+                    StepButton(title: "FOLD NOW", strong: false) { start(row.step) }
+                        .disabled(isBusy)
+                }
+            }
+        }
+        .stepCard()
+    }
+
+    /// A step's place in the row. Each fold has its own, until they are many.
+    private struct Dot {
+        let name: String
+        let row: BakeLine.Row
+        let place: BakeLine.Place
+    }
+
+    private var dots: [Dot] {
+        let names = ["Preferment", "Stretch", "Folds", "Fridge"]
+        return line.rows.flatMap { row -> [Dot] in
+            guard isFold(row) else { return [Dot(name: names[row.id], row: row, place: row.place)] }
+            let done = line.folds > 2 ? [Dot(name: "\(line.folds) folds", row: row, place: .done)]
+                : (0..<line.folds).map { Dot(name: "Fold \($0 + 1)", row: row, place: .done) }
+            return done + [Dot(name: row.isCurrent ? "Fold \(line.folds + 1)" : "Folds", row: row, place: row.place)]
+        }
+    }
+
+    private func stop(_ dot: Dot, _ i: Int) -> some View {
+        let isNow = dot.row.isCurrent && dot.place != .done
+        let isBehind = dot.row.id < current || (dot.row.id == current && !isNow)
+        return Button { asked = dot.row.id } label: {
+            VStack(spacing: 6) {
+                ZStack {
+                    HStack(spacing: 0) {
+                        thread(i == 0 ? .clear : isBehind || isNow ? Look.coffee : Look.thread, wide: true)
+                        thread(i == dots.count - 1 ? .clear : isBehind ? Look.coffee : Look.thread, wide: true)
+                    }
+                    StepMark(number: dot.row.id + 1, place: dot.place)
+                }
+                Text(dot.name).font(.caption).foregroundStyle(isNow ? .white : Look.dim)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .allowsHitTesting(!dot.row.isCurrent && dot.place != .choice)
     }
 
     // MARK: The line
@@ -47,7 +145,9 @@ struct BakeSteps: View {
         .accessibilityHidden(true)
     }
 
-    private func thread(_ colour: Color) -> some View { Rectangle().fill(colour).frame(width: 3) }
+    private func thread(_ colour: Color, wide: Bool = false) -> some View {
+        Rectangle().fill(colour).frame(width: wide ? nil : 3, height: wide ? 3 : nil)
+    }
 
     private func isLarge(_ row: BakeLine.Row) -> Bool { row.isCurrent || row.place == .choice || isAsked(row) }
 
@@ -239,7 +339,9 @@ struct CoolBoxButton: View {
     }
 }
 
-private extension BakeLine {
+extension BakeLine {
+    /// Begun, and not in the fridge yet.
+    var isBaking: Bool { isUnderWay && !isOver }
     var isOver: Bool { rows.contains { $0.place == .over } }
 }
 

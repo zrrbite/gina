@@ -70,6 +70,9 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
     private var laps: [BakeRecord.Lap] = []
     /// Of the bake under way; one in the fridge has them in its record.
     public var steps: [TimerRun] { bake.isUnderWay ? laps.map(\.run) : [] }
+    /// When the dough's first step began: the bulk fermentation counts from
+    /// there, as in the bake's record. nil before it, and with no bake.
+    public var bulkFrom: Date? { bake.isUnderWay ? laps.first { $0.step > 0 }?.run.from : nil }
     /// What the kitchen display baked by then is no longer of the graph: a bake
     /// went into the fridge here, or a new one began.
     @Published private(set) var graphFrom: Date? { didSet { save() } }

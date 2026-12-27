@@ -63,10 +63,20 @@ import Testing
     ]
     let cold = BoxReadings(low: 25, high: 29, minutes: (-90...140).map { .init(at: at(Double($0)), celsius: 22.4) })
     let slow = [
-        Shot(name: "A cold box, first stretch", page: SourdoughPage(book: await book([(0, 0), (1, 20)]), bakes: none, now: at(31.6), box: cold)),
-        Shot(name: "A cold box, a fold", page: SourdoughPage(book: await book(folds), bakes: none, now: at(126), box: cold)),
+        Shot(name: "A cold box, first stretch", page: SourdoughPage(book: await book([(0, 0), (1, 20)]), bakes: none, now: at(31.6), box: cold, celsius: 22.4)),
+        Shot(name: "A cold box, a fold", page: SourdoughPage(book: await book(folds), bakes: none, now: at(126), box: cold, celsius: 22.4)),
         Shot(name: "A cold box, the starter", page: SourdoughPage(book: fed, bakes: bakes, now: at(0), box: cold)),
     ]
+    let warm = BoxReadings(low: 25, high: 29, minutes: (0...126).map { .init(at: at(Double($0)), celsius: 27) })
+    let many: [(Int, Double)] = [(1, 20)] + (0..<5).map { (2, 50 + 60 * Double($0)) }
+    let looks = [
+        Shot(name: "The preferment", page: SourdoughPage(book: await book([(0, 0)]), bakes: bakes, now: at(7), box: warm, celsius: 27)),
+        Shot(name: "A fold", page: SourdoughPage(book: await book(folds), bakes: bakes, now: at(126), box: warm, celsius: 27)),
+        Shot(name: "Fold again, or the fridge", page: SourdoughPage(book: await book(folds), bakes: bakes, now: at(171), box: warm, celsius: 27)),
+        Shot(name: "Many folds, going back", page: SourdoughPage(book: await book(many), bakes: bakes, now: at(290), box: warm, celsius: 29.4, asked: 1)),
+    ]
+    let lookRow = HStack(alignment: .top, spacing: 20) { ForEach(0..<4) { looks[$0] } }
+    try draw(lookRow.padding(20).background(Color(white: 0.25)), to: folder.appending(path: "newlook.png"))
     let slowRow = HStack(alignment: .top, spacing: 20) { ForEach(0..<3) { slow[$0] } }
     try draw(slowRow.padding(20).background(Color(white: 0.25)), to: folder.appending(path: "coldbox.png"))
     let row = HStack(alignment: .top, spacing: 20) { ForEach(0..<4) { starters[$0] } }
