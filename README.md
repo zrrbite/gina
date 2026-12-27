@@ -345,22 +345,21 @@ their countdowns are in the top bar on every screen, coffee's too, and on
 the screensaver. The timer needs no scale.
 
 When one ends, the screen wakes and shows it, big, until any key; the Gina
-isn't picked up for it. While a timer or the stopwatch runs, or a timer
-has ended unseen, the screen stays as you left it: it never goes off, and
-the screensaver doesn't come on by itself (Esc on WHAT'S ON? still puts it
-up). The countdown is in the top bar, and in the season the snow falls
-behind it: screensaver enough. The Gina is still let go after `saver-after`
-minutes, as she is under the screensaver (`saver-disconnect`), so a long
-timer doesn't flatten her battery; a key or a tap brings her back. A recipe
-on the screen (SOURDOUGH or PIZZA) holds it the same way without a timer,
-for 20 minutes after the last key or tap (or weight moving on the Gina,
-while she is still connected): long enough to weigh the dough
-out before the screensaver hides it. Running
-and recent
-timers are kept in `~/.config/gina/timers` and `recent-timers`, so a
-restart picks them up; one that ended meanwhile is shown as having ended
-while the console was off. The console starts in the mode it was last in
-(`~/.config/gina/activity`).
+isn't picked up for it. One nobody has seen doesn't keep the screen on: the
+screensaver and `sleep-after` come as ever, and the key that wakes it finds
+the ended timer still there. While a timer or the stopwatch runs, the screen
+stays as you left it: it never goes off, and the screensaver doesn't come on
+by itself (Esc on WHAT'S ON? still puts it up). The countdown is in the top
+bar, and in the season the snow falls behind it: screensaver enough. The Gina
+is still let go after `saver-after` minutes, as she is under the screensaver
+(`saver-disconnect`), so a long timer doesn't flatten her battery; a key or a
+tap brings her back. A recipe on the screen (SOURDOUGH or PIZZA) holds it the
+same way without a timer, for 20 minutes after the last key or tap (or weight
+moving on the Gina, while she is still connected): long enough to weigh the
+dough out before the screensaver hides it. Running and recent timers are kept
+in `~/.config/gina/timers` and `recent-timers`, so a restart picks them up;
+one that ended meanwhile is shown as having ended while the console was off.
+The console starts in the mode it was last in (`~/.config/gina/activity`).
 
 **Baking.** BAKING, on WHAT'S ON?, opens WHAT ARE WE BAKING?: SOURDOUGH
 and PIZZA. SOURDOUGH works out a loaf in baker's percentages: type the

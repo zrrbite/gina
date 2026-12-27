@@ -1771,14 +1771,16 @@ private:
         }
         // Short idle: the screensaver, still connected so a cup wakes it.
         // Long idle: off and disconnected.
-        // A timer running, or one ended and not yet seen, holds the screen
-        // as it is, the countdown in its top bar: no saver, never off. Only
-        // the saver's other job is done then, letting go of the Gina. A
+        // A timer running holds the screen as it is, the countdown in its top
+        // bar: no saver, never off. Only the saver's other job is done then,
+        // letting go of the Gina. One that has ended doesn't: checkTimers
+        // counted its end as activity, so it has the usual minutes on the
+        // screen, and it is still there when a key or a tap wakes it. A
         // recipe on the screen holds it the same way for RECIPE_HOLD_S after
         // the last key: it is read while the dough is weighed out.
         IdleStage stage = idleStage(
             session_.phase(), quiet, settings_.saverAfterMin * 60.0, settings_.sleepAfterMin * 60.0,
-            timers_.any() || watch_.has_value() || !done_.empty(), sourdough_ || pizza_);
+            timers_.any() || watch_.has_value(), sourdough_ || pizza_);
         if (stage == IdleStage::Off && newYearsNight())
         {
             // New Year's Eve: the fireworks stay up all evening, and a dark

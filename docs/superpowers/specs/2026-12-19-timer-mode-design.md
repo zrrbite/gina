@@ -221,6 +221,9 @@ My calls, after the builder check.
   screen hasn't been put away, the screensaver no longer comes on by
   itself. The Gina is still let go at its time. Esc on WHAT'S ON? still
   puts it up.)*
+  *(Changed 2026-12-27: a done screen no longer holds the screen. The
+  screensaver and screen-off come at their usual times after the alarm,
+  and waking the screen shows it again.)*
 - **A timer ending wakes the screen:** the backlight and the screensaver,
   and its done screen comes up. It doesn't pick up the scale: that waits
   for a key, a tap or the next pour, so a timer ending in the night never

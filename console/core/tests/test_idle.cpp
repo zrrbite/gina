@@ -97,7 +97,7 @@ static void testNeverWithABrewUnfinished()
     CHECK(idleStage(Phase::Ready, 10000.0, 120.0, 300.0) == IdleStage::On);
 }
 
-// A timer running, or one ended and not yet seen, holds the screen: it stays
+// A timer running holds the screen: it stays
 // as it was left, however long the quiet. No screensaver over it, and never
 // off. From the saver's time on it is Held: the saver's other job, letting
 // go of the Gina, is still to do.

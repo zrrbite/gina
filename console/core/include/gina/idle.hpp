@@ -57,7 +57,7 @@ constexpr double RECIPE_HOLD_S = 1200.0;
 // screensaver (after _saverAfterS; the Gina stays connected, so a cup wakes
 // it), or nothing (after _sleepAfterS; off and disconnected). 0 or less turns
 // a stage off. Never anything but On with a brew unfinished. _keepOn (a
-// timer running, or one ended and not yet seen) holds the screen: it stays
+// timer running) holds the screen: it stays
 // as it was left, the timer in its top bar, never Saver and never Off. From
 // the saver's time on that is Held, not On: the saver's other job, letting
 // go of the Gina, is still to do. _recipeUp (SOURDOUGH or PIZZA on the
