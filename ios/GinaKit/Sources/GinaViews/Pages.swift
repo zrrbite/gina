@@ -299,8 +299,11 @@ private struct BakeGlance: View {
         let isCold = box.map { shown < $0.low } ?? false
         let isWarm = box.map { shown > $0.high } ?? false
         return fact(isCold ? "Box, too cold" : isWarm ? "Box, too warm" : "Box") {
-            Text(String(format: "%.1f°", shown))
-                .foregroundStyle(isCold ? Look.time : isWarm ? Look.done : box == nil ? .white : Look.on)
+            HStack(spacing: 10) {
+                Text(String(format: "%.1f°", shown))
+                    .foregroundStyle(isCold ? Look.time : isWarm ? Look.done : box == nil ? .white : Look.on)
+                if box != nil { Lamp(isLit: !isCold && !isWarm) }
+            }
         }
     }
 
@@ -313,6 +316,21 @@ private struct BakeGlance: View {
         .minimumScaleFactor(0.7)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Lit green while the box is where it should be, dark while it isn't.
+private struct Lamp: View {
+    let isLit: Bool
+
+    var body: some View {
+        Circle()
+            .fill(isLit ? Look.on : Look.raised)
+            .overlay { Circle().strokeBorder(isLit ? .clear : Look.ring, lineWidth: 1.5) }
+            .frame(width: 16, height: 16)
+            .shadow(color: isLit ? Look.on.opacity(0.9) : .clear, radius: 7)
+            .accessibilityLabel(isLit ? "just right" : "")
+            .accessibilityHidden(!isLit)
     }
 }
 
