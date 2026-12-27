@@ -238,12 +238,10 @@ import Testing
         }),
         AnyView(VStack(spacing: 0) {
             DoughSwitch(isPizza: .constant(false)).padding([.horizontal, .top])
-            BoxRow(box: box, celsius: 23.4) {}.padding([.horizontal, .top])
             SourdoughPage(book: fresh(), bakes: bakes, now: at(126), box: box, celsius: 23.4, plans: plans)
         }),
         AnyView(VStack(spacing: 0) {
             DoughSwitch(isPizza: .constant(true)).padding([.horizontal, .top])
-            BoxRow(box: box, celsius: 27) {}.padding([.horizontal, .top])
             PizzaPage(book: fresh(), now: at(126), box: box, celsius: 27, plans: plans)
         }),
         AnyView(VStack(spacing: 0) {

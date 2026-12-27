@@ -34,10 +34,6 @@ struct DoughPage: View {
             ScrollView {
                 VStack(spacing: 0) {
                     DoughSwitch(isPizza: $isPizza).padding([.horizontal, .top])
-                    if !Self.hasGlance(isPizza: isPizza, book: book, now: .now) {
-                        BoxRow(box: readings, celsius: readings == nil ? nil : box.reading?.main.celsius) { showsBox = true }
-                            .padding([.horizontal, .top])
-                    }
                     TimelineView(.periodic(from: .now, by: 1)) { page(now: $0.date) }
                 }
             }
@@ -60,12 +56,6 @@ struct DoughPage: View {
             SourdoughPage(book: book, bakes: bakes, now: now, box: readings, celsius: celsius, marks: marks,
                           plans: plans, backup: backup) { showsBox = true }
         }
-    }
-
-    /// Whether the page has the box at its top itself, with a small graph:
-    /// with something rising. Else it is there in one line.
-    static func hasGlance(isPizza: Bool, book: TimerBook, now: Date) -> Bool {
-        isPizza ? book.timer(of: .pizza) != nil : book.line(at: now).isBaking || book.timer(of: .starter) != nil
     }
 
     /// None from a box that is silent now, or out of reach.

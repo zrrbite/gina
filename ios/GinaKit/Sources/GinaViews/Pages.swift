@@ -214,6 +214,8 @@ public struct SourdoughPage: View {
                     BoxGlance(box: box, celsius: celsius, name: "Since feeding", since: starter.startedAt, now: now,
                               from: starter.startedAt, marks: marks, onGraph: onGraph)
                     LooseCard(.starter, book: book, now: now, box: box, isOpen: $setsStarter, isLarge: true)
+                } else {
+                    BoxGlance(box: box, celsius: celsius, now: now, marks: marks, onGraph: onGraph)
                 }
                 SmallRecipe(parts: book.bake.parts, isWeighed: line.isUnderWay)
             }
@@ -274,12 +276,12 @@ public struct SourdoughPage: View {
 struct BoxGlance: View {
     let box: BoxReadings?
     let celsius: Double?
-    /// What is counted, and since when; nil: the dough's first step is yet to come.
-    let name: String
-    let since: Date?
+    /// What is counted, and since when; nil: nothing is yet.
+    var name = ""
+    var since: Date?
     let now: Date
-    /// Where the graph begins: with the bake, or the starter.
-    let from: Date?
+    /// Where the graph begins: with the bake, or the starter; nil: three hours back.
+    var from: Date?
     let marks: [ProofingMark]
     let onGraph: () -> Void
 
@@ -297,7 +299,7 @@ struct BoxGlance: View {
                 }
                 if let box, let last = box.minutes.last?.at {
                     // All of it, or an hour while there is less of it.
-                    let shown = min(from ?? last, last.addingTimeInterval(-3600))
+                    let shown = from.map { min($0, last.addingTimeInterval(-3600)) } ?? last.addingTimeInterval(-3 * 3600)
                     // Not drawn anew each second, with the page.
                     MiniGraph(box: BoxReadings(low: box.low, high: box.high, minutes: box.minutes.filter { $0.at >= shown }),
                               marks: marks).equatable()
@@ -360,35 +362,6 @@ struct BoxState {
     }
 }
 
-/// The box in one line, while nothing rises: a tap opens its page.
-struct BoxRow: View {
-    let box: BoxReadings?
-    let celsius: Double?
-    let onTap: () -> Void
-
-    var body: some View {
-        let state = BoxState(celsius: celsius, box: box)
-        Button(action: onTap) {
-            HStack(spacing: 10) {
-                Text(state.name).font(.headline).foregroundStyle(.white)
-                Spacer()
-                Text(state.number)
-                    .font(.system(size: 28, weight: .bold, design: .rounded).monospacedDigit())
-                    .foregroundStyle(state.colour)
-                if celsius != nil, box != nil { Lamp(isLit: state.isRight) }
-                Image(systemName: "chevron.right").fontWeight(.semibold).foregroundStyle(Look.coffee)
-            }
-            .lineLimit(1)
-            .padding(.horizontal, 16)
-            .frame(minHeight: 56)
-            .background(Look.card, in: RoundedRectangle(cornerRadius: 18))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint("Opens the proofing box")
-    }
-}
-
 private struct MiniGraph: View, Equatable {
     let box: BoxReadings
     let marks: [ProofingMark]
@@ -429,6 +402,8 @@ public struct PizzaPage: View {
                 BoxGlance(box: box, celsius: celsius, name: "Rising so far", since: rise.startedAt, now: now,
                           from: rise.startedAt, marks: marks, onGraph: onGraph)
                 LooseCard(.pizza, book: book, now: now, box: box, isOpen: $setsRise, isLarge: true)
+            } else {
+                BoxGlance(box: box, celsius: celsius, now: now, marks: marks, onGraph: onGraph)
             }
             if rise == nil {
                 Recipe(parts: book.pizza.parts)
