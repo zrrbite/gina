@@ -1,5 +1,6 @@
 import AppKit
 import GinaKit
+import ProofingKit
 import SwiftUI
 import Testing
 
@@ -67,13 +68,22 @@ import Testing
         Shot(name: "A cold box, a fold", page: SourdoughPage(book: await book(folds), bakes: none, now: at(126), box: cold, celsius: 22.4)),
         Shot(name: "A cold box, the starter", page: SourdoughPage(book: fed, bakes: bakes, now: at(0), box: cold)),
     ]
-    let warm = BoxReadings(low: 25, high: 29, minutes: (0...126).map { .init(at: at(Double($0)), celsius: 27) })
+    let warm = BoxReadings(low: 25, high: 29, minutes: (-80...290).map { minute in
+        .init(at: at(Double(minute)), celsius: 27.3 - 4 * exp(-Double(minute + 80) / 60) + 0.3 * sin(Double(minute) / 25))
+    })
     let many: [(Int, Double)] = [(1, 20)] + (0..<5).map { (2, 50 + 60 * Double($0)) }
+    func look(_ name: String, _ steps: [(Int, Double)], _ minute: Double, _ celsius: Double, asked: Int? = nil) async -> Shot {
+        let book = await book(steps)
+        let box = BoxReadings(low: 25, high: 29, minutes: warm.minutes.filter { $0.at <= at(minute) })
+        let marks = book.steps.map { ProofingMark(name: $0.title, from: $0.from, to: $0.to) }
+        return Shot(name: name, page: SourdoughPage(book: book, bakes: bakes, now: at(minute), box: box, celsius: celsius,
+                                                    marks: marks, asked: asked))
+    }
     let looks = [
-        Shot(name: "The preferment", page: SourdoughPage(book: await book([(0, 0)]), bakes: bakes, now: at(7), box: warm, celsius: 27)),
-        Shot(name: "A fold", page: SourdoughPage(book: await book(folds), bakes: bakes, now: at(126), box: warm, celsius: 27)),
-        Shot(name: "Fold again, or the fridge", page: SourdoughPage(book: await book(folds), bakes: bakes, now: at(171), box: warm, celsius: 27)),
-        Shot(name: "Many folds, going back", page: SourdoughPage(book: await book(many), bakes: bakes, now: at(290), box: warm, celsius: 29.4, asked: 1)),
+        await look("The preferment, too cold", [(0, 0)], 7, 24.2),
+        await look("A fold", folds, 126, 27),
+        await look("Fold again, or the fridge", folds, 171, 27),
+        await look("Many folds, going back, too warm", many, 290, 29.4, asked: 1),
     ]
     let lookRow = HStack(alignment: .top, spacing: 20) { ForEach(0..<4) { looks[$0] } }
     try draw(lookRow.padding(20).background(Color(white: 0.25)), to: folder.appending(path: "newlook.png"))

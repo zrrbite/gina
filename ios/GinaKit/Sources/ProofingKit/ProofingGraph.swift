@@ -97,6 +97,50 @@ public struct PastProofing: View {
     }
 }
 
+/// The box's line alone, small, for another page: in the marks' colours, over
+/// the green, with nothing to read off it but where it goes.
+public struct ProofingGlance: View {
+    private let reading: ProofingReading
+    private let marks: [ProofingMark]
+
+    /// The box's minutes, oldest first, and where they should have been. All
+    /// the marks, or their colours would be others than on the box's own page.
+    public init(minutes: [(at: Date, celsius: Double)], range: ClosedRange<Double>, marks: [ProofingMark]) {
+        reading = ProofingReading(past: minutes, range: range)
+        self.marks = marks
+    }
+
+    public var body: some View {
+        let hours = 24 * 365
+        let lines = reading.lines(hours: hours)
+        let marked = reading.marked(marks, hours: hours)
+        let drawn = marked.filter(\.mark.isBeside) + marked.filter { !$0.mark.isBeside }
+        Chart {
+            RectangleMark(yStart: .value("From", reading.range.lowerBound), yEnd: .value("To", reading.range.upperBound))
+                .foregroundStyle(Look.right.opacity(0.18))
+            ForEach(reading.main.points) { point in
+                LineMark(x: .value("Time", point.at), y: .value("Temperature", point.celsius),
+                         series: .value("Run", "box \(point.run)"))
+                    .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                    .foregroundStyle(Look.box)
+            }
+            ForEach(drawn) { it in
+                ForEach(it.points) { point in
+                    LineMark(x: .value("Time", point.at), y: .value("Temperature", point.celsius),
+                             series: .value("Run", "mark \(it.id) \(point.run)"))
+                        .lineStyle(StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+                        .foregroundStyle(it.colour)
+                }
+            }
+        }
+        .chartXAxis(.hidden)
+        .chartYAxis(.hidden)
+        .chartXScale(domain: reading.span(lines, []))
+        .chartYScale(domain: reading.scale(lines))
+        .accessibilityHidden(true)
+    }
+}
+
 /// A mark's number or letter, the same on the graph, in the list and by its
 /// countdown.
 struct MarkBadge: View {

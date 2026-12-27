@@ -165,6 +165,8 @@ public struct SourdoughPage: View {
     let now: Date
     private let box: BoxReadings?
     private let celsius: Double?
+    private let marks: [ProofingMark]
+    private let onGraph: () -> Void
     private let asked: Int?
     private let setsStarter: Bool
     @State private var showsBakes = false
@@ -172,15 +174,19 @@ public struct SourdoughPage: View {
     @State private var showsRecipe = false
 
     /// `box`: the proofing box's temperatures, when they are known, and the one
-    /// it has now.
-    public init(book: TimerBook, bakes: BakeLog, now: Date, box: BoxReadings? = nil, celsius: Double? = nil) {
-        self.init(book: book, bakes: bakes, now: now, box: box, celsius: celsius, asked: nil)
+    /// it has now; `marks` what is on its graph, and `onGraph` opens that.
+    public init(book: TimerBook, bakes: BakeLog, now: Date, box: BoxReadings? = nil, celsius: Double? = nil,
+                marks: [ProofingMark] = [], onGraph: @escaping () -> Void = {}) {
+        self.init(book: book, bakes: bakes, now: now, box: box, celsius: celsius, marks: marks, onGraph: onGraph,
+                  asked: nil)
     }
 
     /// With a step tapped out of turn, or the starter about to be set, for a
     /// picture of it.
-    init(book: TimerBook, bakes: BakeLog, now: Date, box: BoxReadings? = nil, celsius: Double? = nil, asked: Int?,
-         setsStarter: Bool = false) {
+    init(book: TimerBook, bakes: BakeLog, now: Date, box: BoxReadings? = nil, celsius: Double? = nil,
+         marks: [ProofingMark] = [], onGraph: @escaping () -> Void = {}, asked: Int?, setsStarter: Bool = false) {
+        self.marks = marks
+        self.onGraph = onGraph
         self.celsius = celsius
         self.box = box
         self.setsStarter = setsStarter
@@ -195,8 +201,8 @@ public struct SourdoughPage: View {
         VStack(alignment: .leading, spacing: 14) {
             TroubleNote(book: book)
             if line.isBaking {
-                BakeGlance(range: box.map { ($0.low, $0.high) }, celsius: celsius,
-                           bulkS: book.bulkFrom.map { now.timeIntervalSince($0) })
+                BakeGlance(box: box, celsius: celsius, bulkS: book.bulkFrom.map { now.timeIntervalSince($0) },
+                           from: book.steps.first?.from, marks: marks, onGraph: onGraph)
             } else {
                 SmallRecipe(parts: book.bake.parts, isWeighed: line.isUnderWay)
             }
@@ -248,17 +254,36 @@ public struct SourdoughPage: View {
 
 /// How warm the proofing box is now, and how long the dough has fermented.
 private struct BakeGlance: View {
-    let range: (low: Double, high: Double)?
+    let box: BoxReadings?
     let celsius: Double?
     /// nil: the dough's first step is yet to come.
     let bulkS: TimeInterval?
+    /// When the bake began.
+    let from: Date?
+    let marks: [ProofingMark]
+    let onGraph: () -> Void
 
     var body: some View {
         if celsius != nil || bulkS != nil {
-            HStack(spacing: 12) {
-                if let celsius { box(celsius) }
-                if let bulkS {
-                    fact("Bulk so far") { Text(Kitchen.length(minutes: max(0, Int(bulkS / 60)))).foregroundStyle(.white) }
+            VStack(spacing: 10) {
+                HStack(spacing: 12) {
+                    if let celsius { temperature(celsius) }
+                    if let bulkS {
+                        fact("Bulk so far") { Text(Kitchen.length(minutes: max(0, Int(bulkS / 60)))).foregroundStyle(.white) }
+                    }
+                }
+                if let box, let last = box.minutes.last?.at {
+                    // The bake, or an hour while there is less of it.
+                    let shown = min(from ?? last, last.addingTimeInterval(-3600))
+                    Button(action: onGraph) {
+                        // Not drawn anew each second, with the page.
+                        MiniGraph(box: BoxReadings(low: box.low, high: box.high, minutes: box.minutes.filter { $0.at >= shown }),
+                                  marks: marks).equatable()
+                            .frame(height: 64)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("The proofing box's graph")
                 }
             }
             .padding(.horizontal, 16)
@@ -267,19 +292,15 @@ private struct BakeGlance: View {
         }
     }
 
-    private func box(_ celsius: Double) -> some View {
+    /// Blue, green or red, as it is on the box's own page.
+    private func temperature(_ celsius: Double) -> some View {
         // To a tenth, as the box's own page judges it.
         let shown = (celsius * 10).rounded() / 10
-        let isCold = range.map { shown < $0.low } ?? false
-        let isWarm = range.map { shown > $0.high } ?? false
+        let isCold = box.map { shown < $0.low } ?? false
+        let isWarm = box.map { shown > $0.high } ?? false
         return fact(isCold ? "Box, too cold" : isWarm ? "Box, too warm" : "Box") {
-            HStack(spacing: 8) {
-                Text(String(format: "%.1f°", shown)).foregroundStyle(isCold ? Look.time : isWarm ? Look.done : .white)
-                if range != nil, !isCold, !isWarm {
-                    Image(systemName: "checkmark").font(.headline.weight(.heavy)).foregroundStyle(Look.on)
-                        .accessibilityLabel("just right")
-                }
-            }
+            Text(String(format: "%.1f°", shown))
+                .foregroundStyle(isCold ? Look.time : isWarm ? Look.done : box == nil ? .white : Look.on)
         }
     }
 
@@ -292,6 +313,25 @@ private struct BakeGlance: View {
         .minimumScaleFactor(0.7)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+    }
+}
+
+private struct MiniGraph: View, Equatable {
+    let box: BoxReadings
+    let marks: [ProofingMark]
+
+    var body: some View {
+        ProofingGlance(minutes: box.minutes.map { ($0.at, $0.celsius) }, range: box.low...max(box.low, box.high), marks: marks)
+    }
+}
+
+/// What goes on the box's graph: the steps of the bake with a pizza's rises,
+/// which are doughs too, and the starter beside them.
+@MainActor private func proofingMarks(book: TimerBook, display: KitchenDisplay) -> [ProofingMark] {
+    (bakeRuns(book: book, display: display) + book.runs(of: .pizza, at: .now)).map {
+        ProofingMark(name: $0.title, from: $0.from, to: $0.to)
+    } + book.runs(of: .starter, at: .now).map {
+        ProofingMark(name: $0.title, from: $0.from, to: $0.to, isBeside: true)
     }
 }
 
@@ -359,12 +399,7 @@ private struct ProofingPage: View {
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        let marks = (bakeRuns(book: book, display: display) + book.runs(of: .pizza, at: .now)).map {
-            ProofingMark(name: $0.title, from: $0.from, to: $0.to)
-        } + book.runs(of: .starter, at: .now).map {
-            ProofingMark(name: $0.title, from: $0.from, to: $0.to, isBeside: true)
-        }
-        ProofingScreen(box: box, marks: marks) {
+        ProofingScreen(box: box, marks: proofingMarks(book: book, display: display)) {
             if !bakes.bakes.isEmpty {
                 WideButton(title: "BAKES", detail: "\(bakes.bakes.count)") { showsBakes = true }
                     .padding([.horizontal, .bottom], 20)
@@ -398,6 +433,9 @@ public struct RootView: View {
     let display: KitchenDisplay
     let feel: PourFeel
     let proofing: ProofingBox
+    @State private var tab = Tab.coffee
+
+    private enum Tab { case coffee, timers, sourdough, proofing, pizza }
 
     public init(book: TimerBook, coffee: Coffee, log: BrewLog, bakes: BakeLog, display: KitchenDisplay,
                 feel: PourFeel, proofing: ProofingBox) {
@@ -411,25 +449,31 @@ public struct RootView: View {
     }
 
     public var body: some View {
-        TabView {
+        TabView(selection: $tab) {
             page { CoffeePage(coffee: coffee, log: log, display: display, feel: feel) }
                 .tabItem { Label("Coffee", systemImage: "cup.and.saucer") }
+                .tag(Tab.coffee)
             page { TimelineView(.periodic(from: .now, by: 1)) { TimersPage(book: book, display: display, now: $0.date) } }
                 .tabItem { Label("Timers", systemImage: "timer") }
+                .tag(Tab.timers)
             page {
                 RisingTab(box: proofing, isRising: book.timer(of: .starter) != nil || !book.steps.isEmpty) {
-                    SourdoughPage(book: book, bakes: bakes, now: $0, box: $1, celsius: $2)
+                    SourdoughPage(book: book, bakes: bakes, now: $0, box: $1, celsius: $2,
+                                  marks: proofingMarks(book: book, display: display)) { tab = .proofing }
                 }
             }
                 .tabItem { Label { Text("Sourdough") } icon: { Loaf.image } }
+                .tag(Tab.sourdough)
             ProofingPage(box: proofing, book: book, bakes: bakes, display: display)
                 .tabItem { Label("Proofing", systemImage: "thermometer.medium") }
+                .tag(Tab.proofing)
             page {
                 RisingTab(box: proofing, isRising: book.timer(of: .pizza) != nil) { now, box, _ in
                     PizzaPage(book: book, now: now, box: box)
                 }
             }
                 .tabItem { Label("Pizza", systemImage: "circle.grid.2x2") }
+                .tag(Tab.pizza)
         }
         .tint(Look.coffee)
         .preferredColorScheme(.dark)
