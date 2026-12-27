@@ -5,6 +5,8 @@ import Wrist
 /// The brews, the phone's and the kitchen display's, newest first.
 struct BrewLogPage: View {
     @ObservedObject var log: BrewLog
+    let feel: PourFeel
+    @State private var showsFeel = false
     @State private var asked: Brew? // to be removed, if they are sure
     @Environment(\.dismiss) private var dismiss
 
@@ -38,11 +40,13 @@ struct BrewLogPage: View {
                     .padding(.vertical, 12)
                     .background(Look.card, in: RoundedRectangle(cornerRadius: 18))
                 }
+                WideButton(title: "WHAT YOU FEEL", detail: "while pouring") { showsFeel = true }
                 LazyVStack(spacing: 12) { ForEach(log.brews) { row($0) } }
             }
             .padding()
         }
         .background(Look.paper)
+        .sheet(isPresented: $showsFeel) { FeelPage(feel: feel) }
         .confirmationDialog("Remove this brew from the log?", isPresented: isAsking,
                             titleVisibility: .visible, presenting: asked) { brew in
             Button("Remove", role: .destructive) {

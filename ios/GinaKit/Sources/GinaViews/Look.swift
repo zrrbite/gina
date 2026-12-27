@@ -157,6 +157,29 @@ struct WideButton: View {
     }
 }
 
+/// One of a few buttons side by side.
+struct Tile: View {
+    let title: String
+    let detail: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 2) {
+                Text(title).font(.subheadline.weight(.bold)).foregroundStyle(.white)
+                Text(detail).font(.footnote).foregroundStyle(Look.dim)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .background(Look.card, in: RoundedRectangle(cornerRadius: 14))
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// What went wrong, until it is read.
 struct TroubleNote: View {
     @ObservedObject var book: TimerBook

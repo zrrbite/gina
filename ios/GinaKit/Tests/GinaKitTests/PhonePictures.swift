@@ -202,6 +202,60 @@ import Testing
     try draw(buttons.padding(20).background(Color(white: 0.25)), to: folder.appending(path: "planbutton.png"))
 }
 
+/// The three tabs, as they are used most.
+@MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["GINA_PICTURES"] != nil)) func drawTheTabs() async throws {
+    let folder = URL(filePath: ProcessInfo.processInfo.environment["GINA_PICTURES"]!)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let start = Date(timeIntervalSince1970: 1_798_200_000)
+    func at(_ minutes: Double) -> Date { start.addingTimeInterval(minutes * 60) }
+    func fresh() -> TimerBook { TimerBook(folder: .temporaryDirectory.appending(path: UUID().uuidString), alarms: Quiet()) }
+    let its = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    let plans = PlanBook(folder: its, reminders: Silent())
+    let bakes = BakeLog(folder: its)
+    bakes.add(BakeRecord(flourG: 500, waterPct: 75, folds: 4, laps: [], fridgeAt: at(-3700)))
+    let bread = fresh()
+    for (step, minute) in [(0, 0.0), (1, 20), (2, 50), (2, 110)] { await bread.startStep(Bake.steps[step], now: at(minute)) }
+    let box = BoxReadings(low: 25, high: 29, minutes: (0...126).map { .init(at: at(Double($0)), celsius: 27 - exp(-Double($0) / 30)) })
+    let marks = bread.steps.map { ProofingMark(name: $0.title, from: $0.from, to: $0.to) }
+    let rising = fresh()
+    await rising.start(.pizza, from: at(80), now: at(126))
+    let timers = fresh()
+    for (title, minutes) in [("Eggs", 7), ("Rice", 12)] {
+        _ = await timers.start(title: title, minutes: minutes, now: at(100))
+        timers.remove(try #require(timers.timers.first))
+    }
+    _ = await timers.start(title: "Pizza", minutes: 20, now: at(113))
+    let store = freshStore()
+    let coffee = Coffee(link: NoScale(), store: store), display = KitchenDisplay(link: NetworkDisplay(), store: store)
+    let feel = PourFeel(coffee: coffee, display: display) { _, _ in }
+    display.isOn = true
+    let pages: [AnyView] = [
+        AnyView(CoffeePage(coffee: coffee, log: BrewLog(folder: its), display: display, feel: feel)),
+        AnyView(TimersPage(book: timers, display: display, now: at(126))),
+        AnyView(VStack(spacing: 0) {
+            DoughSwitch(isPizza: .constant(false)).padding([.horizontal, .top])
+            SourdoughPage(book: bread, bakes: bakes, now: at(126), box: box, celsius: 27, marks: marks, plans: plans)
+        }),
+        AnyView(VStack(spacing: 0) {
+            DoughSwitch(isPizza: .constant(true)).padding([.horizontal, .top])
+            PizzaPage(book: fresh(), now: at(126), box: box, celsius: 27, plans: plans)
+        }),
+        AnyView(VStack(spacing: 0) {
+            DoughSwitch(isPizza: .constant(true)).padding([.horizontal, .top])
+            PizzaPage(book: rising, now: at(126), box: box, celsius: 27,
+                      marks: [ProofingMark(name: "PIZZA RISE", from: at(80), to: at(200))], plans: plans)
+        }),
+    ]
+    // The line is the foot of an iPhone 13 mini's page, over the tabs.
+    let row = HStack(alignment: .top, spacing: 20) {
+        ForEach(0..<5) { i in
+            pages[i].frame(width: 375, height: 900, alignment: .top).background(Look.paper)
+                .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.3)).frame(height: 1).offset(y: 679) }
+        }
+    }
+    try draw(row.padding(20).background(Color(white: 0.25)), to: folder.appending(path: "tabs.png"))
+}
+
 private final class Silent: Reminders {
     func set(_ reminders: [Reminder]) async throws {}
 }

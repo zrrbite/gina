@@ -109,7 +109,8 @@ carry the whole kitchen display through a short cut, with no app.
 
 ## Our app
 
-In [`ios/`](../ios): COFFEE, TIMERS, SOURDOUGH, PROOFING and PIZZA. The
+In [`ios/`](../ios): COFFEE, TIMERS and DOUGH. DOUGH has
+SOURDOUGH and PIZZA, a tap apart, and PROOFING behind their small graph. The
 timers ring as the phone's own alarms; one whose alarm can't be set doesn't
 start, and says why. It needs no network and no Pi.
 
@@ -120,11 +121,11 @@ should show in the watch's Smart Stack, until it ends or is taken away. A timer
 of 8 hours or more rings but shows no countdown: iOS takes anything off the
 lock screen after 8 hours. The countdown has not been seen on a phone yet.
 
-**The kitchen display.** *Show its timers here*, at the bottom of TIMERS, finds
+**The kitchen display.** *Show the kitchen's timers*, at the bottom of TIMERS, finds
 the Pi on the home Wi-Fi and lists the timers running there; RING HERE TOO
 sets the phone's own alarm for one. From then on timers started on the phone
 also show there and ring on its Sonos speakers, unless *Ring in the kitchen
-too* is turned off. The speaker button on a running
+too* is turned off; a long press on that line disconnects the display. The speaker button on a running
 timer turns the kitchen's speakers on or off for that one, whether or not it
 was started with the switch on. The phone's own alarm always comes first and always
 sounds, and needs no Pi. The steps of SOURDOUGH ring there as well, under names
@@ -142,13 +143,13 @@ a later step goes straight there, after asking. As on the
 console one step runs at a time, so a fold's alarm can't ring with the dough
 in the fridge.
 
-Under the steps, STARTER times the sourdough starter: how long it is given (6
+At the foot, STARTER times the sourdough starter: how long it is given (6
 hours at first; the last choice is kept), and when it was fed, so the timer can
 be started late. It then says when it was fed, how long ago that is and when it
 rings. With no bake under way it has the top of the page, in large numbers, with
 the box's temperature, lamp and graph over it. It belongs to no bake: it moves none on, and is in no summary.
 
-PIZZA has a timer of the same kind under its recipe, PIZZA RISE: two hours at
+PIZZA has a timer of the same kind, RISE, which has the top of the page while it runs: two hours at
 first, and started again for the balls. Rises with less than three hours between
 them are of one dough, and three hours after the last they leave the graph. On
 the PROOFING graph they are numbered and coloured as a bake's steps are.
@@ -215,7 +216,7 @@ Where two were on at once, the later one's colour is on top. One that is over,
 as a step is when the next one starts, is summed up in the list. Each has one line there; a tap opens
 its times, average, lowest and highest, and the time in the green. The
 display keeps the ones that are over for two days and tells them in `timers.json`
-(`log`), once *Show its timers here* is on under TIMERS and the Pi has a console
+(`log`), once *Show the kitchen's timers* is on under TIMERS and the Pi has a console
 that keeps them.
 
 **By voice:** "Start a Gina timer", and Siri asks for the minutes; "Gina time
@@ -246,7 +247,7 @@ page, and the phone taps along; or brew with the phone itself. There is nothing
 to press, and the screen stays on. The rules are the wrist's, below, without the
 timers, which ring. The taps are the phone's own: ticks that come faster and
 harder, one long hum for *enough*, knocks for the rest. WHAT YOU FEEL under
-COFFEE has each of them to try, and a pour that isn't there. iOS lets no app be
+BREWS has each of them to try, and a pour that isn't there. iOS lets no app be
 felt while locked or behind another. The hum and the knocks are in
 `ios/App/Haptics.swift`. Not felt in a brew yet.
 
