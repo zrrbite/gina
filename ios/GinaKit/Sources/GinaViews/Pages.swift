@@ -340,7 +340,7 @@ public struct RootView: View {
                     SourdoughPage(book: book, bakes: bakes, now: $0, box: $1)
                 }
             }
-                .tabItem { Label("Sourdough", systemImage: "birthday.cake") }
+                .tabItem { Label { Text("Sourdough") } icon: { Loaf.image } }
             ProofingPage(box: proofing, book: book, bakes: bakes, display: display)
                 .tabItem { Label("Proofing", systemImage: "thermometer.medium") }
             page {

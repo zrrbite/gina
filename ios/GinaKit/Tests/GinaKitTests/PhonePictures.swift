@@ -96,6 +96,18 @@ import Testing
         BakesPage(log: before).list.padding().frame(width: 375, height: 1150, alignment: .top).background(Look.paper)
     }
     try draw(compare.padding(20).background(Color(white: 0.25)), to: folder.appending(path: "compare.png"))
+    let icons = HStack(spacing: 30) {
+        Loaf.image.resizable().frame(width: 140, height: 140)
+        ForEach(0..<2) { i in
+            HStack(spacing: 24) {
+                Image(systemName: "timer")
+                Loaf.image
+                Image(systemName: "thermometer.medium")
+            }
+            .font(.system(size: 24)).foregroundStyle(i == 0 ? Look.coffee : .white)
+        }
+    }
+    try draw(icons.foregroundStyle(Look.coffee).padding(20).background(Look.paper), to: folder.appending(path: "icons.png"))
     let list = HStack(alignment: .top, spacing: 20) {
         SourdoughPage(book: over, bakes: bakes, now: at(232)).frame(width: 375, height: 1500, alignment: .top)
             .background(Look.paper)
