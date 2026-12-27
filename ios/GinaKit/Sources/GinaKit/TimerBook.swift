@@ -37,6 +37,20 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
     public var id: String { "\(minutes) \(title)" }
 }
 
+/// What rises or ferments beside the bake and is no part of it: each has one
+/// timer of its own, counted from when it began.
+public enum Loose: String, Codable, CaseIterable, Sendable {
+    case starter = "STARTER"
+    /// The dough, or later its balls: one after another they are of one pizza.
+    case pizza = "PIZZA RISE"
+
+    public var title: String { rawValue }
+    var minutesAtFirst: Int { self == .starter ? 6 * 60 : 2 * 60 }
+    /// Rises with no more than this between them are of one dough; one that is
+    /// over for longer has left the graph.
+    var restS: Double { self == .starter ? 0 : 3 * 3600 }
+}
+
 /// The timers, the recipes and what is kept of them between visits. A timer
 /// is here only once its alarm is set.
 @MainActor public final class TimerBook: ObservableObject {
@@ -61,16 +75,27 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
     @Published private(set) var graphFrom: Date? { didSet { save() } }
     /// The record of the bake in the fridge.
     public private(set) var kept: UUID?
-    /// How long the starter is given after it is fed.
-    @Published public private(set) var starterMinutes = 6 * 60 { didSet { save() } }
-    @Published private var starterTimer: UUID? { didSet { save() } }
-    /// The starter's timer, until it is put away. It is of no bake: it moves
-    /// none on, and is in none's record.
-    public var starter: KitchenTimer? { timers.first { $0.id == starterTimer } }
-    /// When it fermented, for the proofing box's graph: kept once its timer is
-    /// away, until the next one.
-    @Published public private(set) var starterRun: TimerRun? { didSet { save() } }
-    private var starterSetAt: Date?
+    /// What there is of a loose timer.
+    private struct LooseState: Codable {
+        var minutes: Int
+        var timer: UUID?
+        var runs: [TimerRun] = []
+        var setAt: Date?
+    }
+    @Published private var loose: [Loose: LooseState] = [:] { didSet { save() } }
+    private func state(_ kind: Loose) -> LooseState { loose[kind] ?? LooseState(minutes: kind.minutesAtFirst) }
+    /// How long it is given: the last choice.
+    public func minutes(of kind: Loose) -> Int { state(kind).minutes }
+    /// Its timer, until it is put away. It is of no bake: it moves none on, and
+    /// is in none's record.
+    public func timer(of kind: Loose) -> KitchenTimer? { timers.first { $0.id == state(kind).timer } }
+    /// When it rose, for the proofing box's graph: kept once its timer is away.
+    /// A starter until the next one, a pizza until it must be eaten.
+    public func runs(of kind: Loose, at now: Date) -> [TimerRun] {
+        let runs = state(kind).runs
+        guard kind.restS > 0, let last = runs.last else { return runs }
+        return now.timeIntervalSince(last.to) < kind.restS ? runs : []
+    }
     /// What went wrong last, for the screen; nil when all is well.
     @Published public var trouble: String?
 
@@ -94,6 +119,8 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
         var laps: [BakeRecord.Lap]?
         var kept: UUID?
         var graphFrom: Date?
+        var loose: [String: LooseState]?
+        // The starter's, from before there was another.
         var starterMinutes: Int?
         var starterTimer: UUID?
         var starterRun: TimerRun?
@@ -118,10 +145,12 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
             laps = saved.laps ?? []
             kept = saved.kept
             graphFrom = saved.graphFrom
-            starterMinutes = saved.starterMinutes ?? starterMinutes
-            starterTimer = saved.starterTimer
-            starterRun = saved.starterRun
-            starterSetAt = saved.starterSetAt
+            if let kept = saved.loose {
+                for (name, state) in kept { if let kind = Loose(rawValue: name) { loose[kind] = state } }
+            } else if let minutes = saved.starterMinutes {
+                loose[.starter] = LooseState(minutes: minutes, timer: saved.starterTimer,
+                                             runs: [saved.starterRun].compactMap { $0 }, setAt: saved.starterSetAt)
+            }
         }
         isLoading = false
     }
@@ -141,20 +170,28 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
         return true
     }
 
-    public func adjustStarter(_ direction: Int) {
-        starterMinutes = Kitchen.adjust(minutes: starterMinutes, by: direction)
+    public func adjust(_ kind: Loose, _ direction: Int) {
+        var its = state(kind)
+        its.minutes = Kitchen.adjust(minutes: its.minutes, by: direction)
+        loose[kind] = its
     }
 
-    /// Starts the starter's timer, counted from when it was fed. Not one that
-    /// would have rung by now, or a second one.
-    public func startStarter(fedAt: Date, now: Date = .now) async {
-        guard starter == nil, fedAt.addingTimeInterval(Double(starterMinutes) * 60) > now,
-              let timer = await add(title: "STARTER", minutes: starterMinutes, now: fedAt) else { return }
-        starterTimer = timer.id
-        starterSetAt = now
-        starterRun = timer.run
+    /// Starts a loose timer, counted from when it began. Not one
+    /// that would have rung by now, or a second one.
+    public func start(_ kind: Loose, from: Date, now: Date = .now) async {
+        let minutes = self.minutes(of: kind)
+        guard self.timer(of: kind) == nil, from.addingTimeInterval(Double(minutes) * 60) > now,
+              let timer = await add(title: kind.title, minutes: minutes, now: from) else { return }
+        var its = state(kind)
+        let isSame = kind.restS > 0 && (its.runs.last.map { from.timeIntervalSince($0.to) < kind.restS } ?? false)
+        its.runs = (isSame ? its.runs : []) + [timer.run]
+        its.timer = timer.id
+        its.setAt = now
+        loose[kind] = its
         onStart?(timer)
     }
+
+    private func kind(of timer: KitchenTimer) -> Loose? { Loose.allCases.first { state($0).timer == timer.id } }
 
     /// A timer from the kitchen display, to ring here at the same moment.
     public func ringToo(_ theirs: DisplayTimer) async {
@@ -227,9 +264,11 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
             stepTimer = longer.id
             if laps.last?.run == timer.run { laps[laps.count - 1].run = longer.run }
         }
-        if timer.id == starterTimer {
-            starterTimer = longer.id
-            starterRun = longer.run
+        if let kind = self.kind(of: timer) {
+            var its = state(kind)
+            its.timer = longer.id
+            its.runs = its.runs.dropLast() + [longer.run]
+            loose[kind] = its
         }
         drop(timer, now: now)
         onStart?(longer)
@@ -248,13 +287,16 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
             }
             stepTimer = nil
         }
-        if timer.id == starterTimer {
-            starterTimer = nil
+        if let kind = self.kind(of: timer) {
+            var its = state(kind)
+            its.timer = nil
             if !timer.isDone(at: now) {
                 // Taken away within a minute it was a slip.
-                let isSlip = starterSetAt.map { now.timeIntervalSince($0) < 60 } ?? false
-                starterRun = isSlip ? nil : TimerRun(title: timer.title, from: timer.startedAt, to: max(timer.startedAt, now))
+                let isSlip = its.setAt.map { now.timeIntervalSince($0) < 60 } ?? false
+                let run = TimerRun(title: timer.title, from: timer.startedAt, to: max(timer.startedAt, now))
+                its.runs = its.runs.dropLast() + (isSlip ? [] : [run])
             }
+            loose[kind] = its
         }
         drop(timer, now: now)
     }
@@ -281,7 +323,7 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
 
     /// When the app comes up: a bake forgotten in the fridge ends.
     public func wake(now: Date = .now) {
-        let running = timers.contains { $0.id != starterTimer && !$0.isDone(at: now) }
+        let running = timers.contains { kind(of: $0) == nil && !$0.isDone(at: now) }
         bake.expire(running: running, now: now)
     }
 
@@ -311,8 +353,7 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
             let saved = Saved(timers: timers, recents: recents, bake: bake.file, pizza: pizza.file,
                               stepTimer: stepTimer, begun: begun, fridge: fridge,
                               laps: laps, kept: kept, graphFrom: graphFrom,
-                              starterMinutes: starterMinutes, starterTimer: starterTimer,
-                              starterRun: starterRun, starterSetAt: starterSetAt)
+                              loose: Dictionary(uniqueKeysWithValues: loose.map { ($0.key.rawValue, $0.value) }))
             try JSONEncoder().encode(saved).write(to: file, options: .atomic)
         } catch {
             trouble = "Couldn't save: the timers will ring, but may be missing here next time."

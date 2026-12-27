@@ -73,10 +73,12 @@ struct BakesPage: View {
     @ObservedObject var log: BakeLog
     @State private var open: UUID?
     @State private var asked: BakeRecord? // to be removed, if they are sure
+    @State private var compares = false
     @Environment(\.dismiss) private var dismiss
 
-    init(log: BakeLog) {
+    init(log: BakeLog, compares: Bool = false) {
         self.log = log
+        _compares = State(initialValue: compares)
         _open = State(initialValue: log.bakes.first?.id)
     }
 
@@ -106,7 +108,14 @@ struct BakesPage: View {
             if log.bakes.isEmpty {
                 Text("None yet. A bake is kept here when it goes into the fridge.").foregroundStyle(Look.dim)
             }
-            ForEach(log.bakes) { row($0) }
+            if log.bakes.count > 1 {
+                WideButton(title: compares ? "ALL BAKES" : "COMPARE TWO") { compares.toggle() }
+            }
+            if compares, log.bakes.count > 1 {
+                BakeCompare(bakes: log.bakes)
+            } else {
+                ForEach(log.bakes) { row($0) }
+            }
         }
     }
 
@@ -133,6 +142,7 @@ struct BakesPage: View {
             .buttonStyle(.plain)
             .accessibilityValue(isOpen ? "Open" : "Closed")
             if isOpen {
+                Stars(stars: bake.stars) { log.rate(bake, $0) }.padding(.leading, -8)
                 BakeSummary(bake: bake)
                 Button("Remove") { asked = bake }
                     .buttonStyle(.plain).font(.footnote.weight(.semibold)).foregroundStyle(Look.dim)
@@ -146,7 +156,8 @@ struct BakesPage: View {
 
     private func short(_ bake: BakeRecord) -> String {
         let folds = bake.folds == 1 ? "1 fold" : "\(bake.folds) folds"
-        return bake.bulk.map { "\(folds), \(BakeSummary.length($0)) bulk" } ?? folds
+        let stars = bake.stars.map { ", \($0) ★" } ?? ""
+        return (bake.bulk.map { "\(folds), \(BakeSummary.length($0)) bulk" } ?? folds) + stars
     }
 }
 

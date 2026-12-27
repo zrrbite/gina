@@ -194,7 +194,7 @@ public struct SourdoughPage: View {
                 SetRow(name: "WATER", value: "\(book.bake.waterPct) %") { book.bake.adjustWater($0) }
             }
             BakeSteps(book: book, line: line, now: now, box: box, asked: asked)
-            StarterCard(book: book, now: now, box: box, isOpen: setsStarter)
+            LooseCard(.starter, book: book, now: now, box: box, isOpen: setsStarter)
             if line.rows.last?.place == .over, let bake = bakes.bakes.first(where: { $0.id == book.kept }) {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("THIS BAKE").font(.caption.weight(.semibold)).foregroundStyle(Look.dim)
@@ -216,8 +216,15 @@ public struct SourdoughPage: View {
 
 public struct PizzaPage: View {
     @ObservedObject var book: TimerBook
+    let now: Date
+    private let box: BoxReadings?
 
-    public init(book: TimerBook) { self.book = book }
+    /// `box`: the proofing box's temperatures, when they are known.
+    public init(book: TimerBook, now: Date, box: BoxReadings? = nil) {
+        self.book = book
+        self.now = now
+        self.box = box
+    }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -226,23 +233,24 @@ public struct PizzaPage: View {
             ForEach(book.pizza.lines) { line in
                 SetRow(name: line.name, value: line.value) { book.pizza.adjust(line, $0) }
             }
+            LooseCard(.pizza, book: book, now: now, box: box)
         }
         .padding()
     }
 }
 
-/// SOURDOUGH, which asks the proofing box how warm it is while something of its
-/// own ferments, to tell when that needs longer.
-private struct SourdoughTab: View {
+/// A page that asks the proofing box how warm it is while something of its own
+/// rises, to tell when that needs longer.
+private struct RisingTab<Page: View>: View {
     let box: ProofingBox
-    @ObservedObject var book: TimerBook
-    @ObservedObject var bakes: BakeLog
+    let isRising: Bool
+    @ViewBuilder let page: (Date, BoxReadings?) -> Page
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { SourdoughPage(book: book, bakes: bakes, now: $0.date, box: readings) }
-            .task(id: phase == .active && (book.starter != nil || !book.steps.isEmpty)) {
-                while phase == .active, book.starter != nil || !book.steps.isEmpty, !Task.isCancelled {
+        TimelineView(.periodic(from: .now, by: 1)) { page($0.date, readings) }
+            .task(id: phase == .active && isRising) {
+                while phase == .active, isRising, !Task.isCancelled {
                     await box.refresh()
                     try? await Task.sleep(for: .seconds(30))
                 }
@@ -256,10 +264,11 @@ private struct SourdoughTab: View {
     }
 }
 
-/// The proofing box, asked for while its page is up, by SOURDOUGH while
-/// something ferments, and once more when a bake is over (BoxForBakes): until
+/// The proofing box, asked for while its page is up, by SOURDOUGH and
+/// PIZZA while something of theirs rises, and once more when a bake is over (BoxForBakes): until
 /// then nothing is looked for on the network.
-/// The steps of the bake are marked on its graph, and the starter beside them.
+/// The steps of the bake are marked on its graph with a pizza's rises, which are
+/// doughs too, and the starter beside them.
 private struct ProofingPage: View {
     let box: ProofingBox
     @ObservedObject var book: TimerBook
@@ -269,9 +278,9 @@ private struct ProofingPage: View {
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        let marks = bakeRuns(book: book, display: display).map {
+        let marks = (bakeRuns(book: book, display: display) + book.runs(of: .pizza, at: .now)).map {
             ProofingMark(name: $0.title, from: $0.from, to: $0.to)
-        } + [book.starterRun].compactMap { $0 }.map {
+        } + book.runs(of: .starter, at: .now).map {
             ProofingMark(name: $0.title, from: $0.from, to: $0.to, isBeside: true)
         }
         ProofingScreen(box: box, marks: marks) {
@@ -326,11 +335,17 @@ public struct RootView: View {
                 .tabItem { Label("Coffee", systemImage: "cup.and.saucer") }
             page { TimelineView(.periodic(from: .now, by: 1)) { TimersPage(book: book, display: display, now: $0.date) } }
                 .tabItem { Label("Timers", systemImage: "timer") }
-            page { SourdoughTab(box: proofing, book: book, bakes: bakes) }
+            page {
+                RisingTab(box: proofing, isRising: book.timer(of: .starter) != nil || !book.steps.isEmpty) {
+                    SourdoughPage(book: book, bakes: bakes, now: $0, box: $1)
+                }
+            }
                 .tabItem { Label("Sourdough", systemImage: "birthday.cake") }
             ProofingPage(box: proofing, book: book, bakes: bakes, display: display)
                 .tabItem { Label("Proofing", systemImage: "thermometer.medium") }
-            page { PizzaPage(book: book) }
+            page {
+                RisingTab(box: proofing, isRising: book.timer(of: .pizza) != nil) { PizzaPage(book: book, now: $0, box: $1) }
+            }
                 .tabItem { Label("Pizza", systemImage: "circle.grid.2x2") }
         }
         .tint(Look.coffee)

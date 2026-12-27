@@ -52,9 +52,9 @@ import Testing
         Shot(name: "Over", page: SourdoughPage(book: await book([(1, 20), (2, 50), (2, 110), (3, 171)]), bakes: none, now: at(171))),
     ]
     let fed = await book([])
-    await fed.startStarter(fedAt: at(-90), now: at(0))
+    await fed.start(.starter, from: at(-90), now: at(0))
     let both = await book([(0, 0)])
-    await both.startStarter(fedAt: at(-90), now: at(0))
+    await both.start(.starter, from: at(-90), now: at(0))
     let starters = [
         Shot(name: "The starter, to be set", page: SourdoughPage(book: await book([]), bakes: none, now: at(0), asked: nil, setsStarter: true), height: 940),
         Shot(name: "It ferments", page: SourdoughPage(book: fed, bakes: bakes, now: at(0))),
@@ -71,6 +71,31 @@ import Testing
     try draw(slowRow.padding(20).background(Color(white: 0.25)), to: folder.appending(path: "coldbox.png"))
     let row = HStack(alignment: .top, spacing: 20) { ForEach(0..<4) { starters[$0] } }
     try draw(row.padding(20).background(Color(white: 0.25)), to: folder.appending(path: "starter.png"))
+    let plain = await book([])
+    await fed.start(.pizza, from: at(-40), now: at(0))
+    let pizzas = HStack(alignment: .top, spacing: 20) {
+        ForEach(0..<2) { i in
+            PizzaPage(book: [plain, fed][i], now: at(0), box: cold).frame(width: 375, height: 1100, alignment: .top).background(Look.paper)
+        }
+    }
+    try draw(pizzas.padding(20).background(Color(white: 0.25)), to: folder.appending(path: "pizza.png"))
+    // An earlier bake to compare it with: a warmer box, fewer folds, a gap.
+    let before = BakeLog(folder: .temporaryDirectory.appending(path: UUID().uuidString))
+    let other = BakeRecord(flourG: 500, waterPct: 78, folds: 2, laps: [
+        .init(step: 1, run: TimerRun(title: "FIRST STRETCH", from: at(-4000), to: at(-3970))),
+        .init(step: 2, run: TimerRun(title: "COIL FOLD 1", from: at(-3970), to: at(-3910))),
+        .init(step: 2, run: TimerRun(title: "COIL FOLD 2", from: at(-3910), to: at(-3835))),
+    ], fridgeAt: at(-3835), box: BoxReadings(low: 25, high: 29, minutes: (0...165).filter { !(60...75).contains($0) }.map { minute in
+        .init(at: at(Double(minute) - 4000), celsius: 29.6 - 3 * exp(-Double(minute) / 50))
+    }), stars: 3)
+    before.add(other)
+    before.add(try #require(bakes.bakes.first { $0.id == bake.id }))
+    before.rate(bake, 5)
+    let compare = HStack(alignment: .top, spacing: 20) {
+        BakesPage(log: before, compares: true).list.padding().frame(width: 375, height: 1150, alignment: .top).background(Look.paper)
+        BakesPage(log: before).list.padding().frame(width: 375, height: 1150, alignment: .top).background(Look.paper)
+    }
+    try draw(compare.padding(20).background(Color(white: 0.25)), to: folder.appending(path: "compare.png"))
     let list = HStack(alignment: .top, spacing: 20) {
         SourdoughPage(book: over, bakes: bakes, now: at(232)).frame(width: 375, height: 1500, alignment: .top)
             .background(Look.paper)

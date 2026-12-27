@@ -3579,15 +3579,18 @@ private:
     }
 
     // Whether something is in the proofing box: a bake is under way, this one's
-    // or the phone's, or the phone's STARTER ferments. Of the phone's only the
-    // timer that runs is known here.
+    // or the phone's, or the phone's STARTER or PIZZA RISE runs. Of the phone's
+    // only the timer that runs is known here.
     bool baking() const
     {
         const std::vector<kitchen::Timer> &all = timers_.all();
         return bake_.next.has_value() ||
                std::any_of(all.begin(), all.end(),
                            [](const kitchen::Timer &_t)
-                           { return kitchen::isBread(_t.step) || _t.step == "STARTER"; });
+                           {
+                               return kitchen::isBread(_t.step) || _t.step == "STARTER" ||
+                                      _t.step == "PIZZA RISE";
+                           });
     }
 
     void tellCold(const kitchen::Proofing &_p)
