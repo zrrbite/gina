@@ -208,11 +208,11 @@ public struct SourdoughPage: View {
             TroubleNote(book: book)
             if line.isBaking {
                 BoxGlance(box: box, celsius: celsius, name: "Bulk so far", since: book.bulkFrom, now: now,
-                          from: book.steps.first?.from, marks: marks, onGraph: onGraph)
+                          marks: marks, onGraph: onGraph)
             } else {
                 if let starter {
                     BoxGlance(box: box, celsius: celsius, name: "Since feeding", since: starter.startedAt, now: now,
-                              from: starter.startedAt, marks: marks, onGraph: onGraph)
+                              marks: marks, onGraph: onGraph)
                     LooseCard(.starter, book: book, now: now, box: box, isOpen: $setsStarter, isLarge: true)
                 } else {
                     BoxGlance(box: box, celsius: celsius, now: now, marks: marks, onGraph: onGraph)
@@ -280,8 +280,6 @@ struct BoxGlance: View {
     var name = ""
     var since: Date?
     let now: Date
-    /// Where the graph begins: with the bake, or the starter; nil: three hours back.
-    var from: Date?
     let marks: [ProofingMark]
     let onGraph: () -> Void
 
@@ -298,8 +296,8 @@ struct BoxGlance: View {
                     Image(systemName: "chevron.right").fontWeight(.semibold).foregroundStyle(Look.coffee)
                 }
                 if let box, let last = box.minutes.last?.at {
-                    // All of it, or an hour while there is less of it.
-                    let shown = from.map { min($0, last.addingTimeInterval(-3600)) } ?? last.addingTimeInterval(-3 * 3600)
+                    // Three hours, as the box's own page has at first: the same graph on every page.
+                    let shown = last.addingTimeInterval(-3 * 3600)
                     // Not drawn anew each second, with the page.
                     MiniGraph(box: BoxReadings(low: box.low, high: box.high, minutes: box.minutes.filter { $0.at >= shown }),
                               marks: marks).equatable()
@@ -400,7 +398,7 @@ public struct PizzaPage: View {
             let rise = book.timer(of: .pizza)
             if let rise {
                 BoxGlance(box: box, celsius: celsius, name: "Rising so far", since: rise.startedAt, now: now,
-                          from: rise.startedAt, marks: marks, onGraph: onGraph)
+                          marks: marks, onGraph: onGraph)
                 LooseCard(.pizza, book: book, now: now, box: box, isOpen: $setsRise, isLarge: true)
             } else {
                 BoxGlance(box: box, celsius: celsius, now: now, marks: marks, onGraph: onGraph)

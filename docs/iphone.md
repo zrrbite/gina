@@ -137,7 +137,7 @@ A timer removed on the display still rings on the phone.
 steps: ticked behind, ringed where it is now, quiet ahead. At the top is the
 proofing box: its temperature, blue when too cold, green when right and red when
 too warm, a lamp that is lit while it is right, how long the bulk has been so far,
-and a small graph of the bake that opens PROOFING. The recipe is folded into a
+and a small graph of the last three hours, the same on PIZZA, that opens PROOFING. The recipe is folded into a
 line. After a fold there are two ways on, another fold or
 the fridge. SKIP leaves out the preferment or the first stretch, and a tap on
 a later step goes straight there, after asking. As on the
