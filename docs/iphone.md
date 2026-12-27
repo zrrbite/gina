@@ -145,7 +145,8 @@ in the fridge.
 Under the steps, STARTER times the sourdough starter: how long it is given (6
 hours at first; the last choice is kept), and when it was fed, so the timer can
 be started late. It then says when it was fed, how long ago that is and when it
-rings. It belongs to no bake: it moves none on, and is in no summary.
+rings. With no bake under way it has the top of the page, in large numbers, with
+the box's temperature, lamp and graph over it. It belongs to no bake: it moves none on, and is in no summary.
 
 PIZZA has a timer of the same kind under its recipe, PIZZA RISE: two hours at
 first, and started again for the balls. Rises with less than three hours between
