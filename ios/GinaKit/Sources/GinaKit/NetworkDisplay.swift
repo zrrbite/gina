@@ -2,7 +2,7 @@ import Foundation
 
 /// The kitchen display's page (tools/timer_page.py), found on the home
 /// network by the name it gives itself there, so there is no address to type.
-@MainActor public final class NetworkDisplay: NSObject, DisplayLink {
+@MainActor public final class NetworkDisplay: NSObject, DisplayLink, BakeShelf {
     private struct BrewPage: Decodable { let brew: KitchenBrew? }
     private struct NotFound: Error {}
 
@@ -52,6 +52,21 @@ import Foundation
         // An older page that takes nothing, or one in trouble: later, maybe.
         default: throw NotFound()
         }
+    }
+
+    public func bakes() async throws -> [BakeRecord] {
+        let (data, status) = try await send(URLRequest(url: url("bakes.json")))
+        guard status == 200 else { throw NotFound() } // an older page
+        return try JSONDecoder().decode([BakeRecord].self, from: data)
+    }
+
+    public func keep(_ bakes: [BakeRecord]) async throws {
+        var post = URLRequest(url: try url("bakes.json"))
+        post.httpMethod = "POST"
+        post.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        post.setValue("1", forHTTPHeaderField: "X-Gina")
+        post.httpBody = try JSONEncoder().encode(bakes)
+        guard try await send(post).1 == 204 else { throw NotFound() }
     }
 
     private func url(_ path: String) throws -> URL {

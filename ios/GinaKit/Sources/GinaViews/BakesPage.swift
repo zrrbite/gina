@@ -71,12 +71,14 @@ struct BakeSummary: View, Equatable {
 /// The earlier bakes, newest first: a tap opens one.
 struct BakesPage: View {
     @ObservedObject var log: BakeLog
+    private let backup: BakeBackup?
     @State private var open: UUID?
     @State private var asked: BakeRecord? // to be removed, if they are sure
     @State private var compares = false
     @Environment(\.dismiss) private var dismiss
 
-    init(log: BakeLog, compares: Bool = false) {
+    init(log: BakeLog, backup: BakeBackup? = nil, compares: Bool = false) {
+        self.backup = backup
         self.log = log
         _compares = State(initialValue: compares)
         _open = State(initialValue: log.bakes.first?.id)
@@ -116,6 +118,7 @@ struct BakesPage: View {
             } else {
                 ForEach(log.bakes) { row($0) }
             }
+            if let backup, !log.bakes.isEmpty { BackupNote(backup: backup, log: log) }
         }
     }
 
@@ -158,6 +161,36 @@ struct BakesPage: View {
         let folds = bake.folds == 1 ? "1 fold" : "\(bake.folds) folds"
         let stars = bake.stars.map { ", \($0) ★" } ?? ""
         return (bake.bulk.map { "\(folds), \(BakeSummary.length($0)) bulk" } ?? folds) + stars
+    }
+}
+
+/// Whether the bakes are on the kitchen display as well.
+private struct BackupNote: View {
+    @ObservedObject var backup: BakeBackup
+    @ObservedObject var log: BakeLog
+
+    var body: some View {
+        Label(backup.isSaved ? "Backed up in the kitchen" : "Not backed up yet",
+              systemImage: backup.isSaved ? "checkmark" : "clock")
+            .font(.footnote).foregroundStyle(Look.dim)
+    }
+}
+
+/// Copies the bakes to the kitchen display, whichever page is up, while
+/// something of them isn't there.
+struct BakesToKitchen: View {
+    @ObservedObject var backup: BakeBackup
+    @ObservedObject var log: BakeLog
+    @ObservedObject var display: KitchenDisplay
+    @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+        Color.clear.task(id: phase == .active && display.isOn && !backup.isSaved) {
+            while phase == .active, display.isOn, !backup.isSaved, !Task.isCancelled {
+                await backup.sync()
+                if !backup.isSaved { try? await Task.sleep(for: .seconds(15)) }
+            }
+        }
     }
 }
 

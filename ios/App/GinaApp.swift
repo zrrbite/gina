@@ -14,6 +14,7 @@ import SwiftUI
     @StateObject private var feel: PourFeel
     @StateObject private var proofing = ProofingBox(link: NetworkProofing())
     private let plans: PlanBook
+    private let backup: BakeBackup
     private let wrist: WristLink
     @Environment(\.scenePhase) private var phase
     @State private var grace: Task<Void, Never>?
@@ -24,7 +25,8 @@ import SwiftUI
     /// the app in the background, with none.
     init() {
         let book = TimerBook(folder: .applicationSupportDirectory, alarms: PhoneAlarms())
-        let display = KitchenDisplay(link: NetworkDisplay())
+        let kitchen = NetworkDisplay()
+        let display = KitchenDisplay(link: kitchen)
         book.onStart = {
             display.started($0)
             Self.deliver(display)
@@ -43,6 +45,7 @@ import SwiftUI
         display.onBrews = { log.kitchen($0) }
         let bakes = BakeLog(folder: .applicationSupportDirectory)
         book.onBaked = { bakes.add($0) }
+        backup = BakeBackup(log: bakes, shelf: kitchen)
         _bakes = StateObject(wrappedValue: bakes)
         _coffee = StateObject(wrappedValue: coffee)
         _log = StateObject(wrappedValue: log)
@@ -58,7 +61,7 @@ import SwiftUI
     var body: some Scene {
         WindowGroup {
             RootView(book: book, coffee: coffee, log: log, bakes: bakes, display: display, feel: feel,
-                     proofing: proofing, plans: plans)
+                     proofing: proofing, plans: plans, backup: backup)
                 .onChange(of: phase, initial: true) { _, now in
                     switch now {
                     case .active: back()

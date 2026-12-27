@@ -181,6 +181,13 @@ The box keeps its readings for half a day only, so the phone asks for them when
 the bake ends, or at the next visit if the box can't be reached then. Bakes
 counted on the kitchen display aren't in it.
 
+The bakes and their stars are copied to the kitchen display by themselves (once
+it is connected on TIMERS), whenever something of them is new and it is in reach;
+the foot of BAKES says whether they are there. A phone without them, a new one or
+the app put on anew, gets them back the same way. The display keeps the list in
+`~/.config/gina/phone-bakes.json`, and the lists of 30 earlier days in
+`phone-bakes-old/`.
+
 In BAKES a bake can be given one to five stars, and COMPARE TWO puts two of them
 side by side: the box's temperature on one graph, counted from the first step of
 the dough, and under it the bulk, the folds, how warm the box was, the recipe and

@@ -131,9 +131,11 @@ import Testing
     before.add(other)
     before.add(try #require(bakes.bakes.first { $0.id == bake.id }))
     before.rate(bake, 5)
+    let backup = BakeBackup(log: before, shelf: Shelf(), store: freshStore())
+    await backup.sync()
     let compare = HStack(alignment: .top, spacing: 20) {
         BakesPage(log: before, compares: true).list.padding().frame(width: 375, height: 1150, alignment: .top).background(Look.paper)
-        BakesPage(log: before).list.padding().frame(width: 375, height: 1150, alignment: .top).background(Look.paper)
+        BakesPage(log: before, backup: backup).list.padding().frame(width: 375, height: 1150, alignment: .top).background(Look.paper)
     }
     try draw(compare.padding(20).background(Color(white: 0.25)), to: folder.appending(path: "compare.png"))
     let icons = HStack(spacing: 30) {

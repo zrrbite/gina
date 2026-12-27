@@ -94,6 +94,14 @@ public struct BoxReadings: Codable, Equatable, Sendable {
         save()
     }
 
+    /// From the copy in the kitchen, the ones that aren't here.
+    func takeBack(_ others: [BakeRecord]) {
+        let missing = others.filter { bake in !bakes.contains { $0.id == bake.id } }
+        guard !missing.isEmpty else { return }
+        bakes = (bakes + missing).sorted { $0.fridgeAt > $1.fridgeAt }
+        save()
+    }
+
     public func remove(_ bake: BakeRecord) {
         bakes.removeAll { $0.id == bake.id }
         save()

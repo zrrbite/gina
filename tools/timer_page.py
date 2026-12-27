@@ -12,7 +12,9 @@ The iPhone app (ios/) may also start, stop, mute and unmute timers here: POST
 since the timers are its own; it checks them again (kitchen/inbox.hpp).
 GET /brews.csv is the console's log of brews, for the same app, and GET
 /brew.json the brew under way there, which the console writes to a file in
-memory (core/live.hpp) while it has the scale.
+memory (core/live.hpp) while it has the scale. /bakes.json is the app's own
+list of bakes, kept here for it in phone-bakes.json: POST leaves the list, GET
+gives it back to a phone that has lost it.
 Anyone on the home Wi-Fi can ask. A web page open in a browser there can't:
 see from_app().
 
@@ -451,6 +453,43 @@ def leave(folder, line):
     return True
 
 
+MAX_BAKES = 20 * 1000 * 1000  # a bake is some 30 kB: its temperatures, minute by minute
+BAKES_KEPT = 30
+bakes_lock = threading.Lock()
+
+
+def keep_bakes(folder, body, day):
+    """Keeps the phone's bakes, whole or not at all. The list of the days
+    before stays in phone-bakes-old/, the newest BAKES_KEPT of them, should
+    something be missing one day. False if it isn't a list of bakes."""
+    try:
+        bakes = json.loads(body.decode("utf-8"))
+    except ValueError:
+        return False
+    if not isinstance(bakes, list) or not all(isinstance(b, dict) and isinstance(b.get("id"), str) for b in bakes):
+        return False
+    path, old = os.path.join(folder, "phone-bakes.json"), os.path.join(folder, "phone-bakes-old")
+    with bakes_lock:
+        before = _read(path)
+        if before:
+            os.makedirs(old, exist_ok=True)
+            first = os.path.join(old, day + ".json")
+            if not os.path.exists(first):  # as the day found it
+                _write(first, before.encode("utf-8"))
+            for name in sorted(n for n in os.listdir(old) if n.endswith(".json"))[:-BAKES_KEPT]:
+                os.remove(os.path.join(old, name))
+        _write(path, body)
+    return True
+
+
+def _write(path, body):
+    with open(path + ".new", "wb") as f:
+        f.write(body)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(path + ".new", path)
+
+
 def from_app(headers):
     """Whether a request can only be from an app. A web page can post to any
     address, but not with a header of its own, unless this server says it may,
@@ -484,6 +523,9 @@ def make_server(folder, host, port, live=LIVE):
                 kind = "application/json"
             elif path == "/brews.csv":
                 body, kind = _read(os.path.join(folder, "brews.csv")).encode("utf-8"), "text/csv; charset=utf-8"
+            elif path == "/bakes.json":
+                body = (_read(os.path.join(folder, "phone-bakes.json")) or "[]").encode("utf-8")
+                kind = "application/json"
             elif path == "/brew.json":
                 body = json.dumps({"brew": live_brew(live, time.time())}).encode("utf-8")
                 kind = "application/json"
@@ -499,7 +541,7 @@ def make_server(folder, host, port, live=LIVE):
 
         def do_POST(self):
             path = self.path
-            if path not in ASKS:
+            if path not in ASKS and path != "/bakes.json":
                 self.answer(404)
                 return
             if not from_app(self.headers):
@@ -509,8 +551,16 @@ def make_server(folder, host, port, live=LIVE):
                 size = int(self.headers.get("Content-Length", ""))
             except ValueError:
                 size = -1
-            if not 0 < size <= MAX_BODY:
+            if not 0 < size <= (MAX_BAKES if path == "/bakes.json" else MAX_BODY):
                 self.answer(400)
+                return
+            if path == "/bakes.json":
+                try:
+                    body = self.rfile.read(size)
+                    kept = len(body) == size and keep_bakes(folder, body, time.strftime("%Y-%m-%d"))
+                    self.answer(204 if kept else 400)
+                except OSError:
+                    self.answer(500)
                 return
             now = time.time()
             line = request_line(path, self.rfile.read(size), now)
@@ -657,6 +707,25 @@ def selftest():
                         for n in sorted(os.listdir(box))] if os.path.isdir(box) else []
 
             ends = int(time.time()) + 1200
+            # The phone's bakes, kept for it.
+            def bakes():
+                return json.loads(urllib.request.urlopen("http://127.0.0.1:%d/bakes.json" % port, timeout=5).read())
+
+            check(bakes() == [], "no bakes yet: an empty list")
+            one, two = {"id": "A", "stars": 4}, {"id": "B", "box": "x" * 5000}
+            check(ask("/bakes.json", [one]) == 204 and bakes() == [one], "bakes are kept")
+            check(ask("/bakes.json", [two, one]) == 204 and bakes() == [two, one], "and replaced")
+            for what in (b"{", [1], {"id": "A"}, [{"stars": 4}]):
+                check(ask("/bakes.json", what) == 400, "refused: %r" % (what,))
+            check(ask("/bakes.json", [], {"Origin": "http://evil.example"}) == 403 and bakes() == [two, one],
+                  "a web page can't take them")
+            old = os.path.join(d, "phone-bakes-old")
+            check([json.loads(_read(os.path.join(old, n))) for n in os.listdir(old)] == [[one]],
+                  "the day's first list stays")
+            for n in range(40):
+                keep_bakes(d, b"[]", "2001-01-%02d" % (n + 1))
+            check(len(os.listdir(old)) == BAKES_KEPT, "and so many days of them")
+
             pizza = {"title": "PIZZA", "lengthS": 1200, "endsAt": ends}
             check(ask("/timers", pizza) == 202, "a start is taken")
             check(ask("/timers/stop", {"title": "ÆBLE 2", "endsAt": ends}) == 202, "a stop is taken")
