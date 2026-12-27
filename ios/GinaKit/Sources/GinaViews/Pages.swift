@@ -198,12 +198,19 @@ public struct SourdoughPage: View {
 
     public var body: some View {
         let line = book.line(at: now)
+        // Alone, the starter has the top of the page, as a bake would.
+        let starter = line.isBaking ? nil : book.timer(of: .starter)
         VStack(alignment: .leading, spacing: 14) {
             TroubleNote(book: book)
             if line.isBaking {
-                BakeGlance(box: box, celsius: celsius, bulkS: book.bulkFrom.map { now.timeIntervalSince($0) },
-                           from: book.steps.first?.from, marks: marks, onGraph: onGraph)
+                BoxGlance(box: box, celsius: celsius, name: "Bulk so far", since: book.bulkFrom, now: now,
+                          from: book.steps.first?.from, marks: marks, onGraph: onGraph)
             } else {
+                if let starter {
+                    BoxGlance(box: box, celsius: celsius, name: "Since feeding", since: starter.startedAt, now: now,
+                              from: starter.startedAt, marks: marks, onGraph: onGraph)
+                    LooseCard(.starter, book: book, now: now, box: box, isLarge: true)
+                }
                 SmallRecipe(parts: book.bake.parts, isWeighed: line.isUnderWay)
             }
             if !line.isUnderWay {
@@ -212,7 +219,7 @@ public struct SourdoughPage: View {
             }
             BakeSteps(book: book, line: line, now: now, box: box, asked: asked)
             if line.isBaking { recipe }
-            LooseCard(.starter, book: book, now: now, box: box, isOpen: setsStarter)
+            if starter == nil { LooseCard(.starter, book: book, now: now, box: box, isOpen: setsStarter) }
             if line.rows.last?.place == .over, let bake = bakes.bakes.first(where: { $0.id == book.kept }) {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("THIS BAKE").font(.caption.weight(.semibold)).foregroundStyle(Look.dim)
@@ -252,28 +259,33 @@ public struct SourdoughPage: View {
     }
 }
 
-/// How warm the proofing box is now, and how long the dough has fermented.
-private struct BakeGlance: View {
+/// How warm the proofing box is now, and how long the dough or the starter has
+/// fermented.
+private struct BoxGlance: View {
     let box: BoxReadings?
     let celsius: Double?
-    /// nil: the dough's first step is yet to come.
-    let bulkS: TimeInterval?
-    /// When the bake began.
+    /// What is counted, and since when; nil: the dough's first step is yet to come.
+    let name: String
+    let since: Date?
+    let now: Date
+    /// Where the graph begins: with the bake, or the starter.
     let from: Date?
     let marks: [ProofingMark]
     let onGraph: () -> Void
 
     var body: some View {
-        if celsius != nil || bulkS != nil {
+        if celsius != nil || since != nil {
             VStack(spacing: 10) {
                 HStack(spacing: 12) {
                     if let celsius { temperature(celsius) }
-                    if let bulkS {
-                        fact("Bulk so far") { Text(Kitchen.length(minutes: max(0, Int(bulkS / 60)))).foregroundStyle(.white) }
+                    if let since {
+                        fact(name) {
+                            Text(Kitchen.length(minutes: max(0, Int(now.timeIntervalSince(since) / 60)))).foregroundStyle(.white)
+                        }
                     }
                 }
                 if let box, let last = box.minutes.last?.at {
-                    // The bake, or an hour while there is less of it.
+                    // All of it, or an hour while there is less of it.
                     let shown = min(from ?? last, last.addingTimeInterval(-3600))
                     Button(action: onGraph) {
                         // Not drawn anew each second, with the page.

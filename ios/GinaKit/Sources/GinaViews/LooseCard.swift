@@ -9,11 +9,15 @@ struct LooseCard: View {
     @ObservedObject var book: TimerBook
     let now: Date
     let box: BoxReadings?
+    /// The first thing on its page, with its age told above it.
+    private let isLarge: Bool
     @State private var isOpen: Bool
     @State private var agoMinutes = 0
     @State private var isBusy = false
 
-    init(_ kind: Loose, book: TimerBook, now: Date, box: BoxReadings? = nil, isOpen: Bool = false) {
+    init(_ kind: Loose, book: TimerBook, now: Date, box: BoxReadings? = nil, isOpen: Bool = false,
+         isLarge: Bool = false) {
+        self.isLarge = isLarge
         self.kind = kind
         self.book = book
         self.now = now
@@ -62,12 +66,8 @@ struct LooseCard: View {
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(kind.title).font(.headline)
-                    Text(isDone ? "DONE" : Kitchen.left(left))
-                        .font(.system(size: 40, weight: .bold, design: .rounded).monospacedDigit())
-                        .foregroundStyle(isDone ? Look.done : .white)
-                        .minimumScaleFactor(0.6)
-                        .lineLimit(1)
+                    Text(kind.title).font(isLarge ? .title3.weight(.bold) : .headline)
+                    if !isLarge { number(isDone ? "DONE" : Kitchen.left(left), size: 40, isDone: isDone) }
                 }
                 Spacer()
                 Button { book.remove(timer) } label: {
@@ -80,9 +80,13 @@ struct LooseCard: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("\(isDone ? "Put away" : "Stop") the \(kind == .starter ? "starter" : "pizza")'s timer")
             }
+            if isLarge {
+                number(isDone ? "DONE" : Kitchen.left(left), size: 96, isDone: isDone)
+                    .frame(maxWidth: .infinity, minHeight: 96, maxHeight: 96, alignment: .leading)
+            }
             if !isDone { StepBar(gone: 1 - left / (Double(timer.minutes) * 60)) }
             HStack(alignment: .firstTextBaseline) {
-                Text("\(kind == .starter ? "fed" : "from") \(clock(timer.startedAt)), \(age) ago")
+                Text("\(kind == .starter ? "fed" : "from") \(clock(timer.startedAt))\(isLarge ? "" : ", \(age) ago")")
                 Spacer()
                 Text("\(isDone ? "rang" : "rings") at \(clock(timer.endsAt))")
             }
@@ -94,6 +98,14 @@ struct LooseCard: View {
                     .disabled(isBusy)
             }
         }
+    }
+
+    private func number(_ text: String, size: CGFloat, isDone: Bool) -> some View {
+        Text(text)
+            .font(.system(size: size, weight: .bold, design: .rounded).monospacedDigit())
+            .foregroundStyle(isDone ? Look.done : .white)
+            .minimumScaleFactor(0.5)
+            .lineLimit(1)
     }
 
     private func extend(_ timer: KitchenTimer, by minutes: Int) {

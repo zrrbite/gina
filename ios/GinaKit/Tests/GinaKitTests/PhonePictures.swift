@@ -62,6 +62,19 @@ import Testing
         Shot(name: "Beside a bake", page: SourdoughPage(book: both, bakes: bakes, now: at(7))),
         Shot(name: "It rang", page: SourdoughPage(book: fed, bakes: bakes, now: at(300))),
     ]
+    let fine = BoxReadings(low: 25, high: 29, minutes: (-90...300).map { .init(at: at(Double($0)), celsius: 26.4) })
+    func atNow(_ minute: Double) -> BoxReadings {
+        BoxReadings(low: 25, high: 29, minutes: fine.minutes.filter { $0.at <= at(minute) })
+    }
+    let itsMark = [ProofingMark(name: "STARTER", from: at(-90), to: at(270), isBeside: true)]
+    let alone = [
+        Shot(name: "The starter alone", page: SourdoughPage(book: fed, bakes: bakes, now: at(0), box: atNow(0), celsius: 26.4, marks: itsMark)),
+        Shot(name: "It rang", page: SourdoughPage(book: fed, bakes: bakes, now: at(300), box: atNow(300), celsius: 26.4, marks: itsMark)),
+        Shot(name: "Beside a bake", page: SourdoughPage(book: both, bakes: bakes, now: at(7), box: atNow(7), celsius: 26.4,
+                                                       marks: itsMark + [ProofingMark(name: "PREFERMENT", from: at(0), to: at(20))])),
+    ]
+    let aloneRow = HStack(alignment: .top, spacing: 20) { ForEach(0..<3) { alone[$0] } }
+    try draw(aloneRow.padding(20).background(Color(white: 0.25)), to: folder.appending(path: "starterlook.png"))
     let cold = BoxReadings(low: 25, high: 29, minutes: (-90...140).map { .init(at: at(Double($0)), celsius: 22.4) })
     let slow = [
         Shot(name: "A cold box, first stretch", page: SourdoughPage(book: await book([(0, 0), (1, 20)]), bakes: none, now: at(31.6), box: cold, celsius: 22.4)),
