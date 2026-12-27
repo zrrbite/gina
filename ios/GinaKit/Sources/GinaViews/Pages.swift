@@ -382,16 +382,20 @@ public struct PizzaPage: View {
                           from: rise.startedAt, marks: marks, onGraph: onGraph)
                 LooseCard(.pizza, book: book, now: now, box: box, isOpen: $setsRise, isLarge: true)
             }
-            Recipe(parts: book.pizza.parts)
-            // How many and how big; the dough itself is seldom another.
-            let lines = book.pizza.lines
-            ForEach(lines.prefix(2)) { row($0) }
+            if rise == nil {
+                Recipe(parts: book.pizza.parts)
+            } else {
+                SmallRecipe(parts: book.pizza.parts, isWeighed: true)
+            }
+            // How many and how big, until it is mixed; the dough itself is seldom another.
+            let lines = book.pizza.lines, always = rise == nil ? 2 : 0
+            ForEach(lines.prefix(always)) { row($0) }
             WideButton(title: showsMore ? "LESS" : "MORE", detail: showsMore ? "" : Self.shares(lines.dropFirst(2))) {
                 showsMore.toggle()
             }
             .lineLimit(1)
             .minimumScaleFactor(0.7)
-            if showsMore { ForEach(lines.dropFirst(2)) { row($0) } }
+            if showsMore { ForEach(lines.dropFirst(always)) { row($0) } }
             if rise == nil { LooseCard(.pizza, book: book, now: now, box: box, isOpen: $setsRise) }
             HStack(spacing: 10) {
                 if rise == nil, !setsRise { Tile(title: "RISE", detail: "time it") { setsRise = true } }

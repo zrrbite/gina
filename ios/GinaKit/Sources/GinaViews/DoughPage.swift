@@ -35,9 +35,8 @@ struct DoughPage: View {
                 VStack(spacing: 0) {
                     DoughSwitch(isPizza: $isPizza).padding([.horizontal, .top])
                     TimelineView(.periodic(from: .now, by: 1)) { page(now: $0.date) }
-                    // Without a reading there may be no graph to tap.
-                    if readings == nil {
-                        WideButton(title: "PROOFING BOX", detail: "no reading") { showsBox = true }
+                    if readings == nil || !Self.hasGraph(isPizza: isPizza, book: book, now: .now) {
+                        WideButton(title: "PROOFING BOX", detail: temperature) { showsBox = true }
                             .padding([.horizontal, .bottom])
                     }
                 }
@@ -61,6 +60,17 @@ struct DoughPage: View {
             SourdoughPage(book: book, bakes: bakes, now: now, box: readings, celsius: celsius, marks: marks,
                           plans: plans, backup: backup) { showsBox = true }
         }
+    }
+
+    /// Whether the page has the small graph, the other way to the box's page:
+    /// only with something rising.
+    static func hasGraph(isPizza: Bool, book: TimerBook, now: Date) -> Bool {
+        isPizza ? book.timer(of: .pizza) != nil : book.line(at: now).isBaking || book.timer(of: .starter) != nil
+    }
+
+    private var temperature: String {
+        guard readings != nil, let celsius = box.reading?.main.celsius else { return "no reading" }
+        return String(format: "%.1f°", celsius)
     }
 
     /// None from a box that is silent now, or out of reach.

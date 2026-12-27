@@ -239,6 +239,7 @@ import Testing
         AnyView(VStack(spacing: 0) {
             DoughSwitch(isPizza: .constant(true)).padding([.horizontal, .top])
             PizzaPage(book: fresh(), now: at(126), box: box, celsius: 27, plans: plans)
+            WideButton(title: "PROOFING BOX", detail: "27.0°") {}.padding([.horizontal, .bottom])
         }),
         AnyView(VStack(spacing: 0) {
             DoughSwitch(isPizza: .constant(true)).padding([.horizontal, .top])
