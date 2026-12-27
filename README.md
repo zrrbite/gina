@@ -550,7 +550,9 @@ minutes, the phone gets a push (`PROOFING BOX too cold`, `24.6°, below 25° for
 10 min`), to the same ntfy topic as the timers', and once for each time it gets
 cold. A bake is SOURDOUGH's here, until COLD RETARD, or one on the phone whose
 steps ring here too: while a step's timer runs, and half an hour after it
-rang.
+rang. The phone's STARTER counts as well, while it runs. In all that time ten minutes
+without a temperature is a push too (`PROOFING BOX no readings`), which says
+whether the computer doesn't answer, the sensor is silent, or a wire may be off.
 [Design](docs/superpowers/specs/2026-12-26-proofing-box-design.md)
 
 **The timers and the brew on the phone.** `tools/timer_page.py` serves a page

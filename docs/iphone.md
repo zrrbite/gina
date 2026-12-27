@@ -143,6 +143,16 @@ hours at first; the last choice is kept), and when it was fed, so the timer can
 be started late. It then says when it was fed, how long ago that is and when it
 rings. It belongs to no bake: it moves none on, and is in no summary.
 
+A cold proofing box slows them all. When it has been below its range on average
+since the running step or the starter began, a button says so and offers more
+time (`BOX AVG 22.4° · ADD 25 MIN`): twice as much for each 5° below, and never
+more than twice the time in all. Nothing gets longer by itself. It is a rough
+guide, since the box is measured and not the dough; look at the dough. The rule is
+[Weekend Bakery's](https://www.weekendbakery.com/posts/the-temperature-equation-timing-your-fermentation/),
+and lies between the tables of
+[The Sourdough Journey](https://thesourdoughjourney.com/wp-content/uploads/2024/08/TSJ-Dough-Temping-Guide.pdf)
+and others.
+
 With the dough in the fridge the page sums the bake up: the coil folds, the
 bulk fermentation (from the first stretch, or the first fold, to the fridge),
 the recipe, and the proofing box's temperature with every step on its graph.
@@ -158,7 +168,8 @@ counted on the kitchen display aren't in it.
 for the dough, how long it has been, and a graph. Scrolled down, a bar at the
 top keeps the temperature in sight. It finds the box's server
 (`proofing_box.py`, on whichever computer the sensor's dock is plugged into)
-on the home Wi-Fi, and asks it only while the page is up. The page is
+on the home Wi-Fi, and asks it only while the page is up, or SOURDOUGH with
+something fermenting. The page is
 `ios/GinaKit/Sources/ProofingKit`, a module that knows nothing of bakes: the
 same files are the whole of an app of its own, Proofing, in a private repo.
 Change them there first and copy them here, tests too.

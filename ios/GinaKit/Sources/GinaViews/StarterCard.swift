@@ -6,13 +6,15 @@ import SwiftUI
 struct StarterCard: View {
     @ObservedObject var book: TimerBook
     let now: Date
+    let box: BoxReadings?
     @State private var isOpen: Bool
     @State private var agoMinutes = 0
     @State private var isBusy = false
 
-    init(book: TimerBook, now: Date, isOpen: Bool = false) {
+    init(book: TimerBook, now: Date, box: BoxReadings? = nil, isOpen: Bool = false) {
         self.book = book
         self.now = now
+        self.box = box
         _isOpen = State(initialValue: isOpen)
     }
 
@@ -84,6 +86,19 @@ struct StarterCard: View {
             .font(.subheadline).foregroundStyle(Look.dim)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
+            if let cool = box.flatMap({ CoolBox($0, timer: timer, meant: book.starterMinutes, now: now) }) {
+                CoolBoxButton(cool: cool) { extend(timer, by: cool.moreMinutes) }
+                    .disabled(isBusy)
+            }
+        }
+    }
+
+    private func extend(_ timer: KitchenTimer, by minutes: Int) {
+        guard !isBusy else { return }
+        isBusy = true
+        Task {
+            await book.extend(timer, by: minutes)
+            isBusy = false
         }
     }
 

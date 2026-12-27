@@ -76,6 +76,23 @@ NtfyPush ntfyCold(const std::string &_server, const std::string &_topic, const P
     return p;
 }
 
+NtfyPush ntfySilent(const std::string &_server, const std::string &_topic,
+                    const std::optional<Proofing> &_last)
+{
+    const std::string wait =
+        std::to_string(static_cast<int>(SilentWatch::SILENT_S / 60.0)) + " min";
+    NtfyPush p;
+    p.url = topicUrl(_server, _topic);
+    p.title = "PROOFING BOX no readings";
+    p.body = !_last ? "no answer for " + wait + ": is the computer its sensor is on awake?"
+             : _last->state == Proofing::State::Fault
+                 ? "a sensor fault for " + wait + ": a wire may be off"
+                 : "nothing from the sensor for " + wait + ": is its dock plugged in?";
+    p.priority = "high";
+    p.tags = "warning";
+    return p;
+}
+
 std::optional<double> pushRetryAfter(int _failed)
 {
     constexpr int TRIES = 14;

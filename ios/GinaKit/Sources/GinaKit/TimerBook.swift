@@ -55,7 +55,7 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
     /// The steps started in this bake and when, for its record.
     private var laps: [BakeRecord.Lap] = []
     /// Of the bake under way; one in the fridge has them in its record.
-    var steps: [TimerRun] { bake.isUnderWay ? laps.map(\.run) : [] }
+    public var steps: [TimerRun] { bake.isUnderWay ? laps.map(\.run) : [] }
     /// What the kitchen display baked by then is no longer of the graph: a bake
     /// went into the fridge here, or a new one began.
     @Published private(set) var graphFrom: Date? { didSet { save() } }
@@ -214,6 +214,25 @@ public struct Recent: Codable, Equatable, Identifiable, Sendable {
     public func newBake(now: Date = .now) {
         (begun, fridge) = ([], nil)
         graphFrom = now
+    }
+
+    /// Gives one that runs longer. It is the same step still, counted from the
+    /// same start; only its alarm is another.
+    public func extend(_ timer: KitchenTimer, by minutes: Int, now: Date = .now) async {
+        guard timers.contains(timer), !timer.isDone(at: now),
+              let longer = await add(title: timer.title, minutes: timer.minutes + minutes, now: timer.startedAt)
+        else { return }
+        guard timers.contains(timer) else { return drop(longer, now: now) } // taken away meanwhile
+        if timer.id == stepTimer {
+            stepTimer = longer.id
+            if laps.last?.run == timer.run { laps[laps.count - 1].run = longer.run }
+        }
+        if timer.id == starterTimer {
+            starterTimer = longer.id
+            starterRun = longer.run
+        }
+        drop(timer, now: now)
+        onStart?(longer)
     }
 
     /// Takes a timer away, or puts away one that has rung.

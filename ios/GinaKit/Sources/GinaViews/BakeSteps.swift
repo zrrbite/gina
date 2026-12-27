@@ -8,14 +8,16 @@ struct BakeSteps: View {
     @ObservedObject var book: TimerBook
     let line: BakeLine
     let now: Date
+    let box: BoxReadings?
     /// The step tapped out of turn.
     @State private var asked: Int?
     @State private var isBusy = false
 
-    init(book: TimerBook, line: BakeLine, now: Date, asked: Int? = nil) {
+    init(book: TimerBook, line: BakeLine, now: Date, box: BoxReadings? = nil, asked: Int? = nil) {
         self.book = book
         self.line = line
         self.now = now
+        self.box = box
         _asked = State(initialValue: asked)
     }
 
@@ -120,6 +122,10 @@ struct BakeSteps: View {
                 Text("rings at \(timer.endsAt.formatted(date: .omitted, time: .shortened))")
                     .font(.subheadline).foregroundStyle(Look.dim)
             }
+            if let cool = box.flatMap({ CoolBox($0, timer: timer, meant: row.step.minutes, now: now) }) {
+                CoolBoxButton(cool: cool) { once { await book.extend(timer, by: cool.moreMinutes) } }
+                    .disabled(isBusy)
+            }
             if isFold(row) {
                 FoldDots(done: line.folds, isFolding: true)
                 StepButton(title: "FOLD NOW INSTEAD", strong: false) { start(row.step) }
@@ -217,6 +223,19 @@ struct BakeSteps: View {
             try? await Task.sleep(for: .seconds(0.8))
             isBusy = false
         }
+    }
+}
+
+/// More time for what ferments in a cold box, and why.
+struct CoolBoxButton: View {
+    let cool: CoolBox
+    let action: () -> Void
+
+    var body: some View {
+        let celsius = String(format: "%.1f°", cool.celsius)
+        let more = Kitchen.length(minutes: cool.moreMinutes)
+        StepButton(title: "BOX AVG \(celsius) · ADD \(more.uppercased())", strong: false, action: action)
+            .accessibilityLabel("The box has been \(celsius) on average. Add \(more).")
     }
 }
 

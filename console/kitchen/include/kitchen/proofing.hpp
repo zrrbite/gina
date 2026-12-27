@@ -60,6 +60,8 @@ public:
     bool cold(double _now, const Proofing &_p, bool _baking);
     // The timer of a step has rung.
     void rang(double _now);
+    // Whether something is in the box, as far as is known: see RANG_S.
+    bool on(double _now, bool _baking) const;
 
 private:
     static constexpr double GAP_S = 300.0; // longer without one, nothing is known of between
@@ -68,6 +70,29 @@ private:
     std::optional<double> rightSince_;
     std::optional<double> rangAt_;
     double last_ = 0.0;
+    bool told_ = false;
+};
+
+// When to tell the phone that nothing is known of the box: the computer its
+// sensor is on sleeps or is off, the sensor is silent, or says what can't be.
+// While something is in the box, after SILENT_S without a temperature, and
+// once until they have been back for as long.
+class SilentWatch
+{
+public:
+    static constexpr double SILENT_S = 600.0;
+
+    // A temperature came.
+    void heard(double _now);
+    // Now and then. True: tell the phone now.
+    bool silent(double _now, bool _on);
+
+private:
+    static constexpr double GAP_S = 300.0;
+
+    std::optional<double> onSince_;
+    std::optional<double> heardAt_;
+    double backSince_ = 0.0;
     bool told_ = false;
 };
 
