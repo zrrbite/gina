@@ -110,7 +110,7 @@ carry the whole kitchen display through a short cut, with no app.
 ## Our app
 
 In [`ios/`](../ios): COFFEE, TIMERS and DOUGH. DOUGH has
-SOURDOUGH and PIZZA, a tap apart, and PROOFING behind their small graph. The
+SOURDOUGH and PIZZA, a tap apart, with the proofing box at the top of both: a tap there opens PROOFING. The
 timers ring as the phone's own alarms; one whose alarm can't be set doesn't
 start, and says why. It needs no network and no Pi.
 

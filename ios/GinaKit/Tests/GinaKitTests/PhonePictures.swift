@@ -237,9 +237,14 @@ import Testing
             SourdoughPage(book: bread, bakes: bakes, now: at(126), box: box, celsius: 27, marks: marks, plans: plans)
         }),
         AnyView(VStack(spacing: 0) {
+            DoughSwitch(isPizza: .constant(false)).padding([.horizontal, .top])
+            BoxRow(box: box, celsius: 23.4) {}.padding([.horizontal, .top])
+            SourdoughPage(book: fresh(), bakes: bakes, now: at(126), box: box, celsius: 23.4, plans: plans)
+        }),
+        AnyView(VStack(spacing: 0) {
             DoughSwitch(isPizza: .constant(true)).padding([.horizontal, .top])
+            BoxRow(box: box, celsius: 27) {}.padding([.horizontal, .top])
             PizzaPage(book: fresh(), now: at(126), box: box, celsius: 27, plans: plans)
-            WideButton(title: "PROOFING BOX", detail: "27.0°") {}.padding([.horizontal, .bottom])
         }),
         AnyView(VStack(spacing: 0) {
             DoughSwitch(isPizza: .constant(true)).padding([.horizontal, .top])
@@ -249,7 +254,7 @@ import Testing
     ]
     // The line is the foot of an iPhone 13 mini's page, over the tabs.
     let row = HStack(alignment: .top, spacing: 20) {
-        ForEach(0..<5) { i in
+        ForEach(0..<6) { i in
             pages[i].frame(width: 375, height: 900, alignment: .top).background(Look.paper)
                 .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.3)).frame(height: 1).offset(y: 679) }
         }

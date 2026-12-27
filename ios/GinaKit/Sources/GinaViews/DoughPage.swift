@@ -2,7 +2,7 @@ import GinaKit
 import ProofingKit
 import SwiftUI
 
-/// Bread and pizza, one at a time, and behind their small graph the proofing
+/// Bread and pizza, one at a time, and at the top of both the proofing
 /// box's own page. The box is asked while any of them is up, and once more when
 /// a bake is over (BoxForBakes): until then nothing is looked for on the network.
 struct DoughPage: View {
@@ -34,11 +34,11 @@ struct DoughPage: View {
             ScrollView {
                 VStack(spacing: 0) {
                     DoughSwitch(isPizza: $isPizza).padding([.horizontal, .top])
-                    TimelineView(.periodic(from: .now, by: 1)) { page(now: $0.date) }
-                    if readings == nil || !Self.hasGraph(isPizza: isPizza, book: book, now: .now) {
-                        WideButton(title: "PROOFING BOX", detail: temperature) { showsBox = true }
-                            .padding([.horizontal, .bottom])
+                    if !Self.hasGlance(isPizza: isPizza, book: book, now: .now) {
+                        BoxRow(box: readings, celsius: readings == nil ? nil : box.reading?.main.celsius) { showsBox = true }
+                            .padding([.horizontal, .top])
                     }
+                    TimelineView(.periodic(from: .now, by: 1)) { page(now: $0.date) }
                 }
             }
             .background(Look.paper)
@@ -62,15 +62,10 @@ struct DoughPage: View {
         }
     }
 
-    /// Whether the page has the small graph, the other way to the box's page:
-    /// only with something rising.
-    static func hasGraph(isPizza: Bool, book: TimerBook, now: Date) -> Bool {
+    /// Whether the page has the box at its top itself, with a small graph:
+    /// with something rising. Else it is there in one line.
+    static func hasGlance(isPizza: Bool, book: TimerBook, now: Date) -> Bool {
         isPizza ? book.timer(of: .pizza) != nil : book.line(at: now).isBaking || book.timer(of: .starter) != nil
-    }
-
-    private var temperature: String {
-        guard readings != nil, let celsius = box.reading?.main.celsius else { return "no reading" }
-        return String(format: "%.1f°", celsius)
     }
 
     /// None from a box that is silent now, or out of reach.

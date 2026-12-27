@@ -285,46 +285,42 @@ struct BoxGlance: View {
 
     var body: some View {
         if celsius != nil || since != nil {
-            VStack(spacing: 10) {
-                HStack(spacing: 12) {
-                    if let celsius { temperature(celsius) }
-                    if let since {
-                        fact(name) {
-                            Text(Kitchen.length(minutes: max(0, Int(now.timeIntervalSince(since) / 60)))).foregroundStyle(.white)
+            Button(action: onGraph) {
+                VStack(spacing: 10) {
+                    HStack(spacing: 12) {
+                        temperature
+                        if let since {
+                            fact(name) {
+                                Text(Kitchen.length(minutes: max(0, Int(now.timeIntervalSince(since) / 60)))).foregroundStyle(.white)
+                            }
                         }
+                        Image(systemName: "chevron.right").fontWeight(.semibold).foregroundStyle(Look.coffee)
                     }
-                }
-                if let box, let last = box.minutes.last?.at {
-                    // All of it, or an hour while there is less of it.
-                    let shown = min(from ?? last, last.addingTimeInterval(-3600))
-                    Button(action: onGraph) {
+                    if let box, let last = box.minutes.last?.at {
+                        // All of it, or an hour while there is less of it.
+                        let shown = min(from ?? last, last.addingTimeInterval(-3600))
                         // Not drawn anew each second, with the page.
                         MiniGraph(box: BoxReadings(low: box.low, high: box.high, minutes: box.minutes.filter { $0.at >= shown }),
                                   marks: marks).equatable()
                             .frame(height: 64)
-                            .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("The proofing box's graph")
                 }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .background(Look.card, in: RoundedRectangle(cornerRadius: 18))
+                .contentShape(Rectangle())
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .background(Look.card, in: RoundedRectangle(cornerRadius: 18))
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens the proofing box")
         }
     }
 
-    /// Blue, green or red, as it is on the box's own page.
-    private func temperature(_ celsius: Double) -> some View {
-        // To a tenth, as the box's own page judges it.
-        let shown = (celsius * 10).rounded() / 10
-        let isCold = box.map { shown < $0.low } ?? false
-        let isWarm = box.map { shown > $0.high } ?? false
-        return fact(isCold ? "Box, too cold" : isWarm ? "Box, too warm" : "Box") {
+    private var temperature: some View {
+        let state = BoxState(celsius: celsius, box: box)
+        return fact(state.name) {
             HStack(spacing: 10) {
-                Text(String(format: "%.1f°", shown))
-                    .foregroundStyle(isCold ? Look.time : isWarm ? Look.done : box == nil ? .white : Look.on)
-                if box != nil { Lamp(isLit: !isCold && !isWarm) }
+                Text(state.number).foregroundStyle(state.colour)
+                if celsius != nil, box != nil { Lamp(isLit: state.isRight) }
             }
         }
     }
@@ -338,6 +334,60 @@ struct BoxGlance: View {
         .minimumScaleFactor(0.7)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The box's temperature in words and colours: blue, green or red, as on its
+/// own page, which judges it to a tenth too.
+struct BoxState {
+    let number: String
+    let name: String
+    let colour: Color
+    let isRight: Bool
+
+    init(celsius: Double?, box: BoxReadings?) {
+        guard let celsius else {
+            (number, name, colour, isRight) = ("–", "Box, no reading", Look.dim, false)
+            return
+        }
+        let shown = (celsius * 10).rounded() / 10
+        number = String(format: "%.1f°", shown)
+        guard let box else {
+            (name, colour, isRight) = ("Box", .white, false)
+            return
+        }
+        isRight = (box.low...max(box.low, box.high)).contains(shown)
+        name = isRight ? "Box" : shown < box.low ? "Box, too cold" : "Box, too warm"
+        colour = isRight ? Look.on : shown < box.low ? Look.time : Look.done
+    }
+}
+
+/// The box in one line, while nothing rises: a tap opens its page.
+struct BoxRow: View {
+    let box: BoxReadings?
+    let celsius: Double?
+    let onTap: () -> Void
+
+    var body: some View {
+        let state = BoxState(celsius: celsius, box: box)
+        Button(action: onTap) {
+            HStack(spacing: 10) {
+                Text(state.name).font(.headline).foregroundStyle(.white)
+                Spacer()
+                Text(state.number)
+                    .font(.system(size: 28, weight: .bold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(state.colour)
+                if celsius != nil, box != nil { Lamp(isLit: state.isRight) }
+                Image(systemName: "chevron.right").fontWeight(.semibold).foregroundStyle(Look.coffee)
+            }
+            .lineLimit(1)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 56)
+            .background(Look.card, in: RoundedRectangle(cornerRadius: 18))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens the proofing box")
     }
 }
 
