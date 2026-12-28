@@ -2308,7 +2308,7 @@
 				)
 			)
 		)
-		(property "MPN" "GRM188R71E105KA12D"
+		(property "MPN" "CL10B105KA8NNNC"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -2626,7 +2626,7 @@
 				)
 			)
 		)
-		(property "MPN" "GRM188R71E105KA12D"
+		(property "MPN" "CL10B105KA8NNNC"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -3152,7 +3152,7 @@
 				)
 			)
 		)
-		(property "MPN" "GRM188R71E105KA12D"
+		(property "MPN" "CL10B105KA8NNNC"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
