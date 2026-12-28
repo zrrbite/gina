@@ -258,6 +258,16 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
         graphFrom = now
     }
 
+    /// The bake is given up, whatever it has come to: back to the recipe, as
+    /// after the fridge, but nothing of it is kept.
+    public func stopBake(now: Date = .now) {
+        guard line(at: now).canStop else { return }
+        stopStep(now: now)
+        _ = bake.start(Bake.steps[Bake.steps.count - 1], now: now) // ends it, and leaves the recipe
+        (laps, kept) = ([], nil)
+        newBake(now: now)
+    }
+
     /// Gives one that runs longer, or under 0 less. It is the same step still, counted from the
     /// same start; only its alarm is another.
     public func extend(_ timer: KitchenTimer, by minutes: Int, now: Date = .now) async {

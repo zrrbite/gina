@@ -169,8 +169,8 @@ public struct SourdoughPage: View {
     private let asked: Int?
     @State private var setsStarter: Bool
     @State private var showsBakes = false
-
     @State private var showsRecipe = false
+    @State private var asksToStop = false
 
     /// `box`: the proofing box's temperatures, when they are known, and the one
     /// it has now; `marks` what is on its graph, and `onGraph` opens that.
@@ -224,7 +224,11 @@ public struct SourdoughPage: View {
                 SetRow(name: "WATER", value: "\(book.bake.waterPct) %") { book.bake.adjustWater($0) }
             }
             BakeSteps(book: book, line: line, now: now, box: box, asked: asked)
-            if line.isBaking { recipe }
+            if line.isBaking {
+                recipe
+            } else if line.canStop {
+                stop.frame(maxWidth: .infinity, alignment: .trailing)
+            }
             if starter == nil { LooseCard(.starter, book: book, now: now, box: box, isOpen: $setsStarter) }
             if line.rows.last?.place == .over, let bake = bakes.bakes.first(where: { $0.id == book.kept }) {
                 VStack(alignment: .leading, spacing: 14) {
@@ -248,24 +252,46 @@ public struct SourdoughPage: View {
         }
         .padding()
         .sheet(isPresented: $showsBakes) { BakesPage(log: bakes, backup: backup) }
+        .confirmationDialog("Stop this bake?", isPresented: $asksToStop, titleVisibility: .visible) {
+            Button("Stop the bake", role: .destructive) { book.stopBake() }
+            Button("Keep going", role: .cancel) {}
+        } message: {
+            Text("Its timer stops, and it isn't kept in BAKES.")
+        }
     }
 
-    /// Folded away once the flour is in: a tap brings it back.
+    /// Folded away once the flour is in: a tap brings it back. Beside it, the
+    /// way out of the bake.
     private var recipe: some View {
-        Button { showsRecipe.toggle() } label: {
+        VStack(spacing: 0) {
             if showsRecipe {
-                SmallRecipe(parts: book.bake.parts, isWeighed: true)
-            } else {
-                HStack {
-                    Text("\(book.bake.flourG) g flour, \(book.bake.waterPct) % water").foregroundStyle(Look.dim)
-                    Spacer()
-                    Text("Recipe").fontWeight(.semibold).foregroundStyle(Look.coffee)
+                Button { showsRecipe = false } label: { SmallRecipe(parts: book.bake.parts, isWeighed: true) }
+                    .buttonStyle(.plain)
+            }
+            HStack(spacing: 20) {
+                Button { showsRecipe.toggle() } label: {
+                    HStack {
+                        Text("\(book.bake.flourG) g, \(book.bake.waterPct) %").foregroundStyle(Look.dim)
+                        Text(showsRecipe ? "Hide recipe" : "Recipe").fontWeight(.semibold).foregroundStyle(Look.coffee)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
-                .font(.subheadline)
-                .padding(.horizontal, 4)
+                .buttonStyle(.plain)
+                Spacer()
+                stop
+            }
+            .font(.subheadline)
+            .lineLimit(1)
+            .padding(.horizontal, 4)
+        }
+    }
+
+    private var stop: some View {
+        Button { asksToStop = true } label: {
+            Text("Stop bake").font(.subheadline.weight(.semibold)).foregroundStyle(Look.done)
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
-            }
         }
         .buttonStyle(.plain)
     }

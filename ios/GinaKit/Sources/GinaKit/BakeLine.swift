@@ -31,6 +31,10 @@ public struct BakeLine: Equatable, Sendable {
     /// yet after only leaving steps out.
     public let isUnderWay: Bool
 
+    /// Whether there is a bake to give up: a step has begun or was left out,
+    /// and the dough isn't in the fridge.
+    public var canStop: Bool { rows.first?.place != .ready && rows.last?.place != .over }
+
     /// The step that comes back until the fridge.
     public static let fold = Bake.steps.count - 2
 
