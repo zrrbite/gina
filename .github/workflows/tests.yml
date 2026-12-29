@@ -1,0 +1,22 @@
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  core-and-kitchen:
+    # All that needs no bullet-ble and no Mac: the brewing core, the kitchen,
+    # and the Python tools' self-tests. The console and the iPhone app are
+    # checked where they are built.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ninja
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build
+      - name: Build and test
+        run: cmake --preset debug -DGINA_CONSOLE=OFF && cmake --build --preset debug && ctest --preset debug
+      - name: The same, under the sanitizers
+        run: cmake --preset sanitize -DGINA_CONSOLE=OFF && cmake --build --preset sanitize && ctest --preset sanitize

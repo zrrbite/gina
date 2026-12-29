@@ -62,6 +62,9 @@ drops below the green", as an ntfy push like the timers'.
   for each time: around the limit the temperature goes to and fro, so it has to
   have been right for ten minutes before it is told again. Five minutes without
   a reading and the count starts over.
+- Too warm is told the same way since 2026-12-29 (`PROOFING BOX too warm`), by
+  a second `ColdWatch` asked `warm()`: fresh hot water can take the box over
+  its range, and the screen's red is only seen by one who looks.
 - A bake is under way when SOURDOUGH here says so, or a step's timer runs,
   the phone's among them (`BREAD FOLD 1`), or rang within half an hour. The
   phone doesn't tell the console of the fridge, so after that the dough may be

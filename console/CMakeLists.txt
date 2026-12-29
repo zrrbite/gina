@@ -80,6 +80,32 @@ target_include_directories(ios_cbrew PRIVATE
 target_compile_options(ios_cbrew PRIVATE -Wall -Wextra)
 target_link_libraries(ios_cbrew PRIVATE gina_core)
 
+# -- the Python tools' own checks ------------------------------------------------
+# Each tool the console runs has a --selftest: fakes for the speakers, the
+# weather service and the proofing box, nothing played and nobody asked.
+find_package(Python3 3.7 COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
+    foreach(tool sonos_chime sonos_music weather proofing timer_page)
+        add_test(NAME tools_${tool}
+            COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/${tool}.py --selftest)
+        set_tests_properties(tools_${tool} PROPERTIES
+            ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1" TIMEOUT 60)
+    endforeach()
+    # It times itself, so not beside others.
+    set_tests_properties(tools_sonos_chime PROPERTIES RUN_SERIAL TRUE)
+else()
+    message(STATUS "No Python 3.7 or later: the tools' self-tests are left out")
+endif()
+
+# -- without the console ---------------------------------------------------------
+# What is above needs nothing but a compiler and Python, so GitHub can check it
+# (.github/workflows/tests.yml). The console and its suites need bullet-ble.
+option(GINA_CONSOLE "Build gina-console, which needs a bullet-ble checkout" ON)
+if(NOT GINA_CONSOLE)
+    message(STATUS "Without gina-console: the core, the kitchen and the tools' self-tests only")
+    return()
+endif()
+
 # -- termio and textkit, from a local bullet-ble checkout ------------------------
 # They live in the private bullet-ble repo. Building them from its working tree
 # keeps their source out of this public one; whether they get their own public
@@ -157,23 +183,6 @@ foreach(suite screen mouse keyinput roll savefile backlight huge fireworks saver
     endif()
     add_test(NAME app_${suite} COMMAND gina-test-${suite})
 endforeach()
-
-# -- the Python tools' own checks ------------------------------------------------
-# Each tool the console runs has a --selftest: fakes for the speakers, the
-# weather service and the proofing box, nothing played and nobody asked.
-find_package(Python3 3.7 COMPONENTS Interpreter)
-if(Python3_Interpreter_FOUND)
-    foreach(tool sonos_chime sonos_music weather proofing timer_page)
-        add_test(NAME tools_${tool}
-            COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/${tool}.py --selftest)
-        set_tests_properties(tools_${tool} PROPERTIES
-            ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1" TIMEOUT 60)
-    endforeach()
-    # It times itself, so not beside others.
-    set_tests_properties(tools_sonos_chime PROPERTIES RUN_SERIAL TRUE)
-else()
-    message(STATUS "No Python 3.7 or later: the tools' self-tests are left out")
-endif()
 
 # -- gina-console ----------------------------------------------------------------
 find_package(Threads REQUIRED)

@@ -38,6 +38,9 @@ NtfyPush ntfyStopwatch(const std::string &_server, const std::string &_topic, co
                        double _now, const std::string &_started);
 // "PROOFING BOX too cold", "24.6°, below 25° for 10 min": as loud as a timer.
 NtfyPush ntfyCold(const std::string &_server, const std::string &_topic, const Proofing &_p);
+
+// "PROOFING BOX too warm", "29.6°, above 29° for 10 min": the same.
+NtfyPush ntfyWarm(const std::string &_server, const std::string &_topic, const Proofing &_p);
 // "PROOFING BOX no readings", and what to look at: _last is what it said last,
 // or nothing when its computer doesn't answer.
 NtfyPush ntfySilent(const std::string &_server, const std::string &_topic,

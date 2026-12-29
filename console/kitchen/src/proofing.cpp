@@ -91,7 +91,22 @@ bool proofingCold(const Proofing &_p)
     return _p.state == Proofing::State::Ok && tenths(_p.celsius) < tenths(_p.low);
 }
 
+bool proofingWarm(const Proofing &_p)
+{
+    return _p.state == Proofing::State::Ok && tenths(_p.celsius) > tenths(_p.high);
+}
+
 bool ColdWatch::cold(double _now, const Proofing &_p, bool _baking)
+{
+    return out(_now, _p, _baking, proofingCold(_p));
+}
+
+bool ColdWatch::warm(double _now, const Proofing &_p, bool _baking)
+{
+    return out(_now, _p, _baking, proofingWarm(_p));
+}
+
+bool ColdWatch::out(double _now, const Proofing &_p, bool _baking, bool _out)
 {
     if (!on(_now, _baking))
     {
@@ -108,7 +123,7 @@ bool ColdWatch::cold(double _now, const Proofing &_p, bool _baking)
         rightSince_.reset();
     }
     last_ = _now;
-    if (!proofingCold(_p))
+    if (!_out)
     {
         coldSince_.reset();
         rightSince_ = rightSince_.value_or(_now);
