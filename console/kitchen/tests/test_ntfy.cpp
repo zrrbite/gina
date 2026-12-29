@@ -78,6 +78,17 @@ static void testAColdBoxsPush()
     CHECK(p.tags == "snowflake");
 }
 
+static void testAWarmBoxsPush()
+{
+    const NtfyPush p = kitchen::ntfyWarm("https://ntfy.sh", "kitchen-abc",
+                                         {kitchen::Proofing::State::Ok, 29.62, 25.0, 29.0});
+    CHECK(p.url == "https://ntfy.sh/kitchen-abc");
+    CHECK(p.title == "PROOFING BOX too warm");
+    CHECK(p.body == "29.6\xC2\xB0, above 29\xC2\xB0 for 10 min");
+    CHECK(p.priority == "high");
+    CHECK(p.tags == "thermometer");
+}
+
 static void testTheSilentBoxsPush()
 {
     using State = kitchen::Proofing::State;
@@ -150,6 +161,7 @@ int main()
     testALateOneSaysSo();
     testAStartIsAQuietPush();
     testAColdBoxsPush();
+    testAWarmBoxsPush();
     testTheSilentBoxsPush();
     testATestPush();
     testTheServerKeepsOneSlash();

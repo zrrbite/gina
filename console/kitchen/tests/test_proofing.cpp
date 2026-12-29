@@ -109,6 +109,38 @@ static void testALidLiftedIsNotCold()
     CHECK(told(warm, 0.0, 5000.0, 31.0, true) == 0);
 }
 
+// The same, of one that is too warm.
+static int toldWarm(kitchen::ColdWatch &_w, double _from, double _to, double _celsius, bool _baking)
+{
+    int n = 0;
+    for (double t = _from; t < _to; t += 20.0)
+    {
+        n += _w.warm(t, {State::Ok, _celsius, 25.0, 29.0}, _baking) ? 1 : 0;
+    }
+    return n;
+}
+
+static void testAWarmBoxIsToldOnce()
+{
+    kitchen::ColdWatch w;
+    CHECK(toldWarm(w, 0.0, 600.0, 31.0, true) == 0); // fresh hot water, for a while
+    CHECK(toldWarm(w, 600.0, 620.0, 31.0, true) == 1);
+    CHECK(toldWarm(w, 620.0, 9000.0, 31.0, true) == 0);
+    CHECK(toldWarm(w, 9000.0, 9100.0, 29.0, true) == 0); // to and fro is the same time
+    CHECK(toldWarm(w, 9100.0, 12000.0, 29.1, true) == 0);
+    CHECK(toldWarm(w, 12000.0, 12700.0, 27.0, true) == 0);
+    CHECK(toldWarm(w, 12700.0, 14000.0, 29.1, true) == 1);
+    kitchen::ColdWatch shown;
+    CHECK(toldWarm(shown, 0.0, 9000.0, 29.04, true) == 0); // shown as 29.0
+    kitchen::ColdWatch cold;
+    CHECK(toldWarm(cold, 0.0, 5000.0, 20.0, true) == 0); // that is the other watch's
+    kitchen::ColdWatch empty;
+    CHECK(toldWarm(empty, 0.0, 9000.0, 35.0, false) == 0); // nothing is in it
+    CHECK(kitchen::proofingWarm({State::Ok, 29.1, 25.0, 29.0}));
+    CHECK(!kitchen::proofingWarm({State::Ok, 29.0, 25.0, 29.0}));
+    CHECK(!kitchen::proofingWarm({State::Fault, 40.0, 25.0, 29.0}));
+}
+
 static void testOnlyDuringABake()
 {
     kitchen::ColdWatch w;
@@ -195,6 +227,7 @@ int main()
     testTheBoxIsOnForAWhileAfterAStep();
     testAColdBoxIsToldOnce();
     testALidLiftedIsNotCold();
+    testAWarmBoxIsToldOnce();
     testOnlyDuringABake();
     testWithoutReadingsNothingIsKnown();
     testTheScriptsLine();

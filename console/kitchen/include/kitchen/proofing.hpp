@@ -44,9 +44,14 @@ bool proofingWrong(const Proofing &_p);
 // Whether it is colder than the dough wants, judged the same way.
 bool proofingCold(const Proofing &_p);
 
+// Whether it is warmer than the dough wants: fresh hot water can do that.
+bool proofingWarm(const Proofing &_p);
+
 // When to tell the phone that the box is too cold: while a bake is under way,
 // once it has been cold for COLD_S (a lid lifted for a fold isn't that), and
 // once for each time it gets cold. _now is any clock that only goes forward.
+// Too warm is told the same way, by a watch of its own: one watch, one of the
+// two.
 class ColdWatch
 {
 public:
@@ -58,6 +63,8 @@ public:
     // A reading, and whether a step runs or the bake says it's under way.
     // True: tell the phone now.
     bool cold(double _now, const Proofing &_p, bool _baking);
+    // The same for a box that is too warm.
+    bool warm(double _now, const Proofing &_p, bool _baking);
     // The timer of a step has rung.
     void rang(double _now);
     // Whether something is in the box, as far as is known: see RANG_S.
@@ -65,6 +72,8 @@ public:
 
 private:
     static constexpr double GAP_S = 300.0; // longer without one, nothing is known of between
+
+    bool out(double _now, const Proofing &_p, bool _baking, bool _out);
 
     std::optional<double> coldSince_;
     std::optional<double> rightSince_;

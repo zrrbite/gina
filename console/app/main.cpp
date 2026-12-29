@@ -3576,6 +3576,11 @@ private:
                         {
                             tellCold(*p);
                         }
+                        // On for as long as the cold one's: it knows of the timers that rang.
+                        if (warmWatch_.warm(_now, *p, coldWatch_.on(_now, baking())))
+                        {
+                            tellWarm(*p);
+                        }
                         return true;
                     });
     }
@@ -3600,6 +3605,13 @@ private:
         trace(now_, std::string("the proofing box is too cold") +
                         (settings_.ntfy.empty() ? ", and no phone is set" : ""));
         alarmPush(kitchen::ntfyCold(opts_.ntfyServer, settings_.ntfy, _p));
+    }
+
+    void tellWarm(const kitchen::Proofing &_p)
+    {
+        trace(now_, std::string("the proofing box is too warm") +
+                        (settings_.ntfy.empty() ? ", and no phone is set" : ""));
+        alarmPush(kitchen::ntfyWarm(opts_.ntfyServer, settings_.ntfy, _p));
     }
 
     void tellSilent(double _now)
@@ -4259,6 +4271,7 @@ private:
             {
                 askProofing_.change(!settings_.proofing.empty());
                 coldWatch_ = kitchen::ColdWatch();
+                warmWatch_ = kitchen::ColdWatch();
                 silentWatch_ = kitchen::SilentWatch();
             }
             applySettings();
@@ -4417,6 +4430,7 @@ private:
     Asking askProofing_{"proofing", kitchen::ProofingSchedule(), {}};
     kitchen::Proofing proofing_;   // the top bar's, while askProofing_ says it's fresh
     kitchen::ColdWatch coldWatch_; // when the phone is told of it
+    kitchen::ColdWatch warmWatch_; // the same, of a box that is too warm
     kitchen::SilentWatch silentWatch_;
     int listsAsked_ = 0;           // lists asked for: the newest one's answer counts
     kitchen::VolumeSteps volume_;  // Left and Right, one run at a time

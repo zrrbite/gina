@@ -76,6 +76,20 @@ NtfyPush ntfyCold(const std::string &_server, const std::string &_topic, const P
     return p;
 }
 
+NtfyPush ntfyWarm(const std::string &_server, const std::string &_topic, const Proofing &_p)
+{
+    char body[96];
+    std::snprintf(body, sizeof body, "%.1f\xC2\xB0, above %g\xC2\xB0 for %d min", _p.celsius,
+                  _p.high, static_cast<int>(ColdWatch::COLD_S / 60.0));
+    NtfyPush p;
+    p.url = topicUrl(_server, _topic);
+    p.title = "PROOFING BOX too warm";
+    p.body = body;
+    p.priority = "high";
+    p.tags = "thermometer";
+    return p;
+}
+
 NtfyPush ntfySilent(const std::string &_server, const std::string &_topic,
                     const std::optional<Proofing> &_last)
 {

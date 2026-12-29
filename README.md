@@ -87,8 +87,10 @@ gives it to the `video` group (install steps in the file).
 
 **Building it needs a bullet-ble checkout** next to this repo
 (`../bullet-ble.git`, or `-DGINA_BULLET_DIR=<path>`). That repo is private for
-now, so the core and its tests build anywhere, but the console builds only
-where bullet-ble is.
+now, so the console builds only where bullet-ble is. Without it,
+`cmake --preset debug -DGINA_CONSOLE=OFF` builds and tests the core, the
+kitchen and the Python tools, and GitHub does that on every push and pull
+request ([`tests.yml`](.github/workflows/tests.yml)).
 
 | Key | |
 |---|---|
@@ -547,7 +549,8 @@ what came, or why nothing did. By hand: `tools/proofing.py kitchen-mac.local`.
 While a bake is under way and the box has been below its range for ten
 minutes, the phone gets a push (`PROOFING BOX too cold`, `24.6°, below 25° for
 10 min`), to the same ntfy topic as the timers', and once for each time it gets
-cold. A bake is SOURDOUGH's here, until COLD RETARD, or one on the phone whose
+cold. Above its range for ten minutes is told the same way (`PROOFING BOX too
+warm`, `29.6°, above 29° for 10 min`): fresh hot water can do that. A bake is SOURDOUGH's here, until COLD RETARD, or one on the phone whose
 steps ring here too: while a step's timer runs, and half an hour after it
 rang. The phone's STARTER and PIZZA RISE count as well, while they run. In all that time ten minutes
 without a temperature is a push too (`PROOFING BOX no readings`), which says
