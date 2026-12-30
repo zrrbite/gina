@@ -207,7 +207,8 @@ public struct SourdoughPage: View {
         VStack(alignment: .leading, spacing: 14) {
             TroubleNote(book: book)
             if line.isBaking {
-                BoxGlance(box: box, celsius: celsius, name: "Bulk so far", since: book.bulkFrom, now: now,
+                BoxGlance(box: box, celsius: celsius, name: book.pause == nil ? "Bulk so far" : "Bulk, paused",
+                          since: book.bulkS(at: now).map { now.addingTimeInterval(-$0) }, now: now,
                           marks: marks, onGraph: onGraph)
             } else {
                 if let starter {
@@ -515,7 +516,7 @@ public struct RootView: View {
         .tint(Look.coffee)
         .preferredColorScheme(.dark)
         .background { Companion(display: display, feel: feel) }
-        .background { BoxForBakes(log: bakes, box: proofing) }
+        .background { BoxForBakes(log: bakes, book: book, box: proofing) }
         .background { BakesToKitchen(backup: backup, log: bakes, display: display) }
     }
 

@@ -7,6 +7,8 @@ public struct BakeLine: Equatable, Sendable {
         case skipped
         /// Its timer runs.
         case running(KitchenTimer)
+        /// It waits in the fridge, in this step or before it.
+        case paused(Pause)
         /// The one to start now.
         case ready
         /// As good a choice as the one that is ready: the fridge, after a fold.
@@ -40,7 +42,7 @@ public struct BakeLine: Equatable, Sendable {
 
     /// `begun` are the steps started, in their order; `fridge` the folds of a
     /// bake that is over, until the next one.
-    init(bake: Bake, timer: KitchenTimer?, begun: [Int], fridge: Int?, now: Date) {
+    init(bake: Bake, timer: KitchenTimer?, begun: [Int], fridge: Int?, pause: Pause? = nil, now: Date) {
         var bake = bake
         var running = timer
         if let timer, timer.isDone(at: now) {
@@ -50,7 +52,8 @@ public struct BakeLine: Equatable, Sendable {
         }
         let isOver = fridge != nil
         let at = isOver ? Bake.steps.count - 1 : bake.next?.id ?? 0
-        let isFolding = running != nil && at == Self.fold
+        let isBrokenOff = pause?.title != nil
+        let isFolding = (running != nil || isBrokenOff) && at == Self.fold
         let folds = fridge ?? (isFolding ? max(0, bake.folds - 1) : bake.folds)
         self.folds = folds
         isUnderWay = isOver || (bake.isUnderWay && (!begun.isEmpty || bake.folds > 0))
@@ -60,11 +63,11 @@ public struct BakeLine: Equatable, Sendable {
                 let isDone = step.id == Self.fold ? folds > 0 : begun.contains(step.id)
                 place = isDone ? .done : .skipped
             } else if step.id == at {
-                place = isOver ? .over : running.map(Place.running) ?? .ready
-            } else if running != nil {
+                place = isOver ? .over : pause.map(Place.paused) ?? running.map(Place.running) ?? .ready
+            } else if running != nil || isBrokenOff {
                 place = step.id == at + 1 ? .next : .later
             } else {
-                place = at == Self.fold && folds > 0 ? .choice : .later
+                place = at == Self.fold && folds > 0 && pause == nil ? .choice : .later
             }
             return Row(step: step, place: place)
         }

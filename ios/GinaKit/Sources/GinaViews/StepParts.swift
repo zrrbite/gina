@@ -12,6 +12,7 @@ struct StepMark: View {
             switch place {
             case .done, .over: Image(systemName: "checkmark")
             case .skipped: Image(systemName: "minus")
+            case .paused: Image(systemName: "pause.fill")
             default: Text(number.map(String.init) ?? "")
             }
         }
@@ -25,7 +26,7 @@ struct StepMark: View {
     private var isBehind: Bool { place == .done || place == .skipped }
     private var isNow: Bool {
         switch place {
-        case .running, .ready, .over: true
+        case .running, .paused, .ready, .over: true
         default: false
         }
     }

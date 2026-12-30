@@ -138,11 +138,29 @@ steps: ticked behind, ringed where it is now, quiet ahead. At the top is the
 proofing box: its temperature, blue when too cold, green when right and red when
 too warm, a lamp that is lit while it is right, how long the bulk has been so far,
 and a small graph of the last three hours, the same on PIZZA, that opens PROOFING. The recipe is folded into a
-line, with *Stop bake* beside it: that gives the bake up, after asking, and keeps nothing of it. After a fold there are two ways on, another fold or
-the fridge. SKIP leaves out the preferment or the first stretch, and a tap on
+line, with *Stop bake* beside it: that gives the bake up, after asking, and keeps nothing of it. INTO THE FRIDGE, there from
+the first step on, asks which it is: a pause, or the end of the folds. SKIP leaves out the preferment or the first stretch, and a tap on
 a later step goes straight there, after asking. As on the
 console one step runs at a time, so a fold's alarm can't ring with the dough
 in the fridge.
+
+**A pause in the fridge** doesn't end the bake, however long it is. The step under way
+keeps what it has left, nothing rings, and a plan sends no reminders. TAKE IT OUT goes on
+from there, with time on top for the dough to warm up; after a whole step the next
+fold gets it, and so does each one after that until the dough is warm. DONE, BAKE IT FROM COLD ends the
+bake instead, as of when it went in. The bulk leaves the time in the fridge
+out, and so does a comparison of two bakes. The watch has no button for a pause; a step started there
+takes the dough out.
+
+How long a dough takes to warm up is a calculation (`DoughHeat.swift`), and hasn't been measured:
+from 3° to 25° in a box of 27° it is about 3 hours for half a kilo, 5 for one and 8½
+for two, for a round tub in still air. It is half warm in a third of that. WARMS UP IN sets it, by a
+thermometer in the dough, and is kept for the next one. Until 25° it ferments
+slower, twice as slow for each 5° as with a cold box, so a one-kilo dough straight from the fridge needs about
+3 hours for a fold of one. The dough also rises on while it cools down, about an hour
+and a half's worth for a kilo overnight; the page says how much, and takes nothing off for it: a fold fewer may do.
+
+![A pause in the fridge: before it, during and after](iphone-pause.png)
 
 At the foot, STARTER times the sourdough starter: how long it is given (6
 hours at first; the last choice is kept), and when it was fed, so the timer can

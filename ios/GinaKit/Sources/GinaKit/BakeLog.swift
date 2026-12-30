@@ -22,11 +22,17 @@ public struct BakeRecord: Codable, Equatable, Identifiable, Sendable {
     public let fridgeAt: Date
     /// nil: the box hasn't been asked yet.
     public internal(set) var box: BoxReadings?
+    /// When it waited in the fridge and then went on; nil: it never did.
+    public let pauses: [DateInterval]?
+    /// The box's minutes up to the last pause, until the rest are here.
+    public internal(set) var early: BoxReadings?
     /// How it came out, 1 to 5 stars; nil: not said.
     public internal(set) var stars: Int?
 
     public init(id: UUID = UUID(), flourG: Int, waterPct: Int, folds: Int, laps: [Lap], fridgeAt: Date,
-                box: BoxReadings? = nil, stars: Int? = nil) {
+                box: BoxReadings? = nil, stars: Int? = nil, pauses: [DateInterval]? = nil, early: BoxReadings? = nil) {
+        self.pauses = pauses
+        self.early = early
         self.stars = stars
         self.id = id
         self.flourG = flourG
@@ -42,6 +48,13 @@ public struct BakeRecord: Codable, Equatable, Identifiable, Sendable {
     public var bulk: DateInterval? {
         laps.first { $0.step > 0 }.map { DateInterval(start: $0.run.from, end: max(fridgeAt, $0.run.from)) }
     }
+
+    /// How long that was, without the pauses in the fridge.
+    public var bulkS: TimeInterval? { bulk.map { $0.duration - pausedS } }
+    /// How long the bulk waited in the fridge.
+    public var pausedS: TimeInterval { bulk.map { (pauses ?? []).seconds(within: $0) } ?? 0 }
+    /// What is known of the box.
+    public var readings: BoxReadings? { box ?? early }
 }
 
 /// The proofing box's minutes in a bake, oldest first, and the range they
@@ -65,6 +78,12 @@ public struct BoxReadings: Codable, Equatable, Sendable {
         self.low = low
         self.high = high
         self.minutes = minutes
+    }
+
+    /// These and then the others', each minute once.
+    func followed(by later: BoxReadings) -> BoxReadings {
+        let last = minutes.last?.at ?? .distantPast
+        return BoxReadings(low: later.low, high: later.high, minutes: minutes + later.minutes.filter { $0.at > last })
     }
 }
 
@@ -121,7 +140,8 @@ public struct BoxReadings: Codable, Equatable, Sendable {
 
     public func keep(_ box: BoxReadings, for bake: BakeRecord) {
         guard let i = bakes.firstIndex(where: { $0.id == bake.id }) else { return }
-        bakes[i].box = box
+        bakes[i].box = bakes[i].early?.followed(by: box) ?? box
+        bakes[i].early = nil
         save()
     }
 

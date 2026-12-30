@@ -53,6 +53,8 @@ extern "C"
                          size_t _size);
     // The timer titled _title rang at _at: the bake goes on to the step after.
     void ck_bake_ended(const char *_bake, const char *_title, double _at, char *_out, size_t _size);
+    // Something was done with the bake at _now: it isn't forgotten.
+    void ck_bake_touch(const char *_bake, double _now, char *_out, size_t _size);
     // Ends a bake nobody has touched for 12 hours, if none of its timers runs.
     void ck_bake_expire(const char *_bake, bool _running, double _now, char *_out, size_t _size);
 

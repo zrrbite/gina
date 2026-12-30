@@ -86,6 +86,10 @@ public struct Bake: Equatable, Sendable {
     public mutating func ended(title: String, at: Date) {
         file = text { ck_bake_ended(file, title, at.timeIntervalSince1970, $0, $1) }
     }
+    /// Something was done with it now, so it isn't forgotten.
+    public mutating func touch(now: Date) {
+        file = text { ck_bake_touch(file, now.timeIntervalSince1970, $0, $1) }
+    }
     /// A bake forgotten in the fridge ends by itself.
     public mutating func expire(running: Bool, now: Date) {
         file = text { ck_bake_expire(file, running, now.timeIntervalSince1970, $0, $1) }

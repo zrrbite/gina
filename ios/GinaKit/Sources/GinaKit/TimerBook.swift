@@ -76,6 +76,19 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
     /// What the kitchen display baked by then is no longer of the graph: a bake
     /// went into the fridge here, or a new one began.
     @Published private(set) var graphFrom: Date? { didSet { save() } }
+    /// The bake waits in the fridge: it goes on once the dough is out.
+    @Published public private(set) var pause: Pause? { didSet { save() } }
+    /// Its pauses that are over.
+    private var pauses: [DateInterval] = []
+    /// The dough since it first went into the cold; nil: it never did.
+    private var heat: DoughHeat?
+    /// How warm the box was up to a pause: it forgets that in half a day.
+    private var early: BoxReadings?
+    private var earlyTo: Date?
+    /// What the step was given when it began, if the dough was still cold.
+    private var stepGiven: Int?
+    /// How long a dough takes to warm up, by what it would be thought to take.
+    @Published private var warmth = 1.0 { didSet { save() } }
     /// The record of the bake in the fridge.
     public private(set) var kept: UUID?
     /// What there is of a loose timer.
@@ -125,6 +138,13 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
         var kept: UUID?
         var graphFrom: Date?
         var loose: [String: LooseState]?
+        var pause: Pause?
+        var pauses: [DateInterval]?
+        var heat: DoughHeat?
+        var early: BoxReadings?
+        var earlyTo: Date?
+        var stepGiven: Int?
+        var warmth: Double?
         // The starter's, from before there was another.
         var starterMinutes: Int?
         var starterTimer: UUID?
@@ -150,6 +170,12 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
             laps = saved.laps ?? []
             kept = saved.kept
             graphFrom = saved.graphFrom
+            pause = saved.pause
+            pauses = saved.pauses ?? []
+            heat = saved.heat
+            (early, earlyTo) = (saved.early, saved.earlyTo)
+            stepGiven = saved.stepGiven
+            warmth = saved.warmth ?? 1
             if let kept = saved.loose {
                 for (name, state) in kept { if let kind = Loose(rawValue: name) { loose[kind] = state } }
             } else if let minutes = saved.starterMinutes {
@@ -205,15 +231,19 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
 
     /// Starts a step of the bake, or ends the bake with its last one. As on
     /// the console, one step at a time: the one before stops, so it can't ring
-    /// under a later one, or with the dough in the fridge.
+    /// under a later one, or with the dough in the fridge. One that waits in the
+    /// fridge is out by then, or stays there and was over when it went in.
     public func startStep(_ step: Bake.Step, now: Date = .now) async {
         var next = bake
         guard let title = next.start(step, now: now) else {
             let folds = line(at: now).folds
+            let fridgeAt = pause?.at ?? now
             endLap(now: now)
             let record = BakeRecord(flourG: bake.flourG, waterPct: bake.waterPct, folds: folds,
-                                    laps: bake.isUnderWay ? laps : [], fridgeAt: now)
+                                    laps: bake.isUnderWay ? laps : [], fridgeAt: fridgeAt,
+                                    pauses: pauses.isEmpty ? nil : pauses, early: early)
             laps = []
+            forgetPauses()
             // One begun before there were records has no times to tell of.
             kept = record.laps.isEmpty ? nil : record.id
             stopStep(now: now)
@@ -221,10 +251,17 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
             if !record.laps.isEmpty { onBaked?(record) }
             if record.laps.isEmpty { begun = [] } // of a bake that ended before
             fridge = folds
-            graphFrom = now
+            graphFrom = fridgeAt
             return
         }
-        guard let timer = await add(title: title, minutes: step.minutes, now: now) else { return }
+        let waited = pause
+        let warming = bake.isUnderWay ? outHeat(now: now) : nil
+        let minutes = step.minutes + (warming?.extraMinutes(for: step.minutes, from: now) ?? 0)
+        guard let timer = await add(title: title, minutes: minutes, now: now) else { return }
+        guard pause == waited else { return drop(timer, now: now) } // taken out meanwhile
+        if !bake.isUnderWay { forgetPauses() }
+        endPause(now: now)
+        stepGiven = minutes == step.minutes ? nil : minutes
         begun = (bake.isUnderWay ? begun.filter { $0 < step.id } : []) + [step.id]
         fridge = nil
         if !bake.isUnderWay { graphFrom = now }
@@ -238,8 +275,133 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
 
     /// The bake's steps, one after another.
     public func line(at now: Date) -> BakeLine {
-        BakeLine(bake: bake, timer: timers.first { $0.id == stepTimer }, begun: begun, fridge: fridge, now: now)
+        BakeLine(bake: bake, timer: timers.first { $0.id == stepTimer }, begun: begun, fridge: fridge, pause: pause,
+                 now: now)
     }
+
+    // MARK: A pause in the fridge
+
+    /// The dough goes into the fridge for a while, and the bake isn't over: the
+    /// step under way keeps what it has left, and nothing rings.
+    public func pauseBake(now: Date = .now) {
+        let line = line(at: now)
+        guard pause == nil, fridge == nil, bake.isUnderWay, line.isUnderWay else { return }
+        let timer = timers.first { $0.id == stepTimer }
+        endLap(now: now)
+        if let timer, !timer.isDone(at: now) {
+            // With the dough still cold from the last time, it had less to do than the clock says.
+            let left = heat?.done(from: now, to: timer.endsAt) ?? timer.endsAt.timeIntervalSince(now) / 60
+            pause = Pause(at: now, title: timer.title, step: bake.next?.id, minutesLeft: max(1, Int(left.rounded())))
+        } else {
+            if let timer { bake.ended(title: timer.title, at: timer.endsAt) }
+            pause = Pause(at: now, title: nil, step: nil, minutesLeft: 0)
+        }
+        heat = DoughHeat(at: now, celsius: heat?.celsius(at: now) ?? DoughHeat.boxC, toward: DoughHeat.fridgeC,
+                         tauS: DoughHeat.tauS(warmMinutes: Double(warmMinutes)))
+        stepGiven = nil
+        stopStep(now: now)
+        save()
+    }
+
+    /// The dough is out of the fridge: the step it broke off goes on, with the
+    /// time on top that the dough takes to warm up. After a whole step the next
+    /// is ready, and gets that time when it starts.
+    public func takeOut(now: Date = .now) async {
+        guard let waited = pause else { return }
+        if let title = waited.title, let step = waited.step {
+            let minutes = waited.minutesLeft + (outHeat(now: now)?.extraMinutes(for: waited.minutesLeft, from: now) ?? 0)
+            guard let timer = await add(title: title, minutes: minutes, now: now) else { return }
+            guard pause == waited else { return drop(timer, now: now) } // stopped, or taken out, meanwhile
+            endPause(now: now)
+            laps.append(.init(step: step, run: timer.run))
+            (stepTimer, stepGiven) = (timer.id, minutes)
+            bake.touch(now: now)
+            onStart?(timer)
+        } else {
+            endPause(now: now)
+            bake.touch(now: now)
+        }
+        save()
+    }
+
+    /// The dough as it warms up from now, or has since it was taken out.
+    private func outHeat(now: Date) -> DoughHeat? {
+        guard pause != nil else { return heat }
+        return heat.map {
+            DoughHeat(at: now, celsius: $0.celsius(at: now), toward: DoughHeat.boxC,
+                      tauS: DoughHeat.tauS(warmMinutes: Double(warmMinutes)))
+        }
+    }
+
+    private func endPause(now: Date) {
+        guard let waited = pause else { return }
+        heat = outHeat(now: now)
+        pauses.append(DateInterval(start: waited.at, end: max(waited.at, now)))
+        pause = nil
+    }
+
+    private func forgetPauses() {
+        (pauses, heat, early, earlyTo, stepGiven) = ([], nil, nil, nil, nil)
+        pause = nil
+    }
+
+    /// How long this dough takes from the fridge's 3° to 25°, by its weight or by
+    /// what was said of an earlier one.
+    public var warmMinutes: Int {
+        let grams = bake.parts.compactMap { Double($0.grams) }.reduce(0, +)
+        return min(24 * 60, max(30, Int((DoughHeat.warmMinutes(grams: grams) * warmth / 15).rounded()) * 15))
+    }
+
+    public func adjustWarmth(_ direction: Int) {
+        let now = warmMinutes, next = min(24 * 60, max(30, now + direction * 15))
+        // Of a dough this heavy: a larger one takes longer still.
+        warmth *= Double(next) / Double(now)
+    }
+
+    /// How warm the dough should be now, and when it is warm, once it is out of
+    /// the fridge or if it came out now; nil: it is warm.
+    public func warming(at now: Date) -> (celsius: Double, warmAt: Date)? {
+        guard bake.isUnderWay, let heat = outHeat(now: now), let warmAt = heat.warmAt(from: now) else { return nil }
+        return (heat.celsius(at: now), warmAt)
+    }
+
+    /// What a step of so many minutes gets on top if it starts now.
+    public func extraMinutes(for minutes: Int, at now: Date) -> Int {
+        bake.isUnderWay ? outHeat(now: now)?.extraMinutes(for: minutes, from: now) ?? 0 : 0
+    }
+
+    /// The minutes of fermentation the dough has done in the fridge, to the nearest five.
+    public func doneInFridge(at now: Date) -> Int {
+        guard let pause, let heat else { return 0 }
+        return Int((heat.done(from: pause.at, to: now) / 5).rounded()) * 5
+    }
+
+    /// What the step under way was given: more than its own time after a pause.
+    public func given(_ step: Bake.Step) -> Int { stepGiven ?? step.minutes }
+
+    /// How long the bulk fermentation has been, without the time in the fridge.
+    public func bulkS(at now: Date) -> TimeInterval? {
+        guard let from = bulkFrom else { return nil }
+        let time = DateInterval(start: from, end: max(from, pause?.at ?? now))
+        return time.duration - pauses.seconds(within: time)
+    }
+
+    /// The time before a pause that the box is yet to be asked about.
+    public var boxWanted: DateInterval? {
+        guard let from = bulkFrom, let to = pause?.at ?? pauses.last?.start, to > max(from, earlyTo ?? from) else { return nil }
+        return DateInterval(start: max(from, earlyTo ?? from), end: to)
+    }
+
+    public func keep(_ box: BoxReadings, for time: DateInterval) {
+        guard boxWanted == time else { return }
+        early = early?.followed(by: box) ?? box
+        earlyTo = time.end
+        save()
+        objectWillChange.send()
+    }
+
+    /// For the readings of the bake under way: when it was in the fridge.
+    public var timesInFridge: [DateInterval] { pauses }
 
     /// Leaves out the step the bake has come to: the one after it is ready,
     /// and nothing starts by itself. The folds end with the fridge instead.
@@ -255,6 +417,7 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
     /// The one in the fridge is seen: back to the recipe.
     public func newBake(now: Date = .now) {
         (begun, fridge) = ([], nil)
+        forgetPauses()
         graphFrom = now
     }
 
@@ -300,8 +463,12 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
                 bake.removed(title: timer.title, now: now)
                 begun = begun.dropLast()
                 laps = laps.dropLast()
+                // And what it had done before a pause.
+                while let last = laps.last?.run, last.title == timer.title, pauses.contains(where: { $0.start == last.to }) {
+                    laps = laps.dropLast()
+                }
             }
-            stepTimer = nil
+            (stepTimer, stepGiven) = (nil, nil)
         }
         if let kind = self.kind(of: timer) {
             var its = state(kind)
@@ -337,10 +504,11 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
         save()
     }
 
-    /// When the app comes up: a bake forgotten in the fridge ends.
+    /// When the app comes up: a bake forgotten in the fridge ends. One that waits
+    /// there doesn't, however long.
     public func wake(now: Date = .now) {
         let running = timers.contains { kind(of: $0) == nil && !$0.isDone(at: now) }
-        bake.expire(running: running, now: now)
+        bake.expire(running: running || pause != nil, now: now)
     }
 
     private func add(title: String, minutes: Int, now: Date) async -> KitchenTimer? {
@@ -370,7 +538,9 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
             let saved = Saved(timers: timers, recents: recents, bake: bake.file, pizza: pizza.file,
                               stepTimer: stepTimer, begun: begun, fridge: fridge,
                               laps: laps, kept: kept, graphFrom: graphFrom,
-                              loose: Dictionary(uniqueKeysWithValues: loose.map { ($0.key.rawValue, $0.value) }))
+                              loose: Dictionary(uniqueKeysWithValues: loose.map { ($0.key.rawValue, $0.value) }),
+                              pause: pause, pauses: pauses, heat: heat, early: early, earlyTo: earlyTo,
+                              stepGiven: stepGiven, warmth: warmth)
             try JSONEncoder().encode(saved).write(to: file, options: .atomic)
         } catch {
             trouble = "Couldn't save: the timers will ring, but may be missing here next time."

@@ -33,7 +33,7 @@ public struct BakeComparison: Equatable, Sendable {
         }
     }
 
-    private static let names = ["BULK", "COIL FOLDS", "BOX AVERAGE", "IN THE GREEN", "FLOUR", "WATER"]
+    private static let names = ["BULK", "FRIDGE PAUSE", "COIL FOLDS", "BOX AVERAGE", "IN THE GREEN", "FLOUR", "WATER"]
 
     /// The steps of both in the bake's order, a fold that only one has too.
     private static func steps(_ left: BakeRecord, _ right: BakeRecord) -> [String] {
@@ -47,8 +47,9 @@ public struct BakeComparison: Equatable, Sendable {
     private static func facts(_ bake: BakeRecord) -> [String: String] {
         func length(_ s: TimeInterval) -> String { Kitchen.length(minutes: Int((s / 60).rounded())) }
         var facts = ["COIL FOLDS": "\(bake.folds)", "FLOUR": "\(bake.flourG) g", "WATER": "\(bake.waterPct) %"]
-        facts["BULK"] = bake.bulk.map { length($0.duration) }
-        if let box = bake.box, !box.minutes.isEmpty {
+        facts["BULK"] = bake.bulkS.map(length)
+        if bake.pausedS > 0 { facts["FRIDGE PAUSE"] = length(bake.pausedS) }
+        if let box = bake.readings, !box.minutes.isEmpty {
             // To a tenth, as the box's own page judges it.
             let shown = box.minutes.map { ($0.celsius * 10).rounded() / 10 }
             facts["BOX AVERAGE"] = String(format: "%.1f°", box.minutes.map(\.celsius).reduce(0, +) / Double(shown.count))
@@ -63,12 +64,14 @@ public struct BakeComparison: Equatable, Sendable {
     }
 
     private static func curve(_ bake: BakeRecord) -> [Point] {
-        guard let box = bake.box, let begun = bake.bulk?.start else { return [] }
+        guard let box = bake.readings, let begun = bake.bulk?.start else { return [] }
         var points: [Point] = []
         var last: Date?
         for minute in box.minutes {
             let isGap = last.map { minute.at.timeIntervalSince($0) > 180 } ?? false
-            points.append(Point(hours: minute.at.timeIntervalSince(begun) / 3600, celsius: minute.celsius,
+            // A pause is a gap, and no longer than that: what comes after is beside the other's.
+            let paused = (bake.pauses ?? []).seconds(within: DateInterval(start: begun, end: max(begun, minute.at)))
+            points.append(Point(hours: (minute.at.timeIntervalSince(begun) - paused) / 3600, celsius: minute.celsius,
                                 run: (points.last?.run ?? 0) + (isGap ? 1 : 0)))
             last = minute.at
         }

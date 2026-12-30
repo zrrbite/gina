@@ -75,7 +75,7 @@ public struct Reminder: Equatable, Sendable {
         for (kind, plan) in plans where plan.isOn {
             var next = plan
             next.follow(book, now: now)
-            if now > max(next.ready(at: now), next.readyAt) + Self.forgottenS || now > next.readyAt + 24 * 3600 {
+            if next.isPaused != true, now > max(next.ready(at: now), next.readyAt) + Self.forgottenS || next.isPaused != true && now > next.readyAt + 24 * 3600 {
                 (next.isOn, next.began) = (false, [:])
             }
             if next != plan { put(next, now: now) }
