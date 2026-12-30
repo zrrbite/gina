@@ -82,9 +82,9 @@ struct BakeSteps: View {
         let left = timer.endsAt.timeIntervalSince(now)
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
-                Text(timer.title).font(.title3.weight(.bold))
+                Text(StepWords.wait(timer.title)).font(.title3.weight(.bold))
                 Spacer()
-                Text("rings at \(timer.endsAt.formatted(date: .omitted, time: .shortened))").foregroundStyle(Look.dim)
+                Text(StepWords.when(timer.title, timer.endsAt.formatted(date: .omitted, time: .shortened))).foregroundStyle(Look.dim)
             }
             .lineLimit(1)
             .minimumScaleFactor(0.7)
@@ -204,8 +204,10 @@ struct BakeSteps: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(isFold(row) ? "\(row.step.name) \(line.folds + 1)" : row.step.name).font(.title3.weight(.bold))
                 Spacer()
-                Text(length(row.step)).foregroundStyle(Look.dim)
+                Text("in \(length(row.step))").foregroundStyle(Look.dim)
             }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
             if isFold(row) { FoldDots(done: line.folds, isFolding: false) }
             if isFold(row), bulk?.canRead == true { JarRow(book: book, box: box, now: now) }
             HStack(spacing: 10) {
@@ -214,7 +216,7 @@ struct BakeSteps: View {
                         .frame(width: 96)
                         .accessibilityLabel("Skip \(row.step.name)")
                 }
-                StepButton(title: isFold(row) ? "START FOLD \(line.folds + 1)" : "START",
+                StepButton(title: StepWords.start(step: row.id, folds: line.folds, before: row.id > 0 && line.rows[row.id - 1].place == .done),
                            strong: !(isFold(row) && bulk?.isReady == true)) { start(row.step) }
             }
             .disabled(isBusy)
@@ -244,9 +246,9 @@ struct BakeSteps: View {
             }
             StepBar(gone: 1 - left / (Double(timer.minutes) * 60))
             HStack(alignment: .firstTextBaseline) {
-                Text(timer.title).font(.headline)
+                Text(StepWords.wait(timer.title)).font(.headline)
                 Spacer()
-                Text("rings at \(timer.endsAt.formatted(date: .omitted, time: .shortened))")
+                Text(StepWords.when(timer.title, timer.endsAt.formatted(date: .omitted, time: .shortened)))
                     .font(.subheadline).foregroundStyle(Look.dim)
             }
             if let pace = book.pace(at: now) {
@@ -317,7 +319,7 @@ struct BakeSteps: View {
             }
             .lineLimit(1)
             .minimumScaleFactor(0.7)
-            Text(pause.title == nil ? "\(next) is next." : "\(next) has \(Kitchen.length(minutes: pause.minutesLeft)) left.")
+            Text(pause.title == nil ? "\(next) is next." : "\(Kitchen.length(minutes: pause.minutesLeft)) left until \(next).")
                 .font(.subheadline)
             SetRow(name: "\(book.bake.flourG) G FLOUR WARMS UP IN", value: Kitchen.length(minutes: book.warmMinutes), fill: Look.raised) { book.adjustWarmth($0) }
             Text(outNow(row, pause, next)).font(.subheadline).foregroundStyle(Look.dim)
@@ -334,7 +336,7 @@ struct BakeSteps: View {
         let warm = book.warming(at: now).map { "warm at \(PlanPage.time($0.warmAt, from: now))" } ?? "warm already"
         let own = pause.title == nil ? row.step.minutes : pause.minutesLeft
         let minutes = own + book.extraMinutes(for: own, at: now)
-        return "Out now: \(next) rings at \(PlanPage.time(now.addingTimeInterval(Double(minutes) * 60), from: now)), \(warm)."
+        return "Out now: \(next) at \(PlanPage.time(now.addingTimeInterval(Double(minutes) * 60), from: now)), \(warm)."
     }
 
     /// With what a cold dough gets on top.

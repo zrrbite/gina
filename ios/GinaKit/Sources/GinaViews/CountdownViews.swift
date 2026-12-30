@@ -1,4 +1,13 @@
+import GinaKit
 import SwiftUI
+
+/// A timer's words outside the app, where only the screens are at hand.
+public enum CountdownWords {
+    /// Over the countdown: a step of the bake says what is waited for.
+    public static func wait(_ title: String) -> String { StepWords.wait(title) }
+    /// Once it rang, for a step of the bake: "Time for coil fold 2". nil: any other timer.
+    public static func due(_ title: String) -> String? { StepWords.isStep(title) ? StepWords.due(title) : nil }
+}
 
 /// A running timer outside the app: on the lock screen, or small, on the watch.
 public struct CountdownRow: View {

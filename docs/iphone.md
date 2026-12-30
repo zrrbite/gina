@@ -145,6 +145,13 @@ a later step goes straight there, after asking. As on the
 console one step runs at a time, so a fold's alarm can't ring with the dough
 in the fridge.
 
+A step's timer runs toward the thing to do: the dough is stretched when FIRST STRETCH rings, not while it counts. So the
+countdown is headed by what is waited for (MIX THE DOUGH IN for the preferment, FIRST STRETCH IN, COIL FOLD 2 IN, with
+*fold at 15.30* beside it), the alarm says *Time for coil fold 2*, and the button that starts the next wait says what was
+just done: FOLD 2 DONE, START THE WAIT. These are words on the screen only (`StepWords.swift`): the timers are still
+titled PREFERMENT, FIRST STRETCH and COIL FOLD 2, which is what a bake's record, the graph, TIMERS, the watch and the
+kitchen display go by.
+
 **A pause in the fridge** doesn't end the bake, however long it is. The step under way
 keeps what it has left, nothing rings, and a plan sends no reminders. RESUME, as the dough comes out, starts a timer:
 the step goes on with what it had left, or the next one begins, with time on top for the dough
