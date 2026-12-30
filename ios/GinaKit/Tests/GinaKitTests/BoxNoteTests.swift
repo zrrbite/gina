@@ -13,14 +13,14 @@ private let page = URL(string: "http://box.local:8790")!
 private func answer(celsius: String, secondsAgo: Double) -> Data {
     let there = 5_000.0
     return Data("""
-    {"now": \(there), "low": 25, "high": 29, "sensors": [
+    {"now": \(there), "low": 25, "high": 28, "sensors": [
       {"id": "box", "name": "Box", "celsius": \(celsius), "readAt": \(there - secondsAgo), "minutes": []}]}
     """.utf8)
 }
 
 @Test func theBoxsAnswerIsTakenByItsAge() throws {
     let note = try #require(BoxNote(page: page).taken(from: answer(celsius: "26.84", secondsAgo: 120), now: at(10)))
-    #expect(note.page == page && note.celsius == 26.84 && note.low == 25 && note.high == 29)
+    #expect(note.page == page && note.celsius == 26.84 && note.low == 25 && note.high == 28)
     #expect(note.readAt == at(8))
     #expect(note.degrees?.hasPrefix("26") == true && note.state == "in range")
     // No temperature, or something else: what was known stays.

@@ -25,7 +25,7 @@ public struct BoxNote: Codable, Equatable, Sendable {
     public var low: Double
     public var high: Double
 
-    public init(page: URL? = nil, celsius: Double? = nil, readAt: Date? = nil, low: Double = 25, high: Double = 29) {
+    public init(page: URL? = nil, celsius: Double? = nil, readAt: Date? = nil, low: Double = 25, high: Double = 28) {
         self.page = page
         self.celsius = celsius
         self.readAt = readAt
