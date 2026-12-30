@@ -93,6 +93,7 @@ private func box(_ celsius: (Int) -> Double, to end: Int) -> BoxReadings {
     book.pauseBake(now: at(190))
     let night = try #require(book.bulk(at: at(900), box: box({ $0 < 190 ? 27 : 10 }, to: 900))) // the empty box says nothing
     #expect(night.cooling > 30 && abs(night.done - 190 - Double(night.cooling)) < 4)
+    #expect(night.warm == 190) // by the clock, whatever the rest is rounded to
     let ready = try #require(night.readyAt)
     #expect(ready > at(900 + 330 - night.done))
     await book.takeOut(now: at(900))

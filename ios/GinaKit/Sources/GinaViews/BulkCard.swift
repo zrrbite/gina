@@ -124,7 +124,7 @@ struct BulkCard: View {
     /// Only once the cold has had a part in it.
     private var parts: [Part] {
         guard bulk.cooling + bulk.warmingUp > 0 else { return [] }
-        return [Part(name: "Warm", minutes: max(0, Int(bulk.done.rounded()) - bulk.cooling - bulk.warmingUp), isEstimate: false),
+        return [Part(name: "Warm", minutes: bulk.warm, isEstimate: false),
                 Part(name: "While it cooled", minutes: bulk.cooling, isEstimate: true),
                 Part(name: "While it warmed up", minutes: bulk.warmingUp, isEstimate: true)].filter { $0.minutes > 0 }
     }

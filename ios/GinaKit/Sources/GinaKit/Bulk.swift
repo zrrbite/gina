@@ -35,7 +35,9 @@ public struct BulkProgress: Equatable, Sendable {
     public let aim: BulkAim
     /// In minutes of a warm dough.
     public let done: Double
-    /// Of that, what it did while it cooled down and warmed up, to five
+    /// Of that, what it did in the box, warm.
+    public let warm: Int
+    /// And what it did while it cooled down and warmed up, to five
     /// minutes. None once a jar was read: that has counted it all.
     public let cooling: Int
     public let warmingUp: Int
@@ -81,6 +83,7 @@ public struct BulkProgress: Equatable, Sendable {
         self.aim = aim
         self.jar = jar
         done = max(0, sum)
+        warm = Int((done - cooling - warmingUp).rounded())
         self.cooling = jar == nil ? five(cooling) : 0
         self.warmingUp = jar == nil ? five(warmingUp) : 0
         let left = Double(aim.minutes) - done
