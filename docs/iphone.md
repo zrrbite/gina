@@ -141,6 +141,25 @@ it. It has not been seen on a phone yet.
 
 ![The Timers widget, small and wide](iphone-widget.png)
 
+**The box's temperature on the lock screen.** The countdown cards can't carry
+it: they belong to the phone's alarms, and are drawn anew only when an alarm
+starts or rings, so a temperature on one would be as old as its timer. A
+second card of the app's own would be fresh only while the app is open: to
+change it with the app closed takes Apple's push service, which free signing
+doesn't have. What can ask by itself is a widget. *Proofing box* goes under the
+lock screen's clock (hold the lock screen, Customise, Lock Screen, Add
+Widgets, Gina), or in the line above it. The app writes down where the box's
+page is, and each time iOS lets the widget be drawn anew it asks the box, with
+the phone locked and the app closed. iOS decides how often: every 15 minutes
+to an hour, by Apple's own count, and at once whenever the app has a new
+reading. So the number can be up to an hour old, and it always stands with the
+time it was read ("at 14.32, in range"). After half an hour without a new one
+it is no longer the number: "no reading, last 26.8° at 13.10". The lock screen
+has no colours, so too cold and too warm are words.
+`GINA_PICTURES=/tmp/phone ios/check.sh --filter drawTheBoxNote` draws it. Not
+seen on a phone yet: whether iOS lets a widget reach the home network while
+the phone is locked is to be found out there.
+
 **The kitchen display.** *Show the kitchen's timers*, at the bottom of TIMERS, finds
 the Pi on the home Wi-Fi and lists the timers running there; RING HERE TOO
 sets the phone's own alarm for one. From then on timers started on the phone

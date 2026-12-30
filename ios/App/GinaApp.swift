@@ -79,6 +79,7 @@ import WidgetKit
                     UIApplication.shared.isIdleTimerDisabled = $1
                 }
                 .onReceive(second) { _ in if phase != .background { coffee.tick() } }
+                .onReceive(proofing.$reading) { Self.post($0) }
                 .onReceive(fiveSeconds) { _ in if phase == .active { Task { await display.refresh() } } }
         }
     }
@@ -98,6 +99,16 @@ import WidgetKit
         if TimerBoard(timers).write(to: TimerBoard.shared) {
             WidgetCenter.shared.reloadTimelines(ofKind: TimerBoard.kind)
         }
+    }
+
+    /// The box's temperature to the lock screen's widget, and where the box
+    /// is, for the widget to ask it by itself. "page" is where ProofingKit
+    /// keeps that.
+    private static func post(_ reading: ProofingReading?) {
+        guard let note = reading.flatMap({ BoxNote($0, page: UserDefaults.standard.url(forKey: "page")) }),
+              note.saysMore(than: BoxNote.read(from: TimerBoard.shared)),
+              note.write(to: TimerBoard.shared) else { return }
+        WidgetCenter.shared.reloadTimelines(ofKind: BoxNote.kind)
     }
 
     private func back() {
