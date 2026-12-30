@@ -31,6 +31,7 @@ struct FridgeCard: View {
                 .accessibilityLabel("Name of this dough")
             Text(facts).font(.subheadline.monospacedDigit()).foregroundStyle(Look.dim)
                 .fixedSize(horizontal: false, vertical: true)
+            if let ferment = bake.fermentation(at: now) { FermentNote(ferment: ferment, now: now) }
             if bake.stage == .baked {
                 Stars(stars: bake.stars) { log.rate(bake, $0) }.padding(.leading, -8)
             }
@@ -90,8 +91,7 @@ struct FridgeCard: View {
         let folds = bake.folds == 1 ? "1 fold" : "\(bake.folds) folds"
         let bulk = bake.bulkS.map { ", \(BakeSummary.length($0)) bulk" } ?? ""
         let dough = "\(bake.flourG) g flour, \(bake.waterPct) % water, \(folds)\(bulk)"
-        let ferment = bake.fermentation(at: now).map { FermentNote.lines($0, now: now) } ?? []
-        return ([dough] + [Self.lengths(bake)].compactMap { $0 } + ferment).joined(separator: "\n")
+        return Self.lengths(bake).map { "\(dough)\n\($0)" } ?? dough
     }
 
     /// "14 h 5 min in the fridge, 40 min out, 35 min in the oven", as far as it has come.
@@ -123,7 +123,8 @@ struct FermentNote: View {
         let lines = Self.lines(ferment, now: now)
         VStack(alignment: .leading, spacing: 2) {
             ForEach(lines.indices, id: \.self) { i in
-                Text(lines[i]).foregroundStyle(i == 0 ? .white : Look.dim)
+                // The cold's lines in the fridge's own colour: a retard, and no stop.
+                Text(lines[i]).fontWeight(i == 0 ? .semibold : .regular).foregroundStyle(i == 0 ? .white : Look.time)
             }
         }
         .font(.subheadline.monospacedDigit())
