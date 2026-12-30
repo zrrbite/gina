@@ -14,7 +14,9 @@ GET /brews.csv is the console's log of brews, for the same app, and GET
 /brew.json the brew under way there, which the console writes to a file in
 memory (core/live.hpp) while it has the scale. /bakes.json is the app's own
 list of bakes, kept here for it in phone-bakes.json: POST leaves the list, GET
-gives it back to a phone that has lost it.
+gives it back to a phone that has lost it. /now.json is the dough under way on
+the phone, kept in phone-now.json the same way, so the console can show it
+(tools/doughs.py).
 Anyone on the home Wi-Fi can ask. A web page open in a browser there can't:
 see from_app().
 
@@ -482,6 +484,23 @@ def keep_bakes(folder, body, day):
     return True
 
 
+MAX_NOW = 1000 * 1000  # one dough, with the box's minutes so far
+
+
+def keep_now(folder, body):
+    """Keeps what the phone says is under way: {"at": ..., "bake": a bake or
+    null}. False if it isn't that."""
+    try:
+        now = json.loads(body.decode("utf-8"))
+    except ValueError:
+        return False
+    if not isinstance(now, dict) or not isinstance(now.get("bake"), (dict, type(None))) or "bake" not in now:
+        return False
+    with bakes_lock:
+        _write(os.path.join(folder, "phone-now.json"), body)
+    return True
+
+
 def _write(path, body):
     with open(path + ".new", "wb") as f:
         f.write(body)
@@ -526,6 +545,9 @@ def make_server(folder, host, port, live=LIVE):
             elif path == "/bakes.json":
                 body = (_read(os.path.join(folder, "phone-bakes.json")) or "[]").encode("utf-8")
                 kind = "application/json"
+            elif path == "/now.json":
+                body = (_read(os.path.join(folder, "phone-now.json")) or '{"bake":null}').encode("utf-8")
+                kind = "application/json"
             elif path == "/brew.json":
                 body = json.dumps({"brew": live_brew(live, time.time())}).encode("utf-8")
                 kind = "application/json"
@@ -541,7 +563,8 @@ def make_server(folder, host, port, live=LIVE):
 
         def do_POST(self):
             path = self.path
-            if path not in ASKS and path != "/bakes.json":
+            kept = {"/bakes.json": MAX_BAKES, "/now.json": MAX_NOW}
+            if path not in ASKS and path not in kept:
                 self.answer(404)
                 return
             if not from_app(self.headers):
@@ -551,14 +574,15 @@ def make_server(folder, host, port, live=LIVE):
                 size = int(self.headers.get("Content-Length", ""))
             except ValueError:
                 size = -1
-            if not 0 < size <= (MAX_BAKES if path == "/bakes.json" else MAX_BODY):
+            if not 0 < size <= kept.get(path, MAX_BODY):
                 self.answer(400)
                 return
-            if path == "/bakes.json":
+            if path in kept:
                 try:
                     body = self.rfile.read(size)
-                    kept = len(body) == size and keep_bakes(folder, body, time.strftime("%Y-%m-%d"))
-                    self.answer(204 if kept else 400)
+                    ok = len(body) == size and (keep_bakes(folder, body, time.strftime("%Y-%m-%d"))
+                                                if path == "/bakes.json" else keep_now(folder, body))
+                    self.answer(204 if ok else 400)
                 except OSError:
                     self.answer(500)
                 return
@@ -725,6 +749,19 @@ def selftest():
             for n in range(40):
                 keep_bakes(d, b"[]", "2001-01-%02d" % (n + 1))
             check(len(os.listdir(old)) == BAKES_KEPT, "and so many days of them")
+
+            # And the dough under way on it.
+            def under_way():
+                return json.loads(urllib.request.urlopen("http://127.0.0.1:%d/now.json" % port, timeout=5).read())
+
+            check(under_way() == {"bake": None}, "no dough under way yet")
+            dough = {"at": 1.5, "bake": {"id": "C", "flourG": 500}}
+            check(ask("/now.json", dough) == 204 and under_way() == dough, "the dough under way is kept")
+            check(ask("/now.json", {"at": 2.5, "bake": None}) == 204 and under_way()["bake"] is None, "and its end")
+            for what in (b"{", [], {"at": 1}, {"bake": []}, {"bake": "x"}):
+                check(ask("/now.json", what) == 400, "refused: %r" % (what,))
+            check(ask("/now.json", dough, {"Origin": "http://evil.example"}) == 403, "a web page can't say it")
+            check(bakes() == [], "the bakes are as they were")
 
             pizza = {"title": "PIZZA", "lengthS": 1200, "endsAt": ends}
             check(ask("/timers", pizza) == 202, "a start is taken")
