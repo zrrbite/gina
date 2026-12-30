@@ -189,15 +189,20 @@ import Testing
     func page(_ name: String, _ book: TimerBook, _ now: Double, asked: Int? = nil) -> Shot {
         Shot(name: name, page: SourdoughPage(book: book, bakes: none, now: at(now), box: box(now), celsius: 26.6, asked: asked), height: 940)
     }
+    let log = BakeLog(folder: .temporaryDirectory.appending(path: UUID().uuidString))
+    let ended = TimerBook(folder: .temporaryDirectory.appending(path: UUID().uuidString), alarms: Quiet())
+    ended.onBaked = { log.add($0) }
+    for (step, minute) in [(0, 0.0), (1, 20), (3, 60)] { await ended.startStep(Bake.steps[step], now: at(minute)) }
     let shots = [
         page("A fold runs", await book(paused: nil), 115),
         page("Into the fridge?", await book(paused: nil), 115, asked: 3),
         page("It waits, in a fold", await book(paused: 115), 840),
         page("It waits, between two", await book(paused: 150), 840),
         page("Out again, the fold goes on", await book(paused: 115, out: 840), 860),
-        page("Out again, a fold to start", await book(paused: 150, out: 840), 860),
+        page("Out again, the next fold", await book(paused: 150, out: 840), 860),
+        Shot(name: "Not done after all", page: SourdoughPage(book: ended, bakes: log, now: at(80), box: box(80), celsius: 26.6), height: 940),
     ]
-    let row = HStack(alignment: .top, spacing: 20) { ForEach(0..<6) { shots[$0] } }
+    let row = HStack(alignment: .top, spacing: 20) { ForEach(0..<7) { shots[$0] } }
     try draw(row.padding(20).background(Color(white: 0.25)), to: folder.appending(path: "pause.png"))
 }
 

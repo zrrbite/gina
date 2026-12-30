@@ -305,7 +305,7 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
 
     /// The dough is out of the fridge: the step it broke off goes on, with the
     /// time on top that the dough takes to warm up. After a whole step the next
-    /// is ready, and gets that time when it starts.
+    /// one starts, with that time too: a timer runs either way.
     public func takeOut(now: Date = .now) async {
         guard let waited = pause else { return }
         if let title = waited.title, let step = waited.step {
@@ -317,11 +317,40 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
             (stepTimer, stepGiven) = (timer.id, minutes)
             bake.touch(now: now)
             onStart?(timer)
-        } else {
-            endPause(now: now)
-            bake.touch(now: now)
+            save()
+        } else if let next = bake.next {
+            await startStep(next, now: now)
         }
+    }
+
+    /// The bake that went into the fridge as done wasn't: it has waited there
+    /// since, and goes on from where it was. Its record is to be taken out of the log.
+    @discardableResult
+    public func reopen(_ record: BakeRecord, now: Date = .now) -> Bool {
+        guard fridge != nil, !bake.isUnderWay, pause == nil, kept == record.id,
+              let last = record.laps.last, let step = Bake.steps.first(where: { $0.id == last.step }) else { return false }
+        // Cut short by the fridge, or over by then.
+        let left = Double(step.minutes) - last.run.to.timeIntervalSince(last.run.from) / 60
+        let isCut = abs(last.run.to.timeIntervalSince(record.fridgeAt)) < 1 && left >= 1
+        // The folds by their number: one cut short isn't in the record's count.
+        let isFold = step.id == BakeLine.fold
+        let folds = isFold ? last.run.title.split(separator: " ").last.flatMap { Int($0) } ?? record.folds : record.folds
+        for _ in 0..<folds { _ = bake.start(Bake.steps[BakeLine.fold], now: now) }
+        if !isFold { _ = bake.start(step, now: now) }
+        if !isCut { bake.ended(title: last.run.title, at: now) }
+        laps = record.laps
+        begun = laps.reduce(into: []) { begun, lap in begun = begun.filter { $0 < lap.step } + [lap.step] }
+        pauses = record.pauses ?? []
+        early = record.readings
+        earlyTo = early == nil ? nil : record.fridgeAt
+        heat = DoughHeat(at: record.fridgeAt, celsius: DoughHeat.boxC, toward: DoughHeat.fridgeC,
+                         tauS: DoughHeat.tauS(warmMinutes: Double(warmMinutes)))
+        pause = Pause(at: record.fridgeAt, title: isCut ? last.run.title : nil, step: isCut ? step.id : nil,
+                      minutesLeft: isCut ? Int(left.rounded()) : 0)
+        graphFrom = laps.first?.run.from
+        (fridge, kept) = (nil, nil)
         save()
+        return true
     }
 
     /// The dough as it warms up from now, or has since it was taken out.

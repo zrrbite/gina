@@ -224,7 +224,7 @@ public struct SourdoughPage: View {
                 SetRow(name: "FLOUR", value: "\(book.bake.flourG) g") { book.bake.adjustFlour($0) }
                 SetRow(name: "WATER", value: "\(book.bake.waterPct) %") { book.bake.adjustWater($0) }
             }
-            BakeSteps(book: book, line: line, now: now, box: box, asked: asked)
+            BakeSteps(book: book, line: line, now: now, box: box, asked: asked, onReopen: reopen)
             if line.isBaking {
                 recipe
             } else if line.canStop {
@@ -259,6 +259,12 @@ public struct SourdoughPage: View {
         } message: {
             Text("Its timer stops, and it isn't kept in BAKES.")
         }
+    }
+
+    /// For a bake that went into the fridge as done, and wasn't.
+    private var reopen: (() -> Void)? {
+        guard let bake = bakes.bakes.first(where: { $0.id == book.kept }), !bake.laps.isEmpty else { return nil }
+        return { if book.reopen(bake) { bakes.remove(bake) } }
     }
 
     /// Folded away once the flour is in: a tap brings it back. Beside it, the

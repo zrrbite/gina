@@ -11,15 +11,19 @@ struct BakeSteps: View {
     let line: BakeLine
     let now: Date
     let box: BoxReadings?
+    /// The bake in the fridge goes on after all; nil: it can't.
+    let onReopen: (() -> Void)?
     /// The step tapped out of turn.
     @State private var asked: Int?
     @State private var isBusy = false
 
-    init(book: TimerBook, line: BakeLine, now: Date, box: BoxReadings? = nil, asked: Int? = nil) {
+    init(book: TimerBook, line: BakeLine, now: Date, box: BoxReadings? = nil, asked: Int? = nil,
+         onReopen: (() -> Void)? = nil) {
         self.book = book
         self.line = line
         self.now = now
         self.box = box
+        self.onReopen = onReopen
         _asked = State(initialValue: asked)
     }
 
@@ -250,6 +254,7 @@ struct BakeSteps: View {
             Text("IN THE FRIDGE").font(.title3.weight(.bold))
             Text("\(FoldDots.words(line.folds)). The bake is done.").font(.subheadline).foregroundStyle(Look.dim)
             StepButton(title: "NEW BAKE", strong: true) { book.newBake() }
+            if let onReopen { StepButton(title: "ONLY A PAUSE, GO ON LATER", strong: false, action: onReopen) }
         }
         .stepCard()
     }
@@ -306,9 +311,9 @@ struct BakeSteps: View {
                 if done >= 10 { Text("Rose on for about \(Kitchen.length(minutes: done)) while it cooled.").foregroundStyle(Look.dim) }
             }
             .font(.subheadline)
-            SetRow(name: "WARMS UP IN", value: Kitchen.length(minutes: book.warmMinutes), fill: Look.raised) { book.adjustWarmth($0) }
+            SetRow(name: "\(book.bake.flourG) G FLOUR WARMS UP IN", value: Kitchen.length(minutes: book.warmMinutes), fill: Look.raised) { book.adjustWarmth($0) }
             Text(outNow(row, pause, next)).font(.subheadline).foregroundStyle(Look.dim)
-            StepButton(title: "TAKE IT OUT", strong: true) { once { await book.takeOut() } }.disabled(isBusy)
+            StepButton(title: "RESUME", strong: true) { once { await book.takeOut() } }.disabled(isBusy)
             if let fridge = line.rows.last {
                 StepButton(title: "DONE, BAKE IT FROM COLD", strong: false) { start(fridge.step) }.disabled(isBusy)
             }
@@ -319,8 +324,8 @@ struct BakeSteps: View {
     /// What taking it out now comes to.
     private func outNow(_ row: BakeLine.Row, _ pause: Pause, _ next: String) -> String {
         let warm = book.warming(at: now).map { "warm at \(PlanPage.time($0.warmAt, from: now))" } ?? "warm already"
-        guard pause.title != nil else { return "Out now: \(warm)." }
-        let minutes = pause.minutesLeft + book.extraMinutes(for: pause.minutesLeft, at: now)
+        let own = pause.title == nil ? row.step.minutes : pause.minutesLeft
+        let minutes = own + book.extraMinutes(for: own, at: now)
         return "Out now: \(next) rings at \(PlanPage.time(now.addingTimeInterval(Double(minutes) * 60), from: now)), \(warm)."
     }
 

@@ -145,16 +145,18 @@ console one step runs at a time, so a fold's alarm can't ring with the dough
 in the fridge.
 
 **A pause in the fridge** doesn't end the bake, however long it is. The step under way
-keeps what it has left, nothing rings, and a plan sends no reminders. TAKE IT OUT goes on
-from there, with time on top for the dough to warm up; after a whole step the next
-fold gets it, and so does each one after that until the dough is warm. DONE, BAKE IT FROM COLD ends the
-bake instead, as of when it went in. The bulk leaves the time in the fridge
+keeps what it has left, nothing rings, and a plan sends no reminders. RESUME, as the dough comes out, starts a timer:
+the step goes on with what it had left, or the next one begins, with time on top for the dough
+to warm up. So does each fold after that until the dough is warm. DONE, BAKE IT FROM COLD ends the
+bake instead, as of when it went in. ONLY A PAUSE, GO ON LATER, on a bake that went in as done, makes a pause of it, as
+long as NEW BAKE hasn't been pressed. The bulk leaves the time in the fridge
 out, and so does a comparison of two bakes. The watch has no button for a pause; a step started there
 takes the dough out.
 
 How long a dough takes to warm up is a calculation (`DoughHeat.swift`), and hasn't been measured:
 from 3° to 25° in a box of 27° it is about 3 hours for half a kilo, 5 for one and 8½
-for two, for a round tub in still air. It is half warm in a third of that. WARMS UP IN sets it, by a
+for two, for a round tub in still air. The dough's weight is the recipe's: 400 g of flour
+at 75 % warms up in 4 hours, 500 g in 5. It is half warm in a third of that. WARMS UP IN sets it, by a
 thermometer in the dough, and is kept for the next one. Until 25° it ferments
 slower, twice as slow for each 5° as with a cold box, so a one-kilo dough straight from the fridge needs about
 3 hours for a fold of one. The dough also rises on while it cools down, about an hour
