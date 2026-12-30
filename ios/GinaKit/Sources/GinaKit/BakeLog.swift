@@ -26,6 +26,8 @@ public struct BakeRecord: Codable, Equatable, Identifiable, Sendable {
     public let pauses: [DateInterval]?
     /// The box's minutes up to the last pause, until the rest are here.
     public internal(set) var early: BoxReadings?
+    /// How warm the dough was, by the estimate; nil: it was never paused.
+    public internal(set) var dough: DoughTrack?
     /// How it came out, 1 to 5 stars; nil: not said.
     public internal(set) var stars: Int?
 
@@ -53,6 +55,8 @@ public struct BakeRecord: Codable, Equatable, Identifiable, Sendable {
     public var bulkS: TimeInterval? { bulk.map { $0.duration - pausedS } }
     /// How long the bulk waited in the fridge.
     public var pausedS: TimeInterval { bulk.map { (pauses ?? []).seconds(within: $0) } ?? 0 }
+    /// How far it rose in the bulk, in minutes of a warm dough; nil: the clock tells.
+    public var rise: DoughTrack.Rise? { bulk.flatMap { time in dough?.rise(from: time.start, to: time.end) } }
     /// What is known of the box.
     public var readings: BoxReadings? { box ?? early }
 }

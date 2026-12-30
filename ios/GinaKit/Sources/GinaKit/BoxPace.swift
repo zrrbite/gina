@@ -23,6 +23,12 @@ public struct BoxPace: Equatable, Sendable {
     /// What is still to come goes on as these last minutes did.
     static let recentS = 15 * 60.0
 
+    /// As the dough's own warmth says, and not the box.
+    init(readyAt: Date, moreMinutes: Int, leastMinutes: Int) {
+        (self.readyAt, self.moreMinutes, self.leastMinutes) = (readyAt, moreMinutes, leastMinutes)
+        box = moreMinutes > 0 ? .cold : .warm
+    }
+
     /// nil: nothing worth moving, or too little is known. `meant` is the time
     /// of the step in a box that is right; the timer may have been given another.
     public init?(_ readings: BoxReadings, timer: KitchenTimer, meant: Int, now: Date) {

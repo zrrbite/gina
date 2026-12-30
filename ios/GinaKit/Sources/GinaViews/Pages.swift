@@ -206,7 +206,10 @@ public struct SourdoughPage: View {
         let starter = line.isBaking ? nil : book.timer(of: .starter)
         VStack(alignment: .leading, spacing: 14) {
             TroubleNote(book: book)
-            if line.isBaking {
+            if line.isBaking, !book.track.isEmpty {
+                DoughCard(book: book, box: box, celsius: celsius, now: now, onGraph: onGraph)
+                if let rise = book.rise(at: now) { RiseCard(rise: rise) }
+            } else if line.isBaking {
                 BoxGlance(box: box, celsius: celsius, name: book.pause == nil ? "Bulk so far" : "Bulk, paused",
                           since: book.bulkS(at: now).map { now.addingTimeInterval(-$0) }, now: now,
                           marks: marks, onGraph: onGraph)

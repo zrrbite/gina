@@ -80,13 +80,16 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
     @Published public private(set) var pause: Pause? { didSet { save() } }
     /// Its pauses that are over.
     private var pauses: [DateInterval] = []
-    /// The dough since it first went into the cold; nil: it never did.
-    private var heat: DoughHeat?
+    /// The dough since it first went into the cold; empty: it never did.
+    @Published public private(set) var track = DoughTrack() { didSet { save() } }
+    private var heat: DoughHeat? { track.heats.last }
     /// How warm the box was up to a pause: it forgets that in half a day.
-    private var early: BoxReadings?
+    public private(set) var early: BoxReadings?
     private var earlyTo: Date?
     /// What the step was given when it began, if the dough was still cold.
     private var stepGiven: Int?
+    /// And how much of that is its own, had the dough been warm.
+    private var stepOwn: Int?
     /// How long a dough takes to warm up, by what it would be thought to take.
     @Published private var warmth = 1.0 { didSet { save() } }
     /// The record of the bake in the fridge.
@@ -140,10 +143,12 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
         var loose: [String: LooseState]?
         var pause: Pause?
         var pauses: [DateInterval]?
-        var heat: DoughHeat?
+        var heat: DoughHeat? // from before all of it was kept
+        var track: DoughTrack?
         var early: BoxReadings?
         var earlyTo: Date?
         var stepGiven: Int?
+        var stepOwn: Int?
         var warmth: Double?
         // The starter's, from before there was another.
         var starterMinutes: Int?
@@ -172,9 +177,9 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
             graphFrom = saved.graphFrom
             pause = saved.pause
             pauses = saved.pauses ?? []
-            heat = saved.heat
+            track = saved.track ?? DoughTrack(heats: [saved.heat].compactMap { $0 })
             (early, earlyTo) = (saved.early, saved.earlyTo)
-            stepGiven = saved.stepGiven
+            (stepGiven, stepOwn) = (saved.stepGiven, saved.stepOwn)
             warmth = saved.warmth ?? 1
             if let kept = saved.loose {
                 for (name, state) in kept { if let kind = Loose(rawValue: name) { loose[kind] = state } }
@@ -239,9 +244,10 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
             let folds = line(at: now).folds
             let fridgeAt = pause?.at ?? now
             endLap(now: now)
-            let record = BakeRecord(flourG: bake.flourG, waterPct: bake.waterPct, folds: folds,
+            var record = BakeRecord(flourG: bake.flourG, waterPct: bake.waterPct, folds: folds,
                                     laps: bake.isUnderWay ? laps : [], fridgeAt: fridgeAt,
                                     pauses: pauses.isEmpty ? nil : pauses, early: early)
+            if !track.isEmpty { record.dough = track }
             laps = []
             forgetPauses()
             // One begun before there were records has no times to tell of.
@@ -261,7 +267,7 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
         guard pause == waited else { return drop(timer, now: now) } // taken out meanwhile
         if !bake.isUnderWay { forgetPauses() }
         endPause(now: now)
-        stepGiven = minutes == step.minutes ? nil : minutes
+        (stepGiven, stepOwn) = minutes == step.minutes ? (nil, nil) : (minutes, step.minutes)
         begun = (bake.isUnderWay ? begun.filter { $0 < step.id } : []) + [step.id]
         fridge = nil
         if !bake.isUnderWay { graphFrom = now }
@@ -296,9 +302,8 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
             if let timer { bake.ended(title: timer.title, at: timer.endsAt) }
             pause = Pause(at: now, title: nil, step: nil, minutesLeft: 0)
         }
-        heat = DoughHeat(at: now, celsius: heat?.celsius(at: now) ?? DoughHeat.boxC, toward: DoughHeat.fridgeC,
-                         tauS: DoughHeat.tauS(warmMinutes: Double(warmMinutes)))
-        stepGiven = nil
+        cool(from: now)
+        (stepGiven, stepOwn) = (nil, nil)
         stopStep(now: now)
         save()
     }
@@ -314,7 +319,7 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
             guard pause == waited else { return drop(timer, now: now) } // stopped, or taken out, meanwhile
             endPause(now: now)
             laps.append(.init(step: step, run: timer.run))
-            (stepTimer, stepGiven) = (timer.id, minutes)
+            (stepTimer, stepGiven, stepOwn) = (timer.id, minutes, waited.minutesLeft)
             bake.touch(now: now)
             onStart?(timer)
             save()
@@ -343,14 +348,20 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
         pauses = record.pauses ?? []
         early = record.readings
         earlyTo = early == nil ? nil : record.fridgeAt
-        heat = DoughHeat(at: record.fridgeAt, celsius: DoughHeat.boxC, toward: DoughHeat.fridgeC,
-                         tauS: DoughHeat.tauS(warmMinutes: Double(warmMinutes)))
+        track = record.dough ?? DoughTrack()
+        track.heats.removeAll { $0.at >= record.fridgeAt }
+        cool(from: record.fridgeAt)
         pause = Pause(at: record.fridgeAt, title: isCut ? last.run.title : nil, step: isCut ? step.id : nil,
                       minutesLeft: isCut ? Int(left.rounded()) : 0)
         graphFrom = laps.first?.run.from
         (fridge, kept) = (nil, nil)
         save()
         return true
+    }
+
+    private func cool(from at: Date) {
+        track.heats.append(DoughHeat(at: at, celsius: track.celsius(at: at), toward: DoughHeat.fridgeC,
+                                     tauS: DoughHeat.tauS(warmMinutes: Double(warmMinutes))))
     }
 
     /// The dough as it warms up from now, or has since it was taken out.
@@ -364,21 +375,24 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
 
     private func endPause(now: Date) {
         guard let waited = pause else { return }
-        heat = outHeat(now: now)
+        if let warm = outHeat(now: now) { track.heats.append(warm) }
         pauses.append(DateInterval(start: waited.at, end: max(waited.at, now)))
         pause = nil
     }
 
     private func forgetPauses() {
-        (pauses, heat, early, earlyTo, stepGiven) = ([], nil, nil, nil, nil)
+        (pauses, early, earlyTo, stepGiven, stepOwn) = ([], nil, nil, nil, nil)
+        track = DoughTrack()
         pause = nil
     }
 
     /// How long this dough takes from the fridge's 3° to 25°, by its weight or by
     /// what was said of an earlier one.
     public var warmMinutes: Int {
-        let grams = bake.parts.compactMap { Double($0.grams) }.reduce(0, +)
-        return min(24 * 60, max(30, Int((DoughHeat.warmMinutes(grams: grams) * warmth / 15).rounded()) * 15))
+        min(24 * 60, max(30, Int((thoughtMinutes * warmth / 15).rounded()) * 15))
+    }
+    private var thoughtMinutes: Double {
+        DoughHeat.warmMinutes(grams: bake.parts.compactMap { Double($0.grams) }.reduce(0, +))
     }
 
     public func adjustWarmth(_ direction: Int) {
@@ -399,10 +413,38 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
         bake.isUnderWay ? outHeat(now: now)?.extraMinutes(for: minutes, from: now) ?? 0 : 0
     }
 
-    /// The minutes of fermentation the dough has done in the fridge, to the nearest five.
-    public func doneInFridge(at now: Date) -> Int {
-        guard let pause, let heat else { return 0 }
-        return Int((heat.done(from: pause.at, to: now) / 5).rounded()) * 5
+    /// How far the dough has risen, once it has been in the cold; nil: the clock tells.
+    public func rise(at now: Date) -> DoughTrack.Rise? {
+        guard let from = bulkFrom, !track.isEmpty else { return nil }
+        return track.rise(from: from, to: now)
+    }
+
+    /// A thermometer in the dough: the estimate goes by it from here on, and so do
+    /// the ones to come. No alarm moves by itself: see `pace`.
+    public func measured(_ celsius: Double, now: Date = .now) {
+        guard bake.isUnderWay, let tauS = track.measure(celsius, at: now) else { return }
+        warmth = min(5, max(0.1, DoughHeat.warmMinutes(tauS: tauS) / thoughtMinutes))
+    }
+
+    /// When the step under way is really over, if the dough turned out warmer or
+    /// colder than was thought when it began; nil: as it was given.
+    public func pace(at now: Date) -> BoxPace? {
+        guard pause == nil, let timer = timers.first(where: { $0.id == stepTimer }), !timer.isDone(at: now),
+              let given = stepGiven, let own = stepOwn, let heat, heat.toward > DoughHeat.warmC else { return nil }
+        let left = max(0, Double(own) - track.done(from: timer.startedAt, to: now))
+        let inAll = now.timeIntervalSince(timer.startedAt) / 60 + Double(heat.minutes(toDo: left, from: now))
+        var more = Int(((inAll - Double(given)) / 5).rounded()) * 5
+        while timer.endsAt.addingTimeInterval(Double(more) * 60) < now.addingTimeInterval(60) { more += 5 }
+        guard abs(more) >= 10 else { return nil }
+        return BoxPace(readyAt: timer.endsAt.addingTimeInterval(Double(more) * 60), moreMinutes: more, leastMinutes: 10)
+    }
+
+    /// Moves its alarm there.
+    public func follow(_ pace: BoxPace, now: Date = .now) async {
+        guard let timer = timers.first(where: { $0.id == stepTimer }), let given = stepGiven else { return }
+        await extend(timer, by: pace.moreMinutes, now: now)
+        if stepTimer != timer.id, stepTimer != nil { stepGiven = given + pace.moreMinutes }
+        save()
     }
 
     /// What the step under way was given: more than its own time after a pause.
@@ -427,6 +469,14 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
         earlyTo = time.end
         save()
         objectWillChange.send()
+    }
+
+    /// The box's minutes from then on, with the ones before a pause that it has
+    /// forgotten by now, and none while the dough was in the fridge.
+    public func boxMinutes(_ box: BoxReadings?, from: Date, without fridge: [DateInterval]) -> [BoxReadings.Minute] {
+        let last = early?.minutes.last?.at ?? .distantPast
+        return ((early?.minutes ?? []) + (box?.minutes ?? []).filter { $0.at > last })
+            .filter { minute in minute.at >= from && !fridge.contains { $0.contains(minute.at) } }
     }
 
     /// For the readings of the bake under way: when it was in the fridge.
@@ -497,7 +547,7 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
                     laps = laps.dropLast()
                 }
             }
-            (stepTimer, stepGiven) = (nil, nil)
+            (stepTimer, stepGiven, stepOwn) = (nil, nil, nil)
         }
         if let kind = self.kind(of: timer) {
             var its = state(kind)
@@ -568,8 +618,8 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
                               stepTimer: stepTimer, begun: begun, fridge: fridge,
                               laps: laps, kept: kept, graphFrom: graphFrom,
                               loose: Dictionary(uniqueKeysWithValues: loose.map { ($0.key.rawValue, $0.value) }),
-                              pause: pause, pauses: pauses, heat: heat, early: early, earlyTo: earlyTo,
-                              stepGiven: stepGiven, warmth: warmth)
+                              pause: pause, pauses: pauses, track: track, early: early, earlyTo: earlyTo,
+                              stepGiven: stepGiven, stepOwn: stepOwn, warmth: warmth)
             try JSONEncoder().encode(saved).write(to: file, options: .atomic)
         } catch {
             trouble = "Couldn't save: the timers will ring, but may be missing here next time."

@@ -18,6 +18,7 @@ struct BakeSummary: View, Equatable {
                     Text("\(clock(bulk.start)) to \(clock(bulk.end)), then the fridge")
                 }
                 if bake.pausedS > 0 { Text("Paused in the fridge for \(Self.length(bake.pausedS))") }
+                if let rise = bake.rise { Text("Rose as much as in about \(Kitchen.length(minutes: rise.total)) of warmth") }
                 Text("\(bake.flourG) g flour, \(bake.waterPct) % water")
             }
             .font(.subheadline.monospacedDigit())

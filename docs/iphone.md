@@ -159,8 +159,15 @@ for two, for a round tub in still air. The dough's weight is the recipe's: 400 g
 at 75 % warms up in 4 hours, 500 g in 5. It is half warm in a third of that. WARMS UP IN sets it, by a
 thermometer in the dough, and is kept for the next one. Until 25° it ferments
 slower, twice as slow for each 5° as with a cold box, so a one-kilo dough straight from the fridge needs about
-3 hours for a fold of one. The dough also rises on while it cools down, about an hour
-and a half's worth for a kilo overnight; the page says how much, and takes nothing off for it: a fold fewer may do.
+3 hours for a fold of one.
+
+From the pause on, the dough has the top of the page: how warm it should be by now, and a graph of that, dashed, beside
+what the box measured, with the time in the fridge shaded. *Risen so far* counts what it has done as hours in a warm
+box: the time it was warm, by the clock, and striped, as they are estimates, what it did while it cooled down and while
+it warms up. A kilo rises on for about an hour and a half's worth overnight; nothing is taken off the folds for it: one
+fewer may do. *Measured it?* takes what a thermometer in the dough says. The estimate goes by that from then on, the
+one for the next dough too, and if the step under way turns out 10 minutes off or more, its new time is offered; no
+alarm moves by itself. The bake's record keeps the dough's curve and what it rose.
 
 ![A pause in the fridge: before it, during and after](iphone-pause.png)
 
