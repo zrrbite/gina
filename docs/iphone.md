@@ -148,7 +148,8 @@ in the fridge.
 keeps what it has left, nothing rings, and a plan sends no reminders. RESUME, as the dough comes out, starts a timer:
 the step goes on with what it had left, or the next one begins, with time on top for the dough
 to warm up. So does each fold after that until the dough is warm. DONE, BAKE IT FROM COLD ends the
-bake instead, as of when it went in. The bulk leaves the time in the fridge
+bake instead, as of when it went in. ONLY A PAUSE, GO ON LATER, on a bake that went in as done, makes a pause of it, as
+long as NEW BAKE hasn't been pressed. The bulk leaves the time in the fridge
 out, and so does a comparison of two bakes. The watch has no button for a pause; a step started there
 takes the dough out.
 

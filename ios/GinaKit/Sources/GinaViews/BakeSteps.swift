@@ -11,15 +11,19 @@ struct BakeSteps: View {
     let line: BakeLine
     let now: Date
     let box: BoxReadings?
+    /// The bake in the fridge goes on after all; nil: it can't.
+    let onReopen: (() -> Void)?
     /// The step tapped out of turn.
     @State private var asked: Int?
     @State private var isBusy = false
 
-    init(book: TimerBook, line: BakeLine, now: Date, box: BoxReadings? = nil, asked: Int? = nil) {
+    init(book: TimerBook, line: BakeLine, now: Date, box: BoxReadings? = nil, asked: Int? = nil,
+         onReopen: (() -> Void)? = nil) {
         self.book = book
         self.line = line
         self.now = now
         self.box = box
+        self.onReopen = onReopen
         _asked = State(initialValue: asked)
     }
 
@@ -250,6 +254,7 @@ struct BakeSteps: View {
             Text("IN THE FRIDGE").font(.title3.weight(.bold))
             Text("\(FoldDots.words(line.folds)). The bake is done.").font(.subheadline).foregroundStyle(Look.dim)
             StepButton(title: "NEW BAKE", strong: true) { book.newBake() }
+            if let onReopen { StepButton(title: "ONLY A PAUSE, GO ON LATER", strong: false, action: onReopen) }
         }
         .stepCard()
     }
