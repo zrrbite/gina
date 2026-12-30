@@ -160,6 +160,8 @@ has no colours, so too cold and too warm are words.
 seen on a phone yet: whether iOS lets a widget reach the home network while
 the phone is locked is to be found out there.
 
+![The proofing box under the lock screen's clock](iphone-box-widget.png)
+
 **The kitchen display.** *Show the kitchen's timers*, at the bottom of TIMERS, finds
 the Pi on the home Wi-Fi and lists the timers running there; RING HERE TOO
 sets the phone's own alarm for one. From then on timers started on the phone
