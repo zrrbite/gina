@@ -206,7 +206,9 @@ public struct SourdoughPage: View {
         let starter = line.isBaking ? nil : book.timer(of: .starter)
         VStack(alignment: .leading, spacing: 14) {
             TroubleNote(book: book)
-            if line.isBaking {
+            if line.isBaking, !book.track.isEmpty {
+                DoughCard(book: book, box: box, celsius: celsius, now: now, onGraph: onGraph)
+            } else if line.isBaking {
                 BoxGlance(box: box, celsius: celsius, name: book.pause == nil ? "Bulk so far" : "Bulk, paused",
                           since: book.bulkS(at: now).map { now.addingTimeInterval(-$0) }, now: now,
                           marks: marks, onGraph: onGraph)
@@ -225,6 +227,8 @@ public struct SourdoughPage: View {
                 SetRow(name: "WATER", value: "\(book.bake.waterPct) %") { book.bake.adjustWater($0) }
             }
             BakeSteps(book: book, line: line, now: now, box: box, asked: asked, onReopen: reopen)
+            // Under the step: its buttons are to be there without scrolling.
+            if line.isBaking, let rise = book.rise(at: now) { RiseCard(rise: rise) }
             if line.isBaking {
                 recipe
             } else if line.canStop {

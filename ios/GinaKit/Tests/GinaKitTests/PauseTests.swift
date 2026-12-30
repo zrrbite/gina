@@ -274,3 +274,127 @@ private func at(_ minutes: Double) -> Date { Date(timeIntervalSince1970: 1_000_0
     book.newBake(now: at(1201))
     #expect(!book.reopen(try #require(baked.last), now: at(1202)))
 }
+
+@Test func whatADoughHasRisenInTheCold() {
+    let tauS = DoughHeat.tauS(warmMinutes: 300)
+    var track = DoughTrack()
+    #expect(track.rise(from: at(0), to: at(90)) == .init(warm: 90, cooling: 0, warmingUp: 0) && track.celsius(at: at(5)) == 27)
+    let none = track.measure(20, at: at(5))
+    #expect(none == nil && track.readings.isEmpty) // never in the cold: nothing to put right
+    track.heats = [DoughHeat(at: at(120), celsius: 27, toward: 3, tauS: tauS)]
+    track.heats.append(DoughHeat(at: at(960), celsius: track.celsius(at: at(960)), toward: 27, tauS: tauS))
+    let rise = track.rise(from: at(0), to: at(1500))
+    #expect(rise.warm > 120 + 200 && rise.warm < 120 + 260) // warm again from about 25° on
+    #expect(rise.cooling == 100 && rise.warmingUp == 150) // added up apart from the app: 99 and 152
+    #expect(rise.total == rise.warm + rise.cooling + rise.warmingUp)
+    #expect(abs(track.done(from: at(0), to: at(1500)) - Double(rise.total)) < 6)
+    #expect(track.rise(from: at(0), to: at(120)).total == 120 && track.rise(from: at(2), to: at(1)).total == 0)
+}
+
+@Test func aThermometerPutsTheEstimateRight() throws {
+    let tauS = DoughHeat.tauS(warmMinutes: 300)
+    var track = DoughTrack()
+    track.heats = [DoughHeat(at: at(0), celsius: 3, toward: 27, tauS: tauS)]
+    // Well on its way: it goes slower, and has all along.
+    let thought = track.celsius(at: at(100))
+    let measured = track.measure(thought - 3, at: at(100))
+    let learned = try #require(measured)
+    #expect(learned > tauS && track.heats.count == 1 && abs(track.celsius(at: at(100)) - (thought - 3)) < 0.01)
+    #expect(track.celsius(at: at(50)) < DoughHeat(at: at(0), celsius: 3, toward: 27, tauS: tauS).celsius(at: at(50)))
+    // Nearly there, or just begun, it goes on from what was measured, as fast as before.
+    let late = track.measure(26, at: at(500))
+    #expect(late == nil && track.heats.count == 2 && track.heats[1].tauS == learned)
+    #expect(track.celsius(at: at(500)) == 26 && track.celsius(at: at(499)) != 26)
+    #expect(track.readings.map(\.celsius) == [thought - 3, 26])
+    var begun = DoughTrack()
+    begun.heats = [DoughHeat(at: at(0), celsius: 3, toward: 27, tauS: tauS)]
+    let early = begun.measure(9, at: at(5))
+    #expect(early == nil && begun.celsius(at: at(5)) == 9)
+    // Nothing it can say makes nonsense of it.
+    for celsius in [0.0, 3, 15, 27, 40] {
+        var any = track
+        _ = any.measure(celsius, at: at(560))
+        #expect(any.celsius(at: at(560)) == celsius && any.celsius(at: at(900)).isFinite)
+    }
+}
+
+@MainActor @Test func aMeasuredDoughMovesItsAlarm() async throws {
+    let alarms = Rung(), folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    let book = freshBook(alarms, folder)
+    await folding(book)
+    #expect(book.rise(at: at(100)) == nil)
+    book.pauseBake(now: at(115))
+    #expect(try #require(book.rise(at: at(700))).warm == 115)
+    await book.takeOut(now: at(900))
+    let (before, first) = (book.warmMinutes, try #require(book.timers.first))
+    #expect(book.pace(at: at(960)) == nil) // as was thought
+    // Far warmer than that.
+    book.measured(book.track.celsius(at: at(960)) + 6, now: at(960))
+    #expect(book.warmMinutes < before && book.timers == [first]) // nothing moves by itself
+    let sooner = try #require(book.pace(at: at(960)))
+    #expect(sooner.moreMinutes < 0 && sooner.readyAt > at(960))
+    await book.follow(sooner, now: at(960))
+    #expect(book.timers.count == 1 && book.timers[0].endsAt == sooner.readyAt && alarms.set == [book.timers[0].id])
+    #expect(book.pace(at: at(961)) == nil && book.line(at: at(961)).folds == 1)
+    // Colder after all, after a restart.
+    let again = freshBook(alarms, folder)
+    #expect(again.track == book.track && again.warmMinutes == book.warmMinutes)
+    again.measured(again.track.celsius(at: at(980)) - 6, now: at(980))
+    #expect(try #require(again.pace(at: at(980))).moreMinutes > 0)
+    // As warm as can be, and its time is up: it isn't over before now.
+    again.measured(27, now: at(1010))
+    #expect(again.pace(at: at(1010)).map { $0.readyAt > at(1010) } ?? true)
+}
+
+@MainActor @Test func theRecordKeepsTheDough() async throws {
+    let book = freshBook()
+    var baked: [BakeRecord] = []
+    book.onBaked = { baked.append($0) }
+    await folding(book)
+    book.pauseBake(now: at(115))
+    await book.takeOut(now: at(700))
+    book.measured(14, now: at(790))
+    let track = book.track
+    await book.startStep(Bake.steps[3], now: at(1100))
+    let record = try JSONDecoder().decode(BakeRecord.self, from: JSONEncoder().encode(try #require(baked.first)))
+    #expect(record.dough == track && book.track.isEmpty)
+    let rise = try #require(record.rise)
+    #expect(rise.warm >= 115 && rise.cooling > 0 && rise.warmingUp > 0)
+    #expect(BakeComparison(record, record).lines.contains { $0.name == "RISEN AS IF WARM" })
+    // Not done after all: it is the same dough, back in the cold since.
+    #expect(book.reopen(record, now: at(1200)))
+    #expect(book.track.readings == track.readings && book.track.heats.dropLast() == track.heats[...])
+    #expect(book.track.celsius(at: at(1099)) > book.track.celsius(at: at(1200)))
+    // And one that was never paused has none.
+    let plain = freshBook()
+    plain.onBaked = { baked.append($0) }
+    await folding(plain)
+    await plain.startStep(Bake.steps[3], now: at(150))
+    #expect(baked.last?.dough == nil && baked.last?.rise == nil)
+}
+
+@MainActor @Test func aPauseFromAnEarlierAppIsStillThere() async throws {
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    let book = freshBook(Rung(), folder)
+    await folding(book)
+    book.pauseBake(now: at(115))
+    let file = folder.appending(path: "gina.json")
+    var saved = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+    let track = try #require(saved.removeValue(forKey: "track") as? [String: Any])
+    saved["heat"] = try #require(track["heats"] as? [Any]).last
+    try JSONSerialization.data(withJSONObject: saved).write(to: file)
+    let again = freshBook(Rung(), folder)
+    #expect(again.pause == book.pause && again.track == book.track && !again.track.isEmpty)
+    #expect(again.extraMinutes(for: 35, at: at(900)) == book.extraMinutes(for: 35, at: at(900)))
+}
+
+@MainActor @Test func theGraphLeavesOutTheEmptyBox() async throws {
+    let book = freshBook()
+    await folding(book)
+    book.pauseBake(now: at(115))
+    func box(_ minutes: [Double]) -> BoxReadings { .init(low: 25, high: 29, minutes: minutes.map { .init(at: at($0), celsius: 27) }) }
+    book.keep(box([0, 60, 110]), for: try #require(book.boxWanted))
+    await book.takeOut(now: at(900))
+    #expect(book.boxMinutes(box([110, 300, 899, 901, 950]), from: at(30), without: book.timesInFridge).map(\.at) == [60, 110, 901, 950].map(at))
+    #expect(book.boxMinutes(nil, from: at(0), without: []).count == 3)
+}

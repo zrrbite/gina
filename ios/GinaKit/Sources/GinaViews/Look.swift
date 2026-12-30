@@ -139,12 +139,17 @@ struct WideButton: View {
 struct Tile: View {
     let title: String
     let detail: String
+    var symbol: String?
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             VStack(spacing: 2) {
-                Text(title).font(.subheadline.weight(.bold)).foregroundStyle(.white)
+                HStack(spacing: 6) {
+                    if let symbol { Image(systemName: symbol).foregroundStyle(Look.coffee) }
+                    Text(title).foregroundStyle(.white)
+                }
+                .font(.subheadline.weight(.bold))
                 Text(detail).font(.footnote).foregroundStyle(Look.dim)
             }
             .lineLimit(1)

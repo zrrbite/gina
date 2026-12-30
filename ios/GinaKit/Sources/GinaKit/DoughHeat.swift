@@ -25,6 +25,7 @@ struct DoughHeat: Codable, Equatable, Sendable {
     /// The minutes a dough of so many grams takes from the fridge's cold to 25°.
     static func warmMinutes(grams: Double) -> Double { 2 * 60 * pow(max(grams, 100) / 1000, 0.8) * taus }
     static func tauS(warmMinutes: Double) -> Double { warmMinutes * 60 / taus }
+    static func warmMinutes(tauS: Double) -> Double { tauS / 60 * taus }
 
     func celsius(at now: Date) -> Double {
         toward + (celsius - toward) * exp(-max(0, now.timeIntervalSince(at)) / tauS)
@@ -55,12 +56,99 @@ struct DoughHeat: Codable, Equatable, Sendable {
     /// dough has done as much as a warm one. In whole five minutes.
     func extraMinutes(for minutes: Int, from now: Date) -> Int {
         guard toward > Self.warmC, warmAt(from: now) != nil else { return 0 }
+        return Int((Double(max(0, self.minutes(toDo: Double(minutes), from: now) - minutes)) / 5).rounded()) * 5
+    }
+
+    /// The clock's minutes until it has done so many of a warm dough's.
+    func minutes(toDo minutes: Double, from now: Date) -> Int {
         var (gone, done) = (0, 0.0)
-        while done < Double(minutes), gone < 48 * 60 {
+        while done < minutes, gone < 48 * 60 {
             done += pace(at: now + (Double(gone) + 0.5) * 60)
             gone += 1
         }
-        return Int((Double(max(0, gone - minutes)) / 5).rounded()) * 5
+        return gone
+    }
+}
+
+/// A dough since it first went into the cold: how warm it was all the way, by
+/// the estimate and by what a thermometer said of it.
+public struct DoughTrack: Codable, Equatable, Sendable {
+    public struct Reading: Codable, Equatable, Identifiable, Sendable {
+        public let at: Date
+        public let celsius: Double
+        public var id: Date { at }
+    }
+
+    /// Into the cold, out of it, and so on: each until the next begins.
+    var heats: [DoughHeat] = []
+    public internal(set) var readings: [Reading] = []
+
+    public var isEmpty: Bool { heats.isEmpty }
+    /// When it first went into the cold.
+    public var from: Date? { heats.first?.at }
+
+    /// Before that it was as warm as the box.
+    public func celsius(at now: Date) -> Double {
+        heats.last { $0.at <= now }?.celsius(at: now) ?? DoughHeat.boxC
+    }
+
+    /// What it has risen, in minutes of a warm dough.
+    public struct Rise: Equatable, Sendable {
+        /// By the clock: it was warm.
+        public let warm: Int
+        /// By the estimate, to five minutes.
+        public let cooling: Int
+        public let warmingUp: Int
+        public var total: Int { warm + cooling + warmingUp }
+    }
+
+    public func rise(from: Date, to: Date) -> Rise {
+        var (warm, cooling, warmingUp) = (0.0, 0.0, 0.0)
+        for (heat, from, to) in parts(from: from, to: to) {
+            guard let heat else { warm += to.timeIntervalSince(from) / 60; continue }
+            if heat.toward < DoughHeat.warmC {
+                cooling += heat.done(from: from, to: to)
+            } else {
+                let isWarmAt = min(to, heat.warmAt(from: from) ?? from)
+                warmingUp += heat.done(from: from, to: isWarmAt)
+                warm += to.timeIntervalSince(isWarmAt) / 60
+            }
+        }
+        func five(_ minutes: Double) -> Int { Int((minutes / 5).rounded()) * 5 }
+        return Rise(warm: Int(warm.rounded()), cooling: five(cooling), warmingUp: five(warmingUp))
+    }
+
+    /// The minutes of a warm dough's fermentation in a while.
+    func done(from: Date, to: Date) -> Double {
+        parts(from: from, to: to).reduce(0) { $0 + ($1.0?.done(from: $1.1, to: $1.2) ?? $1.2.timeIntervalSince($1.1) / 60) }
+    }
+
+    private func parts(from: Date, to: Date) -> [(DoughHeat?, Date, Date)] {
+        let starts: [(DoughHeat?, Date)] = [(nil, .distantPast)] + heats.map { ($0, $0.at) }
+        return starts.indices.compactMap { i in
+            let begins = max(from, starts[i].1), ends = min(to, i + 1 < starts.count ? starts[i + 1].1 : to)
+            return begins < ends ? (starts[i].0, begins, ends) : nil
+        }
+    }
+
+    /// A thermometer in the dough says so. Well on its way it tells how fast the
+    /// dough goes, and what came before is put right as well; else the dough goes on
+    /// from there. The time it goes by, if it is of one that warms up: the next
+    /// dough will be like it.
+    mutating func measure(_ celsius: Double, at now: Date) -> Double? {
+        guard let last = heats.last, now >= last.at else { return nil }
+        readings.append(Reading(at: now, celsius: celsius))
+        let isWarming = last.toward > DoughHeat.warmC
+        let gone = now.timeIntervalSince(last.at), way = last.toward - last.celsius
+        let left = way == 0 ? 1 : (last.toward - celsius) / way
+        // Near the end a tenth of a degree would say hours. And it isn't known how cold the fridge is.
+        if abs(way) >= 5, gone >= 20 * 60, left < 0.95, left > (isWarming ? 0.1 : 0.25) {
+            let tauS = min(12 * 3600, max(15 * 60, -gone / log(left)))
+            heats[heats.count - 1] = DoughHeat(at: last.at, celsius: last.celsius, toward: last.toward, tauS: tauS)
+            return isWarming ? tauS : nil
+        }
+        heats.append(DoughHeat(at: now, celsius: celsius, toward: last.toward, tauS: last.tauS))
+        return nil
     }
 }
 

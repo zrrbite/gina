@@ -187,23 +187,29 @@ import Testing
         return book
     }
     func page(_ name: String, _ book: TimerBook, _ now: Double, asked: Int? = nil) -> Shot {
-        Shot(name: name, page: SourdoughPage(book: book, bakes: none, now: at(now), box: box(now), celsius: 26.6, asked: asked), height: 940)
+        Shot(name: name, page: SourdoughPage(book: book, bakes: none, now: at(now), box: box(now), celsius: 26.6, asked: asked), height: 1110)
     }
     let log = BakeLog(folder: .temporaryDirectory.appending(path: UUID().uuidString))
     let ended = TimerBook(folder: .temporaryDirectory.appending(path: UUID().uuidString), alarms: Quiet())
     ended.onBaked = { log.add($0) }
     for (step, minute) in [(0, 0.0), (1, 20), (3, 60)] { await ended.startStep(Bake.steps[step], now: at(minute)) }
+    let measured = await book(paused: 115, out: 840)
+    measured.measured(14, now: at(900))
     let shots = [
         page("A fold runs", await book(paused: nil), 115),
-        page("Into the fridge?", await book(paused: nil), 115, asked: 3),
+        page("Done with the folds?", await book(paused: nil), 115, asked: 3),
         page("It waits, in a fold", await book(paused: 115), 840),
         page("It waits, between two", await book(paused: 150), 840),
         page("Out again, the fold goes on", await book(paused: 115, out: 840), 860),
         page("Out again, the next fold", await book(paused: 150, out: 840), 860),
-        Shot(name: "Not done after all", page: SourdoughPage(book: ended, bakes: log, now: at(80), box: box(80), celsius: 26.6), height: 940),
+        page("Measured, and warmer", measured, 905),
+        Shot(name: "Not done after all", page: SourdoughPage(book: ended, bakes: log, now: at(80), box: box(80), celsius: 26.6), height: 1110),
     ]
-    let row = HStack(alignment: .top, spacing: 20) { ForEach(0..<7) { shots[$0] } }
+    let row = HStack(alignment: .top, spacing: 20) { ForEach(0..<8) { shots[$0] } }
     try draw(row.padding(20).background(Color(white: 0.25)), to: folder.appending(path: "pause.png"))
+    let entry = DoughCard(book: measured, box: box(905), celsius: 26.6, now: at(905), measured: 14.5)
+        .padding().frame(width: 375).background(Look.paper)
+    try draw(entry, to: folder.appending(path: "measure.png"))
 }
 
 /// A plan, before it is on, under way and late, with its times, and a pizza's.

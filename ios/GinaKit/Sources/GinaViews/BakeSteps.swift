@@ -55,14 +55,21 @@ struct BakeSteps: View {
                 }
             }
             if let fridge = line.rows.last, book.pause == nil, !isAsked(fridge) {
-                StepButton(title: "INTO THE FRIDGE", strong: false) { asked = fridge.id }.disabled(isBusy)
+                // The fridge is two things: a pause at any time, or the end of the folds.
+                HStack(spacing: 10) {
+                    Tile(title: "FRIDGE PAUSE", detail: "goes on where it was", symbol: "pause.fill") {
+                        once { book.pauseBake() }
+                    }
+                    Tile(title: "INTO THE FRIDGE", detail: "the folds are done") {
+                        if fridge.place == .choice { start(fridge.step) } else { asked = fridge.id }
+                    }
+                }
+                .disabled(isBusy)
             }
             HStack(alignment: .top, spacing: 0) {
                 ForEach(Array(dots.enumerated()), id: \.offset) { i, dot in stop(dot, i) }
             }
-            if let row = line.rows.first(where: isAsked) {
-                if row.step.minutes == 0 { askWhy(row) } else { ask(row) }
-            }
+            if let row = line.rows.first(where: isAsked) { ask(row) }
         }
         // Else the texts shrink to save height, with room to spare.
         .fixedSize(horizontal: false, vertical: true)
@@ -84,8 +91,10 @@ struct BakeSteps: View {
                 .minimumScaleFactor(0.5)
                 .frame(maxWidth: .infinity, minHeight: 96, maxHeight: 96, alignment: .leading)
             StepBar(gone: 1 - left / (Double(timer.minutes) * 60))
-            warming
-            if let pace = box.flatMap({ BoxPace($0, timer: timer, meant: book.given(row.step), now: now) }) {
+            if let pace = book.pace(at: now) {
+                PaceOffer(pace: pace, timer: timer, isBusy: isBusy) { _ in once { await book.follow(pace) } }
+                    .id("dough \(timer.id)")
+            } else if let pace = box.flatMap({ BoxPace($0, timer: timer, meant: book.given(row.step), now: now) }) {
                 PaceOffer(pace: pace, timer: timer, isBusy: isBusy) { more in once { await book.extend(timer, by: more) } }
                     .id(timer.id)
             }
@@ -194,7 +203,6 @@ struct BakeSteps: View {
                 Spacer()
                 Text(length(row.step)).foregroundStyle(Look.dim)
             }
-            warming
             if isFold(row) { FoldDots(done: line.folds, isFolding: false) }
             HStack(spacing: 10) {
                 if !isFold(row) {
@@ -236,7 +244,10 @@ struct BakeSteps: View {
                 Text("rings at \(timer.endsAt.formatted(date: .omitted, time: .shortened))")
                     .font(.subheadline).foregroundStyle(Look.dim)
             }
-            if let pace = box.flatMap({ BoxPace($0, timer: timer, meant: book.given(row.step), now: now) }) {
+            if let pace = book.pace(at: now) {
+                PaceOffer(pace: pace, timer: timer, isBusy: isBusy) { _ in once { await book.follow(pace) } }
+                    .id("dough \(timer.id)")
+            } else if let pace = box.flatMap({ BoxPace($0, timer: timer, meant: book.given(row.step), now: now) }) {
                 PaceOffer(pace: pace, timer: timer, isBusy: isBusy) { more in once { await book.extend(timer, by: more) } }
                     .id(timer.id)
             }
@@ -292,25 +303,17 @@ struct BakeSteps: View {
 
     private func paused(_ row: BakeLine.Row, _ pause: Pause) -> some View {
         let next = isFold(row) ? "\(row.step.name) \(line.folds + 1)" : row.step.name
-        let done = book.doneInFridge(at: now)
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
                 Text("IN THE FRIDGE").font(.title3.weight(.bold))
                 Spacer()
-                Text("since \(PlanPage.time(pause.at, from: now))").foregroundStyle(Look.dim)
+                Text("\(Kitchen.length(minutes: max(0, Int(now.timeIntervalSince(pause.at) / 60)))), since \(PlanPage.time(pause.at, from: now))")
+                    .foregroundStyle(Look.dim)
             }
             .lineLimit(1)
             .minimumScaleFactor(0.7)
-            Text(Kitchen.length(minutes: max(0, Int(now.timeIntervalSince(pause.at) / 60))))
-                .font(.system(size: 58, weight: .bold, design: .rounded).monospacedDigit())
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(pause.title == nil ? "\(next) is next." : "\(next) has \(Kitchen.length(minutes: pause.minutesLeft)) left.")
-                // It is this much further than the clock says: a fold fewer, perhaps.
-                if done >= 10 { Text("Rose on for about \(Kitchen.length(minutes: done)) while it cooled.").foregroundStyle(Look.dim) }
-            }
-            .font(.subheadline)
+            Text(pause.title == nil ? "\(next) is next." : "\(next) has \(Kitchen.length(minutes: pause.minutesLeft)) left.")
+                .font(.subheadline)
             SetRow(name: "\(book.bake.flourG) G FLOUR WARMS UP IN", value: Kitchen.length(minutes: book.warmMinutes), fill: Look.raised) { book.adjustWarmth($0) }
             Text(outNow(row, pause, next)).font(.subheadline).foregroundStyle(Look.dim)
             StepButton(title: "RESUME", strong: true) { once { await book.takeOut() } }.disabled(isBusy)
@@ -329,37 +332,10 @@ struct BakeSteps: View {
         return "Out now: \(next) rings at \(PlanPage.time(now.addingTimeInterval(Double(minutes) * 60), from: now)), \(warm)."
     }
 
-    /// Out of the fridge, and not warm yet.
-    @ViewBuilder private var warming: some View {
-        if let it = book.warming(at: now) {
-            Label("Dough about \(Int(it.celsius.rounded()))°, warm at \(PlanPage.time(it.warmAt, from: now))",
-                  systemImage: "thermometer.medium")
-                .font(.subheadline)
-                .foregroundStyle(Look.time)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-        }
-    }
-
     /// With what a cold dough gets on top.
     private func length(_ step: Bake.Step) -> String {
         let extra = book.extraMinutes(for: step.minutes, at: now)
         return Kitchen.length(minutes: step.minutes) + (extra > 0 ? " + \(Kitchen.length(minutes: extra)) to warm" : "")
-    }
-
-    /// The fridge is two things: a pause, or the end of the folds.
-    private func askWhy(_ row: BakeLine.Row) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Into the fridge").font(.headline)
-                Text("After a pause it goes on where it was, with time to warm up.").font(.subheadline).foregroundStyle(Look.dim)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            StepButton(title: "PAUSE, GO ON LATER", strong: true) { once { book.pauseBake() } }.disabled(isBusy)
-            StepButton(title: "FOLDS DONE, NEXT IS THE OVEN", strong: false) { start(row.step) }.disabled(isBusy)
-            StepButton(title: "NOT YET", strong: false) { asked = nil }
-        }
-        .stepCard()
     }
 
     // MARK: Out of turn
@@ -373,7 +349,7 @@ struct BakeSteps: View {
         let isFridge = row.step.minutes == 0
         return VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(row.isBehind ? "Back to \(row.step.name)?" : isFridge ? "Into the fridge now?" : "Skip to \(row.step.name)?")
+                Text(row.isBehind ? "Back to \(row.step.name)?" : isFridge ? "Done with the folds?" : "Skip to \(row.step.name)?")
                     .font(.headline)
                 Text(consequence(row)).font(.subheadline).foregroundStyle(Look.dim)
                     .fixedSize(horizontal: false, vertical: true)
