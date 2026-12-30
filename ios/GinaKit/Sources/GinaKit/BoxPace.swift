@@ -23,6 +23,13 @@ public struct BoxPace: Equatable, Sendable {
     /// What is still to come goes on as these last minutes did.
     static let recentS = 15 * 60.0
 
+    /// How fast a dough goes at that warmth: 1 in the box's own range. Never more
+    /// than twice as slow or fast: it is a guess by then.
+    static func pace(_ celsius: Double, in box: BoxReadings) -> Double {
+        let off = min(0, celsius - box.low) + max(0, celsius - box.high)
+        return min(2, max(0.5, pow(2, off / doublesC)))
+    }
+
     /// As the dough's own warmth says, and not the box.
     init(readyAt: Date, moreMinutes: Int, leastMinutes: Int) {
         (self.readyAt, self.moreMinutes, self.leastMinutes) = (readyAt, moreMinutes, leastMinutes)
@@ -35,11 +42,7 @@ public struct BoxPace: Equatable, Sendable {
         let known = readings.minutes.filter { $0.at >= timer.startedAt && $0.at <= now }
         let recent = known.filter { $0.at >= now.addingTimeInterval(-Self.recentS) }.map(\.celsius)
         guard known.count >= Self.leastKnown, !recent.isEmpty, !timer.isDone(at: now) else { return nil }
-        // Never more than twice as slow or fast: it is a guess by then.
-        func pace(_ celsius: Double) -> Double {
-            let off = min(0, celsius - readings.low) + max(0, celsius - readings.high)
-            return min(2, max(0.5, pow(2, off / Self.doublesC)))
-        }
+        func pace(_ celsius: Double) -> Double { Self.pace(celsius, in: readings) }
         let celsius = recent.reduce(0, +) / Double(recent.count)
         let gone = now.timeIntervalSince(timer.startedAt) / 60
         // A minute that isn't known counts as one in a box that is right.

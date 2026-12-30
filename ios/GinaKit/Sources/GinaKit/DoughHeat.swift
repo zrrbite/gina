@@ -38,7 +38,13 @@ struct DoughHeat: Codable, Equatable, Sendable {
     }
 
     /// Twice as slow for each 5° colder, as in BoxPace.
-    private func pace(at now: Date) -> Double { min(1, pow(2, (celsius(at: now) - Self.warmC) / BoxPace.doublesC)) }
+    func pace(at now: Date) -> Double { min(1, pow(2, (celsius(at: now) - Self.warmC) / BoxPace.doublesC)) }
+
+    /// In a box that is itself so slow or fast: that tells once the dough is warm.
+    func pace(at now: Date, box: Double) -> Double {
+        let own = pace(at: now)
+        return own < 1 ? min(own, box) : box
+    }
 
     /// How many minutes of a warm dough's fermentation it does in a while.
     func done(from: Date, to: Date) -> Double {
@@ -60,10 +66,10 @@ struct DoughHeat: Codable, Equatable, Sendable {
     }
 
     /// The clock's minutes until it has done so many of a warm dough's.
-    func minutes(toDo minutes: Double, from now: Date) -> Int {
+    func minutes(toDo minutes: Double, from now: Date, box: Double = 1) -> Int {
         var (gone, done) = (0, 0.0)
         while done < minutes, gone < 48 * 60 {
-            done += pace(at: now + (Double(gone) + 0.5) * 60)
+            done += pace(at: now + (Double(gone) + 0.5) * 60, box: box)
             gone += 1
         }
         return gone
@@ -123,7 +129,7 @@ public struct DoughTrack: Codable, Equatable, Sendable {
         parts(from: from, to: to).reduce(0) { $0 + ($1.0?.done(from: $1.1, to: $1.2) ?? $1.2.timeIntervalSince($1.1) / 60) }
     }
 
-    private func parts(from: Date, to: Date) -> [(DoughHeat?, Date, Date)] {
+    func parts(from: Date, to: Date) -> [(DoughHeat?, Date, Date)] {
         let starts: [(DoughHeat?, Date)] = [(nil, .distantPast)] + heats.map { ($0, $0.at) }
         return starts.indices.compactMap { i in
             let begins = max(from, starts[i].1), ends = min(to, i + 1 < starts.count ? starts[i + 1].1 : to)

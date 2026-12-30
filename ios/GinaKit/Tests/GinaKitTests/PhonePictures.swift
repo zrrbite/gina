@@ -212,6 +212,50 @@ import Testing
     try draw(entry, to: folder.appending(path: "measure.png"))
 }
 
+/// How far the bulk is, through a bake:
+///
+///     GINA_PICTURES=/tmp/phone ios/check.sh --filter drawTheBulk
+@MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["GINA_PICTURES"] != nil)) func drawTheBulk() async throws {
+    let folder = URL(filePath: ProcessInfo.processInfo.environment["GINA_PICTURES"]!)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let start = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date(timeIntervalSince1970: 1_798_200_000))!
+    func at(_ minutes: Double) -> Date { start.addingTimeInterval(minutes * 60) }
+    let none = BakeLog(folder: .temporaryDirectory.appending(path: UUID().uuidString))
+    func box(_ to: Double, coldFrom: Double = .infinity) -> BoxReadings {
+        BoxReadings(low: 25, high: 29, minutes: (0..<Int(to)).map { .init(at: at(Double($0)), celsius: Double($0) < coldFrom ? 26.8 : 23.4) })
+    }
+    /// So many folds begun, and the jar read at these minutes.
+    func book(_ folds: Int, jars: [(Double, Int)] = []) async -> TimerBook {
+        let book = TimerBook(folder: .temporaryDirectory.appending(path: UUID().uuidString), alarms: Quiet())
+        for (step, minute) in ([(0, 0.0), (1, 20)] + (0..<folds).map { (2, 50 + 60 * Double($0)) }) {
+            await book.startStep(Bake.steps[step], now: at(minute))
+        }
+        for (minute, risen) in jars {
+            for _ in 0..<100 where (book.freshJar(at: at(minute))?.risen ?? 0) < risen { book.adjustJar(1, box: nil, now: at(minute)) }
+        }
+        return book
+    }
+    func page(_ name: String, _ book: TimerBook, _ now: Double, coldFrom: Double = .infinity) -> Shot {
+        Shot(name: name, page: SourdoughPage(book: book, bakes: none, now: at(now), box: box(now, coldFrom: coldFrom),
+                                             celsius: now > coldFrom ? 23.4 : 26.8), height: 880)
+    }
+    let read = await book(4, jars: [(230, 12)])
+    let shots = [
+        page("In every bake", await book(2), 155),
+        page("The box got cold", await book(2), 155, coldFrom: 95),
+        page("Between folds, not read", await book(3), 230),
+        page("The jar is read", await book(3, jars: [(230, 12)]), 230.5),
+        page("The next fold", read, 245),
+        page("About ready", await book(4, jars: [(230, 12), (290, 28)]), 303),
+    ]
+    let row = HStack(alignment: .top, spacing: 20) { ForEach(0..<6) { shots[$0] } }
+    try draw(row.padding(20).background(Color(white: 0.25)), to: folder.appending(path: "bulk.png"))
+    let card = BulkCard(book: read, bulk: try #require(read.bulk(at: at(260), box: nil)), box: nil, now: at(260), offersJar: true,
+                        showsJar: true, showsAim: true)
+        .padding().frame(width: 375).background(Look.paper)
+    try draw(card, to: folder.appending(path: "bulkcard.png"))
+}
+
 /// A plan, before it is on, under way and late, with its times, and a pizza's.
 @MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["GINA_PICTURES"] != nil)) func drawThePlans() async throws {
     let folder = URL(filePath: ProcessInfo.processInfo.environment["GINA_PICTURES"]!)

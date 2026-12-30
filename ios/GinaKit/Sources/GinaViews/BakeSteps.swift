@@ -11,18 +11,21 @@ struct BakeSteps: View {
     let line: BakeLine
     let now: Date
     let box: BoxReadings?
+    /// How far the bulk is; nil: that isn't known.
+    let bulk: BulkProgress?
     /// The bake in the fridge goes on after all; nil: it can't.
     let onReopen: (() -> Void)?
     /// The step tapped out of turn.
     @State private var asked: Int?
     @State private var isBusy = false
 
-    init(book: TimerBook, line: BakeLine, now: Date, box: BoxReadings? = nil, asked: Int? = nil,
+    init(book: TimerBook, line: BakeLine, now: Date, box: BoxReadings? = nil, bulk: BulkProgress? = nil, asked: Int? = nil,
          onReopen: (() -> Void)? = nil) {
         self.book = book
         self.line = line
         self.now = now
         self.box = box
+        self.bulk = bulk
         self.onReopen = onReopen
         _asked = State(initialValue: asked)
     }
@@ -60,7 +63,7 @@ struct BakeSteps: View {
                     Tile(title: "FRIDGE PAUSE", detail: "goes on where it was", symbol: "pause.fill") {
                         once { book.pauseBake() }
                     }
-                    Tile(title: "INTO THE FRIDGE", detail: "the folds are done") {
+                    Tile(title: "INTO THE FRIDGE", detail: "the folds are done", strong: bulk?.isReady == true) {
                         if fridge.place == .choice { start(fridge.step) } else { asked = fridge.id }
                     }
                 }
@@ -204,13 +207,15 @@ struct BakeSteps: View {
                 Text(length(row.step)).foregroundStyle(Look.dim)
             }
             if isFold(row) { FoldDots(done: line.folds, isFolding: false) }
+            if isFold(row), bulk?.canRead == true { JarRow(book: book, box: box, now: now) }
             HStack(spacing: 10) {
                 if !isFold(row) {
                     StepButton(title: "SKIP", strong: false, action: skip)
                         .frame(width: 96)
                         .accessibilityLabel("Skip \(row.step.name)")
                 }
-                StepButton(title: isFold(row) ? "START FOLD \(line.folds + 1)" : "START", strong: true) { start(row.step) }
+                StepButton(title: isFold(row) ? "START FOLD \(line.folds + 1)" : "START",
+                           strong: !(isFold(row) && bulk?.isReady == true)) { start(row.step) }
             }
             .disabled(isBusy)
         }

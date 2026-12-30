@@ -140,6 +140,8 @@ struct Tile: View {
     let title: String
     let detail: String
     var symbol: String?
+    /// The one to press now.
+    var strong = false
     let action: () -> Void
 
     var body: some View {
@@ -147,16 +149,16 @@ struct Tile: View {
             VStack(spacing: 2) {
                 HStack(spacing: 6) {
                     if let symbol { Image(systemName: symbol).foregroundStyle(Look.coffee) }
-                    Text(title).foregroundStyle(.white)
+                    Text(title).foregroundStyle(strong ? .black : .white)
                 }
                 .font(.subheadline.weight(.bold))
-                Text(detail).font(.footnote).foregroundStyle(Look.dim)
+                Text(detail).font(.footnote).foregroundStyle(strong ? .black.opacity(0.7) : Look.dim)
             }
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .padding(.horizontal, 8)
             .frame(maxWidth: .infinity, minHeight: 56)
-            .background(Look.card, in: RoundedRectangle(cornerRadius: 14))
+            .background(strong ? Look.coffee : Look.card, in: RoundedRectangle(cornerRadius: 14))
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)

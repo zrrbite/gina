@@ -322,9 +322,9 @@ private func at(_ minutes: Double) -> Date { Date(timeIntervalSince1970: 1_000_0
     let alarms = Rung(), folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
     let book = freshBook(alarms, folder)
     await folding(book)
-    #expect(book.rise(at: at(100)) == nil)
+    #expect(book.bulk(at: at(100), box: nil)?.cooling == 0)
     book.pauseBake(now: at(115))
-    #expect(try #require(book.rise(at: at(700))).warm == 115)
+    #expect(try #require(book.bulk(at: at(700), box: nil)).cooling > 0)
     await book.takeOut(now: at(900))
     let (before, first) = (book.warmMinutes, try #require(book.timers.first))
     #expect(book.pace(at: at(960)) == nil) // as was thought
