@@ -30,6 +30,8 @@ public struct BakeRecord: Codable, Equatable, Identifiable, Sendable {
     public internal(set) var dough: DoughTrack?
     /// What a jar of the dough said in the bulk; nil: none was read.
     public internal(set) var jars: [JarReading]?
+    /// How long the bulk was to be; nil: kept before that was known.
+    public internal(set) var aim: BulkAim?
     /// How it came out, 1 to 5 stars; nil: not said.
     public internal(set) var stars: Int?
 
@@ -61,6 +63,84 @@ public struct BakeRecord: Codable, Equatable, Identifiable, Sendable {
     public var rise: DoughTrack.Rise? { bulk.flatMap { time in dough?.rise(from: time.start, to: time.end) } }
     /// What is known of the box.
     public var readings: BoxReadings? { box ?? early }
+
+    /// From its first step, the preferment too, to the fridge.
+    public var whole: DateInterval? {
+        laps.first.map { DateInterval(start: $0.run.from, end: max(fridgeAt, $0.run.from)) }
+    }
+
+    /// How far the bulk had come when it went into the fridge, as the bake's page
+    /// had it: from the first step on. nil: that wasn't counted yet.
+    public var progress: BulkProgress? {
+        guard let aim, let whole else { return nil }
+        return BulkProgress(from: whole.start, now: whole.end, aim: aim, jar: jars?.last { $0.at <= whole.end },
+                            track: dough ?? DoughTrack(), out: nil, isPaused: false, box: readings)
+    }
+
+    /// Something that happened in it.
+    public struct Event: Equatable, Identifiable, Sendable {
+        public enum What: Equatable, Sendable {
+            case step(String)
+            /// A fold that the fridge came before.
+            case notDone(String)
+            /// In the fridge, and then it went on.
+            case pause
+            /// The jar had risen so many percent.
+            case jar(Int)
+            /// A thermometer in the dough.
+            case dough(Double)
+            /// Into the fridge, and that was it.
+            case over
+        }
+
+        public let at: Date
+        public let what: What
+        /// How long it was; nil: a moment.
+        public let minutes: Int?
+        public var id: String { "\(at.timeIntervalSinceReferenceDate) \(what)" }
+
+        public init(at: Date, what: What, minutes: Int?) {
+            (self.at, self.what, self.minutes) = (at, what, minutes)
+        }
+    }
+
+    /// All of it, one after another.
+    public var events: [Event] {
+        func minutes(_ from: Date, _ to: Date) -> Int { Int((to.timeIntervalSince(from) / 60).rounded()) }
+        var all = laps.map { lap in
+            let isCut = lap.step == BakeLine.fold && (Self.fold(lap.run.title) ?? 0) > folds
+            return Event(at: lap.run.from, what: isCut ? .notDone(lap.run.title) : .step(lap.run.title),
+                         minutes: minutes(lap.run.from, lap.run.to))
+        }
+        all += (pauses ?? []).map { Event(at: $0.start, what: .pause, minutes: minutes($0.start, $0.end)) }
+        all += (jars ?? []).map { Event(at: $0.at, what: .jar($0.risen), minutes: nil) }
+        all += (dough?.readings ?? []).map { Event(at: $0.at, what: .dough($0.celsius), minutes: nil) }
+        // Those of one moment stay as they are here.
+        return all.filter { $0.at <= fridgeAt }.enumerated().sorted { ($0.element.at, $0.offset) < ($1.element.at, $1.offset) }.map(\.element)
+            + [Event(at: fridgeAt, what: .over, minutes: nil)]
+    }
+
+    /// When each fold was done, by its number: its timer's end. The last one's
+    /// may have been cut short by the fridge, and it isn't one then.
+    public var foldsDone: [(number: Int, at: Date)] {
+        laps.filter { $0.step == BakeLine.fold }.reduce(into: []) { found, lap in
+            guard let number = Self.fold(lap.run.title), number <= folds else { return }
+            found.removeAll { $0.number == number } // begun before a pause
+            found.append((number, lap.run.to))
+        }
+    }
+    private static func fold(_ title: String) -> Int? { title.split(separator: " ").last.flatMap { Int($0) } }
+
+    /// The box through the bulk, without the preferment: how warm on average, and
+    /// how much of it in the range, in percent. nil: that isn't known.
+    public var boxInBulk: (celsius: Double, right: Int)? {
+        guard let box = readings else { return nil }
+        let minutes = box.minutes.filter { $0.at >= bulk?.start ?? .distantPast }.map(\.celsius)
+        guard !minutes.isEmpty else { return nil }
+        // To a tenth, as the box's own page judges it.
+        let right = minutes.map { ($0 * 10).rounded() / 10 }.filter { $0 >= box.low && $0 <= box.high }.count
+        return (minutes.reduce(0, +) / Double(minutes.count), Int((100 * Double(right) / Double(minutes.count)).rounded()))
+    }
 }
 
 /// The proofing box's minutes in a bake, oldest first, and the range they

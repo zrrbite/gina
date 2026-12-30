@@ -257,6 +257,7 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
                                     pauses: pauses.isEmpty ? nil : pauses, early: early)
             if !track.isEmpty { record.dough = track }
             if !jars.isEmpty { record.jars = jars }
+            record.aim = aim
             laps = []
             forgetPauses()
             // One begun before there were records has no times to tell of.
@@ -509,9 +510,10 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
         return time.duration - pauses.seconds(within: time)
     }
 
-    /// The time before a pause that the box is yet to be asked about.
+    /// The time before a pause that the box is yet to be asked about, from the
+    /// bake's first step on.
     public var boxWanted: DateInterval? {
-        guard let from = bulkFrom, let to = pause?.at ?? pauses.last?.start, to > max(from, earlyTo ?? from) else { return nil }
+        guard bake.isUnderWay, let from = laps.first?.run.from, let to = pause?.at ?? pauses.last?.start, to > max(from, earlyTo ?? from) else { return nil }
         return DateInterval(start: max(from, earlyTo ?? from), end: to)
     }
 

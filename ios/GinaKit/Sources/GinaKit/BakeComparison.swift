@@ -49,14 +49,13 @@ public struct BakeComparison: Equatable, Sendable {
         var facts = ["COIL FOLDS": "\(bake.folds)", "FLOUR": "\(bake.flourG) g", "WATER": "\(bake.waterPct) %"]
         facts["BULK"] = bake.bulkS.map(length)
         if bake.pausedS > 0 { facts["FRIDGE PAUSE"] = length(bake.pausedS) }
-        if let rise = bake.rise { facts["RISEN AS IF WARM"] = "about " + Kitchen.length(minutes: rise.total) }
+        if let progress = bake.progress {
+            facts["RISEN AS IF WARM"] = "about " + Kitchen.length(minutes: Int((progress.done / 5).rounded()) * 5)
+        } else if let rise = bake.rise { facts["RISEN AS IF WARM"] = "about " + Kitchen.length(minutes: rise.total) }
         if let jar = bake.jars?.last { facts["RISEN IN THE JAR"] = "\(jar.risen) %" }
-        if let box = bake.readings, !box.minutes.isEmpty {
-            // To a tenth, as the box's own page judges it.
-            let shown = box.minutes.map { ($0.celsius * 10).rounded() / 10 }
-            facts["BOX AVERAGE"] = String(format: "%.1f°", box.minutes.map(\.celsius).reduce(0, +) / Double(shown.count))
-            let right = shown.filter { $0 >= box.low && $0 <= box.high }.count
-            facts["IN THE GREEN"] = "\(Int((100 * Double(right) / Double(shown.count)).rounded())) %"
+        if let box = bake.boxInBulk {
+            facts["BOX AVERAGE"] = String(format: "%.1f°", box.celsius)
+            facts["IN THE GREEN"] = "\(box.right) %"
         }
         // One step started twice over, after going back: all of its time.
         for (title, laps) in Dictionary(grouping: bake.laps, by: \.run.title) {
@@ -66,10 +65,11 @@ public struct BakeComparison: Equatable, Sendable {
     }
 
     private static func curve(_ bake: BakeRecord) -> [Point] {
-        guard let box = bake.readings, let begun = bake.bulk?.start else { return [] }
+        guard let begun = bake.bulk?.start else { return [] }
         var points: [Point] = []
         var last: Date?
-        for minute in box.minutes {
+        // Without the preferment's: it isn't of the bulk that is compared.
+        for minute in (bake.readings?.minutes ?? []) where minute.at >= begun {
             let isGap = last.map { minute.at.timeIntervalSince($0) > 180 } ?? false
             // A pause is a gap, and no longer than that: what comes after is beside the other's.
             let paused = (bake.pauses ?? []).seconds(within: DateInterval(start: begun, end: max(begun, minute.at)))

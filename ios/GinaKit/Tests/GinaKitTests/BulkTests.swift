@@ -124,3 +124,39 @@ private func box(_ celsius: (Int) -> Double, to end: Int) -> BoxReadings {
     try JSONSerialization.data(withJSONObject: saved).write(to: file)
     #expect(fresh(folder).aim == BulkAim() && fresh(folder).jars.isEmpty)
 }
+
+@MainActor @Test func aBakeThatIsOverTellsAllOfIt() async throws {
+    let book = fresh()
+    var baked: [BakeRecord] = []
+    book.onBaked = { baked.append($0) }
+    for (step, minute) in [(0, 0.0), (1, 20), (2, 50)] { await book.startStep(Bake.steps[step], now: at(minute)) }
+    book.pauseBake(now: at(80))
+    #expect(book.boxWanted == DateInterval(start: at(0), end: at(80))) // the preferment too
+    book.keep(BoxReadings(low: 25, high: 29, minutes: (0..<80).map { .init(at: at(Double($0)), celsius: 23) }),
+              for: try #require(book.boxWanted))
+    await book.takeOut(now: at(700))
+    book.measured(12, now: at(760))
+    await book.startStep(Bake.steps[2], now: at(900))
+    book.adjustJar(1, box: nil, now: at(905))
+    let risen = try #require(book.jars.last).risen
+    let last = try #require(book.bulk(at: at(960), box: nil))
+    await book.startStep(Bake.steps[3], now: at(960))
+    let bake = try JSONDecoder().decode(BakeRecord.self, from: JSONEncoder().encode(try #require(baked.first)))
+    // As the page had it the moment before.
+    let progress = try #require(bake.progress)
+    #expect(abs(progress.done - last.done) < 0.01 && progress.aim == last.aim && progress.jar == last.jar)
+    #expect(bake.events.map(\.what) == [
+        .step("PREFERMENT"), .step("FIRST STRETCH"), .step("COIL FOLD 1"), .pause, .step("COIL FOLD 1"),
+        .dough(12), .notDone("COIL FOLD 2"), .jar(risen), .over, // it had time on top still
+    ])
+    #expect(bake.events.map(\.minutes) == [20, 30, 30, 620, 135, nil, 60, nil, nil]) // until each rang
+    #expect(bake.folds == 1 && bake.foldsDone.map(\.number) == [1] && bake.foldsDone.map(\.at) == [at(835)])
+    #expect(bake.boxInBulk?.celsius == 23 && bake.boxInBulk?.right == 0)
+    // Its box average is of the bulk, as before: the preferment isn't of it.
+    #expect(BakeComparison(bake, bake).left.count == 60)
+    // One kept before there was an aim has no bar, and its events all the same.
+    let old = BakeRecord(flourG: 400, waterPct: 80, folds: 0, laps: Array(bake.laps.prefix(2)), fridgeAt: at(60))
+    let whole = BakeRecord(flourG: 400, waterPct: 80, folds: 2, laps: bake.laps, fridgeAt: at(960))
+    #expect(whole.foldsDone.map(\.at) == [at(835), at(960)] && whole.events.map(\.what).suffix(2) == [.step("COIL FOLD 2"), .over])
+    #expect(old.progress == nil && old.events.map(\.what) == [.step("PREFERMENT"), .step("FIRST STRETCH"), .over])
+}

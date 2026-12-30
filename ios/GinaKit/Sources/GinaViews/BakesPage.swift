@@ -2,8 +2,9 @@ import GinaKit
 import ProofingKit
 import SwiftUI
 
-/// A bake that is over: its folds and its bulk fermentation large, then the
-/// box's temperature with every step on its graph.
+/// A bake that is over: its folds and its bulk fermentation large, how far that
+/// had come, the box's temperature on a graph, and all that happened in it, one
+/// thing after another.
 struct BakeSummary: View, Equatable {
     let bake: BakeRecord
 
@@ -17,40 +18,74 @@ struct BakeSummary: View, Equatable {
                 if let bulk = bake.bulk {
                     Text("\(clock(bulk.start)) to \(clock(bulk.end)), then the fridge")
                 }
-                if bake.pausedS > 0 { Text("Paused in the fridge for \(Self.length(bake.pausedS))") }
-                if let rise = bake.rise { Text("Rose as much as in about \(Kitchen.length(minutes: rise.total)) of warmth") }
-                if let jar = bake.jars?.last { Text("Jar at \(clock(jar.at)): \(jar.risen) % risen") }
+                // With the parts it came in, if it could be counted.
+                if bake.progress == nil, let rise = bake.rise {
+                    Text("Rose as much as in about \(Kitchen.length(minutes: rise.total)) of warmth")
+                }
                 Text("\(bake.flourG) g flour, \(bake.waterPct) % water")
             }
             .font(.subheadline.monospacedDigit())
             .foregroundStyle(Look.dim)
-            if let box = bake.readings, box.minutes.count > 1 {
+            if let bulk = bake.progress { BulkDone(bulk: bulk) }
+            if let dough = bake.dough, !dough.isEmpty, let whole = bake.whole {
+                DoughGraph(bake, dough, whole).equatable().frame(height: 190).padding(.top, bake.jars == nil ? 0 : 10)
+                DoughGraph.Key(of: bake)
+                if let box = bake.boxInBulk {
+                    Text("Box \(String(format: "%.1f°", box.celsius)) on average, \(box.right) % in the green")
+                        .font(.subheadline.monospacedDigit()).foregroundStyle(.white)
+                } else {
+                    noBox
+                }
+                timeline(bake.events)
+            } else if let box = bake.readings, box.minutes.count > 1 {
                 PastProofing(minutes: box.minutes.map { ($0.at, $0.celsius) }, range: box.low...max(box.low, box.high),
                              marks: bake.laps.map { ProofingMark(name: $0.run.title, from: $0.run.from, to: $0.run.to) })
+                // It has the steps already.
+                if let jars = bake.jars {
+                    timeline(jars.map { .init(at: $0.at, what: .jar($0.risen), minutes: nil) })
+                }
             } else {
-                steps
+                timeline(bake.events)
+                noBox
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// Without the box there is no graph to have them on.
-    private var steps: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ForEach(Array(bake.laps.enumerated()), id: \.offset) { _, lap in
-                HStack {
-                    Text(lap.run.title).foregroundStyle(.white)
-                    Spacer()
-                    Text("\(clock(lap.run.from)) to \(clock(lap.run.to))").foregroundStyle(Look.dim)
+    private var noBox: some View {
+        Text("No temperatures from the proofing box.").font(.subheadline).foregroundStyle(Look.dim)
+    }
+
+    /// One thing that happened after another.
+    private func timeline(_ events: [BakeRecord.Event]) -> some View {
+        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
+            ForEach(events) { event in
+                let (name, value, isPause) = words(event)
+                GridRow {
+                    Text(clock(event.at)).foregroundStyle(Look.dim)
+                    Text(name).fontWeight(.semibold).foregroundStyle(isPause ? Look.time : .white)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(value).foregroundStyle(isPause ? Look.time : .white).gridColumnAlignment(.trailing)
                 }
                 .accessibilityElement(children: .combine)
             }
-            Text("No temperatures from the proofing box.").foregroundStyle(Look.dim)
         }
         .font(.subheadline.monospacedDigit())
         .lineLimit(1)
         .minimumScaleFactor(0.8)
+    }
+
+    private func words(_ event: BakeRecord.Event) -> (String, String, Bool) {
+        let length = event.minutes.map { Kitchen.length(minutes: $0) } ?? ""
+        return switch event.what {
+        case .step(let title): (title, length, false)
+        case .notDone(let title): (title, "\(length), not done", false)
+        case .pause: ("FRIDGE PAUSE", length, true)
+        case .jar(let risen): ("Jar", "\(risen) % risen", false)
+        case .dough(let celsius): ("Dough, measured", String(format: "%.1f°", celsius), false)
+        case .over: ("INTO THE FRIDGE", "", true)
+        }
     }
 
     private func number(_ value: String, _ name: String) -> some View {
@@ -163,7 +198,8 @@ struct BakesPage: View {
     private func short(_ bake: BakeRecord) -> String {
         let folds = bake.folds == 1 ? "1 fold" : "\(bake.folds) folds"
         let stars = bake.stars.map { ", \($0) ★" } ?? ""
-        return (bake.bulkS.map { "\(folds), \(BakeSummary.length($0)) bulk" } ?? folds) + stars
+        let pauses = bake.pauses.map { $0.count == 1 ? ", 1 pause" : ", \($0.count) pauses" } ?? ""
+        return (bake.bulkS.map { "\(folds), \(BakeSummary.length($0)) bulk" } ?? folds) + pauses + stars
     }
 }
 
@@ -214,10 +250,10 @@ struct BoxForBakes: View {
 
     var body: some View {
         Color.clear.task(id: Ask(bake: log.waiting()?.id, paused: book.boxWanted, isActive: phase == .active)) {
-            while phase == .active, !Task.isCancelled, let bake = log.waiting(), let bulk = bake.bulk {
+            while phase == .active, !Task.isCancelled, let bake = log.waiting(), let whole = bake.whole {
                 await box.refresh()
                 if box.isFound, let reading = box.reading {
-                    log.keep(Self.readings(reading, in: bulk, without: bake.pauses ?? []), for: bake)
+                    log.keep(Self.readings(reading, in: whole, without: bake.pauses ?? []), for: bake)
                 } else {
                     try? await Task.sleep(for: .seconds(10))
                 }
