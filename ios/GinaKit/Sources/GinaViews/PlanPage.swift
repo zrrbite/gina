@@ -75,6 +75,10 @@ struct PlanPage: View {
         let at = plan.ready(at: now)
         let isLate = at > plan.readyAt.addingTimeInterval(60)
         return VStack(alignment: .leading, spacing: 4) {
+            if plan.isPaused == true {
+                Text("The dough waits in the fridge: if it comes out now. No reminders until then.")
+                    .font(.footnote).foregroundStyle(Look.time).lineLimit(2)
+            }
             Text(isLate ? "Ready, instead of \(Self.day(plan.readyAt)) \(Self.clock(plan.readyAt))" : "Ready")
                 .font(.footnote).foregroundStyle(Look.dim)
             Text("\(Self.day(at)) \(Self.clock(at))")

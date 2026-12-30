@@ -166,6 +166,41 @@ import Testing
     try draw(sheet, to: folder.appending(path: "sourdough.png"))
 }
 
+/// A bake that waits in the fridge, before, during and after:
+///
+///     GINA_PICTURES=/tmp/phone ios/check.sh --filter drawThePause
+@MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["GINA_PICTURES"] != nil)) func drawThePause() async throws {
+    let folder = URL(filePath: ProcessInfo.processInfo.environment["GINA_PICTURES"]!)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let start = Date(timeIntervalSince1970: 1_798_200_000)
+    func at(_ minutes: Double) -> Date { start.addingTimeInterval(minutes * 60) }
+    let none = BakeLog(folder: .temporaryDirectory.appending(path: UUID().uuidString))
+    func box(_ to: Double) -> BoxReadings {
+        BoxReadings(low: 25, high: 29, minutes: (0...Int(to)).map { .init(at: at(Double($0)), celsius: 26.6) })
+    }
+    func book(paused: Double?, out: Double? = nil, fold: Double? = nil) async -> TimerBook {
+        let book = TimerBook(folder: .temporaryDirectory.appending(path: UUID().uuidString), alarms: Quiet())
+        for (step, minute) in [(1, 0.0), (2, 30), (2, 90)] { await book.startStep(Bake.steps[step], now: at(minute)) }
+        if let paused { book.pauseBake(now: at(paused)) }
+        if let out { await book.takeOut(now: at(out)) }
+        if let fold { await book.startStep(Bake.steps[2], now: at(fold)) }
+        return book
+    }
+    func page(_ name: String, _ book: TimerBook, _ now: Double, asked: Int? = nil) -> Shot {
+        Shot(name: name, page: SourdoughPage(book: book, bakes: none, now: at(now), box: box(now), celsius: 26.6, asked: asked), height: 940)
+    }
+    let shots = [
+        page("A fold runs", await book(paused: nil), 115),
+        page("Into the fridge?", await book(paused: nil), 115, asked: 3),
+        page("It waits, in a fold", await book(paused: 115), 840),
+        page("It waits, between two", await book(paused: 150), 840),
+        page("Out again, the fold goes on", await book(paused: 115, out: 840), 860),
+        page("Out again, a fold to start", await book(paused: 150, out: 840), 860),
+    ]
+    let row = HStack(alignment: .top, spacing: 20) { ForEach(0..<6) { shots[$0] } }
+    try draw(row.padding(20).background(Color(white: 0.25)), to: folder.appending(path: "pause.png"))
+}
+
 /// A plan, before it is on, under way and late, with its times, and a pizza's.
 @MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["GINA_PICTURES"] != nil)) func drawThePlans() async throws {
     let folder = URL(filePath: ProcessInfo.processInfo.environment["GINA_PICTURES"]!)

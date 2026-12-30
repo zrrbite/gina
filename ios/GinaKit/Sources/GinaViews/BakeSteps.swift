@@ -45,15 +45,20 @@ struct BakeSteps: View {
             ForEach(line.rows) { row in
                 switch row.place {
                 case .running(let timer): large(row, timer)
+                case .paused(let pause): paused(row, pause)
                 case .ready: ready(row)
-                case .choice: StepButton(title: "INTO THE FRIDGE", strong: false) { start(row.step) }.disabled(isBusy)
                 default: EmptyView()
                 }
+            }
+            if let fridge = line.rows.last, book.pause == nil, !isAsked(fridge) {
+                StepButton(title: "INTO THE FRIDGE", strong: false) { asked = fridge.id }.disabled(isBusy)
             }
             HStack(alignment: .top, spacing: 0) {
                 ForEach(Array(dots.enumerated()), id: \.offset) { i, dot in stop(dot, i) }
             }
-            if let row = line.rows.first(where: isAsked) { ask(row) }
+            if let row = line.rows.first(where: isAsked) {
+                if row.step.minutes == 0 { askWhy(row) } else { ask(row) }
+            }
         }
         // Else the texts shrink to save height, with room to spare.
         .fixedSize(horizontal: false, vertical: true)
@@ -75,7 +80,8 @@ struct BakeSteps: View {
                 .minimumScaleFactor(0.5)
                 .frame(maxWidth: .infinity, minHeight: 96, maxHeight: 96, alignment: .leading)
             StepBar(gone: 1 - left / (Double(timer.minutes) * 60))
-            if let pace = box.flatMap({ BoxPace($0, timer: timer, meant: row.step.minutes, now: now) }) {
+            warming
+            if let pace = box.flatMap({ BoxPace($0, timer: timer, meant: book.given(row.step), now: now) }) {
                 PaceOffer(pace: pace, timer: timer, isBusy: isBusy) { more in once { await book.extend(timer, by: more) } }
                     .id(timer.id)
             }
@@ -130,7 +136,7 @@ struct BakeSteps: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .allowsHitTesting(!dot.row.isCurrent && dot.place != .choice)
+        .allowsHitTesting(!dot.row.isCurrent && book.pause == nil)
     }
 
     // MARK: The line
@@ -171,7 +177,7 @@ struct BakeSteps: View {
                     .padding(.top, 5)
             case .over:
                 over.padding(.top, 4)
-            case .done, .skipped, .next, .later:
+            case .done, .skipped, .next, .later, .paused:
                 quiet(row)
             }
         }
@@ -182,8 +188,9 @@ struct BakeSteps: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(isFold(row) ? "\(row.step.name) \(line.folds + 1)" : row.step.name).font(.title3.weight(.bold))
                 Spacer()
-                Text(Kitchen.length(minutes: row.step.minutes)).foregroundStyle(Look.dim)
+                Text(length(row.step)).foregroundStyle(Look.dim)
             }
+            warming
             if isFold(row) { FoldDots(done: line.folds, isFolding: false) }
             HStack(spacing: 10) {
                 if !isFold(row) {
@@ -225,7 +232,7 @@ struct BakeSteps: View {
                 Text("rings at \(timer.endsAt.formatted(date: .omitted, time: .shortened))")
                     .font(.subheadline).foregroundStyle(Look.dim)
             }
-            if let pace = box.flatMap({ BoxPace($0, timer: timer, meant: row.step.minutes, now: now) }) {
+            if let pace = box.flatMap({ BoxPace($0, timer: timer, meant: book.given(row.step), now: now) }) {
                 PaceOffer(pace: pace, timer: timer, isBusy: isBusy) { more in once { await book.extend(timer, by: more) } }
                     .id(timer.id)
             }
@@ -276,11 +283,85 @@ struct BakeSteps: View {
         }
     }
 
+    // MARK: In the fridge for a while
+
+    private func paused(_ row: BakeLine.Row, _ pause: Pause) -> some View {
+        let next = isFold(row) ? "\(row.step.name) \(line.folds + 1)" : row.step.name
+        let done = book.doneInFridge(at: now)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("IN THE FRIDGE").font(.title3.weight(.bold))
+                Spacer()
+                Text("since \(PlanPage.time(pause.at, from: now))").foregroundStyle(Look.dim)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            Text(Kitchen.length(minutes: max(0, Int(now.timeIntervalSince(pause.at) / 60))))
+                .font(.system(size: 58, weight: .bold, design: .rounded).monospacedDigit())
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(pause.title == nil ? "\(next) is next." : "\(next) has \(Kitchen.length(minutes: pause.minutesLeft)) left.")
+                // It is this much further than the clock says: a fold fewer, perhaps.
+                if done >= 10 { Text("Rose on for about \(Kitchen.length(minutes: done)) while it cooled.").foregroundStyle(Look.dim) }
+            }
+            .font(.subheadline)
+            SetRow(name: "WARMS UP IN", value: Kitchen.length(minutes: book.warmMinutes), fill: Look.raised) { book.adjustWarmth($0) }
+            Text(outNow(row, pause, next)).font(.subheadline).foregroundStyle(Look.dim)
+            StepButton(title: "TAKE IT OUT", strong: true) { once { await book.takeOut() } }.disabled(isBusy)
+            if let fridge = line.rows.last {
+                StepButton(title: "DONE, BAKE IT FROM COLD", strong: false) { start(fridge.step) }.disabled(isBusy)
+            }
+        }
+        .stepCard()
+    }
+
+    /// What taking it out now comes to.
+    private func outNow(_ row: BakeLine.Row, _ pause: Pause, _ next: String) -> String {
+        let warm = book.warming(at: now).map { "warm at \(PlanPage.time($0.warmAt, from: now))" } ?? "warm already"
+        guard pause.title != nil else { return "Out now: \(warm)." }
+        let minutes = pause.minutesLeft + book.extraMinutes(for: pause.minutesLeft, at: now)
+        return "Out now: \(next) rings at \(PlanPage.time(now.addingTimeInterval(Double(minutes) * 60), from: now)), \(warm)."
+    }
+
+    /// Out of the fridge, and not warm yet.
+    @ViewBuilder private var warming: some View {
+        if let it = book.warming(at: now) {
+            Label("Dough about \(Int(it.celsius.rounded()))°, warm at \(PlanPage.time(it.warmAt, from: now))",
+                  systemImage: "thermometer.medium")
+                .font(.subheadline)
+                .foregroundStyle(Look.time)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+    }
+
+    /// With what a cold dough gets on top.
+    private func length(_ step: Bake.Step) -> String {
+        let extra = book.extraMinutes(for: step.minutes, at: now)
+        return Kitchen.length(minutes: step.minutes) + (extra > 0 ? " + \(Kitchen.length(minutes: extra)) to warm" : "")
+    }
+
+    /// The fridge is two things: a pause, or the end of the folds.
+    private func askWhy(_ row: BakeLine.Row) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Into the fridge").font(.headline)
+                Text("After a pause it goes on where it was, with time to warm up.").font(.subheadline).foregroundStyle(Look.dim)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            StepButton(title: "PAUSE, GO ON LATER", strong: true) { once { book.pauseBake() } }.disabled(isBusy)
+            StepButton(title: "FOLDS DONE, NEXT IS THE OVEN", strong: false) { start(row.step) }.disabled(isBusy)
+            StepButton(title: "NOT YET", strong: false) { asked = nil }
+        }
+        .stepCard()
+    }
+
     // MARK: Out of turn
 
     /// Not once the bake has come to it by itself.
     private func isAsked(_ row: BakeLine.Row) -> Bool {
-        asked == row.id && !row.isCurrent && row.place != .choice && !line.isOver
+        asked == row.id && !row.isCurrent && !line.isOver && book.pause == nil
     }
 
     private func ask(_ row: BakeLine.Row) -> some View {
@@ -338,7 +419,7 @@ extension BakeLine {
 private extension BakeLine.Row {
     var isCurrent: Bool {
         switch place {
-        case .running, .ready, .over: true
+        case .running, .paused, .ready, .over: true
         default: false
         }
     }

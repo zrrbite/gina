@@ -143,6 +143,13 @@ void ck_bake_ended(const char *_bake, const char *_title, double _at, char *_out
     give(kitchen::formatBake(b), _out, _size);
 }
 
+void ck_bake_touch(const char *_bake, double _now, char *_out, size_t _size)
+{
+    kitchen::Bake b = kitchen::parseBake(_bake);
+    b.lastAt = _now;
+    give(kitchen::formatBake(b), _out, _size);
+}
+
 void ck_bake_expire(const char *_bake, bool _running, double _now, char *_out, size_t _size)
 {
     kitchen::Bake b = kitchen::parseBake(_bake);

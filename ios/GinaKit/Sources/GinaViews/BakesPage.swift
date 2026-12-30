@@ -11,17 +11,18 @@ struct BakeSummary: View, Equatable {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top) {
                 number("\(bake.folds)", bake.folds == 1 ? "coil fold" : "coil folds")
-                if let bulk = bake.bulk { number(Self.length(bulk), "bulk fermentation") }
+                if let bulkS = bake.bulkS { number(Self.length(bulkS), "bulk fermentation") }
             }
             VStack(alignment: .leading, spacing: 2) {
                 if let bulk = bake.bulk {
                     Text("\(clock(bulk.start)) to \(clock(bulk.end)), then the fridge")
                 }
+                if bake.pausedS > 0 { Text("Paused in the fridge for \(Self.length(bake.pausedS))") }
                 Text("\(bake.flourG) g flour, \(bake.waterPct) % water")
             }
             .font(.subheadline.monospacedDigit())
             .foregroundStyle(Look.dim)
-            if let box = bake.box, box.minutes.count > 1 {
+            if let box = bake.readings, box.minutes.count > 1 {
                 PastProofing(minutes: box.minutes.map { ($0.at, $0.celsius) }, range: box.low...max(box.low, box.high),
                              marks: bake.laps.map { ProofingMark(name: $0.run.title, from: $0.run.from, to: $0.run.to) })
             } else {
@@ -61,8 +62,8 @@ struct BakeSummary: View, Equatable {
         .accessibilityElement(children: .combine)
     }
 
-    static func length(_ time: DateInterval) -> String {
-        Kitchen.length(minutes: Int((time.duration / 60).rounded()))
+    static func length(_ seconds: TimeInterval) -> String {
+        Kitchen.length(minutes: Int((seconds / 60).rounded()))
     }
 
     private func clock(_ at: Date) -> String { at.formatted(date: .omitted, time: .shortened) }
@@ -160,7 +161,7 @@ struct BakesPage: View {
     private func short(_ bake: BakeRecord) -> String {
         let folds = bake.folds == 1 ? "1 fold" : "\(bake.folds) folds"
         let stars = bake.stars.map { ", \($0) ★" } ?? ""
-        return (bake.bulk.map { "\(folds), \(BakeSummary.length($0)) bulk" } ?? folds) + stars
+        return (bake.bulkS.map { "\(folds), \(BakeSummary.length($0)) bulk" } ?? folds) + stars
     }
 }
 
@@ -195,23 +196,34 @@ struct BakesToKitchen: View {
 }
 
 /// Asks the proofing box for a bake's temperatures, once it is in the fridge:
-/// the box keeps them for half a day only. Later, if it can't be reached now.
+/// the box keeps them for half a day only. Later, if it can't be reached now. And
+/// for those before a pause, or a night's pause would lose them.
 struct BoxForBakes: View {
     @ObservedObject var log: BakeLog
+    @ObservedObject var book: TimerBook
     let box: ProofingBox
     @Environment(\.scenePhase) private var phase
 
     private struct Ask: Equatable {
         let bake: UUID?
+        let paused: DateInterval?
         let isActive: Bool
     }
 
     var body: some View {
-        Color.clear.task(id: Ask(bake: log.waiting()?.id, isActive: phase == .active)) {
+        Color.clear.task(id: Ask(bake: log.waiting()?.id, paused: book.boxWanted, isActive: phase == .active)) {
             while phase == .active, !Task.isCancelled, let bake = log.waiting(), let bulk = bake.bulk {
                 await box.refresh()
                 if box.isFound, let reading = box.reading {
-                    log.keep(Self.readings(reading, in: bulk), for: bake)
+                    log.keep(Self.readings(reading, in: bulk, without: bake.pauses ?? []), for: bake)
+                } else {
+                    try? await Task.sleep(for: .seconds(10))
+                }
+            }
+            while phase == .active, !Task.isCancelled, let time = book.boxWanted {
+                await box.refresh()
+                if box.isFound, let reading = box.reading {
+                    book.keep(Self.readings(reading, in: time, without: book.timesInFridge), for: time)
                 } else {
                     try? await Task.sleep(for: .seconds(10))
                 }
@@ -219,9 +231,9 @@ struct BoxForBakes: View {
         }
     }
 
-    static func readings(_ reading: ProofingReading, in time: DateInterval) -> BoxReadings {
+    static func readings(_ reading: ProofingReading, in time: DateInterval, without pauses: [DateInterval] = []) -> BoxReadings {
         BoxReadings(low: reading.range.lowerBound, high: reading.range.upperBound,
-                    minutes: reading.main.points.filter { time.contains($0.at) }
+                    minutes: reading.main.points.filter { minute in time.contains(minute.at) && !pauses.contains { $0.contains(minute.at) } }
                         .map { .init(at: $0.at, celsius: $0.celsius) })
     }
 }

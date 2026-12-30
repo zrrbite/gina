@@ -55,6 +55,10 @@ public struct Plan: Codable, Equatable, Sendable {
     /// The ones that were changed, of `usual`. For the folds, how many.
     private var own: [PlanStep: Int] = [:]
     var began: [PlanStep: Mark] = [:]
+    /// The dough waits in the fridge: the times are as if it came out now.
+    public private(set) var isPaused: Bool?
+    /// What the next step gets on top, for a dough that is still cold.
+    private var warmS: Double?
 
     /// A step begun this long before its time, and no longer, is this plan's.
     static let earlyS = 4 * 3600.0
@@ -139,7 +143,7 @@ public struct Plan: Codable, Equatable, Sendable {
                 // The dough waits for no one, but in the fridge, or as balls.
                 if let next { at = step == .bake ? max(due, next) : next }
                 if isOn, step.isTimed, i == last + 1 { at = max(at, now) }
-                next = at + lengthS(step)
+                next = at + lengthS(step) + (i == last + 1 && [.stretch, .folds].contains(step) ? warmS ?? 0 : 0)
             }
             if step == .bake {
                 all.append(PlanEntry(step: .oven, at: began[.oven]?.from ?? at - lengthS(.oven), minutes: minutes(.oven),
@@ -174,6 +178,8 @@ public struct Plan: Codable, Equatable, Sendable {
     @MainActor mutating func follow(_ book: TimerBook, now: Date) {
         if !isOn { began = [:] }
         hasStarter = kind == .bread || !book.pizza.lines.contains { $0.name == "RISING" && $0.value == "DRY YEAST" }
+        let isWaiting = kind == .bread && book.pause != nil
+        isPaused = isWaiting ? true : nil
         let seen = self.seen(book, now: now)
         began.merge(seen) { $1 }
         // Taken away before its time it hadn't begun, unless a later one has.
@@ -181,7 +187,7 @@ public struct Plan: Codable, Equatable, Sendable {
         if last >= 0, chain[last] != .fridge, seen[chain[last]] == nil, let to = began[chain[last]]?.to, to > now { began[chain[last]] = nil }
     }
 
-    @MainActor private func seen(_ book: TimerBook, now: Date) -> [PlanStep: Mark] {
+    @MainActor private mutating func seen(_ book: TimerBook, now: Date) -> [PlanStep: Mark] {
         let planned = self.planned
         func isOurs(_ from: Date, _ step: PlanStep) -> Bool {
             planned[step].map { from > $0 - Self.earlyS } ?? false
@@ -190,23 +196,34 @@ public struct Plan: Codable, Equatable, Sendable {
         if let run = book.runs(of: .starter, at: now).last, isOurs(run.from, .starter) {
             seen[.starter] = Mark(from: run.from, to: run.to)
         }
+        warmS = nil
         switch kind {
         case .bread:
+            // One broken off goes on when the dough is out.
+            let rest = book.pause.flatMap { $0.title == nil ? nil : $0.minutesLeft + book.extraMinutes(for: $0.minutesLeft, at: now) }
+            func end(_ run: TimerRun) -> Date {
+                guard let rest, run.title == book.pause?.title else { return run.to }
+                return now + Double(rest) * 60
+            }
+            let isBetween = rest == nil && !book.steps.contains { $0.to > now }
+            let extraS = isBetween ? Double(book.extraMinutes(for: Bake.steps[BakeLine.fold].minutes, at: now)) * 60 : 0
             for (i, step) in [PlanStep.preferment, .stretch].enumerated() {
                 if let run = book.steps.last(where: { $0.title == Bake.steps[i].name }), isOurs(run.from, step) {
-                    seen[step] = Mark(from: run.from, to: run.to)
+                    seen[step] = Mark(from: run.from, to: end(run))
                 }
             }
             let folds = book.steps.filter { $0.title.hasPrefix(Bake.steps[BakeLine.fold].name) }
             if let first = folds.first, let run = folds.last, isOurs(first.from, .folds) {
-                let left = max(0, value(.folds) - folds.count)
+                // One that was broken off by a pause is there twice.
+                let left = max(0, value(.folds) - Set(folds.map(\.title)).count)
                 // The next fold is late once this one has rung.
-                let next = left > 0 ? max(run.to, now) : run.to
+                let next = left > 0 ? max(end(run), now) + extraS : end(run)
                 seen[.folds] = Mark(from: first.from, to: next + Double(left * Bake.steps[BakeLine.fold].minutes) * 60)
             }
             if book.line(at: now).rows.last?.place == .over, let at = book.graphFrom, isOurs(at, .fridge) {
                 seen[.fridge] = Mark(from: at, to: at + lengthS(.fridge))
             }
+            if extraS > 0, seen[.folds] == nil { warmS = extraS }
         case .pizza:
             let rises = book.runs(of: .pizza, at: now).filter { isOurs($0.from, .dough) }
             // With the dough ticked by hand, what is timed are the balls.
@@ -218,9 +235,10 @@ public struct Plan: Codable, Equatable, Sendable {
 
     // MARK: Its reminders
 
-    /// For what is yet to come; not for a step that a timer rings for already.
+    /// For what is yet to come; not for a step that a timer rings for already, and
+    /// none while the dough waits in the fridge, for no one knows how long.
     func reminders(now: Date) -> [Reminder] {
-        guard isOn else { return [] }
+        guard isOn, isPaused != true else { return [] }
         let last = chain.lastIndex { began[$0] != nil } ?? -1
         let isRinging = last >= 0 && last + 1 < chain.count && (began[chain[last]]?.to ?? .distantPast) > now
             && chain[last].isTimed && chain[last] != .fridge
