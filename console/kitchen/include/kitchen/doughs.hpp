@@ -97,8 +97,9 @@ std::string stageName(Dough::Stage _s);
 // "1 now · 2 waiting · 14 bakes"; "no doughs yet" with none.
 std::string doughsLine(const Doughs &_d);
 
-// The graph's height: what it spans, a degree beyond the range the dough
-// wants and beyond anything the box read.
+// The graph's height: what it spans. A degree under the range the dough
+// wants and under anything the box read; at the top the range's own end,
+// and higher only where the box read over it.
 struct DoughSpan
 {
     double bottom = 0.0;

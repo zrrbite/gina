@@ -200,7 +200,11 @@ DoughSpan doughSpan(const Dough &_d)
             highest = std::max(highest, t->warmest);
         }
     }
-    return {std::floor(lowest) - 1.0, std::ceil(highest) + 1.0};
+    // The top is the range's own, so that the range fills the graph. It
+    // goes higher, with room, only where a reading shows as over the range:
+    // to a tenth, as the phone judges it.
+    const bool over = std::round(highest * 10.0) / 10.0 > _d.high;
+    return {std::floor(lowest) - 1.0, over ? std::ceil(highest + 0.5) : _d.high};
 }
 
 int doughHalf(double _celsius, const DoughSpan &_span, int _halves)
