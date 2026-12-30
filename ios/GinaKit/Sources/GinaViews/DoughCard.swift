@@ -1,5 +1,6 @@
 import Charts
 import GinaKit
+import ProofingKit
 import SwiftUI
 
 /// The dough through the fridge and back: how warm it should be, beside what the
