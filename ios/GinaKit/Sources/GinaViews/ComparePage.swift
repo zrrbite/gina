@@ -1,5 +1,6 @@
 import Charts
 import GinaKit
+import ProofingKit
 import SwiftUI
 
 /// Five stars to press; the same one again takes them back.
@@ -93,8 +94,11 @@ struct BakeCompare: View {
     }
 
     private func graph(_ both: BakeComparison, _ box: BoxReadings?) -> some View {
-        let all = (both.left + both.right).map(\.celsius) + [box?.low, box?.high].compactMap { $0 }
-        let scale = ((all.min() ?? 20) - 0.5).rounded(.down)...((all.max() ?? 30) + 0.5).rounded(.up)
+        let lines = (both.left + both.right).map(\.celsius)
+        let low = ((lines + [box?.low].compactMap { $0 }).min() ?? 20) - 0.5
+        // The top is the range's own, and higher only where a bake went over it.
+        let top = box.map { ProofingReading.top(lines, over: $0.high) } ?? ((lines.max() ?? 30) + 0.5).rounded(.up)
+        let scale = low.rounded(.down)...top
         return Chart {
             if let box {
                 RectangleMark(yStart: .value("From", box.low), yEnd: .value("To", box.high))
@@ -106,7 +110,7 @@ struct BakeCompare: View {
         }
         .chartYScale(domain: scale)
         .chartYAxis {
-            AxisMarks(values: [scale.lowerBound, box?.low, box?.high, scale.upperBound].compactMap { $0 }) { mark in
+            AxisMarks(values: Array(Set([scale.lowerBound, box?.low, box?.high, scale.upperBound].compactMap { $0 }))) { mark in
                 AxisGridLine().foregroundStyle(Look.thread)
                 AxisValueLabel { Text("\(String(format: "%g", mark.as(Double.self) ?? 0))°").foregroundStyle(Look.dim) }
             }
