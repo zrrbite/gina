@@ -274,7 +274,7 @@ the ones a timer rings for, sees by the timers what has begun, and moves the res
 step is late; a longer night in the fridge takes up what was early. A tap ticks a step
 that has no timer. The plans are in the phone's `plans.json`.
 
-With the dough in the fridge the page sums the bake up: the coil folds, the
+With the dough in the fridge the page sums the bulk up: the coil folds, the
 bulk fermentation (from the first stretch, or the first fold, to the fridge),
 the recipe, and how far the bulk had come of what it aimed for, as the bar had it. A bake that was paused
 has one graph from its first step to the fridge: the box, the dough's estimated warmth, the pauses shaded, the
@@ -282,6 +282,17 @@ folds by their numbers when they were done, and the jar's readings; under it sta
 jar and thermometer reading. One that never was in the fridge keeps the box's own graph with every step on it.
 
 ![A whole bake, with a night in the fridge](iphone-whole.png)
+
+**After the fridge** the bake goes on, on a card of its own at the top of the page: IN THE FRIDGE and for how long,
+then one button for what was just done: OUT OF THE FRIDGE, INTO THE OVEN, OUT OF THE OVEN. Each is kept with its
+time in the bake's record, so BAKES tells the cold retard, how long the dough was out before the oven and how long it
+baked, and the list of what happened runs on to BAKED. Nothing is timed there: the Timers page does that. The card is no
+part of the bake under way, so NEW BAKE loses nothing: a new dough can begin while one is in the fridge (its card is then below the
+step's buttons), and two can wait at once, the oldest first, each told by the name typed on its card (rolls, focaccia; BAKES has it too) and by its flour, water, folds and bulk. *Undo* takes the last press back;
+*Put away* takes a dough off the page as it is, and *Not baked yet: show it* in BAKES brings one back. Baked, the card
+stays six hours for its stars; one that is never told leaves the page after four days. A bake from before this is simply in the fridge still.
+
+![After the fridge: beside a new bake, in the oven, baked](iphone-after.png)
 
 They leave the PROOFING page then, which has the bake under way only.
 The bakes are kept for good, under BAKES there and on PROOFING, in the phone's `bakes.json`.

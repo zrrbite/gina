@@ -23,6 +23,7 @@ struct BakeSummary: View, Equatable {
                     Text("Rose as much as in about \(Kitchen.length(minutes: rise.total)) of warmth")
                 }
                 Text("\(bake.flourG) g flour, \(bake.waterPct) % water")
+                if let after = FridgeCard.lengths(bake) { Text(after) }
             }
             .font(.subheadline.monospacedDigit())
             .foregroundStyle(Look.dim)
@@ -41,9 +42,9 @@ struct BakeSummary: View, Equatable {
                 PastProofing(minutes: box.minutes.map { ($0.at, $0.celsius) }, range: box.low...max(box.low, box.high),
                              marks: bake.laps.map { ProofingMark(name: $0.run.title, from: $0.run.from, to: $0.run.to) })
                 // It has the steps already.
-                if let jars = bake.jars {
-                    timeline(jars.map { .init(at: $0.at, what: .jar($0.risen), minutes: nil) })
-                }
+                let rest = (bake.jars ?? []).map { BakeRecord.Event(at: $0.at, what: .jar($0.risen), minutes: nil) }
+                    + (bake.stage == .fridge ? [] : bake.afterBulk)
+                if !rest.isEmpty { timeline(rest) }
             } else {
                 timeline(bake.events)
                 noBox
@@ -84,7 +85,10 @@ struct BakeSummary: View, Equatable {
         case .pause: ("FRIDGE PAUSE", length, true)
         case .jar(let risen): ("Jar", "\(risen) % risen", false)
         case .dough(let celsius): ("Dough, measured", String(format: "%.1f°", celsius), false)
-        case .over: ("INTO THE FRIDGE", "", true)
+        case .over: ("INTO THE FRIDGE", length, true)
+        case .out: ("OUT OF THE FRIDGE", length, false)
+        case .oven: ("INTO THE OVEN", length, false)
+        case .baked: ("BAKED", "", false)
         }
     }
 
@@ -168,8 +172,9 @@ struct BakesPage: View {
             Button { open = isOpen ? nil : bake.id } label: {
                 HStack {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(bake.fridgeAt.formatted(.dateTime.weekday(.wide).day().month(.wide).year()))
-                            .font(.headline).foregroundStyle(.white)
+                        let day = bake.fridgeAt.formatted(.dateTime.weekday(.wide).day().month(.wide).year())
+                        Text(bake.name ?? day).font(.headline).foregroundStyle(.white)
+                        if bake.name != nil { Text(day).font(.subheadline).foregroundStyle(Look.dim) }
                         if !isOpen { Text(short(bake)).font(.subheadline.monospacedDigit()).foregroundStyle(Look.dim) }
                     }
                     Spacer()
@@ -185,10 +190,19 @@ struct BakesPage: View {
             if isOpen {
                 Stars(stars: bake.stars) { log.rate(bake, $0) }.padding(.leading, -8)
                 BakeSummary(bake: bake)
-                Button("Remove") { asked = bake }
-                    .buttonStyle(.plain).font(.footnote.weight(.semibold)).foregroundStyle(Look.dim)
-                    .frame(minHeight: 44)
-                    .accessibilityLabel("Remove this bake")
+                HStack {
+                    Button("Remove") { asked = bake }
+                        .foregroundStyle(Look.dim)
+                        .accessibilityLabel("Remove this bake")
+                    Spacer()
+                    // One that was put away, or is too old to be asked after.
+                    if bake.stage != .baked, !log.afterBulk().contains(where: { $0.id == bake.id }) {
+                        Button("Not baked yet: show it") { log.put(bake, away: false) }
+                            .foregroundStyle(Look.coffee)
+                    }
+                }
+                .buttonStyle(.plain).font(.footnote.weight(.semibold))
+                .frame(minHeight: 44)
             }
         }
         .padding()
@@ -199,7 +213,8 @@ struct BakesPage: View {
         let folds = bake.folds == 1 ? "1 fold" : "\(bake.folds) folds"
         let stars = bake.stars.map { ", \($0) ★" } ?? ""
         let pauses = bake.pauses.map { $0.count == 1 ? ", 1 pause" : ", \($0.count) pauses" } ?? ""
-        return (bake.bulkS.map { "\(folds), \(BakeSummary.length($0)) bulk" } ?? folds) + pauses + stars
+        let baked = bake.stage == .baked ? ", baked" : ""
+        return (bake.bulkS.map { "\(folds), \(BakeSummary.length($0)) bulk" } ?? folds) + pauses + baked + stars
     }
 }
 

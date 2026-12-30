@@ -134,3 +134,67 @@ private func record(_ fridge: Double) -> BakeRecord {
     #expect(both.lines.first { $0.name == "FLOUR" }?.isSame == true)
     #expect(both.left.map(\.run) == [0, 0, 1, 2] && both.left[2].hours == 0.5 && both.right.isEmpty)
 }
+
+@MainActor @Test func aBakeGoesOnAfterTheFridge() async throws {
+    let folder = freshFolder()
+    let log = BakeLog(folder: folder)
+    let book = TimerBook(folder: freshFolder(), alarms: Quiet())
+    book.onBaked = { log.add($0) }
+    await book.startStep(Bake.steps[2], now: at(0))
+    await book.startStep(Bake.steps[3], now: at(60))
+    let rolls = try #require(log.bakes.first)
+    #expect(rolls.stage == .fridge && rolls.coldS == nil && rolls.events.last == .init(at: at(60), what: .over, minutes: nil))
+    #expect(log.afterBulk(now: at(61)).map(\.id) == [rolls.id])
+    // A new bake begins, and goes into the fridge too: the first one waits on, the oldest first.
+    book.newBake(now: at(90))
+    await book.startStep(Bake.steps[2], now: at(100))
+    #expect(log.afterBulk(now: at(101)).map(\.id) == [rolls.id])
+    await book.startStep(Bake.steps[3], now: at(160))
+    let focaccia = try #require(log.bakes.first { $0.id != rolls.id })
+    #expect(log.afterBulk(now: at(161)).map(\.id) == [rolls.id, focaccia.id])
+    // Out, into the oven, and baked: each when it was pressed, and kept.
+    log.moveOn(rolls, now: at(900))
+    #expect(log.bakes.last?.stage == .out && log.bakes.last?.coldS == 840 * 60)
+    log.moveOn(rolls, now: at(945))
+    log.moveOn(rolls, now: at(940)) // never before the last
+    let baked = try #require(BakeLog(folder: folder).bakes.last)
+    #expect(baked.id == rolls.id && baked.stage == .baked && baked.outS == 45 * 60 && baked.ovenS == 0)
+    log.moveBack(rolls)
+    log.moveOn(rolls, now: at(980))
+    #expect(log.bakes.last?.afterBulk == [
+        .init(at: at(60), what: .over, minutes: 840), .init(at: at(900), what: .out, minutes: 45),
+        .init(at: at(945), what: .oven, minutes: 35), .init(at: at(980), what: .baked, minutes: nil),
+    ])
+    #expect(log.bakes.last?.events.map(\.what) == [.step("COIL FOLD 1"), .over, .out, .oven, .baked])
+    log.moveOn(rolls, now: at(990)) // it is baked
+    #expect(log.bakes.last?.bakedAt == at(980) && log.bakes.first == focaccia) // the other is as it was
+    // Baked, it stays for its stars a while; the other until it is put away, or is old.
+    #expect(log.afterBulk(now: at(1000)).map(\.id) == [rolls.id, focaccia.id])
+    #expect(log.afterBulk(now: at(980 + 6 * 60)).map(\.id) == [focaccia.id])
+    #expect(log.afterBulk(now: at(160 + 4 * 1440)).isEmpty)
+    log.put(focaccia, away: true)
+    #expect(log.afterBulk(now: at(1000)).map(\.id) == [rolls.id])
+    log.put(focaccia, away: false) // brought back, however old
+    #expect(log.afterBulk(now: at(160 + 9 * 1440)).map(\.id) == [focaccia.id])
+    // A name each, to tell them apart; it can be another, or none.
+    log.name(focaccia, "Focaccia")
+    log.name(rolls, "Rolls, the long name that has no room")
+    #expect(BakeLog(folder: folder).bakes.map(\.name) == ["Focaccia", "Rolls, the long name tha"])
+    log.name(rolls, "")
+    #expect(log.bakes.last?.name == nil && log.bakes.last?.bakedAt == at(980))
+    log.moveBack(focaccia) // nothing to take back
+    #expect(log.bakes.first?.stage == .fridge)
+}
+
+@MainActor @Test func aBakeFromBeforeIsStillInTheFridge() throws {
+    // As the phone has them: without what came after the fridge.
+    let old = try JSONEncoder().encode([record(100)])
+    #expect(!String(decoding: old, as: UTF8.self).contains("outAt"))
+    let folder = freshFolder()
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try old.write(to: folder.appending(path: "bakes.json"))
+    let log = BakeLog(folder: folder)
+    #expect(log.trouble == nil && log.bakes.first?.stage == .fridge && log.afterBulk(now: at(200)).count == 1)
+    log.moveOn(log.bakes[0], now: at(700))
+    #expect(BakeLog(folder: folder).bakes.first?.outAt == at(700))
+}

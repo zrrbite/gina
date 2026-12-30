@@ -270,7 +270,10 @@ struct BakeSteps: View {
     private var over: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("IN THE FRIDGE").font(.title3.weight(.bold))
-            Text("\(FoldDots.words(line.folds)). The bake is done.").font(.subheadline).foregroundStyle(Look.dim)
+            // Kept, it goes on at the top of the page, whatever is begun here.
+            Text("\(FoldDots.words(line.folds)). " + (onReopen == nil ? "The bulk is done." : "The bulk is done. Above, it goes on until it is baked, also beside a new bake."))
+                .font(.subheadline).foregroundStyle(Look.dim)
+                .fixedSize(horizontal: false, vertical: true)
             StepButton(title: "NEW BAKE", strong: true) { book.newBake() }
             if let onReopen { StepButton(title: "ONLY A PAUSE, GO ON LATER", strong: false, action: onReopen) }
         }
