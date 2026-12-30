@@ -260,7 +260,7 @@ then one button for what was just done: OUT OF THE FRIDGE, INTO THE OVEN, OUT OF
 time in the bake's record, so BAKES tells the cold retard, how long the dough was out before the oven and how long it
 baked, and the list of what happened runs on to BAKED. Nothing is timed there: the Timers page does that. The card is no
 part of the bake under way, so NEW BAKE loses nothing: a new dough can begin while one is in the fridge (its card is then below the
-step's buttons), and two can wait at once, the oldest first, each told by its flour, water, folds and bulk. *Undo* takes the last press back;
+step's buttons), and two can wait at once, the oldest first, each told by the name typed on its card (rolls, focaccia; BAKES has it too) and by its flour, water, folds and bulk. *Undo* takes the last press back;
 *Put away* takes a dough off the page as it is, and *Not baked yet: show it* in BAKES brings one back. Baked, the card
 stays six hours for its stars; one that is never told leaves the page after four days. A bake from before this is simply in the fridge still.
 

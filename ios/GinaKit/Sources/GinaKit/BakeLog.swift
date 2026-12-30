@@ -34,6 +34,8 @@ public struct BakeRecord: Codable, Equatable, Identifiable, Sendable {
     public internal(set) var aim: BulkAim?
     /// How it came out, 1 to 5 stars; nil: not said.
     public internal(set) var stars: Int?
+    /// What it is to be, as it was typed: "Rolls". nil: not said.
+    public internal(set) var name: String?
     /// Out of the fridge, to be baked; nil: not yet, or kept before that was told.
     public internal(set) var outAt: Date?
     /// Into the oven.
@@ -293,6 +295,15 @@ public struct BoxReadings: Codable, Equatable, Sendable {
         case .oven: bakes[i].ovenAt = nil
         case .baked: bakes[i].bakedAt = nil
         }
+        save()
+    }
+
+    /// Which dough it is, when two wait. Nothing typed takes the name away.
+    public func name(_ bake: BakeRecord, _ typed: String) {
+        guard let i = bakes.firstIndex(where: { $0.id == bake.id }) else { return }
+        let name = String(typed.prefix(24))
+        guard bakes[i].name ?? "" != name else { return }
+        bakes[i].name = name.isEmpty ? nil : name
         save()
     }
 

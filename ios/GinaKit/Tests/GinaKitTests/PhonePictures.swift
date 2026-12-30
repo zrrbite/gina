@@ -339,6 +339,8 @@ import Testing
             if both { await book.startStep(Bake.steps[3], now: at(560)) }
         }
         for minute in moves { log.moveOn(rolls, now: at(minute)) }
+        if focaccia { log.name(rolls, "Rolls") }
+        if both, let other = log.bakes.first(where: { $0.id != rolls.id }) { log.name(other, "Focaccia") }
         return (SourdoughPage(book: book, bakes: log, now: at(now)), log)
     }
     let pages = [try await page(now: 262), try await page(now: 345, focaccia: true),

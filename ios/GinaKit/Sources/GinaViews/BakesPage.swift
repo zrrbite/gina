@@ -172,8 +172,9 @@ struct BakesPage: View {
             Button { open = isOpen ? nil : bake.id } label: {
                 HStack {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(bake.fridgeAt.formatted(.dateTime.weekday(.wide).day().month(.wide).year()))
-                            .font(.headline).foregroundStyle(.white)
+                        let day = bake.fridgeAt.formatted(.dateTime.weekday(.wide).day().month(.wide).year())
+                        Text(bake.name ?? day).font(.headline).foregroundStyle(.white)
+                        if bake.name != nil { Text(day).font(.subheadline).foregroundStyle(Look.dim) }
                         if !isOpen { Text(short(bake)).font(.subheadline.monospacedDigit()).foregroundStyle(Look.dim) }
                     }
                     Spacer()

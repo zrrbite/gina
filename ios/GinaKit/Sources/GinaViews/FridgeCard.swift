@@ -4,7 +4,7 @@ import SwiftUI
 /// A dough after its bulk: in the fridge, out of it, in the oven, baked. The
 /// one button says what was just done, and when is kept in the bake's record.
 /// Nothing is timed here, and it is no part of the bake under way: another can
-/// begin while this one waits, and two can wait.
+/// begin while this one waits, and two can wait: a name tells them apart.
 struct FridgeCard: View {
     @ObservedObject var log: BakeLog
     let bake: BakeRecord
@@ -19,6 +19,14 @@ struct FridgeCard: View {
             }
             .lineLimit(1)
             .minimumScaleFactor(0.7)
+            TextField("", text: Binding { bake.name ?? "" } set: { log.name(bake, $0) },
+                      prompt: Text("Name it: rolls, focaccia").foregroundStyle(Look.dim))
+                .textFieldStyle(.plain)
+                .font(.headline)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 44)
+                .background(Look.paper, in: RoundedRectangle(cornerRadius: 12))
+                .accessibilityLabel("Name of this dough")
             Text(facts).font(.subheadline.monospacedDigit()).foregroundStyle(Look.dim)
                 .fixedSize(horizontal: false, vertical: true)
             if bake.stage == .baked {
