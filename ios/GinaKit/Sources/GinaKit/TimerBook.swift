@@ -370,10 +370,10 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
         bake.isUnderWay ? outHeat(now: now)?.extraMinutes(for: minutes, from: now) ?? 0 : 0
     }
 
-    /// The minutes of fermentation the dough has done in the fridge.
+    /// The minutes of fermentation the dough has done in the fridge, to the nearest five.
     public func doneInFridge(at now: Date) -> Int {
         guard let pause, let heat else { return 0 }
-        return Int(heat.done(from: pause.at, to: now).rounded())
+        return Int((heat.done(from: pause.at, to: now) / 5).rounded()) * 5
     }
 
     /// What the step under way was given: more than its own time after a pause.

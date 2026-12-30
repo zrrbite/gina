@@ -160,6 +160,8 @@ slower, twice as slow for each 5° as with a cold box, so a one-kilo dough strai
 3 hours for a fold of one. The dough also rises on while it cools down, about an hour
 and a half's worth for a kilo overnight; the page says how much, and takes nothing off for it: a fold fewer may do.
 
+![A pause in the fridge: before it, during and after](iphone-pause.png)
+
 At the foot, STARTER times the sourdough starter: how long it is given (6
 hours at first; the last choice is kept), and when it was fed, so the timer can
 be started late. It then says when it was fed, how long ago that is and when it
