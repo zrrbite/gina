@@ -197,7 +197,7 @@ private struct DoughGraph: View, Equatable {
         }
         .chartXAxis {
             AxisMarks(values: hours) { mark in
-                AxisValueLabel {
+                AxisValueLabel(anchor: .top) {
                     Text((mark.as(Date.self) ?? now).formatted(date: .omitted, time: .shortened)).foregroundStyle(Look.dim)
                 }
             }

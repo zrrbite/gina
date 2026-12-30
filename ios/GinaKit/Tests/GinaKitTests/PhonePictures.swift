@@ -187,7 +187,7 @@ import Testing
         return book
     }
     func page(_ name: String, _ book: TimerBook, _ now: Double, asked: Int? = nil) -> Shot {
-        Shot(name: name, page: SourdoughPage(book: book, bakes: none, now: at(now), box: box(now), celsius: 26.6, asked: asked), height: 1060)
+        Shot(name: name, page: SourdoughPage(book: book, bakes: none, now: at(now), box: box(now), celsius: 26.6, asked: asked), height: 1110)
     }
     let log = BakeLog(folder: .temporaryDirectory.appending(path: UUID().uuidString))
     let ended = TimerBook(folder: .temporaryDirectory.appending(path: UUID().uuidString), alarms: Quiet())
@@ -203,7 +203,7 @@ import Testing
         page("Out again, the fold goes on", await book(paused: 115, out: 840), 860),
         page("Out again, the next fold", await book(paused: 150, out: 840), 860),
         page("Measured, and warmer", measured, 905),
-        Shot(name: "Not done after all", page: SourdoughPage(book: ended, bakes: log, now: at(80), box: box(80), celsius: 26.6), height: 1060),
+        Shot(name: "Not done after all", page: SourdoughPage(book: ended, bakes: log, now: at(80), box: box(80), celsius: 26.6), height: 1110),
     ]
     let row = HStack(alignment: .top, spacing: 20) { ForEach(0..<8) { shots[$0] } }
     try draw(row.padding(20).background(Color(white: 0.25)), to: folder.appending(path: "pause.png"))
