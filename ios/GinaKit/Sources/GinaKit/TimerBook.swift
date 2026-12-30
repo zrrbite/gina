@@ -536,6 +536,23 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
     /// For the readings of the bake under way: when it was in the fridge.
     public var timesInFridge: [DateInterval] { pauses }
 
+    /// The one under way has no record yet: every telling of it has this id.
+    static let underWayID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
+
+    /// The bake under way, for the kitchen display's screen: as its record
+    /// would be, with the box's minutes from before a pause, which the box
+    /// forgets. The display asks the box for the rest itself.
+    public func underWay(at now: Date) -> DoughNow {
+        guard bake.isUnderWay, let last = laps.last else { return DoughNow(at: now, bake: nil, pausedAt: nil) }
+        var record = BakeRecord(id: Self.underWayID, flourG: bake.flourG, waterPct: bake.waterPct,
+                                folds: line(at: now).folds, laps: laps, fridgeAt: pause?.at ?? last.run.from,
+                                pauses: pauses.isEmpty ? nil : pauses, early: early)
+        if !track.isEmpty { record.dough = track }
+        if !jars.isEmpty { record.jars = jars }
+        record.aim = aim
+        return DoughNow(at: now, bake: record, pausedAt: pause?.at)
+    }
+
     /// Leaves out the step the bake has come to: the one after it is ready,
     /// and nothing starts by itself. The folds end with the fridge instead.
     public func skipStep(now: Date = .now) {

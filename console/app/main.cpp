@@ -35,6 +35,7 @@
 #include "kitchen/music.hpp"
 #include "kitchen/ntfy.hpp"
 #include "kitchen/pizza.hpp"
+#include "kitchen/doughs.hpp"
 #include "kitchen/proofing.hpp"
 #include "kitchen/sourdough.hpp"
 #include "kitchen/timerlog.hpp"
@@ -136,6 +137,8 @@ struct Options
     std::string weatherCommand = GINA_TOOLS_DIR "/weather.py";
     // What asks for the proofing box's temperature there.
     std::string proofingCommand = GINA_TOOLS_DIR "/proofing.py";
+    // What tells of the iPhone app's doughs, for DOUGHS.
+    std::string doughsCommand = GINA_TOOLS_DIR "/doughs.py";
 };
 
 void usage()
@@ -171,6 +174,7 @@ void usage()
                 "  --music-command p  what plays their favorites (tools/sonos_music.py)\n"
                 "  --weather-command p  what asks for the weather (tools/weather.py)\n"
                 "  --proofing-command p what asks the proofing box (tools/proofing.py)\n"
+                "  --doughs-command p what tells of the phone's doughs (tools/doughs.py)\n"
                 "  --date D         pretend it is day D (and time, 2026-12-31T23:58), the\n"
                 "                   clock running on from there: the season and its\n"
                 "                   fireworks, before they come\n");
@@ -262,6 +266,13 @@ bool parseArgs(int _argc, char **_argv, Options &_o)
         else if (a == "--proofing-command")
         {
             if (!next(_o.proofingCommand))
+            {
+                return false;
+            }
+        }
+        else if (a == "--doughs-command")
+        {
+            if (!next(_o.doughsCommand))
             {
                 return false;
             }
@@ -819,9 +830,26 @@ public:
                         {
                             pizzaArrow(arrow, _now);
                         }
+                        else if (bakingList_ && phoneLevel_ > 0)
+                        {
+                            // DOUGHS: any arrow goes to the one before or
+                            // after, on the list and on a dough's own screen.
+                            const int was = phoneIndex_;
+                            const int last = static_cast<int>(phoneDoughs_.all.size()) - 1;
+                            phoneIndex_ =
+                                std::clamp(phoneIndex_ + (back ? -1 : 1), 0, std::max(0, last));
+                            if (phoneLevel_ == 2)
+                            {
+                                phoneScroll_ = phoneIndex_; // a screen, not a list: nothing rolls
+                            }
+                            else if (phoneIndex_ != was)
+                            {
+                                listMoved(was, _now);
+                            }
+                        }
                         else if (bakingList_)
                         {
-                            // SOURDOUGH or PIZZA.
+                            // SOURDOUGH, PIZZA or DOUGHS.
                             const int was = bakingIndex_;
                             bakingIndex_ =
                                 std::clamp(bakingIndex_ + (back ? -1 : 1), 0, BAKING_RECIPES - 1);
@@ -945,7 +973,8 @@ public:
                                 : timerList_      ? timerScroll_ == timerIndex_
                                 : sourdough_      ? doughScroll_ == doughIndex_
                                 : pizza_          ? pizzaScroll_ == pizzaIndex_
-                                : bakingList_     ? bakingScroll_ == bakingIndex_
+                                : bakingList_     ? (phoneLevel_ > 0 ? phoneScroll_ == phoneIndex_
+                                                                       : bakingScroll_ == bakingIndex_)
                                 : musicList_      ? musicScroll_ == musicIndex_
                                                   : sizeScroll_ == sizeIndex_;
             if (!choosing_ && !choosingActivity_ && !timerList_ && !bakingList_ && !sourdough_ &&
@@ -994,6 +1023,7 @@ public:
             roll(doughScroll_, doughIndex_, dt);
             roll(pizzaScroll_, pizzaIndex_, dt);
             roll(bakingScroll_, bakingIndex_, dt);
+            roll(phoneScroll_, phoneIndex_, dt);
             roll(musicScroll_, musicIndex_, dt);
         }
         lastPollT_ = _now;
@@ -1036,6 +1066,7 @@ public:
         checkTimers(_now);
         checkWeather(_now);
         checkProofing(_now);
+        checkDoughs(_now);
         tellLive(_now);
 
         if (touch_ && touch_->taps() > 0)
@@ -1464,6 +1495,11 @@ public:
         v.bakingList = bakingList_;
         v.bakingIndex = bakingIndex_;
         v.bakingScroll = bakingScroll_;
+        v.phoneLevel = bakingList_ ? phoneLevel_ : 0;
+        v.phoneDoughs = phoneDoughs_;
+        v.phoneKnown = phoneKnown_;
+        v.phoneIndex = phoneIndex_;
+        v.phoneScroll = phoneScroll_;
         v.pizza = pizza_;
         v.pizzaIndex = pizzaIndex_;
         v.pizzaScroll = pizzaScroll_;
@@ -2289,9 +2325,22 @@ private:
         musicList_ = false;
         scale_ = false;
         bakingList_ = true;
+        phoneLevel_ = 0;
         bakingIndex_ = std::clamp(_index, 0, BAKING_RECIPES - 1);
         bakingScroll_ = bakingIndex_;
         saveActivity("baking");
+    }
+
+    // DOUGHS, inside WHAT ARE WE BAKING?: the iPhone app's doughs, asked for
+    // at once and then while it is up (checkDoughs()).
+    void openDoughs()
+    {
+        sizeStillSince_ = -1.0;
+        shakenIndex_ = -1;
+        phoneLevel_ = 1;
+        phoneIndex_ = 0;
+        phoneScroll_ = 0.0;
+        askDoughs_.change(false);
     }
 
     // MUSIC: the Sonos favorites and playlists, asked of the speakers each
@@ -2644,9 +2693,31 @@ private:
             }
             return true;
         }
+        if (bakingList_ && phoneLevel_ == 2)
+        {
+            // A dough's own screen: the next one, round and round. The touch
+            // screen has no arrows.
+            const int count = static_cast<int>(phoneDoughs_.all.size());
+            phoneIndex_ = count > 0 ? (phoneIndex_ + 1) % count : 0;
+            phoneScroll_ = phoneIndex_;
+            return true;
+        }
+        if (bakingList_ && phoneLevel_ == 1)
+        {
+            if (!phoneDoughs_.all.empty())
+            {
+                phoneLevel_ = 2;
+                phoneScroll_ = phoneIndex_;
+            }
+            return true;
+        }
         if (bakingList_)
         {
-            if (bakingIndex_ == BAKING_PIZZA)
+            if (bakingIndex_ == BAKING_DOUGHS)
+            {
+                openDoughs();
+            }
+            else if (bakingIndex_ == BAKING_PIZZA)
             {
                 openPizza();
             }
@@ -3522,6 +3593,35 @@ private:
         trace(_now, _a.what + " asked");
     }
 
+    // DOUGHS: the script is asked while its screens are up, and told whom to
+    // ask for the box's minutes ("-": nobody). A dough that is gone when it
+    // answers leaves the marker on the last.
+    void checkDoughs(double _now)
+    {
+        const bool up = bakingList_ && phoneLevel_ > 0;
+        const std::string whom =
+            !up ? std::string() : settings_.proofing.empty() ? "-" : settings_.proofing;
+        checkAsking(_now, askDoughs_, opts_.doughsCommand, whom,
+                    [&](const std::string &_out, bool)
+                    {
+                        const std::optional<kitchen::Doughs> d = kitchen::parseDoughs(_out);
+                        if (!d)
+                        {
+                            return false;
+                        }
+                        phoneDoughs_ = *d;
+                        phoneKnown_ = true;
+                        const int last = static_cast<int>(phoneDoughs_.all.size()) - 1;
+                        if (phoneIndex_ > std::max(0, last))
+                        {
+                            phoneIndex_ = std::max(0, last);
+                            phoneScroll_ = phoneIndex_;
+                        }
+                        trace(_now, "doughs: " + kitchen::doughsLine(*d));
+                        return true;
+                    });
+    }
+
     void checkWeather(double _now)
     {
         checkAsking(_now, askWeather_, opts_.weatherCommand, settings_.weather,
@@ -3965,6 +4065,18 @@ private:
             {
                 openBaking(BAKING_PIZZA);
             }
+            else if (bakingList_ && phoneLevel_ == 2)
+            {
+                // Back to the list of the doughs, on the one that was up.
+                phoneLevel_ = 1;
+                phoneScroll_ = phoneIndex_;
+                sizeStillSince_ = -1.0;
+                shakenIndex_ = -1;
+            }
+            else if (bakingList_ && phoneLevel_ == 1)
+            {
+                openBaking(BAKING_DOUGHS);
+            }
             else if (bakingList_)
             {
                 openActivities(2);
@@ -4388,8 +4500,14 @@ private:
     double timerScroll_ = 0.0;
     // Baking (kitchen/sourdough.hpp): the steps' timers are timers_'s.
     bool bakingList_ = false;   // WHAT ARE WE BAKING?
-    int bakingIndex_ = 0;       // BAKING_SOURDOUGH or BAKING_PIZZA
+    int bakingIndex_ = 0;       // BAKING_SOURDOUGH, BAKING_PIZZA or BAKING_DOUGHS
     double bakingScroll_ = 0.0; // as sizeScroll_
+    // DOUGHS, inside it (kitchen/doughs.hpp): the iPhone app's doughs.
+    int phoneLevel_ = 0;        // 0: the recipes; 1: the doughs; 2: one of them
+    int phoneIndex_ = 0;        // which of phoneDoughs_.all
+    double phoneScroll_ = 0.0;  // as sizeScroll_
+    kitchen::Doughs phoneDoughs_;
+    bool phoneKnown_ = false;   // doughs.py has answered
     bool sourdough_ = false;    // the recipe and its steps
     int doughIndex_ = 0;        // 0 FLOUR, 1 WATER, then 2 + kitchen::BakeStep
     double doughScroll_ = 0.0;
@@ -4428,6 +4546,7 @@ private:
     // The proofing box (docs/superpowers/specs/2026-12-26-proofing-box-design.md).
     // proofing.py, asking the box's server.
     Asking askProofing_{"proofing", kitchen::ProofingSchedule(), {}};
+    Asking askDoughs_{"doughs", kitchen::DoughsSchedule(), {}}; // doughs.py, reading the phone's files
     kitchen::Proofing proofing_;   // the top bar's, while askProofing_ says it's fresh
     kitchen::ColdWatch coldWatch_; // when the phone is told of it
     kitchen::ColdWatch warmWatch_; // the same, of a box that is too warm
