@@ -204,14 +204,14 @@ public struct SourdoughPage: View {
         let line = book.line(at: now)
         // Alone, the starter has the top of the page, as a bake would.
         let starter = line.isBaking ? nil : book.timer(of: .starter)
+        let bulk = line.isBaking ? book.bulk(at: now, box: box) : nil
         VStack(alignment: .leading, spacing: 14) {
             TroubleNote(book: book)
             if line.isBaking, !book.track.isEmpty {
                 DoughCard(book: book, box: box, celsius: celsius, now: now, onGraph: onGraph)
             } else if line.isBaking {
-                BoxGlance(box: box, celsius: celsius, name: book.pause == nil ? "Bulk so far" : "Bulk, paused",
-                          since: book.bulkS(at: now).map { now.addingTimeInterval(-$0) }, now: now,
-                          marks: marks, onGraph: onGraph)
+                // Low, to leave room for how far the bulk is.
+                BoxGlance(box: box, celsius: celsius, now: now, marks: marks, isLow: true, onGraph: onGraph)
             } else {
                 if let starter {
                     BoxGlance(box: box, celsius: celsius, name: "Since feeding", since: starter.startedAt, now: now,
@@ -226,9 +226,11 @@ public struct SourdoughPage: View {
                 SetRow(name: "FLOUR", value: "\(book.bake.flourG) g") { book.bake.adjustFlour($0) }
                 SetRow(name: "WATER", value: "\(book.bake.waterPct) %") { book.bake.adjustWater($0) }
             }
-            BakeSteps(book: book, line: line, now: now, box: box, asked: asked, onReopen: reopen)
+            BakeSteps(book: book, line: line, now: now, box: box, bulk: bulk, asked: asked, onReopen: reopen)
             // Under the step: its buttons are to be there without scrolling.
-            if line.isBaking, let rise = book.rise(at: now) { RiseCard(rise: rise) }
+            if let bulk {
+                BulkCard(book: book, bulk: bulk, box: box, now: now, offersJar: !line.rows.contains { $0.place == .ready && $0.id == BakeLine.fold })
+            }
             if line.isBaking {
                 recipe
             } else if line.canStop {
@@ -318,6 +320,8 @@ struct BoxGlance: View {
     var since: Date?
     let now: Date
     let marks: [ProofingMark]
+    /// All in one line, the graph too.
+    var isLow = false
     let onGraph: () -> Void
 
     var body: some View {
@@ -325,6 +329,7 @@ struct BoxGlance: View {
             VStack(spacing: 10) {
                 HStack(spacing: 12) {
                     temperature
+                    if isLow { graph(height: 40) }
                     if let since {
                         fact(name) {
                             Text(Kitchen.length(minutes: max(0, Int(now.timeIntervalSince(since) / 60)))).foregroundStyle(.white)
@@ -332,14 +337,7 @@ struct BoxGlance: View {
                     }
                     Image(systemName: "chevron.right").fontWeight(.semibold).foregroundStyle(Look.coffee)
                 }
-                if let box, let last = box.minutes.last?.at {
-                    // Three hours, as the box's own page has at first: the same graph on every page.
-                    let shown = last.addingTimeInterval(-3 * 3600)
-                    // Not drawn anew each second, with the page.
-                    MiniGraph(box: BoxReadings(low: box.low, high: box.high, minutes: box.minutes.filter { $0.at >= shown }),
-                              marks: marks).equatable()
-                        .frame(height: 64)
-                }
+                if !isLow { graph(height: 64) }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
@@ -348,6 +346,17 @@ struct BoxGlance: View {
         }
         .buttonStyle(.plain)
         .accessibilityHint("Opens the proofing box")
+    }
+
+    @ViewBuilder private func graph(height: CGFloat) -> some View {
+        if let box, let last = box.minutes.last?.at {
+            // Three hours, as the box's own page has at first: the same graph on every page.
+            let shown = last.addingTimeInterval(-3 * 3600)
+            // Not drawn anew each second, with the page.
+            MiniGraph(box: BoxReadings(low: box.low, high: box.high, minutes: box.minutes.filter { $0.at >= shown }),
+                      marks: marks).equatable()
+                .frame(height: height)
+        }
     }
 
     private var temperature: some View {

@@ -28,6 +28,8 @@ public struct BakeRecord: Codable, Equatable, Identifiable, Sendable {
     public internal(set) var early: BoxReadings?
     /// How warm the dough was, by the estimate; nil: it was never paused.
     public internal(set) var dough: DoughTrack?
+    /// What a jar of the dough said in the bulk; nil: none was read.
+    public internal(set) var jars: [JarReading]?
     /// How it came out, 1 to 5 stars; nil: not said.
     public internal(set) var stars: Int?
 

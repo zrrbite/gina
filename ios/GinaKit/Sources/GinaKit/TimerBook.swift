@@ -92,6 +92,10 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
     private var stepOwn: Int?
     /// How long a dough takes to warm up, by what it would be thought to take.
     @Published private var warmth = 1.0 { didSet { save() } }
+    /// What a jar of the dough has said in this bake, oldest first.
+    @Published public private(set) var jars: [JarReading] = [] { didSet { save() } }
+    /// When a bulk is over: the last choice.
+    @Published public private(set) var aim = BulkAim() { didSet { save() } }
     /// The record of the bake in the fridge.
     public private(set) var kept: UUID?
     /// What there is of a loose timer.
@@ -150,6 +154,8 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
         var stepGiven: Int?
         var stepOwn: Int?
         var warmth: Double?
+        var jars: [JarReading]?
+        var aim: BulkAim?
         // The starter's, from before there was another.
         var starterMinutes: Int?
         var starterTimer: UUID?
@@ -181,6 +187,8 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
             (early, earlyTo) = (saved.early, saved.earlyTo)
             (stepGiven, stepOwn) = (saved.stepGiven, saved.stepOwn)
             warmth = saved.warmth ?? 1
+            jars = saved.jars ?? []
+            aim = saved.aim ?? BulkAim()
             if let kept = saved.loose {
                 for (name, state) in kept { if let kind = Loose(rawValue: name) { loose[kind] = state } }
             } else if let minutes = saved.starterMinutes {
@@ -248,6 +256,7 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
                                     laps: bake.isUnderWay ? laps : [], fridgeAt: fridgeAt,
                                     pauses: pauses.isEmpty ? nil : pauses, early: early)
             if !track.isEmpty { record.dough = track }
+            if !jars.isEmpty { record.jars = jars }
             laps = []
             forgetPauses()
             // One begun before there were records has no times to tell of.
@@ -350,6 +359,7 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
         earlyTo = early == nil ? nil : record.fridgeAt
         track = record.dough ?? DoughTrack()
         track.heats.removeAll { $0.at >= record.fridgeAt }
+        jars = record.jars ?? []
         cool(from: record.fridgeAt)
         pause = Pause(at: record.fridgeAt, title: isCut ? last.run.title : nil, step: isCut ? step.id : nil,
                       minutesLeft: isCut ? Int(left.rounded()) : 0)
@@ -383,6 +393,7 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
     private func forgetPauses() {
         (pauses, early, earlyTo, stepGiven, stepOwn) = ([], nil, nil, nil, nil)
         track = DoughTrack()
+        jars = []
         pause = nil
     }
 
@@ -413,11 +424,52 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
         bake.isUnderWay ? outHeat(now: now)?.extraMinutes(for: minutes, from: now) ?? 0 : 0
     }
 
-    /// How far the dough has risen, once it has been in the cold; nil: the clock tells.
-    public func rise(at now: Date) -> DoughTrack.Rise? {
-        guard let from = bulkFrom, !track.isEmpty else { return nil }
-        return track.rise(from: from, to: now)
+    // MARK: How far the bulk is
+
+    /// From the bake's first step on, which is when the starter goes in. By the
+    /// clock alone if `byJar` is false, and with no box as if it were warm. nil: no bake.
+    public func bulk(at now: Date, box: BoxReadings?, byJar: Bool = true) -> BulkProgress? {
+        bulk(at: now, box: box, jar: byJar ? jars.last { $0.at <= now } : nil)
     }
+
+    private func bulk(at now: Date, box: BoxReadings?, jar: JarReading?) -> BulkProgress? {
+        guard bake.isUnderWay, let from = laps.first?.run.from, from <= now else { return nil }
+        let fridge = pauses + (pause.map { [DateInterval(start: $0.at, end: max($0.at, now))] } ?? [])
+        let range = box ?? early
+        let known = range.map { BoxReadings(low: $0.low, high: $0.high, minutes: boxMinutes(box, from: from, without: fridge)) }
+        return BulkProgress(from: from, now: now, aim: aim, jar: jar, track: track, out: outHeat(now: now),
+                            isPaused: pause != nil, box: known)
+    }
+
+    /// Read again within this time, it is the same reading put right.
+    private static let jarS = 10 * 60.0
+
+    /// The reading that is being made.
+    public func freshJar(at now: Date) -> JarReading? {
+        jars.last.flatMap { now.timeIntervalSince($0.at) < Self.jarS ? $0 : nil }
+    }
+
+    /// What the jar should say now, by all that came before this reading.
+    public func expectedInJar(at now: Date, box: BoxReadings?) -> Int? {
+        let isFresh = freshJar(at: now) != nil
+        return bulk(at: now, box: box, jar: isFresh ? jars.dropLast().last : jars.last)?.risen
+    }
+
+    /// More or less in the jar: from what it should say, at first.
+    public func adjustJar(_ direction: Int, box: BoxReadings?, now: Date = .now) {
+        guard let expected = expectedInJar(at: now, box: box) else { return }
+        let fresh = freshJar(at: now)
+        let risen = min(200, max(0, (fresh?.risen ?? expected / 2 * 2) + direction * 2))
+        jars = (fresh == nil ? jars : jars.dropLast()) + [JarReading(at: fresh?.at ?? now, risen: risen)]
+    }
+
+    /// It wasn't read after all.
+    public func forgetJar(now: Date = .now) {
+        if freshJar(at: now) != nil { jars = jars.dropLast() }
+    }
+
+    public func adjustAim(minutes direction: Int) { aim.minutes = min(24 * 60, max(60, aim.minutes + direction * 15)) }
+    public func adjustAim(risen direction: Int) { aim.risen = min(200, max(10, aim.risen + direction * 5)) }
 
     /// A thermometer in the dough: the estimate goes by it from here on, and so do
     /// the ones to come. No alarm moves by itself: see `pace`.
@@ -619,7 +671,7 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
                               laps: laps, kept: kept, graphFrom: graphFrom,
                               loose: Dictionary(uniqueKeysWithValues: loose.map { ($0.key.rawValue, $0.value) }),
                               pause: pause, pauses: pauses, track: track, early: early, earlyTo: earlyTo,
-                              stepGiven: stepGiven, stepOwn: stepOwn, warmth: warmth)
+                              stepGiven: stepGiven, stepOwn: stepOwn, warmth: warmth, jars: jars, aim: aim)
             try JSONEncoder().encode(saved).write(to: file, options: .atomic)
         } catch {
             trouble = "Couldn't save: the timers will ring, but may be missing here next time."

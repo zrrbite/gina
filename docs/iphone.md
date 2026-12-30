@@ -136,7 +136,7 @@ A timer removed on the display still rings on the phone.
 **SOURDOUGH** counts the step under way down in large numbers, over a row of the
 steps: ticked behind, ringed where it is now, quiet ahead. At the top is the
 proofing box: its temperature, blue when too cold, green when right and red when
-too warm, a lamp that is lit while it is right, how long the bulk has been so far,
+too warm, a lamp that is lit while it is right,
 and a small graph of the last three hours, the same on PIZZA, that opens PROOFING. The recipe is folded into a
 line, with *Stop bake* beside it: that gives the bake up, after asking, and keeps nothing of it. Two buttons are there from
 the first step on: FRIDGE PAUSE, whenever the dough has to wait, and INTO THE FRIDGE, the last step, which asks first
@@ -163,14 +163,32 @@ slower, twice as slow for each 5° as with a cold box, so a one-kilo dough strai
 3 hours for a fold of one.
 
 From the pause on, the dough has the top of the page: how warm it should be by now, and a graph of that, dashed, beside
-what the box measured, with the time in the fridge shaded. Under the step, *Risen so far* counts what it has done as hours in a warm
-box: the time it was warm, by the clock, and striped, as they are estimates, what it did while it cooled down and while
-it warms up. A kilo rises on for about an hour and a half's worth overnight; nothing is taken off the folds for it: one
+what the box measured, with the time in the fridge shaded. The bulk's bar has a part for the time it was warm, by the clock, and
+striped, as they are estimates, for what it did while it cooled down and while it warms up. A kilo rises on for about an hour and a half's worth overnight; nothing is taken off the folds for it: one
 fewer may do. *Measured it?* takes what a thermometer in the dough says. The estimate goes by that from then on, the
 one for the next dough too, and if the step under way turns out 10 minutes off or more, its new time is offered; no
 alarm moves by itself. The bake's record keeps the dough's curve and what it rose.
 
 ![A pause in the fridge: before it, during and after](iphone-pause.png)
+
+**How far the bulk is** has a bar under the steps, which fills toward the end of the bulk, and says when that should be. It counts
+from the bake's first step, when the starter goes in, as hours in a warm box: slower in a cold one and faster in a warm one, by the
+same rule as the steps, and through a pause by the dough's own estimated warmth. While the dough is in the fridge it says when the
+bulk would be ready if it came out now. At first it aims for 5½ hours and 30 % risen,
+[The Sourdough Journey's](https://thesourdoughjourney.com/wp-content/uploads/2024/08/TSJ-Dough-Temping-Guide.pdf) for a dough of 27° with
+20 % starter that goes into the fridge afterwards; *Change* sets both, and they are kept.
+
+The clock can't tell how strong the starter is, but a jar can: a small one with straight sides and a piece of the same dough, filled
+after the first stretch, kept in the box against the tub (and in the fridge with it), and not folded. RISE IN THE JAR takes how
+much it has risen, between two folds or with RISE CHECK while one runs, and the bar goes on from there; a white dot is where the jar put
+it. Left alone, nothing is noted. For ten minutes a reading can be put right, or taken back with *Not read*. It is asked for once the jar
+should have risen 3 %, in the third fold's time: a dough rises slowly for long. How it gets from nothing to 30 % is a guess
+(`Bulk.swift`), made to end at the 20 % an hour that they give for a warm dough, and hasn't been measured.
+
+When the bar is full, INTO THE FRIDGE is the button that stands out. Nothing rings for it, and no fold's alarm moves by itself: look
+at the dough. The jar's readings are kept in the bake's record.
+
+![How far the bulk is, through a bake](iphone-bulk.png)
 
 At the foot, STARTER times the sourdough starter: how long it is given (6
 hours at first; the last choice is kept), and when it was fed, so the timer can

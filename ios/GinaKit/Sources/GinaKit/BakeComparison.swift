@@ -33,7 +33,7 @@ public struct BakeComparison: Equatable, Sendable {
         }
     }
 
-    private static let names = ["BULK", "FRIDGE PAUSE", "RISEN AS IF WARM", "COIL FOLDS", "BOX AVERAGE", "IN THE GREEN", "FLOUR", "WATER"]
+    private static let names = ["BULK", "FRIDGE PAUSE", "RISEN AS IF WARM", "RISEN IN THE JAR", "COIL FOLDS", "BOX AVERAGE", "IN THE GREEN", "FLOUR", "WATER"]
 
     /// The steps of both in the bake's order, a fold that only one has too.
     private static func steps(_ left: BakeRecord, _ right: BakeRecord) -> [String] {
@@ -50,6 +50,7 @@ public struct BakeComparison: Equatable, Sendable {
         facts["BULK"] = bake.bulkS.map(length)
         if bake.pausedS > 0 { facts["FRIDGE PAUSE"] = length(bake.pausedS) }
         if let rise = bake.rise { facts["RISEN AS IF WARM"] = "about " + Kitchen.length(minutes: rise.total) }
+        if let jar = bake.jars?.last { facts["RISEN IN THE JAR"] = "\(jar.risen) %" }
         if let box = bake.readings, !box.minutes.isEmpty {
             // To a tenth, as the box's own page judges it.
             let shown = box.minutes.map { ($0.celsius * 10).rounded() / 10 }
