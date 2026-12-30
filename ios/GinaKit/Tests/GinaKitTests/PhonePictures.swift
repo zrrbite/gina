@@ -256,6 +256,62 @@ import Testing
     try draw(card, to: folder.appending(path: "bulkcard.png"))
 }
 
+/// A bake that is over, with a night in the fridge and the jar read, and one without either:
+///
+///     GINA_PICTURES=/tmp/phone ios/check.sh --filter drawAWholeBake
+@MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["GINA_PICTURES"] != nil)) func drawAWholeBake() async throws {
+    let folder = URL(filePath: ProcessInfo.processInfo.environment["GINA_PICTURES"]!)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let start = Calendar.current.date(bySettingHour: 22, minute: 26, second: 0, of: Date(timeIntervalSince1970: 1_798_200_000))!
+    func at(_ minutes: Double) -> Date { start.addingTimeInterval(minutes * 60) }
+    func box(_ minutes: Range<Int>) -> BoxReadings {
+        BoxReadings(low: 25, high: 29, minutes: minutes.map { .init(at: at(Double($0)), celsius: 26.8 + 0.6 * sin(Double($0) / 25)) })
+    }
+    /// One pause, two of them, or none.
+    func baked(_ pauses: Int, box isKnown: Bool = true) async throws -> BakeLog {
+        let log = BakeLog(folder: .temporaryDirectory.appending(path: UUID().uuidString))
+        let book = TimerBook(folder: .temporaryDirectory.appending(path: UUID().uuidString), alarms: Quiet())
+        book.onBaked = { log.add($0) }
+        for (step, minute) in [(0, 0.0), (1, 31)] { await book.startStep(Bake.steps[step], now: at(minute)) }
+        var fold = 61.0
+        if pauses > 0 {
+            book.pauseBake(now: at(161))
+            await book.takeOut(now: at(690))
+            book.measured(13, now: at(750))
+            fold = 870
+        }
+        for i in 0..<3 {
+            await book.startStep(Bake.steps[2], now: at(fold))
+            if pauses > 1, i == 1 {
+                book.pauseBake(now: at(fold + 30))
+                await book.takeOut(now: at(fold + 330))
+                fold += 420
+            }
+            fold += 60
+        }
+        for _ in 0..<100 where (book.freshJar(at: at(fold - 5))?.risen ?? 0) < 24 { book.adjustJar(1, box: nil, now: at(fold - 5)) }
+        await book.startStep(Bake.steps[3], now: at(fold))
+        if isKnown {
+            let bake = try #require(log.bakes.first)
+            let all = box(0..<Int(fold)).minutes.filter { minute in !(bake.pauses ?? []).contains { $0.contains(minute.at) } }
+            log.keep(BoxReadings(low: 25, high: 29, minutes: all), for: bake)
+        }
+        return log
+    }
+    let logs = [try await baked(1), try await baked(2), try await baked(0), try await baked(1, box: false)]
+    let names = ["A night in the fridge", "Two pauses", "No pause", "The box wasn't reached"]
+    let row = HStack(alignment: .top, spacing: 20) {
+        ForEach(0..<4) { i in
+            VStack(spacing: 8) {
+                BakesPage(log: logs[i]).list.padding().frame(width: 375, height: 1150, alignment: .top)
+                    .background(Look.paper, in: RoundedRectangle(cornerRadius: 30))
+                Text(names[i]).foregroundStyle(.white)
+            }
+        }
+    }
+    try draw(row.padding(20).background(Color(white: 0.25)), to: folder.appending(path: "whole.png"))
+}
+
 /// A plan, before it is on, under way and late, with its times, and a pizza's.
 @MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["GINA_PICTURES"] != nil)) func drawThePlans() async throws {
     let folder = URL(filePath: ProcessInfo.processInfo.environment["GINA_PICTURES"]!)

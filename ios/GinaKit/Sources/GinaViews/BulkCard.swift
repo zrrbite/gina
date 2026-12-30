@@ -40,7 +40,7 @@ struct BulkCard: View {
                 Spacer()
                 if canRead { link(showsJar ? "DONE" : "RISE CHECK") { showsJar.toggle() } }
             }
-            bar
+            BulkBar(bulk: bulk)
             HStack {
                 Text(length).foregroundStyle(.white)
                 Spacer()
@@ -54,16 +54,7 @@ struct BulkCard: View {
                 .padding(.vertical, -12) // what is tapped is higher than its text
             }
             .font(.subheadline)
-            ForEach(parts) { part in
-                HStack(spacing: 8) {
-                    fill(part).frame(width: 11, height: 11).clipShape(RoundedRectangle(cornerRadius: 3))
-                    Text(part.name)
-                    Spacer()
-                    Text("\(part.isEstimate ? "about " : "")\(Kitchen.length(minutes: part.minutes))").fontWeight(.semibold)
-                }
-                .accessibilityElement(children: .combine)
-            }
-            .font(.subheadline).foregroundStyle(.white)
+            BulkParts(bulk: bulk)
             if let note { Text(note).font(.subheadline).foregroundStyle(.white).lineLimit(3) }
             if canRead, showsJar { JarRow(book: book, box: box, now: now) }
             if showsAim {
@@ -94,7 +85,7 @@ struct BulkCard: View {
         PlanPage.time(Date(timeIntervalSinceReferenceDate: (at.timeIntervalSinceReferenceDate / 300).rounded() * 300), from: now)
     }
 
-    private var isByClock: Bool { bulk.jar == nil && abs(bulk.done - (book.bulk(at: now, box: nil)?.done ?? 0)) < 1 && parts.isEmpty }
+    private var isByClock: Bool { bulk.jar == nil && abs(bulk.done - (book.bulk(at: now, box: nil)?.done ?? 0)) < 1 && BulkPart.all(bulk).isEmpty }
 
     private var length: String {
         isByClock ? Kitchen.length(minutes: Int(bulk.done)) : "about \(Kitchen.length(minutes: Int((bulk.done / 5).rounded()) * 5))"
@@ -111,26 +102,87 @@ struct BulkCard: View {
         guard abs(more) >= 10 else { return nil }
         return "\(Kitchen.length(minutes: abs(more))) \(more > 0 ? "later than in a warm box" : "sooner: the box is too warm, or was")"
     }
+}
 
-    // MARK: The bar
+/// How far a bulk had come that is over.
+struct BulkDone: View {
+    let bulk: BulkProgress
 
-    private struct Part: Identifiable {
-        let name: String
-        let minutes: Int
-        let isEstimate: Bool
-        var id: String { name }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Fermented, as hours in a warm box").font(.footnote).foregroundStyle(Look.dim)
+            BulkBar(bulk: bulk)
+            HStack {
+                Text("about \(Kitchen.length(minutes: Int((bulk.done / 5).rounded()) * 5))").fontWeight(.semibold).foregroundStyle(.white)
+                Spacer()
+                Text("of about \(Kitchen.length(minutes: bulk.aim.minutes))").foregroundStyle(Look.dim)
+            }
+            .font(.subheadline)
+            BulkParts(bulk: bulk)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
     }
+}
 
-    /// Only once the cold has had a part in it.
-    private var parts: [Part] {
+/// What a bulk is made of, once the cold has had a part in it.
+private struct BulkPart: Identifiable {
+    let name: String
+    let minutes: Int
+    let isEstimate: Bool
+    var id: String { name }
+
+    static func all(_ bulk: BulkProgress) -> [BulkPart] {
         guard bulk.cooling + bulk.warmingUp > 0 else { return [] }
-        return [Part(name: "Warm", minutes: bulk.warm, isEstimate: false),
-                Part(name: "While it cooled", minutes: bulk.cooling, isEstimate: true),
-                Part(name: "While it warmed up", minutes: bulk.warmingUp, isEstimate: true)].filter { $0.minutes > 0 }
+        return [BulkPart(name: "Warm", minutes: bulk.warm, isEstimate: false),
+                BulkPart(name: "While it cooled", minutes: bulk.cooling, isEstimate: true),
+                BulkPart(name: "While it warmed up", minutes: bulk.warmingUp, isEstimate: true)].filter { $0.minutes > 0 }
     }
 
-    private var bar: some View {
-        GeometryReader { room in
+    /// Striped: an estimate.
+    @MainActor @ViewBuilder var fill: some View {
+        if isEstimate {
+            Canvas { context, size in
+                context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Look.time.opacity(0.4)))
+                var stripes = Path()
+                for x in stride(from: -size.height, to: size.width, by: 6) {
+                    stripes.move(to: CGPoint(x: x, y: size.height))
+                    stripes.addLine(to: CGPoint(x: x + size.height, y: 0))
+                }
+                context.stroke(stripes, with: .color(Look.time), lineWidth: 2)
+            }
+            .clipped() // else the stripes run into what is beside them
+        } else {
+            Look.coffee
+        }
+    }
+}
+
+/// What each is, and how long.
+private struct BulkParts: View {
+    let bulk: BulkProgress
+
+    var body: some View {
+        ForEach(BulkPart.all(bulk)) { part in
+            HStack(spacing: 8) {
+                part.fill.frame(width: 11, height: 11).clipShape(RoundedRectangle(cornerRadius: 3))
+                Text(part.name)
+                Spacer()
+                Text("\(part.isEstimate ? "about " : "")\(Kitchen.length(minutes: part.minutes))").fontWeight(.semibold)
+            }
+            .accessibilityElement(children: .combine)
+        }
+        .font(.subheadline).foregroundStyle(.white)
+    }
+}
+
+/// The bar that fills toward the end of the bulk, with the jar as a dot.
+private struct BulkBar: View {
+    let bulk: BulkProgress
+
+    var body: some View {
+        let parts = BulkPart.all(bulk)
+        return GeometryReader { room in
             let width = room.size.width
             ZStack(alignment: .leading) {
                 Look.paper
@@ -139,7 +191,7 @@ struct BulkCard: View {
                 } else {
                     HStack(spacing: 0) {
                         ForEach(parts) { part in
-                            fill(part).frame(width: width * CGFloat(part.minutes) / CGFloat(bulk.aim.minutes))
+                            part.fill.frame(width: width * CGFloat(part.minutes) / CGFloat(bulk.aim.minutes))
                         }
                     }
                 }
@@ -155,24 +207,6 @@ struct BulkCard: View {
         }
         .frame(height: 16)
         .accessibilityHidden(true)
-    }
-
-    /// Striped: an estimate.
-    @ViewBuilder private func fill(_ part: Part) -> some View {
-        if part.isEstimate {
-            Canvas { context, size in
-                context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Look.time.opacity(0.4)))
-                var stripes = Path()
-                for x in stride(from: -size.height, to: size.width, by: 6) {
-                    stripes.move(to: CGPoint(x: x, y: size.height))
-                    stripes.addLine(to: CGPoint(x: x + size.height, y: 0))
-                }
-                context.stroke(stripes, with: .color(Look.time), lineWidth: 2)
-            }
-            .clipped() // else the stripes run into what is beside them
-        } else {
-            Look.coffee
-        }
     }
 }
 

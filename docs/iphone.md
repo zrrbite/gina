@@ -222,11 +222,17 @@ that has no timer. The plans are in the phone's `plans.json`.
 
 With the dough in the fridge the page sums the bake up: the coil folds, the
 bulk fermentation (from the first stretch, or the first fold, to the fridge),
-the recipe, and the proofing box's temperature with every step on its graph.
+the recipe, and how far the bulk had come of what it aimed for, as the bar had it. A bake that was paused
+has one graph from its first step to the fridge: the box, the dough's estimated warmth, the pauses shaded, the
+folds by their numbers and the jar's readings; under it stands everything that happened, by the clock: each step, pause,
+jar and thermometer reading. One that never was in the fridge keeps the box's own graph with every step on it.
+
+![A whole bake, with a night in the fridge](iphone-whole.png)
+
 They leave the PROOFING page then, which has the bake under way only.
 The bakes are kept for good, under BAKES there and on PROOFING, in the phone's `bakes.json`.
 The box keeps its readings for half a day only, so the phone asks for them when
-the bake ends, or at the next visit if the box can't be reached then. Bakes
+the bake is paused and when it ends, or at the next visit if the box can't be reached then. Bakes
 counted on the kitchen display aren't in it.
 
 The bakes and their stars are copied to the kitchen display by themselves (once

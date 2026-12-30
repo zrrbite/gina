@@ -48,11 +48,7 @@ struct DoughCard: View {
                 }
             }
             graph.equatable().frame(height: 150)
-            HStack(spacing: 16) {
-                key("Box, measured", Look.coffee, [])
-                key("Dough, estimated", Look.time, [5, 4])
-            }
-            .accessibilityHidden(true)
+            DoughGraph.Key()
             if let set = measured {
                 SetRow(name: "THERMOMETER IN THE DOUGH", value: String(format: "%.1f°", set), fill: Look.raised) {
                     measured = min(40, max(0, set + Double($0) * 0.5))
@@ -99,15 +95,6 @@ struct DoughCard: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func key(_ name: String, _ colour: Color, _ dash: [CGFloat]) -> some View {
-        HStack(spacing: 6) {
-            Path { $0.move(to: CGPoint(x: 0, y: 1)); $0.addLine(to: CGPoint(x: 18, y: 1)) }
-                .stroke(colour, style: StrokeStyle(lineWidth: 2, dash: dash))
-                .frame(width: 18, height: 2)
-            Text(name).font(.footnote).foregroundStyle(Look.dim)
-        }
-    }
-
     private var graph: DoughGraph {
         let from = book.bulkFrom ?? book.track.from ?? now
         // Not drawn anew each second, with the page.
@@ -119,7 +106,7 @@ struct DoughCard: View {
     }
 }
 
-private struct DoughGraph: View, Equatable {
+struct DoughGraph: View, Equatable {
     let track: DoughTrack
     let box: [BoxReadings.Minute]
     let range: ClosedRange<Double>
@@ -127,6 +114,61 @@ private struct DoughGraph: View, Equatable {
     let from: Date
     let now: Date
     let warmAt: Date?
+    /// Of a bake that is over: when its folds began and what its jar said.
+    private var folds: [Fold] = []
+    private var jars: [JarReading] = []
+    private var isOver = false
+
+    private struct Fold: Identifiable, Equatable {
+        let id: Int
+        let at: Date
+    }
+
+    init(track: DoughTrack, box: [BoxReadings.Minute], range: ClosedRange<Double>, fridge: [DateInterval], from: Date,
+         now: Date, warmAt: Date?) {
+        (self.track, self.box, self.range, self.fridge) = (track, box, range, fridge)
+        (self.from, self.now, self.warmAt) = (from, now, warmAt)
+    }
+
+    /// A bake that is over, from its first step on.
+    init(_ bake: BakeRecord, _ track: DoughTrack, _ whole: DateInterval) {
+        let readings = bake.readings
+        self.init(track: track, box: readings?.minutes ?? [],
+                  range: (readings?.low ?? 25)...max(readings?.low ?? 25, readings?.high ?? 29),
+                  fridge: bake.pauses ?? [], from: whole.start, now: whole.end, warmAt: nil)
+        folds = bake.foldStarts.map { Fold(id: $0.number, at: $0.at) }
+        jars = bake.jars ?? []
+        isOver = true
+    }
+
+    /// What its lines are.
+    struct Key: View {
+        var folds = false
+        var jars = false
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 16) {
+                    line("Box, measured", Look.coffee, [])
+                    line("Dough, estimated", Look.time, [5, 4])
+                }
+                if folds || jars {
+                    Text([folds ? "Below: the folds" : nil, jars ? "on top: the jar" : nil].compactMap { $0 }.joined(separator: ", "))
+                }
+            }
+            .font(.footnote).foregroundStyle(Look.dim)
+            .accessibilityHidden(true)
+        }
+
+        private func line(_ name: String, _ colour: Color, _ dash: [CGFloat]) -> some View {
+            HStack(spacing: 6) {
+                Path { $0.move(to: CGPoint(x: 0, y: 1)); $0.addLine(to: CGPoint(x: 18, y: 1)) }
+                    .stroke(colour, style: StrokeStyle(lineWidth: 2, dash: dash))
+                    .frame(width: 18, height: 2)
+                Text(name)
+            }
+        }
+    }
 
     private struct Point: Identifiable {
         let at: Date
@@ -179,8 +221,20 @@ private struct DoughGraph: View, Equatable {
             ForEach(measured) { line($0, Look.coffee, StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)) }
             ForEach(dough(max(from, track.from ?? now), now, "dough")) { line($0, Look.time, StrokeStyle(lineWidth: 2, dash: [5, 4])) }
             ForEach(dough(now, warmAt ?? now, "to come")) { line($0, Look.time.opacity(0.6), StrokeStyle(lineWidth: 1.5, dash: [2, 5])) }
-            PointMark(x: .value("Time", now), y: .value("Temperature", track.celsius(at: now)))
-                .symbolSize(70).foregroundStyle(Look.time)
+            if !isOver {
+                PointMark(x: .value("Time", now), y: .value("Temperature", track.celsius(at: now)))
+                    .symbolSize(70).foregroundStyle(Look.time)
+            }
+            ForEach(folds) { fold in
+                PointMark(x: .value("Time", fold.at), y: .value("Temperature", -3.0))
+                    .symbol { Text("\(fold.id)").font(.caption2.weight(.bold)).foregroundStyle(.white) }
+            }
+            ForEach(jars, id: \.at) { jar in
+                RuleMark(x: .value("Time", jar.at))
+                    .foregroundStyle(.white.opacity(0.5))
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
+                    .annotation(position: .top, spacing: 2) { Text("\(jar.risen) %").font(.caption2.weight(.bold)).foregroundStyle(.white) }
+            }
             // On top: one just measured is where the dough is now.
             ForEach(track.readings.filter { $0.at >= from }) { reading in
                 PointMark(x: .value("Time", reading.at), y: .value("Temperature", reading.celsius))
@@ -188,7 +242,7 @@ private struct DoughGraph: View, Equatable {
             }
         }
         .chartXScale(domain: from...end)
-        .chartYScale(domain: 0...32)
+        .chartYScale(domain: (folds.isEmpty ? 0 : -6)...32)
         .chartYAxis {
             AxisMarks(position: .leading, values: [0, 10, 20, 27]) { mark in
                 AxisGridLine().foregroundStyle(Look.thread)
@@ -203,7 +257,7 @@ private struct DoughGraph: View, Equatable {
             }
         }
         .accessibilityLabel("The dough's temperature, estimated")
-        .accessibilityValue("about \(Int(track.celsius(at: now).rounded())) degrees")
+        .accessibilityValue(isOver ? "" : "about \(Int(track.celsius(at: now).rounded())) degrees")
     }
 
     private func line(_ point: Point, _ colour: Color, _ style: StrokeStyle) -> some ChartContent {

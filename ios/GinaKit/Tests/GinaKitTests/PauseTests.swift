@@ -242,7 +242,7 @@ private func at(_ minutes: Double) -> Date { Date(timeIntervalSince1970: 1_000_0
     #expect(pause.at == at(55) && pause.title == nil && book.kept == nil)
     #expect(book.line(at: at(700)).rows.map(\.place) == [.done, .done, .paused(pause), .later] && book.line(at: at(700)).folds == 0)
     #expect(book.steps.map(\.title) == ["PREFERMENT", "FIRST STRETCH"] && book.bulkS(at: at(700)) == 2100.0)
-    #expect(book.boxWanted == DateInterval(start: at(20), end: at(55)))
+    #expect(book.boxWanted == DateInterval(start: at(0), end: at(55)))
     #expect(!book.reopen(record, now: at(700))) // once
     let again = freshBook(Rung(), folder)
     again.onBaked = { baked.append($0) }

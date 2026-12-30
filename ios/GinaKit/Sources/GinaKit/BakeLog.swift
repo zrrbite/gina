@@ -30,6 +30,8 @@ public struct BakeRecord: Codable, Equatable, Identifiable, Sendable {
     public internal(set) var dough: DoughTrack?
     /// What a jar of the dough said in the bulk; nil: none was read.
     public internal(set) var jars: [JarReading]?
+    /// How long the bulk was to be; nil: kept before that was known.
+    public internal(set) var aim: BulkAim?
     /// How it came out, 1 to 5 stars; nil: not said.
     public internal(set) var stars: Int?
 
@@ -61,6 +63,61 @@ public struct BakeRecord: Codable, Equatable, Identifiable, Sendable {
     public var rise: DoughTrack.Rise? { bulk.flatMap { time in dough?.rise(from: time.start, to: time.end) } }
     /// What is known of the box.
     public var readings: BoxReadings? { box ?? early }
+
+    /// From its first step, the preferment too, to the fridge.
+    public var whole: DateInterval? {
+        laps.first.map { DateInterval(start: $0.run.from, end: max(fridgeAt, $0.run.from)) }
+    }
+
+    /// How far the bulk had come when it went into the fridge, as the bake's page
+    /// had it: from the first step on. nil: that wasn't counted yet.
+    public var progress: BulkProgress? {
+        guard let aim, let whole else { return nil }
+        return BulkProgress(from: whole.start, now: whole.end, aim: aim, jar: jars?.last { $0.at <= whole.end },
+                            track: dough ?? DoughTrack(), out: nil, isPaused: false, box: readings)
+    }
+
+    /// Something that happened in it.
+    public struct Event: Equatable, Identifiable, Sendable {
+        public enum What: Equatable, Sendable {
+            case step(String)
+            /// In the fridge, and then it went on.
+            case pause
+            /// The jar had risen so many percent.
+            case jar(Int)
+            /// A thermometer in the dough.
+            case dough(Double)
+            /// Into the fridge, and that was it.
+            case over
+        }
+
+        public let at: Date
+        public let what: What
+        /// How long it was; nil: a moment.
+        public let minutes: Int?
+        public var id: String { "\(at.timeIntervalSinceReferenceDate) \(what)" }
+    }
+
+    /// All of it, one after another.
+    public var events: [Event] {
+        func minutes(_ from: Date, _ to: Date) -> Int { Int((to.timeIntervalSince(from) / 60).rounded()) }
+        var all = laps.map { Event(at: $0.run.from, what: .step($0.run.title), minutes: minutes($0.run.from, $0.run.to)) }
+        all += (pauses ?? []).map { Event(at: $0.start, what: .pause, minutes: minutes($0.start, $0.end)) }
+        all += (jars ?? []).map { Event(at: $0.at, what: .jar($0.risen), minutes: nil) }
+        all += (dough?.readings ?? []).map { Event(at: $0.at, what: .dough($0.celsius), minutes: nil) }
+        // Those of one moment stay as they are here.
+        return all.filter { $0.at <= fridgeAt }.enumerated().sorted { ($0.element.at, $0.offset) < ($1.element.at, $1.offset) }.map(\.element)
+            + [Event(at: fridgeAt, what: .over, minutes: nil)]
+    }
+
+    /// When each fold began, by its number: one that a pause broke in two, once.
+    public var foldStarts: [(number: Int, at: Date)] {
+        laps.filter { $0.step == BakeLine.fold }.reduce(into: []) { found, lap in
+            guard let number = lap.run.title.split(separator: " ").last.flatMap({ Int($0) }),
+                  !found.contains(where: { $0.number == number }) else { return }
+            found.append((number, lap.run.from))
+        }
+    }
 }
 
 /// The proofing box's minutes in a bake, oldest first, and the range they
