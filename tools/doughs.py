@@ -151,8 +151,9 @@ def when(at, now):
 
 
 def short(title):
-    """A step's timer as the graph names it: "BREAD FOLD 2" is FOLD 2."""
-    return re.sub(r"^BREAD ", "", title)
+    """A step's timer as the graph names it: "BREAD FOLD 2" and "COIL FOLD 2"
+    are FOLD 2."""
+    return re.sub(r"^(BREAD|COIL|FIRST) ", "", title)
 
 
 def stage(d, now):
@@ -284,9 +285,27 @@ def graph(d, now, cols):
         aimed = d.bulk_from + d.aim_s + d.paused_s(d.bulk_from, now) if d.bulk_from and d.aim_s else 0
         last = max(aimed, begin + (to - begin) * 1.2, begin + 1800)
     last = max(last, begin + 60)
+    # The time in the fridge on the way isn't drawn: the box says nothing of
+    # the dough then, and a night there would be most of the graph. The line
+    # of time is the dough's time in the box; a pause is one mark on it.
+    waits = sorted((max(a, begin), min(b, last)) for a, b in d.pauses if a < last and b > begin)
+
+    def warm(at):
+        """Seconds in the box from the start to then."""
+        return at - begin - sum(max(0.0, min(b, at) - a) for a, b in waits)
+
+    def moment(seconds):
+        """When it had been that long in the box."""
+        at = begin + seconds
+        for a, b in waits:
+            if at >= a:
+                at += b - a
+        return at
+
+    whole = max(60.0, warm(last))
 
     def col(at):
-        return min(cols - 1, max(0, int((at - begin) / (last - begin) * (cols - 1) + 0.5)))
+        return min(cols - 1, max(0, int(warm(at) / whole * (cols - 1) + 0.5)))
 
     sums = [[0.0, 0] for _ in range(cols)]
     for at, c in in_box(d, now):
@@ -298,7 +317,7 @@ def graph(d, now, cols):
                       ",".join("%.2f" % (t / n) if n else "-" for t, n in sums)))
 
     # The marks, each centred under its moment where there is room.
-    marks = [(col(a), "fridge", "fridge") for a, _ in d.pauses if begin <= a <= to]
+    marks = [(col(a), "fridge " + length(b - a), "fridge") for a, b in waits]
     # A step's timer runs towards it: the fold is done when its timer ends,
     # as the app counts them. One that the fridge cut short wasn't done; one
     # that went on after a pause ends with its last lap; the one whose timer
@@ -328,7 +347,7 @@ def graph(d, now, cols):
             placed.append((at, left, text, kind))
     lines += [("mark", str(at), str(left), text, kind) for at, left, text, kind in sorted(placed)]
     for k in range(4):
-        text = clock(begin + (last - begin) * k / 3.0)
+        text = clock(moment(whole * k / 3.0))
         lines.append(("hour", str(min(max(0, (cols - 1) * k // 3 - 2), cols - len(text))), text))
     return lines
 
@@ -511,6 +530,11 @@ def selftest():
         check([l for l in waiting[:16] if l.startswith("fact\t")],
               ["fact\tbulk\t49 h 10", "fact\tfolds\t2", "fact\tpaused\t30 min in the fridge on the way",
                "fact\tfridge\tsince 11:00, 1 h 45 so far"], "one in the fridge")
+        paused = [l.split("\t") for l in waiting[:16]]
+        check([m[3:] for m in paused if m[0] == "mark"],
+              [["fridge 30 min", "fridge"], ["FRIDGE", "fridge"]],
+              "a pause in the fridge is a mark, not a stretch of the graph")
+        check([h[2] for h in paused if h[0] == "hour"][-1], clock(base + 3000 * 60), "and the hours go on after it")
 
         # Paused in the fridge: it waits. Baked a while ago: a bake.
         put("phone-now.json", dict(live, pausedAt=at(3080)))

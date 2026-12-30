@@ -487,7 +487,9 @@ the iPhone app's doughs, in the app's own stages: NOW is the bread under way
 and any dough out of the fridge or in the oven, WAITING the ones in the
 fridge, BAKES the ones that are over. ↑↓ choose and Space opens one: the
 proofing box's temperature through it as a graph, the range the dough wants
-between two dotted lines, the steps and the hours under it, then the
+between two dotted lines, the steps and the hours under it (a pause in the
+fridge on the way is one mark, `fridge 8 h 37`, not a stretch of the graph:
+the box says nothing of the dough then), then the
 countdown of a running step, how far the bulk has come, and what is known of
 the bake (bulk, folds, the box, the fridge, the oven). There ← → go to the
 other doughs, and Space or a tap goes round them; Esc is back. Nothing can be

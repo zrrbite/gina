@@ -5156,6 +5156,8 @@ static void testADoughHasItsGraph()
     CHECK(contains(rows, "500 g flour \xC2\xB7 80 % water"));
     CHECK(contains(rows, "28\xC2\xB0") && contains(rows, "25\xC2\xB0"));
     CHECK(contains(rows, "\xE2\x96\x80") || contains(rows, "\xE2\x96\x84")); // the curve
+    // From 26.5 to 29.5 in one column: joined by whole cells, not two loose dots.
+    CHECK(contains(rows, "\xE2\x96\x88"));
     CHECK(contains(rows, "FOLD 1") && contains(rows, "now"));
     CHECK(contains(rows, "14:25") && contains(rows, "17:40"));
     CHECK(contains(rows, "FOLD 2 IN") && containsBig(rows, "12:40", 1));
