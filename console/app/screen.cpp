@@ -5694,6 +5694,7 @@ std::vector<std::string> doughBody(const View &_v, int _cols, int _rows)
             r.pad(gl + m.left);
             r.add(m.text, m.kind == kitchen::Dough::Mark::Kind::Now      ? SHEEN
                           : m.kind == kitchen::Dough::Mark::Kind::Fridge ? KEY
+                          : m.kind == kitchen::Dough::Mark::Kind::Next   ? DIM
                                                                          : TEXT);
         }
         out.push_back(r.finish(_cols));

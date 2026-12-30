@@ -147,6 +147,7 @@ std::optional<Doughs> parseDoughs(const std::string &_out)
                 m.text = f[3];
                 m.kind = f[4] == "now"      ? Dough::Mark::Kind::Now
                          : f[4] == "fridge" ? Dough::Mark::Kind::Fridge
+                         : f[4] == "next"   ? Dough::Mark::Kind::Next
                                             : Dough::Mark::Kind::Done;
                 dough.marks.push_back(m);
             }

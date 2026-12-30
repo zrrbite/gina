@@ -18,6 +18,7 @@ static const char *SAID =
     "graph\t25\t28\t24.20,26.00,-,27.50\n"
     "mark\t0\t0\tSTRETCH\tdone\n"
     "mark\t2\t1\tnow\tnow\n"
+    "mark\t3\t3\tfold 2\tnext\n"
     "hour\t0\t14:25\n"
     "fact\tbox\tnow 26.4\xC2\xB0, average 26.3\xC2\xB0\n"
     "something\tnew\n"
@@ -41,7 +42,8 @@ static void testWhatTheScriptSays()
     CHECK(f.bulkPct == 41 && f.bulkText == "bulk 2 h 05 of 5 h 00");
     CHECK(f.low == 25.0 && f.high == 28.0 && f.temps.size() == 4);
     CHECK(f.temps[0] == 24.2 && !f.temps[2].has_value() && f.temps[3] == 27.5);
-    CHECK(f.marks.size() == 2 && f.marks[1].col == 2 && f.marks[1].left == 1);
+    CHECK(f.marks.size() == 3 && f.marks[1].col == 2 && f.marks[1].left == 1);
+    CHECK(f.marks[2].text == "fold 2" && f.marks[2].kind == Dough::Mark::Kind::Next);
     CHECK(f.marks[1].text == "now" && f.marks[1].kind == Dough::Mark::Kind::Now);
     CHECK(f.hours.size() == 1 && f.hours[0].text == "14:25");
     CHECK(f.facts.size() == 1 && f.facts[0].name == "box");

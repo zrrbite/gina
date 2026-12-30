@@ -32,6 +32,7 @@ struct Dough
         enum class Kind
         {
             Done,  // a step
+            Next,  // the step its timer runs towards
             Now,   // where the time has come to
             Fridge // into the fridge
         };

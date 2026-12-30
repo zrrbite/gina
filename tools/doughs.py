@@ -22,7 +22,7 @@ after it:
     step    <the running step's timer, as the phone named it>
     bulk    <percent>  <text>
     graph   <low>  <high>  <a temperature a column, or ->, with commas>
-    mark    <column>  <column its text starts at>  <text>  <done|now|fridge>
+    mark    <column>  <column its text starts at>  <text>  <done|next|now|fridge>
     hour    <column its text starts at>  <HH:MM>
     fact    <name>  <text>
 
@@ -297,28 +297,36 @@ def graph(d, now, cols):
         lines.append(("graph", "%g" % d.low, "%g" % d.high,
                       ",".join("%.2f" % (t / n) if n else "-" for t, n in sums)))
 
-    # The marks, each centred under its moment where there is room, the
-    # later ones giving way: the last thing that happened is always named.
+    # The marks, each centred under its moment where there is room.
     marks = [(col(a), "fridge", "fridge") for a, _ in d.pauses if begin <= a <= to]
-    seen = set()
-    for step, name, at, _ in d.laps:
-        if name not in seen:  # one that went on after a pause is named once
-            seen.add(name)
-            marks.append((col(at), short(name), "done"))
+    # A step's timer runs towards it: the fold is done when its timer ends,
+    # as the app counts them. One that the fridge cut short wasn't done; one
+    # that went on after a pause ends with its last lap; the one whose timer
+    # still runs is yet to come.
+    marks.append((0, "START", "done"))
+    ends = {}
+    for step, name, _, ended in d.laps:
+        ends[name] = ended
+    for name, ended in ends.items():
+        if ended <= to and (d.under_way and d.paused is None or ended < to):
+            marks.append((col(ended), short(name), "done"))
+        elif d.under_way and d.paused is None and ended <= last:
+            marks.append((col(ended), short(name).lower(), "next"))
     if d.under_way and d.paused is None:
         marks.append((col(now), "now", "now"))
     elif d.under_way:
         marks.append((col(to), "FRIDGE", "fridge"))
     else:
         marks.append((cols - 1, "FRIDGE", "fridge"))
-    marks.sort(key=lambda m: m[0])
-    placed, edge = [], cols
-    for at, text, kind in reversed(marks):
+    # Where it has come to and the fridge are always named, then what is to
+    # come, then the steps, the latest first: one with no room is left out.
+    rank = {"now": 0, "fridge": 0, "next": 1, "done": 2}
+    placed = []
+    for at, text, kind in sorted(marks, key=lambda m: (rank[m[2]], -m[0])):
         left = min(max(0, at - len(text) // 2), cols - len(text))
-        if left + len(text) < edge or not placed:
-            placed.append(("mark", str(at), str(left), text, kind))
-            edge = left
-    lines += reversed(placed)
+        if all(left > l + len(t) or left + len(text) < l for _, l, t, _ in placed):
+            placed.append((at, left, text, kind))
+    lines += [("mark", str(at), str(left), text, kind) for at, left, text, kind in sorted(placed)]
     for k in range(4):
         text = clock(begin + (last - begin) * k / 3.0)
         lines.append(("hour", str(min(max(0, (cols - 1) * k // 3 - 2), cols - len(text))), text))
@@ -484,7 +492,8 @@ def selftest():
         check(values[3].split(",")[0], "26.00", "from the minutes the phone had")
         check(values[3].split(",")[-1], "-", "and none where the time is yet to come")
         check([l.split("\t")[3:] for l in focaccia if l.startswith("mark\t")],
-              [["FOLD 1", "done"], ["FOLD 2", "done"], ["now", "now"]], "its steps under it, where there is room")
+              [["STRETCH", "done"], ["FOLD 1", "done"], ["now", "now"], ["fold 2", "next"]],
+              "its steps under it, each where its timer ended, and the one to come")
         check([l.split("\t")[2] for l in focaccia if l.startswith("hour\t")][0], "10:40", "and the hours")
         check([l for l in focaccia if l.startswith("fact\t")],
               ["fact\tbox\taverage 26.0\u00b0, 26.0 to 26.0\u00b0, in the green 100 %"], "what is known of the box")
