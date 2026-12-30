@@ -345,16 +345,30 @@ def graph(d, now, cols):
     # Where it has come to and the fridge are always named, then what is to
     # come, then the steps, the latest first: one with no room is left out.
     rank = {"now": 0, "fridge": 0, "next": 1, "done": 2}
-    placed = []
-    for at, text, kind in sorted(marks, key=lambda m: (rank[m[2]], -m[0])):
-        ideal = min(max(0, at - len(text) // 2), cols - len(text))
-        # Beside its moment when there is no room under it, as near as it
-        # gets, while it still touches its own tick.
-        for left in sorted(range(max(0, at - len(text)), min(at + 1, cols - len(text)) + 1),
-                           key=lambda l: abs(l - ideal)):
-            if all(left > l + len(t) or left + len(text) < l for _, l, t, _ in placed):
-                placed.append((at, left, text, kind))
-                break
+
+    def place(brief):
+        """The marks that found room, and whether every fold did. brief: the
+        folds as F1, F2, and a name may stand a little before its tick."""
+        placed, all_folds = [], True
+        for at, text, kind in sorted(marks, key=lambda m: (rank[m[2]], -m[0])):
+            fold = re.match(r"^FOLD (\d+)$", text, re.I)
+            name = ("F" if text.isupper() else "f") + fold.group(1) if brief and fold else text
+            ideal = min(max(0, at - len(name) // 2), cols - len(name))
+            reach = len(name) + (6 if brief else 0)
+            fits = [left for left in range(max(0, at - reach), min(at + 1, cols - len(name)) + 1)
+                    if all(left > l + len(t) or left + len(name) < l for _, l, t, _ in placed)]
+            if fits:
+                placed.append((at, min(fits, key=lambda l: abs(l - ideal)), name, kind))
+            elif fold:
+                all_folds = False
+        return placed, all_folds
+
+    # Beside its moment when there is no room under it. When a fold finds no
+    # room even so (the last one, just before the fridge), the folds are F1,
+    # F2, F3: all of them named beats some of them spelled out.
+    placed, all_folds = place(False)
+    if not all_folds:
+        placed = place(True)[0]
     lines += [("mark", str(at), str(left), text, kind) for at, left, text, kind in sorted(placed)]
     for k in range(4):
         text = clock(moment(whole * k / 3.0))
@@ -536,6 +550,11 @@ def selftest():
                "fact\tfridge\t17 h 40, out 08:15 on %s" % day(base + 1395 * 60),
                "fact\toven\tin 09:20, out 10:02: 42 min"], "and what it came to")
         check([l.split("\t")[3] for l in rolls[:20] if l.startswith("mark\t")][-1], "FRIDGE", "the fridge ends its graph")
+        late = dict(done, laps=laps[:4] + [lap(2, "COIL FOLD 3", 170, 328)])
+        put("phone-bakes.json", [late])
+        check([l.split("\t")[1:4] for l in lines(d, now, 64) if l.startswith("mark\t")][-2:],
+              [["62", "55", "F3"], ["63", "58", "FRIDGE"]], "a fold just before the fridge is still named: F1, F2, F3")
+        put("phone-bakes.json", [cold, done, old, {"id": "broken"}, 7])
         waiting = got[got.index(next(l for l in got if l.startswith("dough\twaiting"))):]
         check([l for l in waiting[:16] if l.startswith("fact\t")],
               ["fact\tbulk\t49 h 10", "fact\tfolds\t2", "fact\tpaused\t30 min in the fridge on the way",
