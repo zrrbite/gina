@@ -139,6 +139,8 @@ Between those the system counts by itself. Built without the group, the widget
 stays empty. `GINA_PICTURES=/tmp/phone ios/check.sh --filter drawTheBoard` draws
 it. It has not been seen on a phone yet.
 
+![The Timers widget, small and wide](iphone-widget.png)
+
 **The kitchen display.** *Show the kitchen's timers*, at the bottom of TIMERS, finds
 the Pi on the home Wi-Fi and lists the timers running there; RING HERE TOO
 sets the phone's own alarm for one. From then on timers started on the phone
