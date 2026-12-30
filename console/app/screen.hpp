@@ -13,6 +13,7 @@
 #include "gina/settings.hpp"
 #include "gina/tap.hpp"
 #include "gina/zone.hpp"
+#include "kitchen/doughs.hpp"
 #include "kitchen/music.hpp"
 #include "kitchen/pizza.hpp"
 #include "kitchen/sourdough.hpp"
@@ -47,7 +48,8 @@ enum class Overlay
 // WHAT ARE WE BAKING?'s recipes, by their place on the list.
 constexpr int BAKING_SOURDOUGH = 0;
 constexpr int BAKING_PIZZA = 1;
-constexpr int BAKING_RECIPES = 2;
+constexpr int BAKING_DOUGHS = 2; // not a recipe: the iPhone app's doughs
+constexpr int BAKING_RECIPES = 3;
 
 struct View
 {
@@ -198,8 +200,16 @@ struct View
     std::string kitchenTitle = "TIMER"; // TIMER, BAKING or MUSIC
     // Baking (docs: the baking mode).
     bool bakingList = false;    // WHAT ARE WE BAKING?: SOURDOUGH or PIZZA
-    int bakingIndex = 0;        // BAKING_SOURDOUGH or BAKING_PIZZA
+    int bakingIndex = 0;        // BAKING_SOURDOUGH, BAKING_PIZZA or BAKING_DOUGHS
     double bakingScroll = -1.0; // as sizeScroll
+    // DOUGHS, inside WHAT ARE WE BAKING?: the iPhone app's doughs, by where
+    // they are (kitchen/doughs.hpp). 0: the recipes are up; 1: the list of
+    // the doughs; 2: one of them, with its graph.
+    int phoneLevel = 0;
+    kitchen::Doughs phoneDoughs;
+    bool phoneKnown = false;   // false: asked, no answer yet
+    int phoneIndex = 0;        // which of phoneDoughs.all
+    double phoneScroll = -1.0; // as sizeScroll
     bool sourdough = false;     // the recipe and its steps
     int doughIndex = 0;         // 0 FLOUR, 1 WATER, then 2 + kitchen::BakeStep
     double doughScroll = -1.0;
