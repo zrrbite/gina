@@ -55,11 +55,12 @@ add_library(kitchen_core STATIC
     kitchen/src/ask.cpp
     kitchen/src/weather.cpp
     kitchen/src/proofing.cpp
+    kitchen/src/doughs.cpp
 )
 target_include_directories(kitchen_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/kitchen/include)
 target_compile_options(kitchen_core PRIVATE -Wall -Wextra)
 
-foreach(suite timers timerlog inbox ntfy recipe sourdough pizza voice music weather proofing)
+foreach(suite timers timerlog inbox ntfy recipe sourdough pizza voice music weather proofing doughs)
     add_executable(kitchen-test-${suite} kitchen/tests/test_${suite}.cpp)
     target_compile_options(kitchen-test-${suite} PRIVATE -Wall -Wextra)
     target_include_directories(kitchen-test-${suite} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/core/tests)
@@ -85,7 +86,7 @@ target_link_libraries(ios_cbrew PRIVATE gina_core)
 # weather service and the proofing box, nothing played and nobody asked.
 find_package(Python3 3.7 COMPONENTS Interpreter)
 if(Python3_Interpreter_FOUND)
-    foreach(tool sonos_chime sonos_music weather proofing timer_page)
+    foreach(tool sonos_chime sonos_music weather proofing timer_page doughs)
         add_test(NAME tools_${tool}
             COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/${tool}.py --selftest)
         set_tests_properties(tools_${tool} PROPERTIES

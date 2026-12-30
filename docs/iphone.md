@@ -320,6 +320,13 @@ the app put on anew, gets them back the same way. The display keeps the list in
 `~/.config/gina/phone-bakes.json`, and the lists of 30 earlier days in
 `phone-bakes-old/`.
 
+The kitchen display shows them on its own screen too: DOUGHS, under BAKING
+(the README's "The phone's doughs"). For that the app also tells it of the
+bread under way, whenever something about it is new while the app is open:
+its steps so far, its pauses, and the box's minutes from before a pause
+(`DoughNow`, posted to the display's `/now.json` and kept there in
+`phone-now.json`). The display asks the box for the minutes after that itself.
+
 In BAKES a bake can be given one to five stars, and COMPARE TWO puts two of them
 side by side: the box's temperature on one graph, counted from the first step of
 the dough, and under it the bulk, the folds, how warm the box was, the recipe and

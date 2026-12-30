@@ -16,6 +16,7 @@ import WidgetKit
     @StateObject private var proofing = ProofingBox(link: NetworkProofing())
     private let plans: PlanBook
     private let backup: BakeBackup
+    private let doughPost: DoughPost
     private let wrist: WristLink
     private let alarms: PhoneAlarms
     /// Once each time the app is started: an install starts it anew.
@@ -56,6 +57,7 @@ import WidgetKit
         let bakes = BakeLog(folder: .applicationSupportDirectory)
         book.onBaked = { bakes.add($0) }
         backup = BakeBackup(log: bakes, shelf: kitchen)
+        doughPost = DoughPost(board: kitchen)
         _bakes = StateObject(wrappedValue: bakes)
         _coffee = StateObject(wrappedValue: coffee)
         _log = StateObject(wrappedValue: log)
@@ -85,7 +87,13 @@ import WidgetKit
                 }
                 .onReceive(second) { _ in if phase != .background { coffee.tick() } }
                 .onReceive(proofing.$reading) { Self.post($0) }
-                .onReceive(fiveSeconds) { _ in if phase == .active { Task { await display.refresh() } } }
+                .onReceive(fiveSeconds) { _ in
+                    guard phase == .active else { return }
+                    Task {
+                        await display.refresh()
+                        await doughPost.tell(book)
+                    }
+                }
         }
     }
 
@@ -134,7 +142,10 @@ import WidgetKit
                 }
             }
         }
-        Task { await display.refresh() }
+        Task {
+            await display.refresh()
+            await doughPost.tell(book)
+        }
     }
 
     /// A glance at another app keeps the Gina; a longer one lets go of her,

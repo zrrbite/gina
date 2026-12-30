@@ -5062,6 +5062,133 @@ static int bigScale(const std::vector<std::string> &_rows, const std::string &_t
     return 0;
 }
 
+// DOUGHS: the iPhone app's doughs, inside WHAT ARE WE BAKING?.
+static View doughsUp()
+{
+    View v = quiet();
+    v.timerMode = true;
+    v.kitchenTitle = "BAKING";
+    v.bakingList = true;
+    v.phoneLevel = 1;
+    v.phoneKnown = true;
+    v.wallNow = 1000.0;
+    const auto said = kitchen::parseDoughs(
+        "doughs\t1\t1\t1\n"
+        "dough\tnow\tFOCACCIA\tbulk 2 h 05 of 5 h 00\n"
+        "title\tFOCACCIA \xC2\xB7 NOW\n"
+        "sub\t500 g flour \xC2\xB7 80 % water\n"
+        "step\tBREAD FOLD 2\n"
+        "bulk\t50\t2 h 05 of 5 h 00\n"
+        "graph\t25\t28\t24.0,24.0,26.0,26.0,26.5,26.5,29.5,29.5,-,-,-,-,-,-,-,-\n"
+        "mark\t0\t0\tFOLD 1\tdone\n"
+        "mark\t7\t7\tnow\tnow\n"
+        "hour\t0\t14:25\n"
+        "hour\t11\t17:40\n"
+        "fact\tbox\tnow 29.5\xC2\xB0, average 26.5\xC2\xB0\n"
+        "dough\twaiting\tROLLS\tin the fridge 3 h 20\n"
+        "title\tROLLS \xC2\xB7 WAITING\n"
+        "sub\t600 g flour \xC2\xB7 75 % water\n"
+        "mark\t63\t58\tFRIDGE\tfridge\n"
+        "fact\tbulk\t5 h 15, aimed at 5 h 00\n"
+        "fact\tfolds\t3\n"
+        "dough\tbakes\tBREAD\t28 Dec \xC2\xB7 4 of 5 stars\n");
+    CHECK(said.has_value());
+    v.phoneDoughs = *said;
+    return v;
+}
+
+static void testTheBakingListLeadsToTheDoughs()
+{
+    View v = quiet();
+    v.timerMode = true;
+    v.kitchenTitle = "BAKING";
+    v.bakingList = true;
+    v.bakingIndex = gina::BAKING_DOUGHS;
+    const auto rows = gina::render(v);
+    CHECK(bigScale(rows, "DOUGHS") > 0);
+    CHECK(contains(rows, "now, waiting and the bakes"));
+    CHECK(rows.back().find("open") != std::string::npos);
+}
+
+static void testTheDoughsAreListedByStage()
+{
+    View v = doughsUp();
+    const auto rows = gina::render(v);
+    CHECK(static_cast<int>(rows.size()) == v.rows);
+    CHECK(contains(rows, "DOUGHS"));
+    CHECK(contains(rows, "1 now \xC2\xB7 1 waiting \xC2\xB7 1 bake"));
+    CHECK(bigScale(rows, "FOCACCIA") > 0);
+    CHECK(contains(rows, "NOW \xC2\xB7 bulk 2 h 05 of 5 h 00"));
+    CHECK(contains(rows, "ROLLS"));
+    CHECK(rows.back().find("open") != std::string::npos);
+    // Its running step's countdown, from the timers.
+    v.timers = {{"BREAD FOLD 2", 3600, 1000.0 + 760.0}};
+    CHECK(contains(gina::render(v), "NOW \xC2\xB7 FOLD 2 in 12:40 \xC2\xB7 bulk 2 h 05 of 5 h 00"));
+    v.phoneIndex = 1;
+    const auto second = gina::render(v);
+    CHECK(bigScale(second, "ROLLS") > 0);
+    CHECK(contains(second, "WAITING \xC2\xB7 in the fridge 3 h 20"));
+}
+
+static void testNoDoughsSaysHowOneGetsHere()
+{
+    View v = doughsUp();
+    v.phoneDoughs = {};
+    const auto none = gina::render(v);
+    CHECK(contains(none, "No doughs yet."));
+    CHECK(contains(none, "iPhone app"));
+    CHECK(none.back().find("open") == std::string::npos);
+    v.phoneKnown = false;
+    CHECK(contains(gina::render(v), "asking for the doughs"));
+    // A dough's own screen with no dough left: the same.
+    v.phoneLevel = 2;
+    CHECK(contains(gina::render(v), "asking for the doughs"));
+}
+
+static void testADoughHasItsGraph()
+{
+    View v = doughsUp();
+    v.phoneLevel = 2;
+    v.timers = {{"BREAD FOLD 2", 3600, 1000.0 + 760.0}};
+    const auto rows = gina::render(v);
+    CHECK(static_cast<int>(rows.size()) == v.rows);
+    CHECK(contains(rows, "FOCACCIA \xC2\xB7 NOW"));
+    CHECK(contains(rows, "500 g flour \xC2\xB7 80 % water"));
+    CHECK(contains(rows, "28\xC2\xB0") && contains(rows, "25\xC2\xB0"));
+    CHECK(contains(rows, "\xE2\x96\x80") || contains(rows, "\xE2\x96\x84")); // the curve
+    // From 26.5 to 29.5 in one column: joined by whole cells, not two loose dots.
+    CHECK(contains(rows, "\xE2\x96\x88"));
+    CHECK(contains(rows, "FOLD 1") && contains(rows, "now"));
+    CHECK(contains(rows, "14:25") && contains(rows, "17:40"));
+    CHECK(contains(rows, "FOLD 2 IN") && containsBig(rows, "12:40", 1));
+    CHECK(contains(rows, "2 h 05 of 5 h 00"));
+    CHECK(contains(rows, "now 29.5\xC2\xB0, average 26.5\xC2\xB0"));
+    CHECK(rows.back().find("the next one") != std::string::npos);
+    CHECK(rows.back().find("back") != std::string::npos);
+    // Its timer over or gone: no countdown.
+    v.timers.clear();
+    CHECK(!contains(gina::render(v), "FOLD 2 IN"));
+
+    // One without the box's temperatures still has its steps and facts.
+    v.phoneIndex = 1;
+    const auto rolls = gina::render(v);
+    CHECK(contains(rolls, "ROLLS \xC2\xB7 WAITING"));
+    CHECK(contains(rolls, "the box has no temperatures for this one"));
+    CHECK(contains(rolls, "FRIDGE"));
+    CHECK(contains(rolls, "5 h 15, aimed at 5 h 00"));
+    // In every size it is the screen's size, and never more.
+    for (int rows_ : {12, 16, 24, 30})
+    {
+        for (int index : {0, 1, 2})
+        {
+            v.rows = rows_;
+            v.phoneIndex = index;
+            const auto all = gina::render(v);
+            CHECK(static_cast<int>(all.size()) == rows_);
+        }
+    }
+}
+
 static void testTheBakingListHasPizza()
 {
     View v = quiet();
@@ -5919,6 +6046,10 @@ int main()
     testARunningStepShowsItsCountdown();
     testHelpNamesTheDough();
     testTheBakingListHasPizza();
+    testTheBakingListLeadsToTheDoughs();
+    testTheDoughsAreListedByStage();
+    testNoDoughsSaysHowOneGetsHere();
+    testADoughHasItsGraph();
     testPizzaShowsTheRecipeAndItsLines();
     testTheRecipesLineLeavesTheListItsSize();
     testPizzasSharesAreLinesToSet();
