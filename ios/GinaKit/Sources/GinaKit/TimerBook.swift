@@ -664,11 +664,12 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
         save()
     }
 
-    /// When the app comes up: a bake forgotten in the fridge ends. One that waits
-    /// there doesn't, however long.
+    /// When the app comes up: a bake of which only steps were left out, long ago,
+    /// is forgotten. One with a step begun never is, with no timer set and however
+    /// long: its dough ferments on, until it goes into the fridge or is stopped.
     public func wake(now: Date = .now) {
         let running = timers.contains { kind(of: $0) == nil && !$0.isDone(at: now) }
-        bake.expire(running: running || pause != nil, now: now)
+        bake.expire(running: running || pause != nil || (bake.isUnderWay && !laps.isEmpty), now: now)
     }
 
     private func add(title: String, minutes: Int, now: Date) async -> KitchenTimer? {

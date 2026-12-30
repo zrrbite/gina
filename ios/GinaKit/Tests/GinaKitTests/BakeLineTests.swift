@@ -103,11 +103,14 @@ private func words(_ line: BakeLine) -> [String] {
     #expect(words(book.line(at: minutes(26))) == ["done", "skipped", "COIL FOLD 1", "next"])
 }
 
-@MainActor @Test func aForgottenBakeStartsFromTheTop() async {
+@MainActor @Test func aBakeLeftAloneGoesOnUntilItIsEnded() async {
+    // No timer for more than half a day, on the counter overnight: the dough
+    // ferments on, and so does its bake, until it goes into the fridge or is stopped.
     let book = freshBook()
     await book.startStep(Bake.steps[2], now: t0)
-    book.wake(now: minutes(13 * 60 + 60))
-    #expect(words(book.line(at: minutes(14 * 60))) == ["ready", "later", "later", "later"])
-    book.remove(book.timers[0], now: minutes(14 * 60))
-    #expect(!book.line(at: minutes(14 * 60)).isUnderWay)
+    book.wake(now: minutes(14 * 60))
+    #expect(book.line(at: minutes(14 * 60)).isUnderWay && book.bake.isUnderWay)
+    #expect(book.fermentation(at: minutes(14 * 60))?.wholeS == 14 * 3600.0)
+    book.stopBake(now: minutes(14 * 60))
+    #expect(!book.line(at: minutes(14 * 60)).isUnderWay && book.fermentation(at: minutes(14 * 60)) == nil)
 }

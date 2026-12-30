@@ -309,7 +309,8 @@ stays six hours for its stars; one that is never told leaves the page after four
 
 **The whole fermentation** is counted beside all of that, by the clock alone: from the bake's first step (the preferment,
 or the first stretch without one) until INTO THE OVEN. It doesn't stop when a timer has rung and the next isn't started,
-nor in the fridge: the cold retards the dough and doesn't stop it. The bulk's card, a paused bake and a dough's card after
+nor in the fridge: the cold retards the dough and doesn't stop it. A bake with a step begun is never
+forgotten either, however long no timer runs: it goes on until INTO THE FRIDGE or *Stop bake*. The bulk's card, a paused bake and a dough's card after
 the fridge say "Fermenting 19 h 40 min, since 22.26", and once it was in the fridge how much of that was warm, how much
 cold retard, and what the cold was worth in warm hours (an estimate: the dough cools slowly, so the first hours in the
 fridge do most of it). BAKES has it once the bread is baked, and the kitchen display's DOUGHS says it under a dough's title.
