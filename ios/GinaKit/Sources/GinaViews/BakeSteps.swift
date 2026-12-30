@@ -15,12 +15,20 @@ struct BakeSteps: View {
     let bulk: BulkProgress?
     /// The bake in the fridge goes on after all; nil: it can't.
     let onReopen: (() -> Void)?
+    /// The recipe, shown or not, where it can be asked for: behind the •••.
+    private let showsRecipe: Binding<Bool>?
     /// The step tapped out of turn.
     @State private var asked: Int?
     @State private var isBusy = false
+    /// Pause, or done with the folds: asked, as both are the fridge.
+    @State private var asksFridge = false
+    /// What is seldom wanted: the recipe, another step, stopping.
+    @State private var showsMore = false
+    @State private var showsDots = false
 
     init(book: TimerBook, line: BakeLine, now: Date, box: BoxReadings? = nil, bulk: BulkProgress? = nil, asked: Int? = nil,
-         onReopen: (() -> Void)? = nil) {
+         onReopen: (() -> Void)? = nil, showsRecipe: Binding<Bool>? = nil) {
+        self.showsRecipe = showsRecipe
         self.book = book
         self.line = line
         self.now = now
@@ -57,34 +65,88 @@ struct BakeSteps: View {
                 default: EmptyView()
                 }
             }
-            if let fridge = line.rows.last, book.pause == nil, !isAsked(fridge) {
-                // The fridge is two things: a pause at any time, or the end of the folds.
-                HStack(spacing: 10) {
-                    Tile(title: "FRIDGE PAUSE", detail: "goes on where it was", symbol: "pause.fill") {
-                        once { book.pauseBake() }
-                    }
-                    Tile(title: "INTO THE FRIDGE", detail: "the folds are done", strong: bulk?.isReady == true) {
-                        if fridge.place == .choice { start(fridge.step) } else { asked = fridge.id }
-                    }
+            // The steps in a row, when another is wanted: seldom, so behind the •••.
+            if book.pause == nil, showsDots || line.rows.contains(where: isAsked) {
+                HStack(alignment: .top, spacing: 0) {
+                    ForEach(Array(dots.enumerated()), id: \.offset) { i, dot in stop(dot, i) }
                 }
-                .disabled(isBusy)
-            }
-            HStack(alignment: .top, spacing: 0) {
-                ForEach(Array(dots.enumerated()), id: \.offset) { i, dot in stop(dot, i) }
             }
             if let row = line.rows.first(where: isAsked) { ask(row) }
         }
         // Else the texts shrink to save height, with room to spare.
         .fixedSize(horizontal: false, vertical: true)
+        // The fridge is two things: a pause at any time, or the end of the folds.
+        .confirmationDialog("Into the fridge", isPresented: $asksFridge, titleVisibility: .visible) { fridgeChoices }
+        .background {
+            Color.clear.confirmationDialog("This bread", isPresented: $showsMore, titleVisibility: .visible) {
+                if let showsRecipe {
+                    Button(showsRecipe.wrappedValue ? "Hide the recipe" : "Recipe, \(book.bake.flourG) g, \(book.bake.waterPct) %") {
+                        showsRecipe.wrappedValue.toggle()
+                    }
+                }
+                if book.pause == nil {
+                    Button(showsDots ? "Hide the steps" : "Go to another step") { showsDots.toggle() }
+                    // Where FRIDGE… has no room of its own.
+                    if !hasFridgeButton { fridgeChoices }
+                }
+                if let timer = runningTimer { Button("Stop \(timer.title)'s timer") { book.remove(timer) } }
+                if line.canStop { Button("Stop bake: it isn't kept", role: .destructive) { book.stopBake() } }
+                Button("Close", role: .cancel) {}
+            }
+        }
+    }
+
+    @ViewBuilder private var fridgeChoices: some View {
+        Button("Fridge pause: it goes on where it was") { once { book.pauseBake() } }
+        if let fridge = line.rows.last { Button("Into the fridge: the folds are done") { start(fridge.step) } }
+    }
+
+    private var runningTimer: KitchenTimer? {
+        for case .running(let timer) in line.rows.map(\.place) { return timer }
+        return nil
+    }
+
+    /// A step that runs has it, and a fold that is ready.
+    private var hasFridgeButton: Bool {
+        line.rows.contains { row in
+            if case .running = row.place { return true }
+            return row.place == .ready && isFold(row)
+        }
+    }
+
+    private var fridgeButton: some View {
+        StepButton(title: "FRIDGE…", strong: bulk?.isReady == true) { asksFridge = true }
+            .disabled(isBusy)
+            .accessibilityLabel("Into the fridge")
+            .accessibilityHint("Asks whether it is a pause")
+    }
+
+    private var moreButton: some View {
+        Button { showsMore = true } label: {
+            Image(systemName: "ellipsis")
+                .font(.headline)
+                .foregroundStyle(Look.coffee)
+                .frame(width: 48, height: 34)
+                .background(Look.raised, in: Capsule())
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.vertical, -6) // what is tapped is higher than what is seen
+        .accessibilityLabel("More: the recipe, another step, stopping")
     }
 
     private func large(_ row: BakeLine.Row, _ timer: KitchenTimer) -> some View {
         let left = timer.endsAt.timeIntervalSince(now)
         return VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(StepWords.wait(timer.title)).font(.title3.weight(.bold))
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(StepWords.wait(timer.title)).font(.title3.weight(.bold))
+                    Text(StepWords.when(timer.title, timer.endsAt.formatted(date: .omitted, time: .shortened)))
+                        .font(.subheadline).foregroundStyle(Look.dim)
+                }
                 Spacer()
-                Text(StepWords.when(timer.title, timer.endsAt.formatted(date: .omitted, time: .shortened))).foregroundStyle(Look.dim)
+                moreButton
             }
             .lineLimit(1)
             .minimumScaleFactor(0.7)
@@ -101,10 +163,9 @@ struct BakeSteps: View {
                 PaceOffer(pace: pace, timer: timer, isBusy: isBusy) { more in once { await book.extend(timer, by: more) } }
                     .id(timer.id)
             }
+            // Stopping its timer is behind the •••: seldom wanted, and not by accident.
             HStack(spacing: 10) {
-                StepButton(title: "STOP", strong: false) { book.remove(timer) }
-                    .frame(maxWidth: isFold(row) ? 96 : .infinity)
-                    .accessibilityLabel("Stop \(timer.title)")
+                fridgeButton.frame(maxWidth: isFold(row) ? 124 : .infinity)
                 if isFold(row) {
                     StepButton(title: "FOLD NOW", strong: false) { start(row.step) }
                         .disabled(isBusy)
@@ -205,12 +266,14 @@ struct BakeSteps: View {
                 Text(isFold(row) ? "\(row.step.name) \(line.folds + 1)" : row.step.name).font(.title3.weight(.bold))
                 Spacer()
                 Text("in \(length(row.step))").foregroundStyle(Look.dim)
+                if line.isBaking { moreButton }
             }
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             if isFold(row) { FoldDots(done: line.folds, isFolding: false) }
             if isFold(row), bulk?.canRead == true { JarRow(book: book, box: box, now: now) }
             HStack(spacing: 10) {
+                if isFold(row), line.isBaking { fridgeButton.frame(width: 124) }
                 if !isFold(row) {
                     StepButton(title: "SKIP", strong: false, action: skip)
                         .frame(width: 96)

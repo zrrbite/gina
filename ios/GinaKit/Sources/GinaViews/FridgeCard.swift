@@ -9,6 +9,8 @@ struct FridgeCard: View {
     @ObservedObject var log: BakeLog
     let bake: BakeRecord
     let now: Date
+    /// It came out of the fridge: it is in hand again.
+    var onOut: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -34,7 +36,11 @@ struct FridgeCard: View {
             }
             HStack(spacing: 10) {
                 if let done {
-                    StepButton(title: done, strong: true) { log.moveOn(bake) }
+                    StepButton(title: done, strong: true) {
+                        let wasCold = bake.stage == .fridge
+                        log.moveOn(bake)
+                        if wasCold { onOut?() }
+                    }
                 } else {
                     small("Put away") { log.put(bake, away: true) }
                     Spacer()

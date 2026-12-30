@@ -165,11 +165,14 @@ public struct SourdoughPage: View {
     private let celsius: Double?
     private let marks: [ProofingMark]
     private let onGraph: () -> Void
-    private let plans: PlanBook?
-    private let backup: BakeBackup?
     private let asked: Int?
+    /// A new bread is being set: its recipe and its steps are up.
+    private let isSetting: Bool
+    /// Whether the starter's timer is being set, where the page above says so.
+    private let starterOpen: Binding<Bool>?
+    /// Not a new bread after all; nil: there is no way back to offer.
+    private let onClose: (() -> Void)?
     @State private var setsStarter: Bool
-    @State private var showsBakes = false
     @State private var showsRecipe = false
     @State private var asksToStop = false
 
@@ -178,18 +181,18 @@ public struct SourdoughPage: View {
     public init(book: TimerBook, bakes: BakeLog, now: Date, box: BoxReadings? = nil, celsius: Double? = nil,
                 marks: [ProofingMark] = [], plans: PlanBook? = nil, backup: BakeBackup? = nil,
                 onGraph: @escaping () -> Void = {}) {
-        self.init(book: book, bakes: bakes, now: now, box: box, celsius: celsius, marks: marks, plans: plans,
-                  backup: backup, onGraph: onGraph, asked: nil)
+        self.init(book: book, bakes: bakes, now: now, box: box, celsius: celsius, marks: marks, onGraph: onGraph, asked: nil)
     }
 
     /// With a step tapped out of turn, or the starter about to be set, for a
-    /// picture of it.
+    /// picture of it. `plans` and `backup` are the page's above it now.
     init(book: TimerBook, bakes: BakeLog, now: Date, box: BoxReadings? = nil, celsius: Double? = nil,
          marks: [ProofingMark] = [], plans: PlanBook? = nil, backup: BakeBackup? = nil,
-                onGraph: @escaping () -> Void = {}, asked: Int?,
-         setsStarter: Bool = false) {
-        self.backup = backup
-        self.plans = plans
+         onGraph: @escaping () -> Void = {}, asked: Int?,
+         setsStarter: Bool = false, isSetting: Bool = true, starter: Binding<Bool>? = nil, onClose: (() -> Void)? = nil) {
+        self.isSetting = isSetting
+        self.starterOpen = starter
+        self.onClose = onClose
         self.marks = marks
         self.onGraph = onGraph
         self.celsius = celsius
@@ -201,70 +204,73 @@ public struct SourdoughPage: View {
         self.asked = asked
     }
 
+    /// NOW: the dough in hand, and nothing that only waits. One in the fridge
+    /// is in WAITING, and one that is baked in BAKES.
     public var body: some View {
         let line = book.line(at: now)
+        // In hand: begun, and neither done with its folds nor paused in the fridge.
+        let isOn = line.isBaking && book.pause == nil
+        let sets = isSetting && !line.isUnderWay && book.pause == nil
         // Alone, the starter has the top of the page, as a bake would.
-        let starter = line.isBaking ? nil : book.timer(of: .starter)
-        let bulk = line.isBaking ? book.bulk(at: now, box: box) : nil
-        // The doughs in the fridge, and on their way to the oven: with a bake
-        // under way they are below its step, whose buttons are to stay in reach.
-        let waiting = bakes.afterBulk(now: now)
+        let starter = isOn || sets ? nil : book.timer(of: .starter)
+        let bulk = isOn ? book.bulk(at: now, box: box) : nil
+        // Out of the fridge, or in the oven: with a bake under way they are below
+        // its step, whose buttons are to stay in reach.
+        let counter = bakes.afterBulk(now: now).filter { $0.stage == .out || $0.stage == .oven }
+        let isOpen = starterOpen ?? $setsStarter
         VStack(alignment: .leading, spacing: 14) {
             TroubleNote(book: book)
-            if !line.isBaking { ForEach(waiting) { FridgeCard(log: bakes, bake: $0, now: now) } }
-            if line.isBaking, !book.track.isEmpty {
+            if !isOn { ForEach(counter) { FridgeCard(log: bakes, bake: $0, now: now) } }
+            if isOn, !book.track.isEmpty {
                 DoughCard(book: book, box: box, celsius: celsius, now: now, onGraph: onGraph)
-            } else if line.isBaking {
+            } else if isOn {
                 // Low, to leave room for how far the bulk is.
                 BoxGlance(box: box, celsius: celsius, now: now, marks: marks, isLow: true, onGraph: onGraph)
+            } else if let starter {
+                BoxGlance(box: box, celsius: celsius, name: "Since feeding", since: starter.startedAt, now: now,
+                          marks: marks, onGraph: onGraph)
+                LooseCard(.starter, book: book, now: now, box: box, isOpen: isOpen, isLarge: true)
             } else {
-                if let starter {
-                    BoxGlance(box: box, celsius: celsius, name: "Since feeding", since: starter.startedAt, now: now,
-                              marks: marks, onGraph: onGraph)
-                    LooseCard(.starter, book: book, now: now, box: box, isOpen: $setsStarter, isLarge: true)
-                } else {
-                    BoxGlance(box: box, celsius: celsius, now: now, marks: marks, onGraph: onGraph)
-                }
-                SmallRecipe(parts: book.bake.parts, isWeighed: line.isUnderWay)
+                BoxGlance(box: box, celsius: celsius, now: now, marks: marks, onGraph: onGraph)
             }
-            if !line.isUnderWay {
+            if sets {
+                HStack {
+                    Text("A NEW BREAD").font(.caption.weight(.semibold)).foregroundStyle(Look.dim)
+                    Spacer()
+                    if let onClose { small("Not now", Look.dim, action: onClose) }
+                }
+                SmallRecipe(parts: book.bake.parts, isWeighed: false)
                 SetRow(name: "FLOUR", value: "\(book.bake.flourG) g") { book.bake.adjustFlour($0) }
                 SetRow(name: "WATER", value: "\(book.bake.waterPct) %") { book.bake.adjustWater($0) }
             }
-            BakeSteps(book: book, line: line, now: now, box: box, bulk: bulk, asked: asked, onReopen: reopen)
+            if isOn || sets {
+                BakeSteps(book: book, line: line, now: now, box: box, bulk: bulk, asked: asked, showsRecipe: $showsRecipe)
+            }
             // Under the step: its buttons are to be there without scrolling.
             if let bulk {
                 BulkCard(book: book, bulk: bulk, box: box, now: now, offersJar: !line.rows.contains { $0.place == .ready && $0.id == BakeLine.fold })
             }
-            if line.isBaking { ForEach(waiting) { FridgeCard(log: bakes, bake: $0, now: now) } }
-            if line.isBaking {
-                recipe
-            } else if line.canStop {
-                stop.frame(maxWidth: .infinity, alignment: .trailing)
+            if isOn, showsRecipe {
+                Button { showsRecipe = false } label: { SmallRecipe(parts: book.bake.parts, isWeighed: true) }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Hides the recipe")
             }
-            if starter == nil { LooseCard(.starter, book: book, now: now, box: box, isOpen: $setsStarter) }
-            if line.rows.last?.place == .over, let bake = bakes.bakes.first(where: { $0.id == book.kept }) {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text("THIS BAKE").font(.caption.weight(.semibold)).foregroundStyle(Look.dim)
-                    // Not drawn anew each second, with the page.
-                    BakeSummary(bake: bake).equatable()
+            if isOn { ForEach(counter) { FridgeCard(log: bakes, bake: $0, now: now) } }
+            // Steps were left out, and none begun: back to all of them.
+            if sets, line.canStop {
+                small("Stop bake", Look.done) { asksToStop = true }.frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            if starter == nil { LooseCard(.starter, book: book, now: now, box: box, isOpen: isOpen) }
+            if !isOn, !sets, starter == nil, counter.isEmpty, !isOpen.wrappedValue {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Nothing in hand").font(.headline).foregroundStyle(.white)
+                    Text("+ starts a bread, a pizza or the starter's timer.").font(.subheadline).foregroundStyle(Look.dim)
                 }
-                .padding()
-                .background(Look.card, in: RoundedRectangle(cornerRadius: 18))
+                .padding(.horizontal, 4)
             }
             if let trouble = bakes.trouble { Text(trouble).font(.subheadline).foregroundStyle(Look.done) }
-            HStack(spacing: 10) {
-                if book.timer(of: .starter) == nil, !setsStarter {
-                    Tile(title: "STARTER", detail: "time it") { setsStarter = true }
-                }
-                if let plans { PlanButton(kind: .bread, plans: plans, book: book, now: now) }
-                if !bakes.bakes.isEmpty {
-                    Tile(title: "BAKES", detail: "\(bakes.bakes.count)") { showsBakes = true }
-                }
-            }
         }
         .padding()
-        .sheet(isPresented: $showsBakes) { BakesPage(log: bakes, backup: backup) }
         .confirmationDialog("Stop this bake?", isPresented: $asksToStop, titleVisibility: .visible) {
             Button("Stop the bake", role: .destructive) { book.stopBake() }
             Button("Keep going", role: .cancel) {}
@@ -273,43 +279,9 @@ public struct SourdoughPage: View {
         }
     }
 
-    /// For a bake that went into the fridge as done, and wasn't.
-    private var reopen: (() -> Void)? {
-        // Not once it is out of the fridge to be baked.
-        guard let bake = bakes.bakes.first(where: { $0.id == book.kept }), !bake.laps.isEmpty, bake.stage == .fridge else { return nil }
-        return { if book.reopen(bake) { bakes.remove(bake) } }
-    }
-
-    /// Folded away once the flour is in: a tap brings it back. Beside it, the
-    /// way out of the bake.
-    private var recipe: some View {
-        VStack(spacing: 0) {
-            if showsRecipe {
-                Button { showsRecipe = false } label: { SmallRecipe(parts: book.bake.parts, isWeighed: true) }
-                    .buttonStyle(.plain)
-            }
-            HStack(spacing: 20) {
-                Button { showsRecipe.toggle() } label: {
-                    HStack {
-                        Text("\(book.bake.flourG) g, \(book.bake.waterPct) %").foregroundStyle(Look.dim)
-                        Text(showsRecipe ? "Hide recipe" : "Recipe").fontWeight(.semibold).foregroundStyle(Look.coffee)
-                    }
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                Spacer()
-                stop
-            }
-            .font(.subheadline)
-            .lineLimit(1)
-            .padding(.horizontal, 4)
-        }
-    }
-
-    private var stop: some View {
-        Button { asksToStop = true } label: {
-            Text("Stop bake").font(.subheadline.weight(.semibold)).foregroundStyle(Look.done)
+    private func small(_ title: String, _ colour: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(colour)
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }

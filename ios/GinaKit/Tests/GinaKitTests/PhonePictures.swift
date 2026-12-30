@@ -365,6 +365,83 @@ import Testing
     try draw(row.padding(20).background(Color(white: 0.25)), to: folder.appending(path: "after.png"))
 }
 
+/// The doughs by where they are: NOW with a focaccia in bulk and the starter's timer, WAITING with the
+/// rolls in the fridge and a plan, BAKES, and NOW with nothing in hand and with a new bread:
+///
+///     GINA_PICTURES=/tmp/phone ios/check.sh --filter drawTheStages
+@MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["GINA_PICTURES"] != nil)) func drawTheStages() async throws {
+    let folder = URL(filePath: ProcessInfo.processInfo.environment["GINA_PICTURES"]!)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let start = Calendar.current.date(bySettingHour: 11, minute: 40, second: 0, of: Date(timeIntervalSince1970: 1_798_200_000))!
+    func at(_ minutes: Double) -> Date { start.addingTimeInterval(minutes * 60) }
+    let its = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    let log = BakeLog(folder: its)
+    let book = TimerBook(folder: its, alarms: Quiet())
+    let plans = PlanBook(folder: its, reminders: Silent())
+    book.onBaked = { log.add($0) }
+    // An earlier bread, baked; the rolls into the fridge at 15.50; then a focaccia, with the starter fed beside it.
+    for (step, minute) in [(1, -2900.0), (2, -2870), (2, -2810), (3, -2700)] { await book.startStep(Bake.steps[step], now: at(minute)) }
+    let bread = try #require(log.bakes.first)
+    for minute in [-1800.0, -1750, -1710] { log.moveOn(bread, now: at(minute)) }
+    log.rate(bread, 4)
+    book.newBake(now: at(-1700))
+    for (step, minute) in [(1, 0.0), (2, 30), (2, 90), (2, 150), (3, 250)] { await book.startStep(Bake.steps[step], now: at(minute)) }
+    if let rolls = log.bakes.first(where: { $0.id != bread.id }) { log.name(rolls, "Rolls") }
+    book.newBake(now: at(285))
+    for (step, minute) in [(1, 290.0), (2, 320), (2, 380)] { await book.startStep(Bake.steps[step], now: at(minute)) }
+    await book.start(.starter, from: at(330), now: at(330))
+    plans.open(.pizza, book: book, now: at(400))
+    plans.start(.pizza, book: book, now: at(400))
+    let now = at(405)
+    let box = BoxReadings(low: 25, high: 28, minutes: (290...405).map { .init(at: at(Double($0)), celsius: 26.8 - 2 * exp(-Double($0 - 290) / 20)) })
+    let fresh = TimerBook(folder: .temporaryDirectory.appending(path: UUID().uuidString), alarms: Quiet())
+    let none = BakeLog(folder: .temporaryDirectory.appending(path: UUID().uuidString))
+    func top(_ stage: DoughStage, _ waiting: Int) -> some View {
+        HStack(spacing: 10) {
+            StageSwitch(stage: .constant(stage), waiting: waiting)
+            Image(systemName: "plus").font(.title3.weight(.bold)).foregroundStyle(Look.coffee)
+                .frame(width: 46, height: 46).background(Look.card, in: Circle())
+        }
+        .padding([.horizontal, .top])
+    }
+    let pages: [AnyView] = [
+        AnyView(VStack(spacing: 0) {
+            top(.now, 2)
+            SourdoughPage(book: book, bakes: log, now: now, box: box, celsius: 26.8, asked: nil, isSetting: false)
+        }),
+        AnyView(VStack(spacing: 0) {
+            top(.waiting, 2)
+            WaitingPage(book: book, bakes: log, plans: plans, now: now, box: box, celsius: 26.8, onNow: {}, onPlan: { _ in })
+        }),
+        AnyView(VStack(spacing: 0) {
+            top(.bakes, 2)
+            BakesPage(log: log, isSheet: false).list.padding()
+        }),
+        AnyView(VStack(spacing: 0) {
+            top(.now, 0)
+            SourdoughPage(book: fresh, bakes: none, now: now, box: box, celsius: 26.8, asked: nil, isSetting: false)
+        }),
+        AnyView(VStack(spacing: 0) {
+            top(.now, 0)
+            SourdoughPage(book: fresh, bakes: none, now: now, box: box, celsius: 26.8, asked: nil, isSetting: true, onClose: {})
+        }),
+    ]
+    let names = ["Now: a focaccia in bulk", "Waiting: the rolls, and a plan", "Bakes", "Now: nothing in hand", "+ Bread"]
+    // The line is the foot of an iPhone 13 mini's page, over the tabs.
+    let row = HStack(alignment: .top, spacing: 20) {
+        ForEach(0..<5) { i in
+            VStack(spacing: 8) {
+                pages[i].frame(width: 375, height: 900, alignment: .top)
+                    .background(Look.paper, in: RoundedRectangle(cornerRadius: 30))
+                    .clipShape(RoundedRectangle(cornerRadius: 30))
+                    .overlay(alignment: .top) { Rectangle().fill(Look.done).frame(height: 1).offset(y: 679) }
+                Text(names[i]).foregroundStyle(.white)
+            }
+        }
+    }
+    try draw(row.padding(20).background(Color(white: 0.25)), to: folder.appending(path: "stages.png"))
+}
+
 /// A plan, before it is on, under way and late, with its times, and a pizza's.
 @MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["GINA_PICTURES"] != nil)) func drawThePlans() async throws {
     let folder = URL(filePath: ProcessInfo.processInfo.environment["GINA_PICTURES"]!)
@@ -432,19 +509,19 @@ import Testing
         AnyView(CoffeePage(coffee: coffee, log: BrewLog(folder: its), display: display, feel: feel)),
         AnyView(TimersPage(book: timers, display: display, now: at(126))),
         AnyView(VStack(spacing: 0) {
-            DoughSwitch(isPizza: .constant(false)).padding([.horizontal, .top])
+            StageSwitch(stage: .constant(.now), waiting: 0).padding([.horizontal, .top])
             SourdoughPage(book: bread, bakes: bakes, now: at(126), box: box, celsius: 27, marks: marks, plans: plans)
         }),
         AnyView(VStack(spacing: 0) {
-            DoughSwitch(isPizza: .constant(false)).padding([.horizontal, .top])
+            StageSwitch(stage: .constant(.now), waiting: 0).padding([.horizontal, .top])
             SourdoughPage(book: fresh(), bakes: bakes, now: at(126), box: box, celsius: 23.4, plans: plans)
         }),
         AnyView(VStack(spacing: 0) {
-            DoughSwitch(isPizza: .constant(true)).padding([.horizontal, .top])
+            StageSwitch(stage: .constant(.now), waiting: 0).padding([.horizontal, .top])
             PizzaPage(book: fresh(), now: at(126), box: box, celsius: 27, plans: plans)
         }),
         AnyView(VStack(spacing: 0) {
-            DoughSwitch(isPizza: .constant(true)).padding([.horizontal, .top])
+            StageSwitch(stage: .constant(.now), waiting: 0).padding([.horizontal, .top])
             PizzaPage(book: rising, now: at(126), box: box, celsius: 27,
                       marks: [ProofingMark(name: "PIZZA RISE", from: at(80), to: at(200))], plans: plans)
         }),
