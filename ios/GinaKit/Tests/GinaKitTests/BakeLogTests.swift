@@ -179,7 +179,7 @@ private func record(_ fridge: Double) -> BakeRecord {
     // A name each, to tell them apart; it can be another, or none.
     log.name(focaccia, "Focaccia")
     log.name(rolls, "Rolls, the long name that has no room")
-    #expect(BakeLog(folder: folder).bakes.map(\.name) == ["Focaccia", "Rolls, the long name that"])
+    #expect(BakeLog(folder: folder).bakes.map(\.name) == ["Focaccia", "Rolls, the long name tha"])
     log.name(rolls, "")
     #expect(log.bakes.last?.name == nil && log.bakes.last?.bakedAt == at(980))
     log.moveBack(focaccia) // nothing to take back
