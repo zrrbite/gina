@@ -316,6 +316,52 @@ import Testing
     try draw(row.padding(20).background(Color(white: 0.25)), to: folder.appending(path: "whole.png"))
 }
 
+/// A dough after its bulk: in the fridge, beside a new bake, in the oven, and baked in BAKES:
+///
+///     GINA_PICTURES=/tmp/phone ios/check.sh --filter drawAfterTheFridge
+@MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["GINA_PICTURES"] != nil)) func drawAfterTheFridge() async throws {
+    let folder = URL(filePath: ProcessInfo.processInfo.environment["GINA_PICTURES"]!)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let start = Calendar.current.date(bySettingHour: 11, minute: 40, second: 0, of: Date(timeIntervalSince1970: 1_798_200_000))!
+    func at(_ minutes: Double) -> Date { start.addingTimeInterval(minutes * 60) }
+    /// The rolls into the fridge at 15.50, and by then: a focaccia begun, the rolls
+    /// moved on so many times, the focaccia in the fridge too.
+    func page(now: Double, focaccia: Bool = false, rolls moves: [Double] = [], both: Bool = false) async throws -> (SourdoughPage, BakeLog) {
+        let log = BakeLog(folder: .temporaryDirectory.appending(path: UUID().uuidString))
+        let book = TimerBook(folder: .temporaryDirectory.appending(path: UUID().uuidString), alarms: Quiet())
+        book.onBaked = { log.add($0) }
+        for (step, minute) in [(1, 0.0), (2, 30), (2, 90), (2, 150), (3, 250)] { await book.startStep(Bake.steps[step], now: at(minute)) }
+        let rolls = try #require(log.bakes.first)
+        if focaccia {
+            book.newBake(now: at(285))
+            book.bake.adjustFlour(1)
+            for (step, minute) in [(1, 290.0), (2, 320)] { await book.startStep(Bake.steps[step], now: at(minute)) }
+            if both { await book.startStep(Bake.steps[3], now: at(560)) }
+        }
+        for minute in moves { log.moveOn(rolls, now: at(minute)) }
+        return (SourdoughPage(book: book, bakes: log, now: at(now)), log)
+    }
+    let pages = [try await page(now: 262), try await page(now: 345, focaccia: true),
+                 try await page(now: 1290, focaccia: true, rolls: [1235], both: true),
+                 try await page(now: 1310, focaccia: true, rolls: [1235, 1282], both: true),
+                 try await page(now: 1330, focaccia: true, rolls: [1235, 1282, 1317], both: true)]
+    let names = ["Into the fridge", "A new bake beside it", "Out, and the next waits", "In the oven", "Baked", "In BAKES"]
+    let row = HStack(alignment: .top, spacing: 20) {
+        ForEach(0..<6) { i in
+            VStack(spacing: 8) {
+                Group {
+                    if i < 5 { pages[i].0 } else { BakesPage(log: pages[4].1).list.padding() }
+                }
+                .frame(width: 375, height: 812, alignment: .top)
+                .background(Look.paper, in: RoundedRectangle(cornerRadius: 30))
+                .clipShape(RoundedRectangle(cornerRadius: 30))
+                Text(names[i]).foregroundStyle(.white)
+            }
+        }
+    }
+    try draw(row.padding(20).background(Color(white: 0.25)), to: folder.appending(path: "after.png"))
+}
+
 /// A plan, before it is on, under way and late, with its times, and a pizza's.
 @MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["GINA_PICTURES"] != nil)) func drawThePlans() async throws {
     let folder = URL(filePath: ProcessInfo.processInfo.environment["GINA_PICTURES"]!)

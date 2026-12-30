@@ -155,7 +155,8 @@ public struct TimersPage: View {
     }
 }
 
-/// The recipe until the first step starts, then the way to the fridge.
+/// The recipe until the first step starts, then the way to the fridge. Over
+/// it, the doughs that are in the fridge already, until they are baked.
 public struct SourdoughPage: View {
     @ObservedObject var book: TimerBook
     @ObservedObject var bakes: BakeLog
@@ -205,8 +206,12 @@ public struct SourdoughPage: View {
         // Alone, the starter has the top of the page, as a bake would.
         let starter = line.isBaking ? nil : book.timer(of: .starter)
         let bulk = line.isBaking ? book.bulk(at: now, box: box) : nil
+        // The doughs in the fridge, and on their way to the oven: with a bake
+        // under way they are below its step, whose buttons are to stay in reach.
+        let waiting = bakes.afterBulk(now: now)
         VStack(alignment: .leading, spacing: 14) {
             TroubleNote(book: book)
+            if !line.isBaking { ForEach(waiting) { FridgeCard(log: bakes, bake: $0, now: now) } }
             if line.isBaking, !book.track.isEmpty {
                 DoughCard(book: book, box: box, celsius: celsius, now: now, onGraph: onGraph)
             } else if line.isBaking {
@@ -231,6 +236,7 @@ public struct SourdoughPage: View {
             if let bulk {
                 BulkCard(book: book, bulk: bulk, box: box, now: now, offersJar: !line.rows.contains { $0.place == .ready && $0.id == BakeLine.fold })
             }
+            if line.isBaking { ForEach(waiting) { FridgeCard(log: bakes, bake: $0, now: now) } }
             if line.isBaking {
                 recipe
             } else if line.canStop {
@@ -269,7 +275,8 @@ public struct SourdoughPage: View {
 
     /// For a bake that went into the fridge as done, and wasn't.
     private var reopen: (() -> Void)? {
-        guard let bake = bakes.bakes.first(where: { $0.id == book.kept }), !bake.laps.isEmpty else { return nil }
+        // Not once it is out of the fridge to be baked.
+        guard let bake = bakes.bakes.first(where: { $0.id == book.kept }), !bake.laps.isEmpty, bake.stage == .fridge else { return nil }
         return { if book.reopen(bake) { bakes.remove(bake) } }
     }
 

@@ -34,6 +34,15 @@ public struct BakeRecord: Codable, Equatable, Identifiable, Sendable {
     public internal(set) var aim: BulkAim?
     /// How it came out, 1 to 5 stars; nil: not said.
     public internal(set) var stars: Int?
+    /// Out of the fridge, to be baked; nil: not yet, or kept before that was told.
+    public internal(set) var outAt: Date?
+    /// Into the oven.
+    public internal(set) var ovenAt: Date?
+    /// Out of the oven: it is baked.
+    public internal(set) var bakedAt: Date?
+    /// true: put away, with the rest untold. false: brought back to be told,
+    /// however old it is.
+    public internal(set) var isAway: Bool?
 
     public init(id: UUID = UUID(), flourG: Int, waterPct: Int, folds: Int, laps: [Lap], fridgeAt: Date,
                 box: BoxReadings? = nil, stars: Int? = nil, pauses: [DateInterval]? = nil, early: BoxReadings? = nil) {
@@ -77,6 +86,25 @@ public struct BakeRecord: Codable, Equatable, Identifiable, Sendable {
                             track: dough ?? DoughTrack(), out: nil, isPaused: false, box: readings)
     }
 
+    /// Where it is, after the bulk.
+    public enum Stage: Equatable, Sendable { case fridge, out, oven, baked }
+
+    public var stage: Stage { bakedAt != nil ? .baked : ovenAt != nil ? .oven : outAt != nil ? .out : .fridge }
+    /// Since when it is there.
+    public var stageAt: Date { bakedAt ?? ovenAt ?? outAt ?? fridgeAt }
+    /// The cold retard: from the fridge's door closing to its opening. nil: it is in there still.
+    public var coldS: TimeInterval? { (outAt ?? ovenAt).map { max(0, $0.timeIntervalSince(fridgeAt)) } }
+    /// Out of the fridge until it went into the oven.
+    public var outS: TimeInterval? {
+        guard let outAt, let ovenAt else { return nil }
+        return max(0, ovenAt.timeIntervalSince(outAt))
+    }
+    /// In the oven.
+    public var ovenS: TimeInterval? {
+        guard let ovenAt, let bakedAt else { return nil }
+        return max(0, bakedAt.timeIntervalSince(ovenAt))
+    }
+
     /// Something that happened in it.
     public struct Event: Equatable, Identifiable, Sendable {
         public enum What: Equatable, Sendable {
@@ -89,8 +117,13 @@ public struct BakeRecord: Codable, Equatable, Identifiable, Sendable {
             case jar(Int)
             /// A thermometer in the dough.
             case dough(Double)
-            /// Into the fridge, and that was it.
+            /// Into the fridge: the bulk is over. As long as the cold retard, once it is out.
             case over
+            /// Out of the fridge, until the oven.
+            case out
+            /// Into the oven, until it is baked.
+            case oven
+            case baked
         }
 
         public let at: Date
@@ -117,7 +150,17 @@ public struct BakeRecord: Codable, Equatable, Identifiable, Sendable {
         all += (dough?.readings ?? []).map { Event(at: $0.at, what: .dough($0.celsius), minutes: nil) }
         // Those of one moment stay as they are here.
         return all.filter { $0.at <= fridgeAt }.enumerated().sorted { ($0.element.at, $0.offset) < ($1.element.at, $1.offset) }.map(\.element)
-            + [Event(at: fridgeAt, what: .over, minutes: nil)]
+            + afterBulk
+    }
+
+    /// From the fridge on: the cold retard, out of it, the oven and baked, as far as it has come.
+    public var afterBulk: [Event] {
+        func minutes(_ seconds: TimeInterval?) -> Int? { seconds.map { Int(($0 / 60).rounded()) } }
+        var all = [Event(at: fridgeAt, what: .over, minutes: minutes(coldS))]
+        if let outAt { all.append(Event(at: outAt, what: .out, minutes: minutes(outS))) }
+        if let ovenAt { all.append(Event(at: ovenAt, what: .oven, minutes: minutes(ovenS))) }
+        if let bakedAt { all.append(Event(at: bakedAt, what: .baked, minutes: nil)) }
+        return all
     }
 
     /// When each fold was done, by its number: its timer's end. The last one's
@@ -209,6 +252,54 @@ public struct BoxReadings: Codable, Equatable, Sendable {
 
     public func remove(_ bake: BakeRecord) {
         bakes.removeAll { $0.id == bake.id }
+        save()
+    }
+
+    /// How long one in the fridge is asked after by itself.
+    static let waitsS = 4 * 86400.0
+    /// And one that is baked, for its stars.
+    static let bakedS = 6 * 3600.0
+
+    /// The bakes that are yet to be baked, or just were: oldest first. They are
+    /// no part of the bake under way, so there can be several, and another can begin.
+    public func afterBulk(now: Date = .now) -> [BakeRecord] {
+        bakes.filter { bake in
+            if bake.isAway == true { return false }
+            if let bakedAt = bake.bakedAt { return now.timeIntervalSince(bakedAt) < Self.bakedS }
+            return bake.isAway == false || now.timeIntervalSince(bake.stageAt) < Self.waitsS
+        }.reversed()
+    }
+
+    /// The next thing was done with it: out of the fridge, into the oven, out of
+    /// the oven. Never before the last.
+    public func moveOn(_ bake: BakeRecord, now: Date = .now) {
+        guard let i = bakes.firstIndex(where: { $0.id == bake.id }) else { return }
+        let at = max(now, bakes[i].stageAt)
+        switch bakes[i].stage {
+        case .fridge: bakes[i].outAt = at
+        case .out: bakes[i].ovenAt = at
+        case .oven: bakes[i].bakedAt = at
+        case .baked: return
+        }
+        save()
+    }
+
+    /// It wasn't, after all.
+    public func moveBack(_ bake: BakeRecord) {
+        guard let i = bakes.firstIndex(where: { $0.id == bake.id }) else { return }
+        switch bakes[i].stage {
+        case .fridge: return
+        case .out: bakes[i].outAt = nil
+        case .oven: bakes[i].ovenAt = nil
+        case .baked: bakes[i].bakedAt = nil
+        }
+        save()
+    }
+
+    /// Off the page, as it is; or back on it, to be told the rest.
+    public func put(_ bake: BakeRecord, away: Bool) {
+        guard let i = bakes.firstIndex(where: { $0.id == bake.id }) else { return }
+        bakes[i].isAway = away
         save()
     }
 
