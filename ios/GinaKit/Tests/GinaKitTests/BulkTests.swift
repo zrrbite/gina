@@ -37,17 +37,17 @@ private func box(_ celsius: (Int) -> Double, to end: Int) -> BoxReadings {
     #expect(book.bulk(at: at(0), box: nil) == nil)
     await folding(book)
     let warm = try #require(book.bulk(at: at(180), box: nil))
-    #expect(abs(warm.done - 180) < 0.01 && abs(try #require(warm.readyAt).timeIntervalSince(at(330))) < 1)
+    #expect(try abs(warm.done - 180) < 0.01 && abs(#require(warm.readyAt).timeIntervalSince(at(330))) < 1)
     #expect(!warm.isReady && warm.jar == nil && warm.cooling == 0)
     #expect(book.bulk(at: at(180), box: box({ _ in 27 }, to: 180)) == warm)
     // An hour 5° too cold is half an hour, and what is left takes twice as long.
     let cold = try #require(book.bulk(at: at(180), box: box({ $0 < 120 ? 27 : 20 }, to: 180)))
-    #expect(abs(cold.done - 150) < 1.5 && abs(try #require(cold.readyAt).timeIntervalSince(at(540))) < 240)
+    #expect(try abs(cold.done - 150) < 1.5 && abs(#require(cold.readyAt).timeIntervalSince(at(540))) < 240)
     // Warm again, it only has that to catch up on.
     let again = try #require(book.bulk(at: at(240), box: box({ (120..<180).contains($0) ? 20 : 27 }, to: 240)))
     #expect(abs(try #require(again.readyAt).timeIntervalSince(at(360))) < 120)
     let hot = try #require(book.bulk(at: at(180), box: box({ $0 < 120 ? 27 : 34 }, to: 180)))
-    #expect(hot.done > 230 && try #require(hot.readyAt) < at(240))
+    #expect(try hot.done > 230 && #require(hot.readyAt) < at(240))
     let over = try #require(book.bulk(at: at(331), box: nil))
     #expect(over.isReady && over.readyAt == nil && over.share == 1)
 }
@@ -91,7 +91,7 @@ private func box(_ celsius: (Int) -> Double, to end: Int) -> BoxReadings {
     let book = fresh()
     await folding(book)
     book.pauseBake(now: at(190))
-    let night = try #require(book.bulk(at: at(900), box: box({ _ in 10 }, to: 900))) // the empty box says nothing
+    let night = try #require(book.bulk(at: at(900), box: box({ $0 < 190 ? 27 : 10 }, to: 900))) // the empty box says nothing
     #expect(night.cooling > 30 && abs(night.done - 190 - Double(night.cooling)) < 4)
     let ready = try #require(night.readyAt)
     #expect(ready > at(900 + 330 - night.done))
@@ -99,7 +99,7 @@ private func box(_ celsius: (Int) -> Double, to end: Int) -> BoxReadings {
     let out = try #require(book.bulk(at: at(900), box: nil))
     #expect(abs(try #require(out.readyAt).timeIntervalSince(ready)) < 120)
     let later = try #require(book.bulk(at: at(960), box: nil))
-    #expect(later.warmingUp > 0 && later.warmingUp < 60 && abs(try #require(later.readyAt).timeIntervalSince(ready)) < 180)
+    #expect(try later.warmingUp > 0 && later.warmingUp < 60 && abs(#require(later.readyAt).timeIntervalSince(ready)) < 180)
     // A jar read then has counted all of it.
     book.adjustJar(1, box: nil, now: at(960))
     let read = try #require(book.bulk(at: at(960), box: nil))

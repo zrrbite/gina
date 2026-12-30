@@ -169,6 +169,7 @@ struct BulkCard: View {
                 }
                 context.stroke(stripes, with: .color(Look.time), lineWidth: 2)
             }
+            .clipped() // else the stripes run into what is beside them
         } else {
             Look.coffee
         }
@@ -200,6 +201,7 @@ struct JarRow: View {
                     .padding(.vertical, -12)
                 }
             }
+            .frame(minHeight: 20) // as high without Not read: + stays where it is
             .font(.footnote)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
