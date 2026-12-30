@@ -64,25 +64,35 @@ private func line(_ title: String, _ from: Double, _ to: Double) -> TimerBoard.L
 @MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["GINA_PICTURES"] != nil)) func drawTheBoard() throws {
     let folder = URL(filePath: ProcessInfo.processInfo.environment["GINA_PICTURES"]!)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    let two = [line("COIL FOLD 1", 0, 60), line("STARTER", -20, 160)]
-    let boards: [(String, TimerBoard, Double)] = [
-        ("Two timers", TimerBoard(lines: two), 5),
-        ("Three", TimerBoard(lines: two + [line("RICE", 0, 12)]), 5),
-        ("Five", TimerBoard(lines: two + [line("RICE", 0, 12), line("EGGS", 0, 7), line("PIZZA RISE", 0, 120)]), 5),
-        ("The fold is due", TimerBoard(lines: two), 61),
-        ("None", TimerBoard(), 5),
+    // Around the hour it is drawn in: the system's counting text counts from the real clock.
+    let real = Date.now
+    typealias Row = (String, Double, Double)
+    let two: [Row] = [("COIL FOLD 1", 0, 60), ("STARTER", -20, 160)]
+    let rows: [(String, [Row], Double)] = [
+        ("Two timers", two, 5),
+        ("Three", two + [("RICE", 0, 12)], 5),
+        ("Five", two + [("RICE", 0, 12), ("EGGS", 0, 7), ("PIZZA RISE", 0, 120)], 5),
+        ("The longest names", [("FIRST STRETCH", 0, 30), ("COLD RETARD", -60, 12 * 60), ("PIZZA RISE", 0, 600)], 5),
+        ("The fold is due", two, 61),
+        ("None", [], 5),
     ]
-    func widget(_ board: TimerBoard, _ minute: Double, wide: Bool) -> some View {
-        TimerBoardView(board: board, now: at(minute), isWide: wide)
+    let boards = rows.map { name, rows, minute in
+        (name, TimerBoard(lines: rows.map { title, from, to in
+            .init(title: title, startsAt: real.addingTimeInterval((from - minute) * 60),
+                  endsAt: real.addingTimeInterval((to - minute) * 60))
+        }))
+    }
+    func widget(_ board: TimerBoard, wide: Bool) -> some View {
+        TimerBoardView(board: board, now: real, isWide: wide)
             .padding(16)
             .frame(width: wide ? 329 : 155, height: 155)
             .background(TimerBoardView.paper, in: RoundedRectangle(cornerRadius: 22))
     }
     let sheet = VStack(alignment: .leading, spacing: 16) {
-        ForEach(boards, id: \.0) { name, board, minute in
+        ForEach(boards, id: \.0) { name, board in
             HStack(spacing: 16) {
-                widget(board, minute, wide: false)
-                widget(board, minute, wide: true)
+                widget(board, wide: false)
+                widget(board, wide: true)
                 Text(name).foregroundStyle(.white)
             }
         }
