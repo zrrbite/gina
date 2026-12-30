@@ -6,8 +6,8 @@
 
 Reads what the phone left with tools/timer_page.py: phone-now.json, the dough
 under way, and phone-bakes.json, the ones that went into the fridge. Sorts
-them as the app does: NOW the one in hand, WAITING those in the fridge, out of
-it or in the oven (and one just baked, for a while), BAKES the rest. With a
+them as the app does: NOW the one in hand, and those out of the fridge or in
+the oven; WAITING those in the fridge, a paused one too; BAKES the rest. With a
 box host, asks the proofing box (as tools/proofing.py does) for the minutes
 of the dough under way that the phone hasn't.
 
@@ -46,7 +46,6 @@ PORT = 8081
 TIMEOUT_S = 5
 MAX_BYTES = 1 << 20
 WAITS_S = 4 * 86400.0  # one in the fridge is asked after this long, as on the phone
-BAKED_S = 6 * 3600.0   # and one that is baked, for its stars
 LOW, HIGH = 25.0, 28.0
 FRESH_S = 300.0  # a minute of the box this new is how warm it is now
 DOT = " \u00b7 "
@@ -159,11 +158,14 @@ def short(title):
 def stage(d, now):
     if d.under_way:
         return "waiting" if d.paused is not None else "now"
-    if d.away is True:
+    # As the app's stages have it: one that is baked, put away, or left
+    # untold for days is a bake; out of the fridge or in the oven it is in
+    # hand again; in the fridge it waits.
+    if d.away is True or d.baked is not None:
         return "bakes"
-    if d.baked is not None:
-        return "waiting" if now - d.baked < BAKED_S else "bakes"
-    return "waiting" if d.away is False or now - d.stage_at < WAITS_S else "bakes"
+    if d.away is not False and now - d.stage_at >= WAITS_S:
+        return "bakes"
+    return "waiting" if d.out is None and d.oven is None else "now"
 
 
 def stars(d):
@@ -177,8 +179,6 @@ def label(d, where, now):
         return "paused in the fridge %s%ssince %s" % (length(now - d.paused), DOT, when(d.paused, now))
     if where == "bakes":
         return DOT.join(filter(None, [day(d.fridge), stars(d)]))
-    if d.baked is not None:
-        return "baked %s%s%s" % (when(d.baked, now), DOT, stars(d) or "no stars yet")
     if d.oven is not None:
         return "in the oven %s" % length(now - d.oven)
     if d.out is not None:
@@ -187,7 +187,7 @@ def label(d, where, now):
 
 
 def title(d, where, now):
-    if d.under_way or where == "waiting":
+    if where != "bakes":
         return d.name + DOT + where.upper()
     told = ("BAKED " if d.baked is not None else "") + day(d.baked or d.fridge).upper()
     return DOT.join(filter(None, [d.name, told, stars(d).upper()]))
@@ -370,8 +370,10 @@ def doughs(folder, now, box=None):
             pass  # one this doesn't understand: the others are shown
     order = {"now": 0, "waiting": 1, "bakes": 2}
     staged = [(stage(d, now), d) for d in found]
-    # Waiting: the oldest first, as on the phone; the bakes: the newest first.
-    staged.sort(key=lambda s: (order[s[0]], s[1].fridge if s[0] == "waiting" else -s[1].fridge))
+    # The one under way first; then the oldest first, as on the phone; the
+    # bakes: the newest first.
+    staged.sort(key=lambda s: (order[s[0]], not s[1].under_way if s[0] == "now" else 0,
+                               -s[1].fridge if s[0] == "bakes" else s[1].fridge))
     return staged
 
 
@@ -510,8 +512,17 @@ def selftest():
               "paused in the fridge 25 min" + DOT + "since 12:20", "and says since when")
         put("phone-now.json", {"at": 1, "bake": None})
         put("phone-bakes.json", [dict(done, bakedAt=at(3000))])
-        check(lines(d, now)[:2], ["doughs\t0\t1\t0", "dough\twaiting\tROLLS\tbaked 11:00" + DOT + "4 of 5 stars"],
-              "just baked: still in sight")
+        check(lines(d, now)[:2], ["doughs\t0\t0\t1", "dough\tbakes\tROLLS\t%s%s4 of 5 stars" % (day(base), DOT)],
+              "baked: a bake")
+        put("phone-now.json", live)
+        put("phone-bakes.json", [dict(done, bakedAt=None, ovenAt=at(3090)), dict(cold, outAt=at(3075))])
+        got = lines(d, now)
+        check([l for l in got if l.startswith("dough\t")],
+              ["dough\tnow\tFOCACCIA\tbulk 2 h 05 of 5 h 00" + DOT + "1 fold done",
+               "dough\tnow\tROLLS\tin the oven 15 min", "dough\tnow\tBREAD\tout of the fridge 30 min"],
+              "out of the fridge or in the oven: in hand again, after the one under way")
+        check(next(l for l in got if l.startswith("title\tROLLS")), "title\tROLLS" + DOT + "NOW", "and titled so")
+        put("phone-now.json", {"at": 1, "bake": None})
         put("phone-bakes.json", [dict(cold, isAway=True)])
         check(lines(d, now)[0], "doughs\t0\t0\t1", "put away: a bake")
 
