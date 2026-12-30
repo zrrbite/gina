@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The doughs of the iPhone app, for the console's DOUGHS screens.
 
-    doughs.py [--dir ~/.config/gina] [--cols 64] [<box host[:port]>]
+    doughs.py [--dir ~/.config/gina] [--cols 64] [<box host[:port]> | -]
     doughs.py --selftest
 
 Reads what the phone left with tools/timer_page.py: phone-now.json, the dough
@@ -386,7 +386,7 @@ def lines(folder, now, cols=COLS, box=None):
             out.append(("step", running(d, now)))
         done = bulk_s(d, now)
         if d.under_way and done is not None and d.aim_s:
-            out.append(("bulk", str(min(100, int(100 * done / d.aim_s))), bulk_text(d, now)))
+            out.append(("bulk", str(min(100, int(100 * done / d.aim_s))), bulk_text(d, now)[len("bulk "):]))
         out += graph(d, now, cols)
         out += [("fact",) + f for f in facts(d, now)]
     return ["\t".join(part.replace("\t", " ").replace("\n", " ") for part in line) for line in out]
@@ -404,6 +404,8 @@ def run(argv):
                 cols = int(args.pop(0))
             elif a == "--":
                 continue
+            elif a == "-":
+                continue  # the console's "no box to ask"
             elif a.startswith("-") or box is not None:
                 raise ValueError(a)
             else:
@@ -474,7 +476,7 @@ def selftest():
         focaccia = got[1:got.index(next(l for l in got if l.startswith("dough\twaiting")))]
         check(focaccia[1:5], ["title\tFOCACCIA" + DOT + "NOW",
                               "sub\t500 g flour" + DOT + "80 % water" + DOT + "begun 10:40",
-                              "step\tBREAD FOLD 2", "bulk\t41\tbulk 2 h 05 of 5 h 00"], "the one under way")
+                              "step\tBREAD FOLD 2", "bulk\t41\t2 h 05 of 5 h 00"], "the one under way")
         values = focaccia[5].split("\t")
         check(values[:3] + [len(values[3].split(","))], ["graph", "25", "28", 64], "its graph, a value a column")
         check(values[3].split(",")[0], "26.00", "from the minutes the phone had")
@@ -539,7 +541,7 @@ def selftest():
 
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            code = run(["--dir", d, "--cols", "40"])
+            code = run(["--dir", d, "--cols", "40", "--", "-"])
         check((code, out.getvalue().splitlines()[0]), (0, "doughs\t1\t0\t1"), "as the console runs it")
         with contextlib.redirect_stdout(io.StringIO()):
             check([run(a) for a in (["--cols"], ["--what"], ["a", "b"], ["--cols", "x"])], [1, 1, 1, 1], "what it can't be asked")

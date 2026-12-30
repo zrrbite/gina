@@ -1407,12 +1407,13 @@ std::vector<std::string> timerBody(const View &_v, int _cols, int _rows)
                        true);
 }
 
-// Baking's recipes: SOURDOUGH and PIZZA.
+// Baking's recipes, SOURDOUGH and PIZZA, and the way to the phone's DOUGHS.
 std::vector<std::string> bakingBody(const View &_v, int _cols, int _rows)
 {
     std::vector<RollItem> items(BAKING_RECIPES);
     items[BAKING_SOURDOUGH] = {"SOURDOUGH", "by baker's percentages"};
     items[BAKING_PIZZA] = {"PIZZA", "by the dough ball"};
+    items[BAKING_DOUGHS] = {"DOUGHS", "the iPhone's: now, waiting and the bakes"};
     return rollingList(_v, _cols, _rows, items, _v.bakingIndex, _v.bakingScroll,
                        "WHAT ARE WE BAKING?");
 }
@@ -4148,8 +4149,10 @@ void addStarlight(Scene &_s, const StarPlace &_star, int _day, double _t)
 // game hides them; so does a timer that has ended.
 bool onAList(const View &_v)
 {
-    const bool list = _v.choosingActivity || _v.timerList || _v.bakingList || _v.sourdough ||
-                      _v.pizza || _v.musicList || (!_v.choosingMode && _v.choosingSize);
+    // One dough's own screen is no list.
+    const bool list = _v.choosingActivity || _v.timerList ||
+                      (_v.bakingList && _v.phoneLevel < 2) || _v.sourdough || _v.pizza ||
+                      _v.musicList || (!_v.choosingMode && _v.choosingSize);
     return list && _v.overlay == Overlay::None && !_v.catchGame.on && !_v.showDone;
 }
 
@@ -4175,6 +4178,11 @@ void standAt(View &_v, int _index)
     {
         _v.pizzaIndex = _index;
         _v.pizzaScroll = -1.0;
+    }
+    else if (_v.bakingList && _v.phoneLevel > 0)
+    {
+        _v.phoneIndex = _index;
+        _v.phoneScroll = -1.0;
     }
     else if (_v.bakingList)
     {
@@ -5379,6 +5387,16 @@ std::string footerRow(const View &_v)
             r.add("Left Right", KEY);
             r.add(" volume   ", TEXT);
         }
+        else if (_v.bakingList && _v.phoneLevel == 2)
+        {
+            // A tap goes round the doughs: the touch screen has no arrows.
+            r.add("Space", KEY);
+            r.add(" the next one   ", TEXT);
+        }
+        else if (_v.bakingList && _v.phoneLevel == 1 && _v.phoneDoughs.all.empty())
+        {
+            // Nothing to open.
+        }
         else if (_v.pizza)
         {
             // Enter, Space and a tap do nothing here: a floury hand on the
@@ -5456,6 +5474,292 @@ std::string footerRow(const View &_v)
     return r.finish(_v.cols);
 }
 
+// The countdown of a dough's running step, as the timers have it: its name
+// in _words ("FOLD 2") and what is left in _left ("12:40"). False when its
+// timer isn't here, or has ended.
+bool doughCountdown(const View &_v, const kitchen::Dough &_d, std::string &_words,
+                    std::string &_left)
+{
+    if (_d.step.empty())
+    {
+        return false;
+    }
+    for (const kitchen::Timer &t : _v.timers)
+    {
+        if (t.step == _d.step && t.endsAt > _v.wallNow)
+        {
+            const std::string bread = "BREAD ";
+            _words = _d.step.compare(0, bread.size(), bread) == 0 ? _d.step.substr(bread.size())
+                                                                   : _d.step;
+            _left = kitchen::formatLeft(t.endsAt - _v.wallNow);
+            return true;
+        }
+    }
+    return false;
+}
+
+// DOUGHS: the iPhone app's doughs, by where they are: NOW's first, then the
+// ones WAITING, then the BAKES. Until the script answers it says it is
+// asking; with none, how one gets here.
+std::vector<std::string> doughsBody(const View &_v, int _cols, int _rows)
+{
+    const std::string headline = "DOUGHS";
+    const std::string dot = " \xC2\xB7 ";
+    if (!_v.phoneDoughs.all.empty())
+    {
+        std::vector<RollItem> items;
+        for (const kitchen::Dough &d : _v.phoneDoughs.all)
+        {
+            const std::string name = hugeText(d.name);
+            std::string label = kitchen::stageName(d.stage);
+            std::string words;
+            std::string left;
+            if (doughCountdown(_v, d, words, left))
+            {
+                label += dot + words + " in " + left;
+            }
+            if (!d.label.empty())
+            {
+                label += dot + d.label;
+            }
+            items.push_back({name.empty() ? "BREAD" : name, label});
+        }
+        const int cursor = std::clamp(_v.phoneIndex, 0, static_cast<int>(items.size()) - 1);
+        return rollingList(_v, _cols, _rows, items, cursor, _v.phoneScroll, headline, false, 2,
+                           true, kitchen::doughsLine(_v.phoneDoughs));
+    }
+    std::vector<std::string> out;
+    out.push_back(centredRow(_v, _cols, headline, TITLE));
+    out.push_back(textkit::emptyRow(_cols, _v.mode));
+    if (!_v.phoneKnown)
+    {
+        out.push_back(centredRow(_v, _cols, "asking for the doughs...", TEXT));
+    }
+    else
+    {
+        out.push_back(centredRow(_v, _cols, "No doughs yet.", TEXT));
+        out.push_back(textkit::emptyRow(_cols, _v.mode));
+        out.push_back(centredRow(_v, _cols,
+                                 "Start a bread in the iPhone app, and it shows up here.", DIM));
+    }
+    centre(out, _v, _cols, _rows);
+    return out;
+}
+
+// One dough: what it is, the proofing box's temperature through it in half
+// blocks, the range the dough wants between two dotted lines, its steps and
+// the hours under that, then the countdown of a running step and what else
+// is known of it. Only the full and half blocks: the Pi's font has no more.
+std::vector<std::string> doughBody(const View &_v, int _cols, int _rows)
+{
+    const int count = static_cast<int>(_v.phoneDoughs.all.size());
+    if (count == 0)
+    {
+        return doughsBody(_v, _cols, _rows);
+    }
+    const kitchen::Dough &d =
+        _v.phoneDoughs.all[static_cast<std::size_t>(std::clamp(_v.phoneIndex, 0, count - 1))];
+    std::vector<std::string> out;
+    out.push_back(centredRow(_v, _cols, d.title, TITLE));
+    out.push_back(centredRow(_v, _cols, d.sub, TEXT));
+    out.push_back(textkit::emptyRow(_cols, _v.mode));
+
+    std::string words;
+    std::string left;
+    const bool counting = doughCountdown(_v, d, words, left);
+    const bool bar = d.bulkPct >= 0;
+    // The graph is as wide as the script made it; its marks and hours are
+    // laid out for that width.
+    constexpr int COLS = 64;
+    const bool drawn = !d.temps.empty();
+    const int n = drawn ? static_cast<int>(d.temps.size()) : COLS;
+    const int gl = std::max(5, (_cols - n) / 2); // the graph's first column
+    // Under the graph: its line, the steps, the hours and a gap. What is
+    // left after the countdown and the facts is the graph's, 3 to 10 rows;
+    // the last facts go first when there's no room.
+    constexpr int HEAD = 3;
+    constexpr int UNDER = 4;
+    const int countdownRows = counting ? 1 + hugeRows(1) : 0;
+    int facts = std::min(5, static_cast<int>(d.facts.size()));
+    const auto graphRoom = [&]
+    { return _rows - HEAD - UNDER - countdownRows - (bar ? 1 : 0) - facts; };
+    while (facts > 0 && graphRoom() < 4)
+    {
+        --facts;
+    }
+    const int graphRows = std::clamp(graphRoom(), 3, 10);
+    const int halves = graphRows * 2;
+    const kitchen::DoughSpan span = kitchen::doughSpan(d);
+    const int lowHalf = kitchen::doughHalf(d.low, span, halves);
+    const int highHalf = kitchen::doughHalf(d.high, span, halves);
+    const auto degrees = [](double _c)
+    {
+        char text[16];
+        std::snprintf(text, sizeof text, "%.0f\xC2\xB0", _c);
+        return std::string(text);
+    };
+    for (int y = 0; y < graphRows; ++y)
+    {
+        Row r(_v.mode);
+        if (!drawn)
+        {
+            if (y == graphRows / 2)
+            {
+                const std::string none = "the box has no temperatures for this one";
+                r.pad(std::max(0, (_cols - textkit::displayWidth(none)) / 2));
+                r.add(none, DIM);
+            }
+            out.push_back(r.finish(_cols));
+            continue;
+        }
+        // The range's two ends, named beside their lines.
+        const std::string name = highHalf / 2 == y  ? degrees(d.high)
+                                 : lowHalf / 2 == y ? degrees(d.low)
+                                                    : std::string();
+        r.pad(std::max(0, gl - 1 - textkit::displayWidth(name)));
+        r.add(name, DIM);
+        r.pad(gl);
+        for (int x = 0; x < n; ++x)
+        {
+            // A cell is two half rows of one colour. Where the curve and
+            // a line of the range meet in one, it is the curve's.
+            int upper = 0;
+            int lower = 0;
+            if (x % 2 == 0)
+            {
+                for (int half : {highHalf, lowHalf})
+                {
+                    if (half / 2 == y)
+                    {
+                        (half % 2 == 0 ? upper : lower) = PINE;
+                    }
+                }
+            }
+            const std::optional<double> &t = d.temps[static_cast<std::size_t>(x)];
+            if (t)
+            {
+                const int half = kitchen::doughHalf(*t, span, halves);
+                if (half / 2 == y)
+                {
+                    // Judged on the tenth, as the top bar's is.
+                    const long tenths = std::lround(*t * 10.0);
+                    const bool right = tenths >= std::lround(d.low * 10.0) &&
+                                       tenths <= std::lround(d.high * 10.0);
+                    (half % 2 == 0 ? upper : lower) = right ? GREEN : YELLOW;
+                    (half % 2 == 0 ? lower : upper) = 0;
+                }
+            }
+            if (upper != 0 && lower != 0)
+            {
+                r.add("\xE2\x96\x88", upper); // █: both lines of the range, in one cell
+            }
+            else if (upper != 0)
+            {
+                r.add("\xE2\x96\x80", upper); // ▀
+            }
+            else if (lower != 0)
+            {
+                r.add("\xE2\x96\x84", lower); // ▄
+            }
+            else
+            {
+                r.add(" ");
+            }
+        }
+        out.push_back(r.finish(_cols));
+    }
+    {
+        // The line of time, a + where something happened.
+        std::string line(static_cast<std::size_t>(n), '-');
+        for (const kitchen::Dough::Mark &m : d.marks)
+        {
+            if (m.col < n)
+            {
+                line[static_cast<std::size_t>(m.col)] = '+';
+            }
+        }
+        Row r(_v.mode);
+        r.pad(gl);
+        r.add(line, TRACK);
+        out.push_back(r.finish(_cols));
+    }
+    {
+        Row r(_v.mode);
+        for (const kitchen::Dough::Mark &m : d.marks)
+        {
+            if (gl + m.left < r.w)
+            {
+                continue; // no room beside the one before
+            }
+            r.pad(gl + m.left);
+            r.add(m.text, m.kind == kitchen::Dough::Mark::Kind::Now      ? SHEEN
+                          : m.kind == kitchen::Dough::Mark::Kind::Fridge ? KEY
+                                                                         : TEXT);
+        }
+        out.push_back(r.finish(_cols));
+    }
+    {
+        Row r(_v.mode);
+        for (const kitchen::Dough::Hour &h : d.hours)
+        {
+            if (gl + h.left < r.w)
+            {
+                continue;
+            }
+            r.pad(gl + h.left);
+            r.add(h.text, DIM);
+        }
+        out.push_back(r.finish(_cols));
+    }
+    out.push_back(textkit::emptyRow(_cols, _v.mode));
+
+    if (counting)
+    {
+        out.push_back(centredRow(_v, _cols, words + " IN", DIM));
+        for (const std::string &glyphs : hugeNumber(left, 1))
+        {
+            Row r(_v.mode);
+            r.pad(std::max(0, (_cols - hugeWidth(left, 1)) / 2));
+            r.add(glyphs, TEXT);
+            out.push_back(r.finish(_cols));
+        }
+    }
+    // The facts, their names in a column that ends where the graph begins.
+    constexpr int NAME_W = 8;
+    const int fl = std::max(0, gl - 4);
+    const auto named = [&](const std::string &_name)
+    {
+        Row r(_v.mode);
+        r.pad(fl + std::max(0, NAME_W - textkit::displayWidth(_name)));
+        r.add(_name, DIM);
+        r.pad(fl + NAME_W + 2);
+        return r;
+    };
+    if (bar)
+    {
+        constexpr int BAR_W = 20;
+        const int done = std::clamp((d.bulkPct * BAR_W + 50) / 100, 0, BAR_W);
+        Row r = named("bulk");
+        r.add(repeated("\xE2\x96\x88", done), GREEN);
+        r.add(repeated("\xE2\x96\x88", BAR_W - done), TRACK);
+        r.add("  " + d.bulkText, TEXT);
+        out.push_back(r.finish(_cols));
+    }
+    for (int i = 0; i < facts; ++i)
+    {
+        const kitchen::Dough::Fact &f = d.facts[static_cast<std::size_t>(i)];
+        Row r = named(f.name);
+        r.add(f.text, TEXT);
+        out.push_back(r.finish(_cols));
+    }
+    while (static_cast<int>(out.size()) < _rows)
+    {
+        out.push_back(textkit::emptyRow(_cols, _v.mode));
+    }
+    out.resize(static_cast<std::size_t>(std::max(0, _rows)));
+    return out;
+}
+
 // Everything between the title and the message row: which screen is up.
 std::vector<std::string> bodyFor(const View &_v, int cols, int bodyRows)
 {
@@ -5468,7 +5772,9 @@ std::vector<std::string> bodyFor(const View &_v, int cols, int bodyRows)
     {
         body = _v.choosingActivity ? activityBody(_v, cols, bodyRows)
                : _v.timerList      ? timerBody(_v, cols, bodyRows)
-               : _v.bakingList     ? bakingBody(_v, cols, bodyRows)
+               : _v.bakingList     ? (_v.phoneLevel == 2   ? doughBody(_v, cols, bodyRows)
+                                      : _v.phoneLevel == 1 ? doughsBody(_v, cols, bodyRows)
+                                                           : bakingBody(_v, cols, bodyRows))
                : _v.musicList      ? musicBody(_v, cols, bodyRows)
                : _v.scale          ? scaleBody(_v, cols, bodyRows)
                : _v.sourdough      ? sourdoughBody(_v, cols, bodyRows)
