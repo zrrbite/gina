@@ -114,12 +114,15 @@ struct BakeSummary: View, Equatable {
 struct BakesPage: View {
     @ObservedObject var log: BakeLog
     private let backup: BakeBackup?
+    /// Over the page it was asked for on, with a way back; else it is a page's own.
+    private let isSheet: Bool
     @State private var open: UUID?
     @State private var asked: BakeRecord? // to be removed, if they are sure
     @State private var compares = false
     @Environment(\.dismiss) private var dismiss
 
-    init(log: BakeLog, backup: BakeBackup? = nil, compares: Bool = false) {
+    init(log: BakeLog, backup: BakeBackup? = nil, compares: Bool = false, isSheet: Bool = true) {
+        self.isSheet = isSheet
         self.backup = backup
         self.log = log
         _compares = State(initialValue: compares)
@@ -127,8 +130,9 @@ struct BakesPage: View {
     }
 
     var body: some View {
-        ScrollView { list.padding() }
-            .background(Look.paper)
+        Group {
+            if isSheet { ScrollView { list.padding() }.background(Look.paper) } else { list }
+        }
             .confirmationDialog("Remove this bake for good?", isPresented: isAsking,
                                 titleVisibility: .visible, presenting: asked) { bake in
                 Button("Remove", role: .destructive) {
@@ -141,13 +145,15 @@ struct BakesPage: View {
 
     var list: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("BAKES").font(.title.weight(.bold)).foregroundStyle(.white)
-                Spacer()
-                Button("Close") { dismiss() }.frame(minHeight: 44)
+            if isSheet {
+                HStack {
+                    Text("BAKES").font(.title.weight(.bold)).foregroundStyle(.white)
+                    Spacer()
+                    Button("Close") { dismiss() }.frame(minHeight: 44)
+                }
+                .foregroundStyle(Look.coffee)
+                .buttonStyle(.plain)
             }
-            .foregroundStyle(Look.coffee)
-            .buttonStyle(.plain)
             if let trouble = log.trouble { Text(trouble).foregroundStyle(Look.done) }
             if log.bakes.isEmpty {
                 Text("None yet. A bake is kept here when it goes into the fridge.").foregroundStyle(Look.dim)

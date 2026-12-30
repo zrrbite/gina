@@ -109,13 +109,26 @@ carry the whole kitchen display through a short cut, with no app.
 
 ## Our app
 
-In [`ios/`](../ios): COFFEE, TIMERS and DOUGH. DOUGH has
-SOURDOUGH and PIZZA, a tap apart, with the proofing box at the top of both: a tap
-there opens PROOFING. The
+In [`ios/`](../ios): COFFEE, TIMERS and DOUGH. DOUGH has the doughs by where
+they are, as a task has its stages: NOW, WAITING and BAKES, a tap apart (below). The proofing box is at
+the top of NOW: a tap there opens PROOFING. The
 timers ring as the phone's own alarms; one whose alarm can't be set doesn't
 start, and says why. It needs no network and no Pi.
 
 ![TIMERS, SOURDOUGH and PIZZA](iphone.png)
+
+**NOW, WAITING and BAKES.** NOW has only what is in hand: the box, the step the bread has come to with its
+countdown, how far the bulk is, a dough that is out of the fridge or in the oven, and the starter's or a pizza's timer.
+WAITING has what can be taken up again: a bread paused in the fridge (RESUME), the doughs in the fridge until they are
+baked (OUT OF THE FRIDGE), and a plan that is on. The number on WAITING is how many, so none is forgotten there. BAKES
+has the ones that are over, with their stars. A dough moves by its own buttons: FRIDGE… asks whether it is a pause or
+the end of the folds, and sends it to WAITING; RESUME and OUT OF THE FRIDGE bring it back to NOW, which comes up by itself;
+OUT OF THE OVEN sends it to BAKES. **+** begins anything new: a bread, a pizza, the starter's timer, a plan. One bread
+at a time: while one is under way or paused, + has no other. The step's **•••** has what is seldom wanted: the recipe,
+going to another step, stopping the step's timer, and *Stop bake*, away from a floury thumb. The pictures further down
+are from before this and show the old single page; the cards are the same.
+
+![Now, Waiting and Bakes](iphone-stages.png)
 
 **A running timer** shows on the lock screen and in the Dynamic Island, and
 should show in the watch's Smart Stack, until it ends or is taken away. A timer
