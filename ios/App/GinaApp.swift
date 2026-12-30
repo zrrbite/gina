@@ -17,6 +17,9 @@ import WidgetKit
     private let plans: PlanBook
     private let backup: BakeBackup
     private let wrist: WristLink
+    private let alarms: PhoneAlarms
+    /// Once each time the app is started: an install starts it anew.
+    @State private var hasLookedForCards = false
     @Environment(\.scenePhase) private var phase
     @State private var grace: Task<Void, Never>?
     private let second = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
@@ -25,7 +28,9 @@ import WidgetKit
     /// All of it is ready before any screen: the watch and Siri can start
     /// the app in the background, with none.
     init() {
-        let book = TimerBook(folder: .applicationSupportDirectory, alarms: PhoneAlarms())
+        let alarms = PhoneAlarms()
+        self.alarms = alarms
+        let book = TimerBook(folder: .applicationSupportDirectory, alarms: alarms)
         let kitchen = NetworkDisplay()
         let display = KitchenDisplay(link: kitchen)
         book.onStart = {
@@ -79,6 +84,7 @@ import WidgetKit
                     UIApplication.shared.isIdleTimerDisabled = $1
                 }
                 .onReceive(second) { _ in if phase != .background { coffee.tick() } }
+                .onReceive(proofing.$reading) { Self.post($0) }
                 .onReceive(fiveSeconds) { _ in if phase == .active { Task { await display.refresh() } } }
         }
     }
@@ -100,6 +106,16 @@ import WidgetKit
         }
     }
 
+    /// The box's temperature to the lock screen's widget, and where the box
+    /// is, for the widget to ask it by itself. "page" is where ProofingKit
+    /// keeps that.
+    private static func post(_ reading: ProofingReading?) {
+        guard let note = reading.flatMap({ BoxNote($0, page: UserDefaults.standard.url(forKey: "page")) }),
+              note.saysMore(than: BoxNote.read(from: TimerBoard.shared)),
+              note.write(to: TimerBoard.shared) else { return }
+        WidgetCenter.shared.reloadTimelines(ofKind: BoxNote.kind)
+    }
+
     private func back() {
         grace?.cancel()
         grace = nil
@@ -107,6 +123,17 @@ import WidgetKit
         book.wake()
         Self.post(book.timers)
         plans.follow(book)
+        if !hasLookedForCards {
+            hasLookedForCards = true
+            Task {
+                // What is on the lock screen is listed a moment after the start.
+                try? await Task.sleep(for: .seconds(2))
+                let now = Date.now
+                await alarms.restoreCards(of: book.timers.filter { !$0.isDone(at: now) }) { timer in
+                    book.trouble = "\(timer.title) lost its alarm. Stop it and start it again."
+                }
+            }
+        }
         Task { await display.refresh() }
     }
 

@@ -1,3 +1,4 @@
+import ActivityKit
 import AlarmKit
 import GinaKit
 import SwiftUI
@@ -34,6 +35,36 @@ final class PhoneAlarms: Alarms {
         } catch AlarmManager.AlarmError.maximumLimitReached {
             throw AlarmTrouble.tooMany
         }
+    }
+
+    /// An install over the app takes the countdowns off the lock screen and
+    /// leaves their alarms: iOS ends the cards of the app it replaced. Such
+    /// an alarm is set again for the time it has left, which puts its card
+    /// back. `lost` is told a timer whose alarm could not be set again.
+    func restoreCards(of timers: [KitchenTimer], lost: (KitchenTimer) -> Void) async {
+        // Looked for twice: a card that is only late to be listed is no lost one.
+        let first = cardless()
+        guard !first.isEmpty else { return }
+        try? await Task.sleep(for: .seconds(2))
+        let missing = first.intersection(cardless())
+        for timer in timers where missing.contains(timer.id) {
+            // Soon over, it rings without one; and it is not to be missed for a card.
+            guard timer.endsAt.timeIntervalSinceNow > 120 else { continue }
+            cancel(timer.id)
+            do {
+                try await ring(timer.id, title: timer.title, at: timer.endsAt)
+            } catch {
+                try? await Task.sleep(for: .seconds(1))
+                do { try await ring(timer.id, title: timer.title, at: timer.endsAt) } catch { lost(timer) }
+            }
+        }
+    }
+
+    /// The alarms that count down with no card on the lock screen.
+    private func cardless() -> Set<UUID> {
+        guard let alarms = try? AlarmManager.shared.alarms else { return [] }
+        let shown = Set(Activity<AlarmAttributes<TimerNote>>.activities.map(\.content.state.alarmID))
+        return Set(alarms.filter { $0.state == .countdown }.map(\.id)).subtracting(shown)
     }
 
     func cancel(_ id: UUID) {

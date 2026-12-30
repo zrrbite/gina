@@ -537,7 +537,7 @@ the search found another town of that name first, give `lat,lon`. By hand:
 **The proofing box.** `/set proofing kitchen-mac.local` (the computer that
 serves the box's temperature, and `:port` if it isn't 8081) puts the
 temperature where the dough is rising in the top bar, before the weather:
-`proof 26.9°`, and in yellow `proof 24.2° cold` or `proof 29.6° warm` when it is out
+`proof 26.9°`, and in yellow `proof 24.2° cold` or `proof 28.6° warm` when it is out
 of the range the box's server gives. A sensor that says what can't be is `proof
 sensor fault`, and one that has said nothing for a minute `proof silent`; half
 an hour of that, or a server that doesn't answer for two minutes, and it goes
@@ -550,7 +550,7 @@ While a bake is under way and the box has been below its range for ten
 minutes, the phone gets a push (`PROOFING BOX too cold`, `24.6°, below 25° for
 10 min`), to the same ntfy topic as the timers', and once for each time it gets
 cold. Above its range for ten minutes is told the same way (`PROOFING BOX too
-warm`, `29.6°, above 29° for 10 min`): fresh hot water can do that. A bake is SOURDOUGH's here, until COLD RETARD, or one on the phone whose
+warm`, `28.6°, above 28° for 10 min`): fresh hot water can do that. A bake is SOURDOUGH's here, until COLD RETARD, or one on the phone whose
 steps ring here too: while a step's timer runs, and half an hour after it
 rang. The phone's STARTER and PIZZA RISE count as well, while they run. In all that time ten minutes
 without a temperature is a push too (`PROOFING BOX no readings`), which says
