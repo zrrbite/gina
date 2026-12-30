@@ -78,6 +78,7 @@ struct DoughCard: View {
                     .buttonStyle(.plain)
                 }
                 .font(.subheadline)
+                .padding(.vertical, -8) // what is tapped is higher than its text
             }
         }
         // Else the texts shrink to save height, with room to spare.
@@ -136,6 +137,15 @@ private struct DoughGraph: View, Equatable {
 
     private var end: Date { max(now, warmAt ?? now, from.addingTimeInterval(1800)) }
 
+    /// Whole hours, no more than five, and none so near the end that it has no room.
+    private var hours: [Date] {
+        let span = end.timeIntervalSince(from)
+        let step = [0.5, 1, 2, 3, 6, 12, 24, 48].map { $0 * 3600 }.first { span / $0 <= 5 } ?? span
+        let day = Calendar.current.startOfDay(for: from)
+        let first = (from.timeIntervalSince(day) / step).rounded(.up) * step
+        return Array(stride(from: day + first, to: end - span * 0.12, by: step))
+    }
+
     private func dough(_ from: Date, _ to: Date, _ run: String) -> [Point] {
         guard from < to else { return [] }
         let step = max(300, end.timeIntervalSince(self.from) / 200)
@@ -169,12 +179,13 @@ private struct DoughGraph: View, Equatable {
             ForEach(measured) { line($0, Look.coffee, StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)) }
             ForEach(dough(max(from, track.from ?? now), now, "dough")) { line($0, Look.time, StrokeStyle(lineWidth: 2, dash: [5, 4])) }
             ForEach(dough(now, warmAt ?? now, "to come")) { line($0, Look.time.opacity(0.6), StrokeStyle(lineWidth: 1.5, dash: [2, 5])) }
+            PointMark(x: .value("Time", now), y: .value("Temperature", track.celsius(at: now)))
+                .symbolSize(70).foregroundStyle(Look.time)
+            // On top: one just measured is where the dough is now.
             ForEach(track.readings.filter { $0.at >= from }) { reading in
                 PointMark(x: .value("Time", reading.at), y: .value("Temperature", reading.celsius))
-                    .symbolSize(50).foregroundStyle(.white)
+                    .symbolSize(24).foregroundStyle(.white)
             }
-            PointMark(x: .value("Time", now), y: .value("Temperature", track.celsius(at: now)))
-                .symbolSize(60).foregroundStyle(Look.time)
         }
         .chartXScale(domain: from...end)
         .chartYScale(domain: 0...32)
@@ -185,7 +196,7 @@ private struct DoughGraph: View, Equatable {
             }
         }
         .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: 4)) { mark in
+            AxisMarks(values: hours) { mark in
                 AxisValueLabel {
                     Text((mark.as(Date.self) ?? now).formatted(date: .omitted, time: .shortened)).foregroundStyle(Look.dim)
                 }

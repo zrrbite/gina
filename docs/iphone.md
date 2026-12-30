@@ -162,7 +162,7 @@ slower, twice as slow for each 5° as with a cold box, so a one-kilo dough strai
 3 hours for a fold of one.
 
 From the pause on, the dough has the top of the page: how warm it should be by now, and a graph of that, dashed, beside
-what the box measured, with the time in the fridge shaded. *Risen so far* counts what it has done as hours in a warm
+what the box measured, with the time in the fridge shaded. Under the step, *Risen so far* counts what it has done as hours in a warm
 box: the time it was warm, by the clock, and striped, as they are estimates, what it did while it cooled down and while
 it warms up. A kilo rises on for about an hour and a half's worth overnight; nothing is taken off the folds for it: one
 fewer may do. *Measured it?* takes what a thermometer in the dough says. The estimate goes by that from then on, the
