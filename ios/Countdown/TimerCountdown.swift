@@ -40,12 +40,13 @@ private struct Card: View {
 
     var body: some View {
         if case .countdown(let c) = mode {
-            CountdownRow(title: title, starts: c.startDate, ends: c.fireDate, isSmall: family == .small)
+            CountdownRow(title: CountdownWords.wait(title), starts: c.startDate, ends: c.fireDate, isSmall: family == .small)
         } else {
             HStack {
-                Text(title).font(.headline).foregroundStyle(.white).lineLimit(1)
+                // A step of the bake isn't done when it rings: it is time for it.
+                Text(CountdownWords.due(title) ?? title).font(.headline).foregroundStyle(.white).lineLimit(1)
                 Spacer()
-                Clock(mode: mode)
+                if CountdownWords.due(title) == nil { Clock(mode: mode) }
             }
             .padding()
         }

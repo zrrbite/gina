@@ -78,6 +78,9 @@ struct StepButton: View {
         Button(action: action) {
             Text(title)
                 .font(.headline)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .padding(.horizontal, 6)
                 .frame(maxWidth: .infinity, minHeight: 52)
                 .foregroundStyle(strong ? .black : .white)
                 .background(strong ? Look.coffee : Look.raised, in: RoundedRectangle(cornerRadius: 14))

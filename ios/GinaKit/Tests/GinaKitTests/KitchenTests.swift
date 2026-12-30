@@ -78,3 +78,22 @@ import Testing
     #expect(pizza.lines.count == 7)
     #expect(Pizza(file: pizza.file) == pizza)
 }
+
+@Test func aStepIsWordedAsWhatItRunsToward() {
+    // The titles are what the bake, its record and the kitchen display go by: only the words around them differ.
+    #expect(["PREFERMENT", "FIRST STRETCH", "COIL FOLD 2"].map(StepWords.wait) == ["MIX THE DOUGH IN", "FIRST STRETCH IN", "COIL FOLD 2 IN"])
+    #expect(["PREFERMENT", "FIRST STRETCH", "COIL FOLD 12"].map(StepWords.due)
+        == ["Time to mix the dough", "Time for the first stretch", "Time for coil fold 12"])
+    #expect(["PREFERMENT", "FIRST STRETCH", "COIL FOLD 2"].map { StepWords.when($0, "15.30") } == ["mix at 15.30", "stretch at 15.30", "fold at 15.30"])
+    // Any other timer is as it was, one that only looks like a step too.
+    for title in ["OVEN", "COIL FOLD", "COIL FOLD X", "COIL FOLD 0", "BREAD FOLD 2", "PIZZA RISE"] {
+        #expect(!StepWords.isStep(title) && StepWords.wait(title) == title && StepWords.due(title) == "\(title) is done")
+        #expect(StepWords.when(title, "15.30") == "rings at 15.30")
+    }
+    // The button says what was done before it, if that is known.
+    #expect(StepWords.start(step: 0, folds: 0, before: false) == "START THE WAIT")
+    #expect(StepWords.start(step: 1, folds: 0, before: true) == "MIXED, START THE WAIT")
+    #expect(StepWords.start(step: 2, folds: 0, before: true) == "STRETCH DONE, START THE WAIT")
+    #expect(StepWords.start(step: 2, folds: 0, before: false) == "START THE WAIT") // the stretch was left out
+    #expect(StepWords.start(step: 2, folds: 3, before: true) == "FOLD 3 DONE, START THE WAIT")
+}

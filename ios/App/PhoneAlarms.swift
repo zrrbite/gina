@@ -16,7 +16,7 @@ final class PhoneAlarms: Alarms {
         // Asks the first time, and remembers the answer.
         guard try await manager.requestAuthorization() == .authorized else { throw AlarmTrouble.notAllowed }
 
-        let done = LocalizedStringResource(stringLiteral: "\(title) is done")
+        let done = LocalizedStringResource(stringLiteral: StepWords.due(title))
         let stop = AlarmButton(text: "OK", textColor: .white, systemImageName: "checkmark")
         let alert = AlarmPresentation.Alert(title: done, stopButton: stop)
         let left = date.timeIntervalSinceNow // after the question, which can take a while
@@ -24,7 +24,7 @@ final class PhoneAlarms: Alarms {
 
         let look = AlarmAttributes(
             presentation: AlarmPresentation(
-                alert: alert, countdown: counts ? .init(title: LocalizedStringResource(stringLiteral: title)) : nil),
+                alert: alert, countdown: counts ? .init(title: LocalizedStringResource(stringLiteral: StepWords.wait(title))) : nil),
             metadata: TimerNote(title: title), tintColor: .orange)
         do {
             _ = try await manager.schedule(
