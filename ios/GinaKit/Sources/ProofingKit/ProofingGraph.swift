@@ -286,7 +286,7 @@ struct ProofingGraph: View {
             .chartXScale(domain: span)
             .chartYScale(domain: scale)
             .chartYAxis {
-                AxisMarks(values: [scale.lowerBound, range.lowerBound, range.upperBound, scale.upperBound]) { mark in
+                AxisMarks(values: Array(Set([scale.lowerBound, range.lowerBound, range.upperBound, scale.upperBound]))) { mark in
                     AxisGridLine().foregroundStyle(Look.grid)
                     AxisValueLabel { Text("\(whole(mark.as(Double.self) ?? 0))°").foregroundStyle(Look.dim) }
                 }

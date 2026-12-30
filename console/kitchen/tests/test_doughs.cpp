@@ -87,15 +87,20 @@ static void testWhereATemperatureIsDrawn()
     Dough d;
     d.low = 25.0;
     d.high = 28.0;
-    // With nothing read: a degree around the range.
+    // With nothing read: a degree under the range, and its own top.
     kitchen::DoughSpan span = kitchen::doughSpan(d);
-    CHECK(span.bottom == 24.0 && span.top == 29.0);
+    CHECK(span.bottom == 24.0 && span.top == 28.0);
+    // What shows as 28.0 is in the range; over it, there is room above.
+    d.temps = {Dough::Reading{25.4, 28.04}};
+    CHECK(kitchen::doughSpan(d).top == 28.0);
+    d.temps = {Dough::Reading{25.4, 28.1}};
+    CHECK(kitchen::doughSpan(d).top == 29.0);
     d.temps = {Dough::Reading{23.4, 24.0}, std::nullopt, Dough::Reading{26.0, 29.2}};
     span = kitchen::doughSpan(d);
-    CHECK(span.bottom == 22.0 && span.top == 31.0);
-    CHECK(kitchen::doughHalf(31.0, span, 19) == 0);
+    CHECK(span.bottom == 22.0 && span.top == 30.0);
+    CHECK(kitchen::doughHalf(30.0, span, 19) == 0);
     CHECK(kitchen::doughHalf(22.0, span, 19) == 18);
-    CHECK(kitchen::doughHalf(26.5, span, 19) == 9);
+    CHECK(kitchen::doughHalf(26.0, span, 19) == 9);
     CHECK(kitchen::doughHalf(99.0, span, 19) == 0 && kitchen::doughHalf(-9.0, span, 19) == 18);
     CHECK(kitchen::doughHalf(26.5, span, 1) == 0 && kitchen::doughHalf(26.5, {1.0, 1.0}, 8) == 0);
 }

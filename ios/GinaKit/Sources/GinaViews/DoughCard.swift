@@ -213,13 +213,22 @@ struct DoughGraph: View, Equatable {
         }
     }
 
+    /// The graph's top: the range's own, and higher only where the box, the
+    /// dough or a measurement went over it.
+    private var top: Double {
+        let dough = dough(max(from, track.from ?? now), now, "dough") + dough(now, warmAt ?? now, "to come")
+        let all = box.map(\.celsius) + dough.map(\.celsius) + track.readings.filter { $0.at >= from }.map(\.celsius)
+        return ProofingReading.top(all, over: range.upperBound)
+    }
+
     var body: some View {
-        Chart {
+        let top = top
+        return Chart {
             RectangleMark(yStart: .value("From", range.lowerBound), yEnd: .value("To", range.upperBound))
                 .foregroundStyle(Look.on.opacity(0.18))
             ForEach(Array(fridge.enumerated()), id: \.offset) { _, time in
                 RectangleMark(xStart: .value("In", max(from, time.start)), xEnd: .value("Out", max(from, time.end)),
-                              yStart: .value("From", 0.0), yEnd: .value("To", 32.0))
+                              yStart: .value("From", 0.0), yEnd: .value("To", top))
                     .foregroundStyle(Look.time.opacity(0.1))
                     .annotation(position: .overlay) {
                         if time.duration > end.timeIntervalSince(from) / 4 {
@@ -251,7 +260,7 @@ struct DoughGraph: View, Equatable {
             }
         }
         .chartXScale(domain: from...end)
-        .chartYScale(domain: (folds.isEmpty ? 0 : -6)...32)
+        .chartYScale(domain: (folds.isEmpty ? 0 : -6)...top)
         .chartYAxis {
             AxisMarks(position: .leading, values: [0, 10, 20, 27]) { mark in
                 AxisGridLine().foregroundStyle(Look.thread)

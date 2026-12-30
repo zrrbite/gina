@@ -67,14 +67,18 @@ private func reading(_ celsius: String, readAgo: Double = 1, minutes: Minutes = 
     #expect(try reading("null").minutesRight(hours: 1) == (0, 0))
 }
 
-@Test func theGraphHasRoomAroundTheLines() throws {
+@Test func theGraphEndsAtTheTopOfTheRangeUnlessALineGoesOver() throws {
+    // The range here is 25 to 29.
     func scale(_ celsius: Double) throws -> ClosedRange<Double> {
         let r = try reading("27", minutes: [(2, 27), (1, 27)], other: "20", otherMinutes: [(2, celsius)])
         return r.scale(r.lines(hours: 1))
     }
-    #expect(try scale(27) == 23...31)
-    #expect(try scale(23.8) == 23...31)
-    #expect(try scale(20.2) == 19...31)
+    #expect(try scale(27) == 23...29)
+    #expect(try scale(23.8) == 23...29)
+    #expect(try scale(20.2) == 19...29)
+    // What shows as 29.0 is in the range; over it, there is room above the line.
+    #expect(try scale(29.04) == 23...29)
+    #expect(try scale(29.1) == 23...30)
     #expect(try scale(31) == 23...32)
 }
 

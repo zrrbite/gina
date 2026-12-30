@@ -67,11 +67,20 @@ public struct ProofingReading: Decodable, Equatable, Sendable {
         return (points.filter { range.contains(Self.shown($0.celsius)) }.count, points.count)
     }
 
-    /// What the graph goes from and to: whole degrees, with room around the
-    /// lines and the range, so that none runs along the edge.
+    /// What the graph goes from and to, in whole degrees. Below there is room
+    /// under the lines and the range. The top is the range's own, so that the
+    /// range fills the graph: it goes higher only where a line does.
     func scale(_ lines: [Line]) -> ClosedRange<Double> {
-        let all = lines.flatMap(\.points).map(\.celsius) + [range.lowerBound - 1, range.upperBound + 1]
-        return ((all.min() ?? 0) - 0.5).rounded(.down)...((all.max() ?? 0) + 0.5).rounded(.up)
+        let all = lines.flatMap(\.points).map(\.celsius)
+        let low = ((all + [range.lowerBound - 1]).min() ?? 0) - 0.5
+        return low.rounded(.down)...Self.top(all, over: range.upperBound)
+    }
+
+    /// The top of a graph of these: the range's, or with room over the
+    /// warmest where that shows as over the range.
+    public static func top(_ celsius: [Double], over high: Double) -> Double {
+        guard let warmest = celsius.max(), shown(warmest) > high else { return high }
+        return (warmest + 0.5).rounded(.up)
     }
 
     /// Minutes, oldest first, as a line with its gaps.
