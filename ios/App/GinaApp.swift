@@ -4,6 +4,7 @@ import GinaKit
 import GinaViews
 import ProofingKit
 import SwiftUI
+import WidgetKit
 
 @main struct GinaApp: App {
     @StateObject private var book: TimerBook
@@ -37,7 +38,11 @@ import SwiftUI
         }
         let plans = PlanBook(folder: .applicationSupportDirectory, reminders: PhoneReminders())
         // Once what is under way in the book is done.
-        book.onChange = { [weak book] in Task { if let book { plans.follow(book) } } }
+        book.onChange = { [weak book] in
+            guard let book else { return }
+            Self.post(book.timers)
+            Task { plans.follow(book) }
+        }
         self.plans = plans
         let coffee = Coffee(link: GinaLink())
         let log = BrewLog(folder: .applicationSupportDirectory)
@@ -88,11 +93,19 @@ import SwiftUI
         }
     }
 
+    /// The running timers to the home screen's widget, when they changed.
+    private static func post(_ timers: [KitchenTimer]) {
+        if TimerBoard(timers).write(to: TimerBoard.shared) {
+            WidgetCenter.shared.reloadTimelines(ofKind: TimerBoard.kind)
+        }
+    }
+
     private func back() {
         grace?.cancel()
         grace = nil
         coffee.resume()
         book.wake()
+        Self.post(book.timers)
         plans.follow(book)
         Task { await display.refresh() }
     }
