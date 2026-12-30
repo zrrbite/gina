@@ -113,18 +113,21 @@ std::optional<Doughs> parseDoughs(const std::string &_out)
             {
                 continue;
             }
-            std::vector<std::optional<double>> temps;
+            std::vector<std::optional<Dough::Reading>> temps;
             bool ok = true;
             for (const std::string &v : values)
             {
-                double c = 0.0;
+                // "24.10~26.30", or one number for both.
+                const std::vector<std::string> ends = split(v, '~');
+                Dough::Reading r;
                 if (v == "-")
                 {
                     temps.push_back(std::nullopt);
                 }
-                else if (number(v, -50.0, 100.0, c))
+                else if (ends.size() <= 2 && number(ends.front(), -50.0, 100.0, r.coldest) &&
+                         number(ends.back(), -50.0, 100.0, r.warmest) && r.coldest <= r.warmest)
                 {
-                    temps.push_back(c);
+                    temps.push_back(r);
                 }
                 else
                 {
@@ -189,12 +192,12 @@ DoughSpan doughSpan(const Dough &_d)
 {
     double lowest = _d.low;
     double highest = _d.high;
-    for (const std::optional<double> &t : _d.temps)
+    for (const std::optional<Dough::Reading> &t : _d.temps)
     {
         if (t)
         {
-            lowest = std::min(lowest, *t);
-            highest = std::max(highest, *t);
+            lowest = std::min(lowest, t->coldest);
+            highest = std::max(highest, t->warmest);
         }
     }
     return {std::floor(lowest) - 1.0, std::ceil(highest) + 1.0};

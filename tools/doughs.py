@@ -21,7 +21,7 @@ after it:
     sub     <text>
     step    <the running step's timer, as the phone named it>
     bulk    <percent>  <text>
-    graph   <low>  <high>  <a temperature a column, or ->, with commas>
+    graph   <low>  <high>  <coldest~warmest a column, or ->, with commas>
     mark    <column>  <column its text starts at>  <text>  <done|next|now|fridge>
     hour    <column its text starts at>  <HH:MM>
     fact    <name>  <text>
@@ -264,6 +264,9 @@ def facts(d, now):
     left = d.out or d.oven
     if left is not None:
         out.append(("fridge", "%s, out %s" % (length(left - d.fridge), when(left, now))))
+    elif stage(d, now) == "bakes":
+        # Put away, or left untold: nobody says it is in there still.
+        out.append(("fridge", "in %s, the rest wasn't told" % when(d.fridge, now)))
     else:
         out.append(("fridge", "since %s, %s so far" % (when(d.fridge, now), length(now - d.fridge))))
     if d.oven is not None and d.baked is not None:
@@ -307,14 +310,16 @@ def graph(d, now, cols):
     def col(at):
         return min(cols - 1, max(0, int(warm(at) / whole * (cols - 1) + 0.5)))
 
-    sums = [[0.0, 0] for _ in range(cols)]
+    # A column is several minutes: it is drawn from the coldest of them to
+    # the warmest, so the few minutes the lid was off for a fold still show.
+    spans = [None] * cols
     for at, c in in_box(d, now):
-        s = sums[col(at)]
-        s[0], s[1] = s[0] + c, s[1] + 1
+        k = col(at)
+        spans[k] = (c, c) if spans[k] is None else (min(spans[k][0], c), max(spans[k][1], c))
     lines = []
-    if any(n for _, n in sums):
+    if any(spans):
         lines.append(("graph", "%g" % d.low, "%g" % d.high,
-                      ",".join("%.2f" % (t / n) if n else "-" for t, n in sums)))
+                      ",".join("%.2f~%.2f" % s if s else "-" for s in spans)))
 
     # The marks, each centred under its moment where there is room.
     marks = [(col(a), "fridge " + length(b - a), "fridge") for a, b in waits]
@@ -342,9 +347,14 @@ def graph(d, now, cols):
     rank = {"now": 0, "fridge": 0, "next": 1, "done": 2}
     placed = []
     for at, text, kind in sorted(marks, key=lambda m: (rank[m[2]], -m[0])):
-        left = min(max(0, at - len(text) // 2), cols - len(text))
-        if all(left > l + len(t) or left + len(text) < l for _, l, t, _ in placed):
-            placed.append((at, left, text, kind))
+        ideal = min(max(0, at - len(text) // 2), cols - len(text))
+        # Beside its moment when there is no room under it, as near as it
+        # gets, while it still touches its own tick.
+        for left in sorted(range(max(0, at - len(text)), min(at + 1, cols - len(text)) + 1),
+                           key=lambda l: abs(l - ideal)):
+            if all(left > l + len(t) or left + len(text) < l for _, l, t, _ in placed):
+                placed.append((at, left, text, kind))
+                break
     lines += [("mark", str(at), str(left), text, kind) for at, left, text, kind in sorted(placed)]
     for k in range(4):
         text = clock(moment(whole * k / 3.0))
@@ -508,7 +518,7 @@ def selftest():
                               "step\tBREAD FOLD 2", "bulk\t41\t2 h 05 of 5 h 00"], "the one under way")
         values = focaccia[5].split("\t")
         check(values[:3] + [len(values[3].split(","))], ["graph", "25", "28", 64], "its graph, a value a column")
-        check(values[3].split(",")[0], "26.00", "from the minutes the phone had")
+        check(values[3].split(",")[0], "26.00~26.00", "from the minutes the phone had, coldest to warmest")
         check(values[3].split(",")[-1], "-", "and none where the time is yet to come")
         check([l.split("\t")[3:] for l in focaccia if l.startswith("mark\t")],
               [["STRETCH", "done"], ["FOLD 1", "done"], ["now", "now"], ["fold 2", "next"]],

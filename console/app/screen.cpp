@@ -5635,35 +5635,49 @@ std::vector<std::string> doughBody(const View &_v, int _cols, int _rows)
                     }
                 }
             }
-            const std::optional<double> &t = d.temps[static_cast<std::size_t>(x)];
+            const std::optional<kitchen::Dough::Reading> &t =
+                d.temps[static_cast<std::size_t>(x)];
             if (t)
             {
-                // The curve is one line: a column reaches up or down to
+                // A column is drawn from its warmest minute down to its
+                // coldest, so the minutes the lid was off still show. And
+                // the curve is one line: a column reaches up or down to
                 // where the column before it left off, so a jump between
                 // two of them isn't two loose dots.
-                const int half = kitchen::doughHalf(*t, span, halves);
-                int from = half;
+                int top = kitchen::doughHalf(t->warmest, span, halves);
+                int bottom = kitchen::doughHalf(t->coldest, span, halves);
                 if (x > 0 && d.temps[static_cast<std::size_t>(x - 1)])
                 {
-                    const int before = kitchen::doughHalf(
-                        *d.temps[static_cast<std::size_t>(x - 1)], span, halves);
-                    from = before > half ? before - 1 : before < half ? before + 1 : half;
+                    const kitchen::Dough::Reading &b = *d.temps[static_cast<std::size_t>(x - 1)];
+                    const int beforeTop = kitchen::doughHalf(b.warmest, span, halves);
+                    const int beforeBottom = kitchen::doughHalf(b.coldest, span, halves);
+                    if (beforeTop > bottom + 1)
+                    {
+                        bottom = beforeTop - 1; // the one before lies wholly under it
+                    }
+                    else if (beforeBottom < top - 1)
+                    {
+                        top = beforeBottom + 1; // or wholly over it
+                    }
                 }
-                // Judged on the tenth, as the top bar's is.
-                const long tenths = std::lround(*t * 10.0);
-                const bool right = tenths >= std::lround(d.low * 10.0) &&
-                                   tenths <= std::lround(d.high * 10.0);
-                const int colour = right ? GREEN : YELLOW;
-                const bool inksUpper = std::min(from, half) <= 2 * y && 2 * y <= std::max(from, half);
-                const bool inksLower =
-                    std::min(from, half) <= 2 * y + 1 && 2 * y + 1 <= std::max(from, half);
+                // Green inside the range's two lines, yellow outside them.
+                const auto colourOf = [&](int _half)
+                { return _half >= highHalf && _half <= lowHalf ? GREEN : YELLOW; };
+                const bool inksUpper = top <= 2 * y && 2 * y <= bottom;
+                const bool inksLower = top <= 2 * y + 1 && 2 * y + 1 <= bottom;
                 if (inksUpper || inksLower)
                 {
-                    upper = inksUpper ? colour : 0;
-                    lower = inksLower ? colour : 0;
+                    upper = inksUpper ? colourOf(2 * y) : 0;
+                    lower = inksLower ? colourOf(2 * y + 1) : 0;
                 }
             }
-            if (upper != 0 && lower != 0)
+            if (upper != 0 && lower != 0 && upper != lower)
+            {
+                // The curve crossing a line of the range in one cell: one
+                // colour a cell, and out of the range is what to see.
+                r.add("\xE2\x96\x88", YELLOW);
+            }
+            else if (upper != 0 && lower != 0)
             {
                 r.add("\xE2\x96\x88", upper); // █: the curve going up or down through the cell
             }

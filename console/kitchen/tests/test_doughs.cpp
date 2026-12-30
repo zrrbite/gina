@@ -15,7 +15,7 @@ static const char *SAID =
     "sub\t500 g flour \xC2\xB7 80 % water \xC2\xB7 begun 14:25\n"
     "step\tBREAD FOLD 2\n"
     "bulk\t41\tbulk 2 h 05 of 5 h 00\n"
-    "graph\t25\t28\t24.20,26.00,-,27.50\n"
+    "graph\t25\t28\t24.20,25.10~26.00,-,27.50\n"
     "mark\t0\t0\tSTRETCH\tdone\n"
     "mark\t2\t1\tnow\tnow\n"
     "mark\t3\t3\tfold 2\tnext\n"
@@ -27,6 +27,8 @@ static const char *SAID =
     "dough\tbakes\tBREAD\t28 Dec\n"
     "graph\t28\t25\t1,2\n"
     "graph\t25\t28\t1,warm\n"
+    "graph\t25\t28\t3~2\n"
+    "graph\t25\t28\t1~2~3\n"
     "bulk\t141\tx\n"
     "dough\tbakes\tPIZZA\t27 Dec\n";
 
@@ -41,7 +43,8 @@ static void testWhatTheScriptSays()
     CHECK(f.sub == "500 g flour \xC2\xB7 80 % water \xC2\xB7 begun 14:25");
     CHECK(f.bulkPct == 41 && f.bulkText == "bulk 2 h 05 of 5 h 00");
     CHECK(f.low == 25.0 && f.high == 28.0 && f.temps.size() == 4);
-    CHECK(f.temps[0] == 24.2 && !f.temps[2].has_value() && f.temps[3] == 27.5);
+    CHECK(f.temps[0]->coldest == 24.2 && f.temps[0]->warmest == 24.2 && !f.temps[2].has_value());
+    CHECK(f.temps[1]->coldest == 25.1 && f.temps[1]->warmest == 26.0 && f.temps[3]->warmest == 27.5);
     CHECK(f.marks.size() == 3 && f.marks[1].col == 2 && f.marks[1].left == 1);
     CHECK(f.marks[2].text == "fold 2" && f.marks[2].kind == Dough::Mark::Kind::Next);
     CHECK(f.marks[1].text == "now" && f.marks[1].kind == Dough::Mark::Kind::Now);
@@ -87,7 +90,7 @@ static void testWhereATemperatureIsDrawn()
     // With nothing read: a degree around the range.
     kitchen::DoughSpan span = kitchen::doughSpan(d);
     CHECK(span.bottom == 24.0 && span.top == 29.0);
-    d.temps = {23.4, std::nullopt, 29.2};
+    d.temps = {Dough::Reading{23.4, 24.0}, std::nullopt, Dough::Reading{26.0, 29.2}};
     span = kitchen::doughSpan(d);
     CHECK(span.bottom == 22.0 && span.top == 31.0);
     CHECK(kitchen::doughHalf(31.0, span, 19) == 0);

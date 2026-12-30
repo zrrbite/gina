@@ -60,10 +60,17 @@ struct Dough
     std::string step;  // the timer of its running step, as the phone named it; empty: none
     int bulkPct = -1;  // how far the bulk has come; < 0: not said
     std::string bulkText;
-    // The box, a temperature a column; none where it has none. Empty: no graph.
+    // The box, a column at a time: the coldest and the warmest of its
+    // minutes; none where it has none. Empty: no graph. low and high are the
+    // range the dough wants.
+    struct Reading
+    {
+        double coldest = 0.0;
+        double warmest = 0.0;
+    };
     double low = 0.0;
     double high = 0.0;
-    std::vector<std::optional<double>> temps;
+    std::vector<std::optional<Reading>> temps;
     std::vector<Mark> marks;
     std::vector<Hour> hours;
     std::vector<Fact> facts;
