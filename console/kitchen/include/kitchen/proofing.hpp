@@ -33,7 +33,7 @@ struct Proofing
 // the first line, and nothing but those four. Anything else is none.
 std::optional<Proofing> parseProofing(const std::string &_out);
 
-// The top bar's text: "proof 26.9°", "proof 24.2° cold", "proof 29.6° warm",
+// The top bar's text: "proof 26.9°", "proof 24.2° cold", "proof 28.6° warm",
 // "proof sensor fault" or "proof silent".
 std::string proofingText(const Proofing &_p);
 
