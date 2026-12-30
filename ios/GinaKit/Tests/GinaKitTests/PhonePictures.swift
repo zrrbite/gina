@@ -280,16 +280,20 @@ import Testing
             book.measured(13, now: at(750))
             fold = 870
         }
-        for i in 0..<3 {
+        /// Until its timer rings.
+        func ring() { fold += Double(book.timers.first?.minutes ?? 60) }
+        for i in 0..<(pauses > 0 ? 2 : 3) {
             await book.startStep(Bake.steps[2], now: at(fold))
             if pauses > 1, i == 1 {
                 book.pauseBake(now: at(fold + 30))
-                await book.takeOut(now: at(fold + 330))
-                fold += 420
+                fold += 330
+                await book.takeOut(now: at(fold))
             }
-            fold += 60
+            ring()
         }
-        for _ in 0..<100 where (book.freshJar(at: at(fold - 5))?.risen ?? 0) < 24 { book.adjustJar(1, box: nil, now: at(fold - 5)) }
+        let jarAt = at(fold - 40)
+        book.adjustJar(-1, box: nil, now: jarAt)
+        while let risen = book.freshJar(at: jarAt)?.risen, risen > 24 { book.adjustJar(-1, box: nil, now: jarAt) }
         await book.startStep(Bake.steps[3], now: at(fold))
         if isKnown {
             let bake = try #require(log.bakes.first)

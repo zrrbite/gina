@@ -147,13 +147,16 @@ private func box(_ celsius: (Int) -> Double, to end: Int) -> BoxReadings {
     #expect(abs(progress.done - last.done) < 0.01 && progress.aim == last.aim && progress.jar == last.jar)
     #expect(bake.events.map(\.what) == [
         .step("PREFERMENT"), .step("FIRST STRETCH"), .step("COIL FOLD 1"), .pause, .step("COIL FOLD 1"),
-        .dough(12), .step("COIL FOLD 2"), .jar(risen), .over,
+        .dough(12), .notDone("COIL FOLD 2"), .jar(risen), .over, // it had time on top still
     ])
     #expect(bake.events.map(\.minutes) == [20, 30, 30, 620, 135, nil, 60, nil, nil]) // until each rang
-    #expect(bake.foldStarts.map(\.number) == [1, 2] && bake.foldStarts.map(\.at) == [at(50), at(900)])
+    #expect(bake.folds == 1 && bake.foldsDone.map(\.number) == [1] && bake.foldsDone.map(\.at) == [at(835)])
+    #expect(bake.boxInBulk?.celsius == 23 && bake.boxInBulk?.right == 0)
     // Its box average is of the bulk, as before: the preferment isn't of it.
     #expect(BakeComparison(bake, bake).left.count == 60)
     // One kept before there was an aim has no bar, and its events all the same.
     let old = BakeRecord(flourG: 400, waterPct: 80, folds: 0, laps: Array(bake.laps.prefix(2)), fridgeAt: at(60))
+    let whole = BakeRecord(flourG: 400, waterPct: 80, folds: 2, laps: bake.laps, fridgeAt: at(960))
+    #expect(whole.foldsDone.map(\.at) == [at(835), at(960)] && whole.events.map(\.what).suffix(2) == [.step("COIL FOLD 2"), .over])
     #expect(old.progress == nil && old.events.map(\.what) == [.step("PREFERMENT"), .step("FIRST STRETCH"), .over])
 }

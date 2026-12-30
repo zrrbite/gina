@@ -114,7 +114,7 @@ struct DoughGraph: View, Equatable {
     let from: Date
     let now: Date
     let warmAt: Date?
-    /// Of a bake that is over: when its folds began and what its jar said.
+    /// Of a bake that is over: when its folds were done and what its jar said.
     private var folds: [Fold] = []
     private var jars: [JarReading] = []
     private var isOver = false
@@ -136,24 +136,33 @@ struct DoughGraph: View, Equatable {
         self.init(track: track, box: readings?.minutes ?? [],
                   range: (readings?.low ?? 25)...max(readings?.low ?? 25, readings?.high ?? 29),
                   fridge: bake.pauses ?? [], from: whole.start, now: whole.end, warmAt: nil)
-        folds = bake.foldStarts.map { Fold(id: $0.number, at: $0.at) }
+        folds = bake.foldsDone.map { Fold(id: $0.number, at: $0.at) }
         jars = bake.jars ?? []
         isOver = true
     }
 
     /// What its lines are.
     struct Key: View {
-        var folds = false
-        var jars = false
+        private var hasBox = true
+        private var rest: [String] = []
+
+        init() {}
+        init(of bake: BakeRecord) {
+            hasBox = bake.readings?.minutes.isEmpty == false
+            if !bake.foldsDone.isEmpty { rest.append("below: folds done") }
+            if bake.jars != nil { rest.append("on top: the jar") }
+            if bake.dough?.readings.isEmpty == false { rest.append("white dot: dough, measured") }
+        }
 
         var body: some View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 16) {
-                    line("Box, measured", Look.coffee, [])
+                    if hasBox { line("Box, measured", Look.coffee, []) }
                     line("Dough, estimated", Look.time, [5, 4])
                 }
-                if folds || jars {
-                    Text([folds ? "Below: the folds" : nil, jars ? "on top: the jar" : nil].compactMap { $0 }.joined(separator: ", "))
+                if !rest.isEmpty {
+                    let text = rest.joined(separator: ", ")
+                    Text(text.prefix(1).uppercased() + text.dropFirst())
                 }
             }
             .font(.footnote).foregroundStyle(Look.dim)
@@ -233,7 +242,7 @@ struct DoughGraph: View, Equatable {
                 RuleMark(x: .value("Time", jar.at))
                     .foregroundStyle(.white.opacity(0.5))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
-                    .annotation(position: .top, spacing: 2) { Text("\(jar.risen) %").font(.caption2.weight(.bold)).foregroundStyle(.white) }
+                    .annotation(position: .top, spacing: 2, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) { Text("\(jar.risen) %").font(.caption2.weight(.bold)).foregroundStyle(.white) }
             }
             // On top: one just measured is where the dough is now.
             ForEach(track.readings.filter { $0.at >= from }) { reading in

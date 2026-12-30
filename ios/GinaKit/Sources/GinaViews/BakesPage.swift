@@ -28,27 +28,39 @@ struct BakeSummary: View, Equatable {
             .foregroundStyle(Look.dim)
             if let bulk = bake.progress { BulkDone(bulk: bulk) }
             if let dough = bake.dough, !dough.isEmpty, let whole = bake.whole {
-                DoughGraph(bake, dough, whole).equatable().frame(height: 190)
-                DoughGraph.Key(folds: !bake.foldStarts.isEmpty, jars: !(bake.jars ?? []).isEmpty)
-                timeline
+                DoughGraph(bake, dough, whole).equatable().frame(height: 190).padding(.top, bake.jars == nil ? 0 : 10)
+                DoughGraph.Key(of: bake)
+                if let box = bake.boxInBulk {
+                    Text("Box \(String(format: "%.1f°", box.celsius)) on average, \(box.right) % in the green")
+                        .font(.subheadline.monospacedDigit()).foregroundStyle(.white)
+                } else {
+                    noBox
+                }
+                timeline(bake.events)
             } else if let box = bake.readings, box.minutes.count > 1 {
                 PastProofing(minutes: box.minutes.map { ($0.at, $0.celsius) }, range: box.low...max(box.low, box.high),
                              marks: bake.laps.map { ProofingMark(name: $0.run.title, from: $0.run.from, to: $0.run.to) })
                 // It has the steps already.
-                if bake.jars != nil { timeline }
+                if let jars = bake.jars {
+                    timeline(jars.map { .init(at: $0.at, what: .jar($0.risen), minutes: nil) })
+                }
             } else {
-                timeline
-                Text("No temperatures from the proofing box.").font(.subheadline).foregroundStyle(Look.dim)
+                timeline(bake.events)
+                noBox
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// Every step, pause and reading, from the first to the fridge.
-    private var timeline: some View {
+    private var noBox: some View {
+        Text("No temperatures from the proofing box.").font(.subheadline).foregroundStyle(Look.dim)
+    }
+
+    /// One thing that happened after another.
+    private func timeline(_ events: [BakeRecord.Event]) -> some View {
         Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
-            ForEach(bake.events) { event in
+            ForEach(events) { event in
                 let (name, value, isPause) = words(event)
                 GridRow {
                     Text(clock(event.at)).foregroundStyle(Look.dim)
@@ -68,6 +80,7 @@ struct BakeSummary: View, Equatable {
         let length = event.minutes.map { Kitchen.length(minutes: $0) } ?? ""
         return switch event.what {
         case .step(let title): (title, length, false)
+        case .notDone(let title): (title, "\(length), not done", false)
         case .pause: ("FRIDGE PAUSE", length, true)
         case .jar(let risen): ("Jar", "\(risen) % risen", false)
         case .dough(let celsius): ("Dough, measured", String(format: "%.1f°", celsius), false)
