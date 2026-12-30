@@ -305,7 +305,7 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
 
     /// The dough is out of the fridge: the step it broke off goes on, with the
     /// time on top that the dough takes to warm up. After a whole step the next
-    /// is ready, and gets that time when it starts.
+    /// one starts, with that time too: a timer runs either way.
     public func takeOut(now: Date = .now) async {
         guard let waited = pause else { return }
         if let title = waited.title, let step = waited.step {
@@ -317,11 +317,10 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
             (stepTimer, stepGiven) = (timer.id, minutes)
             bake.touch(now: now)
             onStart?(timer)
-        } else {
-            endPause(now: now)
-            bake.touch(now: now)
+            save()
+        } else if let next = bake.next {
+            await startStep(next, now: now)
         }
-        save()
     }
 
     /// The dough as it warms up from now, or has since it was taken out.

@@ -195,7 +195,7 @@ import Testing
         page("It waits, in a fold", await book(paused: 115), 840),
         page("It waits, between two", await book(paused: 150), 840),
         page("Out again, the fold goes on", await book(paused: 115, out: 840), 860),
-        page("Out again, a fold to start", await book(paused: 150, out: 840), 860),
+        page("Out again, the next fold", await book(paused: 150, out: 840), 860),
     ]
     let row = HStack(alignment: .top, spacing: 20) { ForEach(0..<6) { shots[$0] } }
     try draw(row.padding(20).background(Color(white: 0.25)), to: folder.appending(path: "pause.png"))

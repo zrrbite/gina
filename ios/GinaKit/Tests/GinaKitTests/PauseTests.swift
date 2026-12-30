@@ -99,8 +99,14 @@ private func at(_ minutes: Double) -> Date { Date(timeIntervalSince1970: 1_000_0
     let pause = try #require(book.pause)
     #expect(pause.title == nil && book.timers.isEmpty && book.line(at: at(155)).folds == 2)
     #expect(book.line(at: at(155)).rows.map(\.place) == [.skipped, .done, .paused(pause), .later])
+    // Out, the next one starts: its hour, and the time the dough takes to warm up.
+    let first = book.extraMinutes(for: 60, at: at(1000))
     await book.takeOut(now: at(1000))
-    #expect(book.timers.isEmpty && book.line(at: at(1000)).rows.map(\.place) == [.skipped, .done, .ready, .choice])
+    #expect(book.pause == nil && book.timers.map(\.title) == ["COIL FOLD 3"] && book.timers[0].minutes == 60 + first)
+    #expect(book.line(at: at(1000)).folds == 2)
+    // Stopped, it is ready, and the dough goes on warming.
+    book.remove(book.timers[0], now: at(1001))
+    #expect(book.timers.isEmpty && book.line(at: at(1001)).rows.map(\.place) == [.skipped, .done, .ready, .choice])
     let warm = try #require(book.warming(at: at(1030)))
     #expect(warm.celsius > 3 && warm.celsius < 12 && warm.warmAt > at(1200))
     let extra = book.extraMinutes(for: 60, at: at(1030))
@@ -160,6 +166,10 @@ private func at(_ minutes: Double) -> Date { Date(timeIntervalSince1970: 1_000_0
     book.pauseBake(now: at(115))
     let (before, extra) = (book.warmMinutes, book.extraMinutes(for: 35, at: at(900)))
     #expect(before == 300) // of 985 g
+    // Less flour warms up sooner.
+    for _ in 0..<2 { book.bake.adjustFlour(-1) }
+    #expect(book.bake.flourG == 400 && book.warmMinutes == 240)
+    for _ in 0..<2 { book.bake.adjustFlour(1) }
     for _ in 0..<8 { book.adjustWarmth(-1) }
     #expect(book.warmMinutes == 180 && book.extraMinutes(for: 35, at: at(900)) < extra)
     let again = freshBook(Rung(), folder)
