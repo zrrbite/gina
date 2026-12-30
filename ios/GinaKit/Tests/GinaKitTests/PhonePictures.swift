@@ -346,13 +346,14 @@ import Testing
     let pages = [try await page(now: 262), try await page(now: 345, focaccia: true),
                  try await page(now: 1290, focaccia: true, rolls: [1235], both: true),
                  try await page(now: 1310, focaccia: true, rolls: [1235, 1282], both: true),
-                 try await page(now: 1330, focaccia: true, rolls: [1235, 1282, 1317], both: true)]
+                 try await page(now: 1330, focaccia: true, rolls: [1235, 1282, 1317], both: true),
+                 try await page(now: 1330, rolls: [1235, 1282, 1317])] // the rolls alone, for BAKES
     let names = ["Into the fridge", "A new bake beside it", "Out, and the next waits", "In the oven", "Baked", "In BAKES"]
     let row = HStack(alignment: .top, spacing: 20) {
         ForEach(0..<6) { i in
             VStack(spacing: 8) {
                 Group {
-                    if i < 5 { pages[i].0 } else { BakesPage(log: pages[4].1).list.padding() }
+                    if i < 5 { pages[i].0 } else { BakesPage(log: pages[5].1).list.padding() }
                 }
                 .frame(width: 375, height: 812, alignment: .top)
                 .background(Look.paper, in: RoundedRectangle(cornerRadius: 30))

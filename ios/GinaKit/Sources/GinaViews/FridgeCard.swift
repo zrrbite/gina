@@ -41,6 +41,7 @@ struct FridgeCard: View {
                 }
                 if bake.stage == .fridge {
                     small("Put away") { log.put(bake, away: true) }
+                        .padding(.leading, 6) // not under a thumb that meant the button
                         .accessibilityHint("It stays in BAKES, as it is")
                 } else {
                     small("Undo") { log.moveBack(bake) }.accessibilityLabel("Undo \(title.lowercased())")
@@ -98,7 +99,7 @@ struct FridgeCard: View {
         Button(action: action) {
             Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Look.dim)
                 .padding(.horizontal, 8)
-                .frame(minHeight: 52)
+                .frame(minHeight: done == nil ? 44 : 52)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
