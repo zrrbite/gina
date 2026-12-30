@@ -122,6 +122,13 @@ should show in the watch's Smart Stack, until it ends or is taken away. A timer
 of 8 hours or more rings but shows no countdown: iOS takes anything off the
 lock screen after 8 hours. The countdown has not been seen on a phone yet.
 
+**After an install over the app** iOS takes the countdowns off the lock
+screen: it ends the cards of the app it replaced, and keeps the alarms, which
+still ring. The app, when it is next opened, finds an alarm that counts with
+no card and sets it again for the time it has left, which puts the card back
+(`restoreCards` in `ios/App/PhoneAlarms.swift`). A timer with less than two
+minutes left is left alone.
+
 **Two timers at once.** iOS folds their countdowns on the lock screen into one
 card, with the edge of the second under it; a tap opens both, and locking folds
 them again. The app has no say in that. To see every running timer without a
