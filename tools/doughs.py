@@ -201,7 +201,9 @@ def sub(d, now):
         # The whole fermentation: from the first step until the oven, with no
         # timer set and in the fridge too, as on the phone.
         over = d.oven or d.baked
-        parts.append("%s %s" % ("fermented" if over else "fermenting", length((over or now) - d.start)))
+        # One put away or left untold has no end to count to: nothing is said.
+        if over or d.under_way or stage(d, now) != "bakes":
+            parts.append("%s %s" % ("fermented" if over else "fermenting", length((over or now) - d.start)))
     return DOT.join(parts)
 
 
@@ -593,6 +595,7 @@ def selftest():
         put("phone-now.json", {"at": 1, "bake": None})
         put("phone-bakes.json", [dict(cold, isAway=True)])
         check(lines(d, now)[0], "doughs\t0\t0\t1", "put away: a bake")
+        check(lines(d, now)[3].split(DOT)[-1][:5], "begun", "and no fermentation that counts on for ever")
 
         # The box's own minutes for the one under way.
         put("phone-now.json", live)
