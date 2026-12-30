@@ -103,7 +103,8 @@ public struct TimerBoardView: View {
                 Text("+ \(more) more").font(.caption.weight(.semibold)).foregroundStyle(Look.dim)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: lines.isEmpty ? .leading : .topLeading)
+        // In the middle: one or two lines leave room, and not all of it below.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 
     private func isDone(_ line: TimerBoard.Line) -> Bool { line.endsAt <= now }
