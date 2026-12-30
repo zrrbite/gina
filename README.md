@@ -363,8 +363,8 @@ in `~/.config/gina/timers` and `recent-timers`, so a restart picks them up;
 one that ended meanwhile is shown as having ended while the console was off.
 The console starts in the mode it was last in (`~/.config/gina/activity`).
 
-**Baking.** BAKING, on WHAT'S ON?, opens WHAT ARE WE BAKING?: SOURDOUGH
-and PIZZA. SOURDOUGH works out a loaf in baker's percentages: type the
+**Baking.** BAKING, on WHAT'S ON?, opens WHAT ARE WE BAKING?: SOURDOUGH,
+PIZZA and DOUGHS (the phone's, below). SOURDOUGH works out a loaf in baker's percentages: type the
 flour in grams and the water in percent, and the water in grams, the
 sourdough (20 % of the flour) and the salt (2 %) follow, rounded to the
 gram. The recipe stays in view on a line under the headline:
@@ -481,6 +481,22 @@ why. To hear it without the speakers:
 `tools/sonos_chime.py --say "Oven is done." --write /tmp/oven.wav`
 (`--voice da` for the Danish one), which saves the clip and asks no
 speaker.
+
+**The phone's doughs.** DOUGHS, the third line of WHAT ARE WE BAKING?, shows
+the iPhone app's doughs, in the app's own stages: NOW is the bread under way
+and any dough out of the fridge or in the oven, WAITING the ones in the
+fridge, BAKES the ones that are over. ↑↓ choose and Space opens one: the
+proofing box's temperature through it as a graph, the range the dough wants
+between two dotted lines, the steps and the hours under it, then the
+countdown of a running step, how far the bulk has come, and what is known of
+the bake (bulk, folds, the box, the fridge, the oven). There ← → go to the
+other doughs, and Space or a tap goes round them; Esc is back. Nothing can be
+changed here: the phone has the buttons. `tools/doughs.py` reads what the app
+left with the timers' page (`phone-now.json`, `phone-bakes.json` in
+`~/.config/gina/`), asks the proofing box for the newest minutes of the bread
+under way, and words all of it; the console asks it every 30 s while DOUGHS is
+up. The bread under way is as new as the app's last visit to the kitchen's
+Wi-Fi with a change to tell; its countdown is the timer's own.
 
 **Music.** MUSIC, on WHAT'S ON? after BAKING, plays the Sonos favorites and
 playlists on the speakers the `sonos` setting names, grouped so they play
