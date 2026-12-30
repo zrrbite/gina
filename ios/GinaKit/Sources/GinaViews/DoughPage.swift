@@ -231,6 +231,9 @@ struct WaitingPage: View {
             if book.pause != nil {
                 heading("PAUSED IN THE FRIDGE")
                 BakeSteps(book: book, line: line, now: now, box: box)
+                if let ferment = book.fermentation(at: now) {
+                    FermentNote(ferment: ferment, now: now).padding(.horizontal, 4)
+                }
                 if !book.track.isEmpty { DoughCard(book: book, box: box, celsius: celsius, now: now) }
             }
             if !cold.isEmpty { heading("IN THE FRIDGE") }

@@ -510,6 +510,16 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
         return time.duration - pauses.seconds(within: time)
     }
 
+    /// The whole fermentation of the bake under way: from its first step, the
+    /// preferment too, until now. It goes on with no timer set, and in the fridge.
+    public func fermentation(at now: Date) -> Fermentation? {
+        guard bake.isUnderWay, let from = laps.first?.run.from, from <= now else { return nil }
+        let cold = pauses + (pause.map { [DateInterval(start: $0.at, end: max($0.at, now))] } ?? [])
+        let grams = bake.parts.compactMap { Double($0.grams) }.reduce(0, +)
+        return Fermentation(from: from, to: now, isOver: false, cold: cold, dough: track.isEmpty ? nil : track,
+                            grams: grams)
+    }
+
     /// The time before a pause that the box is yet to be asked about, from the
     /// bake's first step on.
     public var boxWanted: DateInterval? {
@@ -654,11 +664,12 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
         save()
     }
 
-    /// When the app comes up: a bake forgotten in the fridge ends. One that waits
-    /// there doesn't, however long.
+    /// When the app comes up: a bake of which only steps were left out, long ago,
+    /// is forgotten. One with a step begun never is, with no timer set and however
+    /// long: its dough ferments on, until it goes into the fridge or is stopped.
     public func wake(now: Date = .now) {
         let running = timers.contains { kind(of: $0) == nil && !$0.isDone(at: now) }
-        bake.expire(running: running || pause != nil, now: now)
+        bake.expire(running: running || pause != nil || (bake.isUnderWay && !laps.isEmpty), now: now)
     }
 
     private func add(title: String, minutes: Int, now: Date) async -> KitchenTimer? {

@@ -24,6 +24,10 @@ struct BakeSummary: View, Equatable {
                 }
                 Text("\(bake.flourG) g flour, \(bake.waterPct) % water")
                 if let after = FridgeCard.lengths(bake) { Text(after) }
+                // Once it is over: one that waits has it on its card, as it grows.
+                if let ferment = bake.fermentation(at: bake.stageAt), ferment.isOver {
+                    ForEach(FermentNote.lines(ferment, now: ferment.to), id: \.self) { Text($0) }
+                }
             }
             .font(.subheadline.monospacedDigit())
             .foregroundStyle(Look.dim)

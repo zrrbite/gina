@@ -55,6 +55,7 @@ struct BulkCard: View {
             }
             .font(.subheadline)
             BulkParts(bulk: bulk)
+            if let ferment = book.fermentation(at: now) { FermentNote(ferment: ferment, now: now) }
             if let note { Text(note).font(.subheadline).foregroundStyle(.white).lineLimit(3) }
             if canRead, showsJar { JarRow(book: book, box: box, now: now) }
             if showsAim {
