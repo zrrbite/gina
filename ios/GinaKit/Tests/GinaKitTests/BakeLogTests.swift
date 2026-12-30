@@ -198,3 +198,41 @@ private func record(_ fridge: Double) -> BakeRecord {
     log.moveOn(log.bakes[0], now: at(700))
     #expect(BakeLog(folder: folder).bakes.first?.outAt == at(700))
 }
+
+@MainActor @Test func theFermentationGoesOnWithNoTimerAndInTheFridge() async throws {
+    let log = BakeLog(folder: freshFolder())
+    let book = TimerBook(folder: freshFolder(), alarms: Quiet())
+    book.onBaked = { log.add($0) }
+    #expect(book.fermentation(at: at(0)) == nil)
+    await book.startStep(Bake.steps[0], now: at(0))
+    await book.startStep(Bake.steps[1], now: at(20)) // rings at 50, and nothing is started after it
+    let idle = try #require(book.fermentation(at: at(120)))
+    #expect(idle.from == at(0) && idle.wholeS == 120 * 60 && idle.coldS == 0 && idle.coldWorth == 0 && !idle.isOver)
+    #expect(FermentNote.lines(idle, now: at(120)).count == 1)
+    // A pause in the fridge: it goes on, slowed.
+    book.pauseBake(now: at(130))
+    let paused = try #require(book.fermentation(at: at(250)))
+    #expect(paused.wholeS == 250 * 60 && paused.coldS == 120 * 60 && paused.warmS == 130 * 60)
+    #expect(paused.coldWorth > 0 && paused.coldWorth < 120)
+    await book.takeOut(now: at(250))
+    await book.startStep(Bake.steps[2], now: at(300))
+    await book.startStep(Bake.steps[3], now: at(360)) // into the fridge
+    #expect(book.fermentation(at: at(400)) == nil)
+    let cold = try #require(log.bakes.first?.fermentation(at: at(1000)))
+    #expect(cold.from == at(0) && cold.wholeS == 1000 * 60 && cold.coldS == (120 + 640) * 60 && !cold.isOver)
+    // Out of the fridge it ferments on, warm; the oven ends it.
+    log.moveOn(log.bakes[0], now: at(1200))
+    let out = try #require(log.bakes.first?.fermentation(at: at(1230)))
+    #expect(out.wholeS == 1230 * 60 && out.coldS == (120 + 840) * 60 && !out.isOver)
+    log.moveOn(log.bakes[0], now: at(1260))
+    log.moveOn(log.bakes[0], now: at(1300))
+    let baked = try #require(log.bakes.first?.fermentation(at: at(5000)))
+    #expect(baked.isOver && baked.to == at(1260) && baked.wholeS == 1260 * 60 && baked.coldS == 960 * 60)
+    // 16 hours of cold are worth a few hours of warmth: not none, and far from all.
+    #expect(baked.coldWorth >= 45 && baked.coldWorth <= 240)
+    let lines = FermentNote.lines(baked, now: at(5000))
+    #expect(lines.count == 3 && lines[0].hasPrefix("Fermented \(Kitchen.length(minutes: 1260)), from "))
+    #expect(lines[1] == "\(Kitchen.length(minutes: 300)) warm, \(Kitchen.length(minutes: 960)) cold retard")
+    // One with no steps has nothing to count from.
+    #expect(BakeRecord(flourG: 500, waterPct: 75, folds: 0, laps: [], fridgeAt: at(0)).fermentation(at: at(9)) == nil)
+}

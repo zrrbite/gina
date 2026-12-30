@@ -90,7 +90,8 @@ struct FridgeCard: View {
         let folds = bake.folds == 1 ? "1 fold" : "\(bake.folds) folds"
         let bulk = bake.bulkS.map { ", \(BakeSummary.length($0)) bulk" } ?? ""
         let dough = "\(bake.flourG) g flour, \(bake.waterPct) % water, \(folds)\(bulk)"
-        return Self.lengths(bake).map { "\(dough)\n\($0)" } ?? dough
+        let ferment = bake.fermentation(at: now).map { FermentNote.lines($0, now: now) } ?? []
+        return ([dough] + [Self.lengths(bake)].compactMap { $0 } + ferment).joined(separator: "\n")
     }
 
     /// "14 h 5 min in the fridge, 40 min out, 35 min in the oven", as far as it has come.
@@ -109,5 +110,37 @@ struct FridgeCard: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// How long the dough has fermented in all, and how much of that in the cold,
+/// where it is slowed and not stopped.
+struct FermentNote: View {
+    let ferment: Fermentation
+    let now: Date
+
+    var body: some View {
+        let lines = Self.lines(ferment, now: now)
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(lines.indices, id: \.self) { i in
+                Text(lines[i]).foregroundStyle(i == 0 ? .white : Look.dim)
+            }
+        }
+        .font(.subheadline.monospacedDigit())
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// "Fermenting 19 h 40, since 22.26", and with a fridge on the way what was
+    /// warm, what was cold, and what the cold was worth.
+    static func lines(_ ferment: Fermentation, now: Date) -> [String] {
+        let whole = BakeSummary.length(ferment.wholeS), from = PlanPage.time(ferment.from, from: now)
+        var lines = [ferment.isOver ? "Fermented \(whole), from \(from) to the oven" : "Fermenting \(whole), since \(from)"]
+        guard ferment.coldS >= 60 else { return lines }
+        lines.append("\(BakeSummary.length(ferment.warmS)) warm, \(BakeSummary.length(ferment.coldS)) cold retard")
+        lines.append("Slowed in the cold: worth about \(Kitchen.length(minutes: ferment.coldWorth)) warm")
+        return lines
     }
 }

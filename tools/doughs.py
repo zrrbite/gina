@@ -198,6 +198,10 @@ def sub(d, now):
     parts = ["%d g flour" % d.flour, "%d %% water" % d.water]
     if d.laps:
         parts.append("begun " + when(d.start, now))
+        # The whole fermentation: from the first step until the oven, with no
+        # timer set and in the fridge too, as on the phone.
+        over = d.oven or d.baked
+        parts.append("%s %s" % ("fermented" if over else "fermenting", length((over or now) - d.start)))
     return DOT.join(parts)
 
 
@@ -528,7 +532,8 @@ def selftest():
                "dough\tbakes\tBREAD\t%s" % day(base - 20000 * 60)], "the doughs, by stage")
         focaccia = got[1:got.index(next(l for l in got if l.startswith("dough\twaiting")))]
         check(focaccia[1:5], ["title\tFOCACCIA" + DOT + "NOW",
-                              "sub\t500 g flour" + DOT + "80 % water" + DOT + "begun 10:40",
+                              "sub\t500 g flour" + DOT + "80 % water" + DOT + "begun 10:40" + DOT
+                              + "fermenting 2 h 05",
                               "step\tBREAD FOLD 2", "bulk\t41\t2 h 05 of 5 h 00"], "the one under way")
         values = focaccia[5].split("\t")
         check(values[:3] + [len(values[3].split(","))], ["graph", "25", "28", 64], "its graph, a value a column")
@@ -544,6 +549,7 @@ def selftest():
         rolls = got[got.index(next(l for l in got if l.startswith("dough\tbakes"))):]
         check(rolls[1], "title\tROLLS%sBAKED %s%s4 OF 5 STARS" % (DOT, day(base + 1502 * 60).upper(), DOT),
               "a baked one's title")
+        check(rolls[2].split(DOT)[-1], "fermented 24 h 20", "the whole fermentation, until the oven")
         check([l for l in rolls[:20] if l.startswith("fact\t")],
               ["fact\tbulk\t5 h 15, aimed at 5 h 00", "fact\tfolds\t3",
                "fact\tbox\taverage 26.3\u00b0, 24.0 to 26.5\u00b0, in the green 94 %",
