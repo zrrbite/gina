@@ -3,10 +3,18 @@ import GinaViews
 import SwiftUI
 import WidgetKit
 
+/// What the app shows outside itself.
+@main struct Outside: WidgetBundle {
+    var body: some Widget {
+        TimerCountdown()
+        TimersWidget()
+    }
+}
+
 /// A running timer on the lock screen, in the Dynamic Island and, small, in
 /// the watch's Smart Stack. The alarm it belongs to puts it up and takes it
 /// away.
-@main struct TimerCountdown: Widget {
+struct TimerCountdown: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: AlarmAttributes<TimerNote>.self) { context in
             Card(title: context.title, mode: context.state.mode)

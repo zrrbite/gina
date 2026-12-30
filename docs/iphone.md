@@ -122,6 +122,25 @@ should show in the watch's Smart Stack, until it ends or is taken away. A timer
 of 8 hours or more rings but shows no countdown: iOS takes anything off the
 lock screen after 8 hours. The countdown has not been seen on a phone yet.
 
+**Two timers at once.** iOS folds their countdowns on the lock screen into one
+card, with the edge of the second under it; a tap opens both, and locking folds
+them again. The app has no say in that. To see every running timer without a
+tap there is a widget for the home screen, *Timers* (hold the home screen, Edit,
+Add Widget, Gina): small, or wide with the time each one ends. It has room for
+three timers, soonest first; with more it shows two and counts the rest. A
+timer that has rung says DONE, or NOW for a step of the bake, until it is put
+away in the app.
+
+The widget is another program than the app, so the app writes the running
+timers down for it in a folder the two share (the app group
+`group.com.zrrbite.gina`, in `ios/Gina.entitlements` and
+`ios/Countdown.entitlements`) and has it drawn anew whenever they change.
+Between those the system counts by itself. Built without the group, the widget
+stays empty. `GINA_PICTURES=/tmp/phone ios/check.sh --filter drawTheBoard` draws
+it. It has not been seen on a phone yet.
+
+![The Timers widget, small and wide](iphone-widget.png)
+
 **The kitchen display.** *Show the kitchen's timers*, at the bottom of TIMERS, finds
 the Pi on the home Wi-Fi and lists the timers running there; RING HERE TOO
 sets the phone's own alarm for one. From then on timers started on the phone
@@ -400,7 +419,7 @@ or without Xcode. Nothing rings.
 | `ios/GinaKit/Sources/GinaViews` | the pages |
 | `ios/App` | the app itself, and AlarmKit |
 | `ios/Watch` | the watch app; in the package, `WristViews` has its screens and `Wrist` what it and the phone say to each other |
-| `ios/Countdown` | the countdown outside the app; `ios/Shared` is what the two agree on |
+| `ios/Countdown` | the countdown outside the app and the home screen's widget; `ios/Shared` is what the two agree on |
 
 Left out so far: spoken messages.
 
