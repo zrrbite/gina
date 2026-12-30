@@ -101,7 +101,7 @@ struct DoughCard: View {
         let minute = Date(timeIntervalSinceReferenceDate: (now.timeIntervalSinceReferenceDate / 60).rounded(.down) * 60)
         let fridge = book.timesInFridge + (book.pause.map { [DateInterval(start: $0.at, end: max($0.at, minute))] } ?? [])
         return DoughGraph(track: book.track, box: book.boxMinutes(box, from: from, without: fridge),
-                          range: (box?.low ?? 25)...max(box?.low ?? 25, box?.high ?? 29), fridge: fridge, from: from,
+                          range: (box?.low ?? 25)...max(box?.low ?? 25, box?.high ?? 28), fridge: fridge, from: from,
                           now: max(from, minute), warmAt: book.pause == nil ? book.warming(at: minute)?.warmAt : nil)
     }
 }
@@ -134,7 +134,7 @@ struct DoughGraph: View, Equatable {
     init(_ bake: BakeRecord, _ track: DoughTrack, _ whole: DateInterval) {
         let readings = bake.readings
         self.init(track: track, box: readings?.minutes ?? [],
-                  range: (readings?.low ?? 25)...max(readings?.low ?? 25, readings?.high ?? 29),
+                  range: (readings?.low ?? 25)...max(readings?.low ?? 25, readings?.high ?? 28),
                   fridge: bake.pauses ?? [], from: whole.start, now: whole.end, warmAt: nil)
         folds = bake.foldsDone.map { Fold(id: $0.number, at: $0.at) }
         jars = bake.jars ?? []
