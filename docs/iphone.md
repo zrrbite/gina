@@ -138,8 +138,9 @@ steps: ticked behind, ringed where it is now, quiet ahead. At the top is the
 proofing box: its temperature, blue when too cold, green when right and red when
 too warm, a lamp that is lit while it is right, how long the bulk has been so far,
 and a small graph of the last three hours, the same on PIZZA, that opens PROOFING. The recipe is folded into a
-line, with *Stop bake* beside it: that gives the bake up, after asking, and keeps nothing of it. INTO THE FRIDGE, there from
-the first step on, asks which it is: a pause, or the end of the folds. SKIP leaves out the preferment or the first stretch, and a tap on
+line, with *Stop bake* beside it: that gives the bake up, after asking, and keeps nothing of it. Two buttons are there from
+the first step on: FRIDGE PAUSE, whenever the dough has to wait, and INTO THE FRIDGE, the last step, which asks first
+if a step is still to come. SKIP leaves out the preferment or the first stretch, and a tap on
 a later step goes straight there, after asking. As on the
 console one step runs at a time, so a fold's alarm can't ring with the dough
 in the fridge.

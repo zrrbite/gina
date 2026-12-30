@@ -55,14 +55,21 @@ struct BakeSteps: View {
                 }
             }
             if let fridge = line.rows.last, book.pause == nil, !isAsked(fridge) {
-                StepButton(title: "INTO THE FRIDGE", strong: false) { asked = fridge.id }.disabled(isBusy)
+                // The fridge is two things: a pause at any time, or the end of the folds.
+                HStack(spacing: 10) {
+                    Tile(title: "FRIDGE PAUSE", detail: "goes on where it was", symbol: "pause.fill") {
+                        once { book.pauseBake() }
+                    }
+                    Tile(title: "INTO THE FRIDGE", detail: "the folds are done") {
+                        if fridge.place == .choice { start(fridge.step) } else { asked = fridge.id }
+                    }
+                }
+                .disabled(isBusy)
             }
             HStack(alignment: .top, spacing: 0) {
                 ForEach(Array(dots.enumerated()), id: \.offset) { i, dot in stop(dot, i) }
             }
-            if let row = line.rows.first(where: isAsked) {
-                if row.step.minutes == 0 { askWhy(row) } else { ask(row) }
-            }
+            if let row = line.rows.first(where: isAsked) { ask(row) }
         }
         // Else the texts shrink to save height, with room to spare.
         .fixedSize(horizontal: false, vertical: true)
@@ -331,21 +338,6 @@ struct BakeSteps: View {
         return Kitchen.length(minutes: step.minutes) + (extra > 0 ? " + \(Kitchen.length(minutes: extra)) to warm" : "")
     }
 
-    /// The fridge is two things: a pause, or the end of the folds.
-    private func askWhy(_ row: BakeLine.Row) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Into the fridge").font(.headline)
-                Text("After a pause it goes on where it was, with time to warm up.").font(.subheadline).foregroundStyle(Look.dim)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            StepButton(title: "PAUSE, GO ON LATER", strong: true) { once { book.pauseBake() } }.disabled(isBusy)
-            StepButton(title: "FOLDS DONE, NEXT IS THE OVEN", strong: false) { start(row.step) }.disabled(isBusy)
-            StepButton(title: "NOT YET", strong: false) { asked = nil }
-        }
-        .stepCard()
-    }
-
     // MARK: Out of turn
 
     /// Not once the bake has come to it by itself.
@@ -357,7 +349,7 @@ struct BakeSteps: View {
         let isFridge = row.step.minutes == 0
         return VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(row.isBehind ? "Back to \(row.step.name)?" : isFridge ? "Into the fridge now?" : "Skip to \(row.step.name)?")
+                Text(row.isBehind ? "Back to \(row.step.name)?" : isFridge ? "Done with the folds?" : "Skip to \(row.step.name)?")
                     .font(.headline)
                 Text(consequence(row)).font(.subheadline).foregroundStyle(Look.dim)
                     .fixedSize(horizontal: false, vertical: true)
