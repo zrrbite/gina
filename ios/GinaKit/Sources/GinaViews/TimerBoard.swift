@@ -111,7 +111,7 @@ public struct TimerBoardView: View {
 
     /// A step of the bake isn't done when it rings: it is time for it.
     private func name(_ line: TimerBoard.Line) -> String {
-        isDone(line) ? CountdownWords.due(line.title) ?? line.title : CountdownWords.wait(line.title)
+        isDone(line) ? CountdownWords.due(line.title) ?? StepWords.shown(line.title) : CountdownWords.wait(line.title)
     }
 
     @ViewBuilder private func left(_ line: TimerBoard.Line, size: CGFloat) -> some View {

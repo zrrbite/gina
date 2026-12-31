@@ -172,7 +172,7 @@ private extension Plan {
     #expect(fake.set.isEmpty && plans.plans[.bread]?.isOn == false)
     plans.start(.bread, book: book, now: now)
     await plans.settled()
-    #expect(fake.set.first?.title == "Feed the starter" && fake.set.count == 8 && plans.trouble == nil)
+    #expect(fake.set.first?.title == "Feed the levain" && fake.set.count == 8 && plans.trouble == nil)
     let again = PlanBook(folder: folder, reminders: fake)
     #expect(again.plans == plans.plans && again.plans[.bread]?.value(.folds) == 5)
     again.follow(book, now: now)

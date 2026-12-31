@@ -91,6 +91,10 @@ import Testing
         #expect(StepWords.when(title, "15.30") == "rings at 15.30")
     }
     // The button says what was done before it, if that is known.
+    // The starter's timer is read as the levain, and kept as it was.
+    #expect(StepWords.shown("STARTER") == "LEVAIN" && StepWords.shown("PIZZA RISE") == "PIZZA RISE")
+    #expect(StepWords.wait("STARTER") == "LEVAIN" && StepWords.due("STARTER") == "LEVAIN is done")
+    #expect(Loose.starter.title == "STARTER" && !StepWords.isStep("STARTER"))
     #expect(StepWords.start(step: 0, folds: 0, before: false) == "START THE WAIT")
     #expect(StepWords.start(step: 1, folds: 0, before: true) == "MIXED, START THE WAIT")
     #expect(StepWords.start(step: 2, folds: 0, before: true) == "STRETCH DONE, START THE WAIT")

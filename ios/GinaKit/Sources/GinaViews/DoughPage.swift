@@ -43,17 +43,19 @@ struct DoughPage: View {
             }
             .background(Look.paper)
         } else {
-            ScrollView {
-                VStack(spacing: 0) {
-                    HStack(spacing: 10) {
-                        StageSwitch(stage: $stage, waiting: waiting)
-                        new
-                    }
-                    .padding([.horizontal, .top])
+            // The tabs stay where they are while the page under them scrolls.
+            VStack(spacing: 0) {
+                HStack(spacing: 10) {
+                    StageSwitch(stage: $stage, waiting: waiting)
+                    new
+                }
+                .padding([.horizontal, .top])
+                .padding(.bottom, 8)
+                ScrollView {
                     TimelineView(.periodic(from: .now, by: 1)) { page(now: $0.date) }
                 }
+                .scrollDismissesKeyboard(.interactively)
             }
-            .scrollDismissesKeyboard(.interactively)
             .background(Look.paper)
             // Taken out of the fridge, it is in hand again.
             .onChange(of: book.pause == nil) { _, isOut in if isOut { stage = .now } }
@@ -90,7 +92,7 @@ struct DoughPage: View {
             }
             .disabled(hasBread)
             Button("Pizza", systemImage: "circle.dotted") { (sets, stage) = ("pizza", .now) }
-            Button("Starter timer", systemImage: "timer") { (setsStarter, stage) = (true, .now) }
+            Button("Levain", systemImage: "timer") { (setsStarter, stage) = (true, .now) }
                 .disabled(book.timer(of: .starter) != nil)
             Divider()
             Button("Plan a bread", systemImage: "calendar") { open(.bread) }
@@ -306,7 +308,7 @@ struct WaitingPage: View {
     (bakeRuns(book: book, display: display) + book.runs(of: .pizza, at: .now)).map {
         ProofingMark(name: $0.title, from: $0.from, to: $0.to)
     } + book.runs(of: .starter, at: .now).map {
-        ProofingMark(name: $0.title, from: $0.from, to: $0.to, isBeside: true)
+        ProofingMark(name: StepWords.shown($0.title), from: $0.from, to: $0.to, isBeside: true)
     }
 }
 

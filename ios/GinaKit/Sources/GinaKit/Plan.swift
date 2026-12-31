@@ -9,7 +9,7 @@ public enum PlanStep: String, Codable, Sendable {
 
     public var name: String {
         switch self {
-        case .starter: "Feed the starter"
+        case .starter: "Feed the levain"
         case .preferment: "Preferment"
         case .stretch: "First stretch"
         case .folds: "Coil folds"

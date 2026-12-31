@@ -19,6 +19,11 @@ public enum StepWords {
         return .fold(number)
     }
 
+    /// A timer's title as it is read. The starter's timer is kept, sent and matched as
+    /// "STARTER" (the kitchen display and the box's graph know it by that), and
+    /// is read as the levain it times.
+    public static func shown(_ title: String) -> String { title == Loose.starter.rawValue ? "LEVAIN" : title }
+
     /// Whether a timer of this title is a step of a bake.
     public static func isStep(_ title: String) -> Bool { kind(title) != nil }
 
@@ -27,7 +32,7 @@ public enum StepWords {
         switch kind(title) {
         case .preferment: "MIX THE DOUGH IN"
         case .stretch, .fold: "\(title) IN"
-        case nil: title
+        case nil: shown(title)
         }
     }
 
@@ -37,7 +42,7 @@ public enum StepWords {
         case .preferment: "Time to mix the dough"
         case .stretch: "Time for the first stretch"
         case .fold(let number): "Time for coil fold \(number)"
-        case nil: "\(title) is done"
+        case nil: "\(shown(title)) is done"
         }
     }
 

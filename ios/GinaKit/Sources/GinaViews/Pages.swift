@@ -133,7 +133,7 @@ public struct TimersPage: View {
                     .foregroundStyle(isDone ? Look.done : .white)
                     .minimumScaleFactor(0.6)
                     .lineLimit(1)
-                Text("\(timer.title) · \(Kitchen.length(minutes: timer.minutes))")
+                Text("\(StepWords.shown(timer.title)) · \(Kitchen.length(minutes: timer.minutes))")
                     .foregroundStyle(Look.dim)
             }
             Spacer()
@@ -148,7 +148,7 @@ public struct TimersPage: View {
                     .background(isDone ? Look.coffee : Look.paper, in: Circle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(isDone ? "Put \(timer.title) away" : "Stop \(timer.title)")
+            .accessibilityLabel(isDone ? "Put \(StepWords.shown(timer.title)) away" : "Stop \(StepWords.shown(timer.title))")
         }
         .padding()
         .background(Look.card, in: RoundedRectangle(cornerRadius: 18))
@@ -264,7 +264,7 @@ public struct SourdoughPage: View {
             if !isOn, !sets, starter == nil, counter.isEmpty, !isOpen.wrappedValue {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Nothing in hand").font(.headline).foregroundStyle(.white)
-                    Text("+ starts a bread, a pizza or the starter's timer.").font(.subheadline).foregroundStyle(Look.dim)
+                    Text("+ starts a bread, a pizza or a levain.").font(.subheadline).foregroundStyle(Look.dim)
                 }
                 .padding(.horizontal, 4)
             }

@@ -123,7 +123,7 @@ WAITING has what can be taken up again: a bread paused in the fridge (RESUME), t
 baked (OUT OF THE FRIDGE), and a plan that is on. The number on WAITING is how many, so none is forgotten there. BAKES
 has the ones that are over, with their stars. A dough moves by its own buttons: FRIDGE… asks whether it is a pause or
 the end of the folds, and sends it to WAITING; RESUME and OUT OF THE FRIDGE bring it back to NOW, which comes up by itself;
-OUT OF THE OVEN sends it to BAKES. **+** begins anything new: a bread, a pizza, the starter's timer, a plan. One bread
+OUT OF THE OVEN sends it to BAKES. The three stay at the top while the page under them scrolls. **+** begins anything new: a bread, a pizza, a levain (the starter's timer: it is read as LEVAIN on the phone, and still kept and sent as STARTER, which the kitchen display, the watch and saved graphs go by), a plan. One bread
 at a time: while one is under way or paused, + has no other. The step's **•••** has what is seldom wanted: the recipe,
 going to another step, stopping the step's timer, and *Stop bake*, away from a floury thumb. The pictures further down
 are from before this and show the old single page; the cards are the same.
