@@ -32,27 +32,19 @@ struct BakeSummary: View, Equatable {
             .font(.subheadline.monospacedDigit())
             .foregroundStyle(Look.dim)
             if let bulk = bake.progress { BulkDone(bulk: bulk) }
-            if let dough = bake.dough, !dough.isEmpty, let whole = bake.whole {
-                DoughGraph(bake, dough, whole).equatable().frame(height: 190).padding(.top, bake.jars == nil ? 0 : 10)
+            // The same graph for all of them: the dough's own line is on it where it was in the cold.
+            if let whole = bake.whole, bake.dough?.isEmpty == false || (bake.readings?.minutes.count ?? 0) > 1 {
+                DoughGraph(bake, bake.dough ?? .none, whole).equatable()
+                    .frame(height: 190).padding(.top, bake.jars == nil ? 0 : 10)
                 DoughGraph.Key(of: bake)
-                if let box = bake.boxInBulk {
-                    Text("Box \(String(format: "%.1f°", box.celsius)) on average, \(box.right) % in the green")
-                        .font(.subheadline.monospacedDigit()).foregroundStyle(.white)
-                } else {
-                    noBox
-                }
-                timeline(bake.events)
-            } else if let box = bake.readings, box.minutes.count > 1 {
-                PastProofing(minutes: box.minutes.map { ($0.at, $0.celsius) }, range: box.low...max(box.low, box.high),
-                             marks: bake.laps.map { ProofingMark(name: $0.run.title, from: $0.run.from, to: $0.run.to) })
-                // It has the steps already.
-                let rest = (bake.jars ?? []).map { BakeRecord.Event(at: $0.at, what: .jar($0.risen), minutes: nil) }
-                    + (bake.stage == .fridge ? [] : bake.afterBulk)
-                if !rest.isEmpty { timeline(rest) }
+            }
+            if let box = bake.boxInBulk {
+                Text("Box \(String(format: "%.1f°", box.celsius)) on average, \(box.right) % in the green")
+                    .font(.subheadline.monospacedDigit()).foregroundStyle(.white)
             } else {
-                timeline(bake.events)
                 noBox
             }
+            timeline(bake.events)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)

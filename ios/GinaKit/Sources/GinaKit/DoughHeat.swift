@@ -89,6 +89,8 @@ public struct DoughTrack: Codable, Equatable, Sendable {
     var heats: [DoughHeat] = []
     public internal(set) var readings: [Reading] = []
 
+    /// Of a dough that never was in the cold.
+    public static let none = DoughTrack()
     public var isEmpty: Bool { heats.isEmpty }
     /// When it first went into the cold.
     public var from: Date? { heats.first?.at }
