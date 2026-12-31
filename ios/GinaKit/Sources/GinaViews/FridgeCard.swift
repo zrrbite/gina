@@ -21,15 +21,7 @@ struct FridgeCard: View {
             }
             .lineLimit(1)
             .minimumScaleFactor(0.7)
-            TextField("", text: Binding { bake.name ?? "" } set: { log.name(bake, $0) },
-                      prompt: Text("Name it: rolls, focaccia").foregroundStyle(Look.dim))
-                .textFieldStyle(.plain)
-                .font(.headline)
-                .padding(.horizontal, 12)
-                .frame(minHeight: 44)
-                .background(Look.paper, in: RoundedRectangle(cornerRadius: 12))
-                .accessibilityLabel("Name of this dough")
-                .submitLabel(.done)
+            DoughName(log: log, bake: bake)
             Text(facts).font(.subheadline.monospacedDigit()).foregroundStyle(Look.dim)
                 .fixedSize(horizontal: false, vertical: true)
             if let ferment = bake.fermentation(at: now) { FermentNote(ferment: ferment, now: now) }
@@ -111,6 +103,28 @@ struct FridgeCard: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Where a dough's name is typed: on its card while it waits, and on its own
+/// row in BAKES once it is baked, so that it is never two things on one page.
+struct DoughName: View {
+    @ObservedObject var log: BakeLog
+    let bake: BakeRecord
+
+    var body: some View {
+        TextField("", text: Binding { bake.name ?? "" } set: { log.name(bake, $0) },
+                  prompt: Text("Name it: rolls, focaccia").foregroundStyle(Look.dim))
+            .textFieldStyle(.plain)
+            .font(.headline)
+            .foregroundStyle(.white)
+            // A name is as it is typed: nothing changes it on the way out of the field.
+            .autocorrectionDisabled()
+            .padding(.horizontal, 12)
+            .frame(minHeight: 44)
+            .background(Look.paper, in: RoundedRectangle(cornerRadius: 12))
+            .accessibilityLabel("Name of this dough")
+            .submitLabel(.done)
     }
 }
 
