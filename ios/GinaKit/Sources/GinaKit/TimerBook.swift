@@ -342,6 +342,15 @@ public struct Route: Equatable, Sendable {
         return Route(rows: rows, readyAt: at, due: due, canSkip: canSkip)
     }
 
+    /// When the levain that runs was last fed: at a stop on its way, or when it
+    /// began. A stop that was skipped, or was for something else, fed nothing.
+    public var fedAt: Date? {
+        guard let timer = timer(of: .starter) else { return nil }
+        let past = state(.starter).past ?? []
+        let began = state(.starter).runs.dropLast(past.count).last?.from ?? timer.startedAt
+        return past.last { !$0.skipped && $0.action == Loose.starter.actions[0] }?.at ?? began
+    }
+
     /// When each running route is over, by its timer: for the widget.
     public func readyTimes(at now: Date) -> [UUID: Date] {
         var times: [UUID: Date] = [:]

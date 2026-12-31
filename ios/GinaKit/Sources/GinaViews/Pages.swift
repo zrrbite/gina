@@ -240,7 +240,7 @@ public struct SourdoughPage: View {
                 // Low, to leave room for how far the bulk is.
                 BoxGlance(box: box, celsius: celsius, now: now, marks: marks, isLow: true, onGraph: onGraph)
             } else if let starter {
-                BoxGlance(box: box, celsius: celsius, name: "Since feeding", since: starter.startedAt, now: now,
+                BoxGlance(box: box, celsius: celsius, name: "Since feeding", since: book.fedAt ?? starter.startedAt, now: now,
                           marks: marks, onGraph: onGraph)
                 LooseCard(.starter, book: book, now: now, box: box, isOpen: isOpen, isLarge: true)
             } else {

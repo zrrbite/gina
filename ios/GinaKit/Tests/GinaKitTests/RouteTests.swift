@@ -83,6 +83,18 @@ private func at(_ minutes: Double) -> Date { Date(timeIntervalSince1970: 1_000_0
     #expect(book.timer(of: .starter) == timer && book.route(of: .starter, at: at(545))?.due?.action == "STIR")
 }
 
+@MainActor @Test func onlyAFeedIsAFeeding() async {
+    let stops = [Stop(action: "STIR", minutes: 60), Stop(action: "FEED", minutes: 60), Stop(action: "FEED", minutes: 60)]
+    let book = await fed(stops, alarms: FakeAlarms())
+    #expect(book.fedAt == at(0))
+    await book.arrive(.starter, now: at(365)) // stirred
+    #expect(book.fedAt == at(0))
+    await book.arrive(.starter, now: at(430)) // fed
+    #expect(book.fedAt == at(430))
+    await book.arrive(.starter, skip: true, now: at(495))
+    #expect(book.fedAt == at(430) && book.timer(of: .starter)?.startedAt == at(490))
+}
+
 @MainActor @Test func aRunningLevainGetsAStop() async throws {
     let (alarms, folder) = (FakeAlarms(), freshFolder())
     let book = await fed([], alarms: alarms, folder: folder)
