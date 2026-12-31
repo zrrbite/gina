@@ -121,12 +121,9 @@ struct DoughPage: View {
             WaitingPage(book: book, bakes: bakes, plans: plans, now: now, box: readings, celsius: celsius,
                         onNow: { stage = .now }, onPlan: open)
         case .bakes:
-            VStack(alignment: .leading, spacing: 12) {
-                // Just baked: its stars, and the way back if it wasn't.
-                ForEach(bakes.afterBulk(now: now).filter { $0.stage == .baked }) { FridgeCard(log: bakes, bake: $0, now: now) }
-                BakesPage(log: bakes, backup: backup, isSheet: false)
-            }
-            .padding()
+            // One that was just baked is the open row at the top: its name, its
+            // stars and the way back are there, and it is on the page once.
+            BakesPage(log: bakes, backup: backup, isSheet: false).padding()
         }
     }
 

@@ -130,7 +130,8 @@ struct BakesPage: View {
         self.backup = backup
         self.log = log
         _compares = State(initialValue: compares)
-        _open = State(initialValue: log.bakes.first?.id)
+        // The one just baked, or else the newest.
+        _open = State(initialValue: (log.afterBulk().last { $0.stage == .baked } ?? log.bakes.first)?.id)
     }
 
     var body: some View {
@@ -198,6 +199,7 @@ struct BakesPage: View {
             .buttonStyle(.plain)
             .accessibilityValue(isOpen ? "Open" : "Closed")
             if isOpen {
+                DoughName(log: log, bake: bake)
                 Stars(stars: bake.stars) { log.rate(bake, $0) }.padding(.leading, -8)
                 BakeSummary(bake: bake)
                 HStack {
@@ -205,6 +207,11 @@ struct BakesPage: View {
                         .foregroundStyle(Look.dim)
                         .accessibilityLabel("Remove this bake")
                     Spacer()
+                    // Just baked: the way back, if it wasn't.
+                    if bake.stage == .baked, log.afterBulk().contains(where: { $0.id == bake.id }) {
+                        Button("Not baked yet") { log.moveBack(bake) }
+                            .foregroundStyle(Look.coffee)
+                    }
                     // One that was put away, or is too old to be asked after.
                     if bake.stage != .baked, !log.afterBulk().contains(where: { $0.id == bake.id }) {
                         Button("Not baked yet: show it") { log.put(bake, away: false) }
