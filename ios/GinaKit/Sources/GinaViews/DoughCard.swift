@@ -130,7 +130,8 @@ struct DoughGraph: View, Equatable {
         (self.from, self.now, self.warmAt) = (from, now, warmAt)
     }
 
-    /// A bake that is over, from its first step on.
+    /// A bake that is over, from its first step on. One that never waited in the
+    /// cold has no track: the dough was as warm as the box, and that is drawn alone.
     init(_ bake: BakeRecord, _ track: DoughTrack, _ whole: DateInterval) {
         let readings = bake.readings
         self.init(track: track, box: readings?.minutes ?? [],
@@ -144,11 +145,13 @@ struct DoughGraph: View, Equatable {
     /// What its lines are.
     struct Key: View {
         private var hasBox = true
+        private var hasDough = true
         private var rest: [String] = []
 
         init() {}
         init(of bake: BakeRecord) {
             hasBox = bake.readings?.minutes.isEmpty == false
+            hasDough = bake.dough?.isEmpty == false
             if !bake.foldsDone.isEmpty { rest.append("below: folds done") }
             if bake.jars != nil { rest.append("on top: the jar") }
             if bake.dough?.readings.isEmpty == false { rest.append("white dot: dough, measured") }
@@ -158,7 +161,7 @@ struct DoughGraph: View, Equatable {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 16) {
                     if hasBox { line("Box, measured", Look.coffee, []) }
-                    line("Dough, estimated", Look.time, [5, 4])
+                    if hasDough { line("Dough, estimated", Look.time, [5, 4]) }
                 }
                 if !rest.isEmpty {
                     let text = rest.joined(separator: ", ")
@@ -221,14 +224,22 @@ struct DoughGraph: View, Equatable {
         return ProofingReading.top(all, over: range.upperBound)
     }
 
+    /// Its foot: 0° with a fridge on the way. A dough that stayed in the box has
+    /// only the degrees around the green, or its line would be flat.
+    private func foot(under top: Double) -> Double {
+        guard track.isEmpty else { return 0 }
+        return min(top - 5, ((box.map(\.celsius) + [range.lowerBound]).min() ?? 0).rounded(.down))
+    }
+
     var body: some View {
-        let top = top
+        let top = top, foot = foot(under: top)
+        let room = folds.isEmpty ? 0 : track.isEmpty ? (top - foot) / 5 : 6 // for the folds' numbers
         return Chart {
             RectangleMark(yStart: .value("From", range.lowerBound), yEnd: .value("To", range.upperBound))
                 .foregroundStyle(Look.on.opacity(0.18))
             ForEach(Array(fridge.enumerated()), id: \.offset) { _, time in
                 RectangleMark(xStart: .value("In", max(from, time.start)), xEnd: .value("Out", max(from, time.end)),
-                              yStart: .value("From", 0.0), yEnd: .value("To", top))
+                              yStart: .value("From", foot), yEnd: .value("To", top))
                     .foregroundStyle(Look.time.opacity(0.1))
                     .annotation(position: .overlay) {
                         if time.duration > end.timeIntervalSince(from) / 4 {
@@ -244,8 +255,10 @@ struct DoughGraph: View, Equatable {
                     .symbolSize(70).foregroundStyle(Look.time)
             }
             ForEach(folds) { fold in
-                PointMark(x: .value("Time", fold.at), y: .value("Temperature", -3.0))
+                PointMark(x: .value("Time", fold.at), y: .value("Temperature", foot - room / 2))
                     .symbol { Text("\(fold.id)").font(.caption2.weight(.bold)).foregroundStyle(.white) }
+                    .accessibilityLabel("Fold \(fold.id) done") // it isn't at a temperature
+                    .accessibilityValue(fold.at.formatted(date: .omitted, time: .shortened))
             }
             ForEach(jars, id: \.at) { jar in
                 RuleMark(x: .value("Time", jar.at))
@@ -260,9 +273,9 @@ struct DoughGraph: View, Equatable {
             }
         }
         .chartXScale(domain: from...end)
-        .chartYScale(domain: (folds.isEmpty ? 0 : -6)...top)
+        .chartYScale(domain: (foot - room)...top)
         .chartYAxis {
-            AxisMarks(position: .leading, values: [0, 10, 20, 27]) { mark in
+            AxisMarks(position: .leading, values: degrees(from: foot, to: top)) { mark in
                 AxisGridLine().foregroundStyle(Look.thread)
                 AxisValueLabel { Text("\(mark.as(Int.self) ?? 0)°").foregroundStyle(Look.dim) }
             }
@@ -274,8 +287,14 @@ struct DoughGraph: View, Equatable {
                 }
             }
         }
-        .accessibilityLabel("The dough's temperature, estimated")
+        .accessibilityLabel(track.isEmpty ? "The box's temperature" : "The dough's temperature, estimated")
         .accessibilityValue(isOver ? "" : "about \(Int(track.celsius(at: now).rounded())) degrees")
+    }
+
+    private func degrees(from foot: Double, to top: Double) -> [Double] {
+        guard track.isEmpty else { return [0, 10, 20, 27] }
+        let step = top - foot > 12 ? 5.0 : 2
+        return Array(stride(from: (foot / step).rounded(.up) * step, through: top, by: step))
     }
 
     private func line(_ point: Point, _ colour: Color, _ style: StrokeStyle) -> some ChartContent {

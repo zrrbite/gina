@@ -289,10 +289,10 @@ that has no timer. The plans are in the phone's `plans.json`.
 
 With the dough in the fridge the page sums the bulk up: the coil folds, the
 bulk fermentation (from the first stretch, or the first fold, to the fridge),
-the recipe, and how far the bulk had come of what it aimed for, as the bar had it. A bake that was paused
-has one graph from its first step to the fridge: the box, the dough's estimated warmth, the pauses shaded, the
-folds by their numbers when they were done, and the jar's readings; under it stands everything that happened, by the clock: each step, pause,
-jar and thermometer reading. One that never was in the fridge keeps the box's own graph with every step on it.
+the recipe, and how far the bulk had come of what it aimed for, as the bar had it. Every bake
+has the same graph from its first step to the fridge: the box in its green range, the folds by their numbers when they
+were done, and the jar's readings. One that was paused has the dough's estimated warmth on it as well, and the pauses shaded; under it stands everything that happened, by the clock: each step, pause,
+jar and thermometer reading. One that was never paused was as warm as the box, so its graph shows only the degrees around the green.
 
 ![A whole bake, with a night in the fridge](iphone-whole.png)
 
