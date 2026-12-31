@@ -90,6 +90,22 @@ NtfyPush ntfyWarm(const std::string &_server, const std::string &_topic, const P
     return p;
 }
 
+NtfyPush ntfyNear(const std::string &_server, const std::string &_topic, const Proofing &_p)
+{
+    char title[64];
+    std::snprintf(title, sizeof title, "PROOFING BOX at %g\xC2\xB0", NearWatch::NEAR_C);
+    char body[96];
+    std::snprintf(body, sizeof body, "%.1f\xC2\xB0 now: above %g\xC2\xB0 is too warm",
+                  _p.celsius, _p.high);
+    NtfyPush p;
+    p.url = topicUrl(_server, _topic);
+    p.title = title;
+    p.body = body;
+    p.priority = "high";
+    p.tags = "thermometer";
+    return p;
+}
+
 NtfyPush ntfySilent(const std::string &_server, const std::string &_topic,
                     const std::optional<Proofing> &_last)
 {

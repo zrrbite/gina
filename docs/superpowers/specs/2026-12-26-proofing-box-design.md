@@ -65,6 +65,10 @@ drops below the green", as an ntfy push like the timers'.
 - Too warm is told the same way since 2026-12-29 (`PROOFING BOX too warm`), by
   a second `ColdWatch` asked `warm()`: fresh hot water can take the box over
   its range, and the screen's red is only seen by one who looks.
+- Reaching 27° is told too since 2026-12-31 (`PROOFING BOX at 27°`), by
+  `kitchen::NearWatch`: Martin's ask, 27° being where it starts to be too warm
+  for him, though the range ends at 28°. At the first reading shown as 27.0,
+  with no wait, and once until the box has been at 26.5° or under.
 - A bake is under way when SOURDOUGH here says so, or a step's timer runs,
   the phone's among them (`BREAD FOLD 1`), or rang within half an hour. The
   phone doesn't tell the console of the fridge, so after that the dough may be

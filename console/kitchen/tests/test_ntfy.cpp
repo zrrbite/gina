@@ -84,6 +84,11 @@ static void testAWarmBoxsPush()
                                          {kitchen::Proofing::State::Ok, 29.62, 25.0, 29.0});
     CHECK(p.url == "https://ntfy.sh/kitchen-abc");
     CHECK(p.title == "PROOFING BOX too warm");
+    const NtfyPush n = kitchen::ntfyNear("https://ntfy.sh", "kitchen-abc",
+                                         {kitchen::Proofing::State::Ok, 27.06, 25.0, 28.0});
+    CHECK(n.title == "PROOFING BOX at 27\xC2\xB0");
+    CHECK(n.body == "27.1\xC2\xB0 now: above 28\xC2\xB0 is too warm");
+    CHECK(n.priority == "high");
     CHECK(p.body == "29.6\xC2\xB0, above 29\xC2\xB0 for 10 min");
     CHECK(p.priority == "high");
     CHECK(p.tags == "thermometer");
