@@ -193,8 +193,10 @@ public struct Plan: Codable, Equatable, Sendable {
             planned[step].map { from > $0 - Self.earlyS } ?? false
         }
         var seen: [PlanStep: Mark] = [:]
-        if let run = book.runs(of: .starter, at: now).last, isOurs(run.from, .starter) {
-            seen[.starter] = Mark(from: run.from, to: run.to)
+        // With stops on its way it has a run for each leg, and is one levain.
+        let levain = book.runs(of: .starter, at: now)
+        if let first = levain.first, let last = levain.last, isOurs(first.from, .starter) {
+            seen[.starter] = Mark(from: first.from, to: last.to)
         }
         warmS = nil
         switch kind {

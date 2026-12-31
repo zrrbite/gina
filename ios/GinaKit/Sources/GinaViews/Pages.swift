@@ -128,14 +128,23 @@ public struct TimersPage: View {
 
     private func running(_ timer: KitchenTimer) -> some View {
         let isDone = timer.isDone(at: now)
-        return HStack {
+        return VStack(spacing: 10) {
+            runningRow(timer, isDone: isDone)
+            if !isDone { RetimeRow(book: book, timer: timer, now: now, fill: Look.raised) }
+        }
+        .padding()
+        .background(Look.card, in: RoundedRectangle(cornerRadius: 18))
+    }
+
+    private func runningRow(_ timer: KitchenTimer, isDone: Bool) -> some View {
+        HStack {
             VStack(alignment: .leading, spacing: 0) {
                 Text(isDone ? "DONE" : Kitchen.left(timer.endsAt.timeIntervalSince(now)))
                     .font(.system(size: 58, weight: .bold, design: .rounded).monospacedDigit())
                     .foregroundStyle(isDone ? Look.done : .white)
                     .minimumScaleFactor(0.6)
                     .lineLimit(1)
-                Text("\(StepWords.shown(timer.title)) · \(Kitchen.length(minutes: timer.minutes))")
+                Text("\(StepWords.wait(timer.words)) · \(Kitchen.length(minutes: timer.minutes))")
                     .foregroundStyle(Look.dim)
             }
             Spacer()
@@ -152,8 +161,6 @@ public struct TimersPage: View {
             .buttonStyle(.plain)
             .accessibilityLabel(isDone ? "Put \(StepWords.shown(timer.title)) away" : "Stop \(StepWords.shown(timer.title))")
         }
-        .padding()
-        .background(Look.card, in: RoundedRectangle(cornerRadius: 18))
     }
 }
 

@@ -536,6 +536,49 @@ import Testing
     try draw(row.padding(20).background(Color(white: 0.25)), to: folder.appending(path: "tabs.png"))
 }
 
+/// A levain with a stop on its way, and the buttons that change a running timer.
+@MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["GINA_PICTURES"] != nil)) func drawTheRoute() async throws {
+    let folder = URL(filePath: ProcessInfo.processInfo.environment["GINA_PICTURES"]!)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let start = Date(timeIntervalSince1970: 1_798_200_000)
+    func at(_ minutes: Double) -> Date { start.addingTimeInterval(minutes * 60) }
+    func levain(_ stops: [Stop]) -> TimerBook {
+        let book = TimerBook(folder: .temporaryDirectory.appending(path: UUID().uuidString), alarms: Quiet())
+        for _ in 0..<12 { book.adjust(.starter, -1) } // 3 h
+        book.setStops(stops, of: .starter)
+        return book
+    }
+    let feed = [Stop(action: "FEED", minutes: 240)]
+    let toSet = levain(feed)
+    let running = levain(feed), late = levain(feed), plain = levain([]), bread = levain(feed)
+    for book in [running, late, plain, bread] { await book.start(.starter, from: at(0), now: at(0)) }
+    let past = levain(feed)
+    await past.start(.starter, from: at(0), now: at(0))
+    await past.arrive(.starter, now: at(200))
+    await bread.startStep(Bake.steps[2], now: at(80))
+    _ = await plain.start(title: "Rice", minutes: 20, now: at(100))
+    let bakes = BakeLog(folder: .temporaryDirectory.appending(path: UUID().uuidString))
+    let display = KitchenDisplay(link: NetworkDisplay(), store: freshStore())
+    func card(_ book: TimerBook, _ now: Double, isOpen: Bool = false) -> AnyView {
+        AnyView(LooseCard(.starter, book: book, now: at(now), isOpen: .constant(isOpen), isLarge: true).padding())
+    }
+    let pages: [(String, AnyView)] = [
+        ("To be set", card(toSet, 0, isOpen: true)), ("Under way", card(running, 108)), ("It rang, 20 min ago", card(late, 200)),
+        ("After the stop", card(past, 260)), ("Beside a bread", AnyView(SourdoughPage(book: bread, bakes: bakes, now: at(108)))),
+        ("Timers", AnyView(TimersPage(book: plain, display: display, now: at(108)))),
+    ]
+    let row = HStack(alignment: .top, spacing: 20) {
+        ForEach(0..<6) { i in
+            VStack {
+                pages[i].1.frame(width: 375, height: 900, alignment: .top).background(Look.paper)
+                    .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.3)).frame(height: 1).offset(y: 679) }
+                Text(pages[i].0).foregroundStyle(.white)
+            }
+        }
+    }
+    try draw(row.padding(20).background(Color(white: 0.25)), to: folder.appending(path: "route.png"))
+}
+
 private final class Silent: Reminders {
     func set(_ reminders: [Reminder]) async throws {}
 }

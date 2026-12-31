@@ -27,6 +27,12 @@ public struct KitchenTimer: Codable, Equatable, Identifiable, Sendable {
     public let title: String
     public let minutes: Int
     public let endsAt: Date
+    /// What is done when it rings, if it is a leg of a route: "FEED".
+    public var then: String? = nil
+
+    /// Its title for the alarm, the lock screen and the widget: with what it
+    /// runs toward. The title itself stays what the kitchen and the graph know.
+    public var words: String { StepWords.leg(title, then: then) }
 
     public func isDone(at now: Date) -> Bool { endsAt <= now }
 }
@@ -46,9 +52,50 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
 
     public var title: String { rawValue }
     var minutesAtFirst: Int { self == .starter ? 6 * 60 : 2 * 60 }
+    /// What a stop on its way can be, the first as it is offered; or one's own words.
+    public var actions: [String] {
+        self == .starter ? ["FEED", "STIR", "INTO THE BOX"] : ["SHAPE THE BALLS", "INTO THE BOX", "OUT OF THE BOX"]
+    }
+    /// How its first row reads.
+    var begun: String { self == .starter ? "FED" : "BEGUN" }
     /// Rises with no more than this between them are of one dough; one that is
     /// over for longer has left the graph.
     var restS: Double { self == .starter ? 0 : 3 * 3600 }
+}
+
+/// A stop on the way of a loose timer: what is done there, and how long it is
+/// given after that.
+public struct Stop: Codable, Equatable, Identifiable, Sendable {
+    public var id = UUID()
+    public var action: String
+    public var minutes: Int
+
+    public init(action: String, minutes: Int) {
+        self.action = action
+        self.minutes = minutes
+    }
+}
+
+/// A loose timer with stops, as a route: what is behind, what comes next and
+/// when all of it is over.
+public struct Route: Equatable, Sendable {
+    public enum Place: Equatable, Sendable { case done, skipped, next, ahead, end }
+    public struct Row: Equatable, Identifiable, Sendable {
+        public let id: Int
+        /// "FED", "FEED", or "READY" at its end.
+        public let action: String
+        public let at: Date
+        public let place: Place
+        /// What it is given after this, in minutes; nil at the end.
+        public let minutes: Int?
+    }
+
+    public let rows: [Row]
+    public let readyAt: Date
+    /// The stop it has come to, with its leg rung: the next one waits for it.
+    public let due: Stop?
+    /// The leg after it can still be counted from when this one rang.
+    public let canSkip: Bool
 }
 
 /// The timers, the recipes and what is kept of them between visits. A timer
@@ -104,6 +151,19 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
         var timer: UUID?
         var runs: [TimerRun] = []
         var setAt: Date?
+        /// What the leg that runs is meant to take in a box that is right.
+        var meant: Int?
+        /// The stops it is set with, for the next one too.
+        var plan: [Stop]?
+        /// Those of the one that runs, still to come.
+        var ahead: [Stop]?
+        /// And the ones behind it.
+        var past: [Past]?
+    }
+    private struct Past: Codable {
+        var action: String
+        var at: Date
+        var skipped: Bool
     }
     @Published private var loose: [Loose: LooseState] = [:] { didSet { save() } }
     private func state(_ kind: Loose) -> LooseState { loose[kind] ?? LooseState(minutes: kind.minutesAtFirst) }
@@ -225,14 +285,110 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
     public func start(_ kind: Loose, from: Date, now: Date = .now) async {
         let minutes = self.minutes(of: kind)
         guard self.timer(of: kind) == nil, from.addingTimeInterval(Double(minutes) * 60) > now,
-              let timer = await add(title: kind.title, minutes: minutes, now: from) else { return }
+              let timer = await add(title: kind.title, minutes: minutes, now: from, then: stops(of: kind).first?.action)
+        else { return }
         var its = state(kind)
+        (its.ahead, its.past, its.meant) = (its.plan, nil, minutes)
         let isSame = kind.restS > 0 && (its.runs.last.map { from.timeIntervalSince($0.to) < kind.restS } ?? false)
         its.runs = (isSame ? its.runs : []) + [timer.run]
         its.timer = timer.id
         its.setAt = now
         loose[kind] = its
         onStart?(timer)
+    }
+
+    // MARK: A route: stops on the way of a loose timer
+
+    /// The stops it will be started with.
+    public func stops(of kind: Loose) -> [Stop] { state(kind).plan ?? [] }
+
+    public func setStops(_ stops: [Stop], of kind: Loose) {
+        var its = state(kind)
+        its.plan = stops.isEmpty ? nil : stops.map {
+            var stop = $0
+            stop.action = Self.action(stop.action, of: kind)
+            stop.minutes = min(24 * 60, max(1, stop.minutes))
+            return stop
+        }
+        loose[kind] = its
+    }
+
+    private static func action(_ typed: String, of kind: Loose) -> String {
+        let action = Kitchen.title(typed)
+        return action.isEmpty ? kind.actions[0] : action
+    }
+
+    /// The one that runs as a route; nil: it has no stops, and is a timer as ever.
+    public func route(of kind: Loose, at now: Date) -> Route? {
+        let its = state(kind)
+        let (ahead, past) = (its.ahead ?? [], its.past ?? [])
+        guard let timer = self.timer(of: kind), !(ahead.isEmpty && past.isEmpty) else { return nil }
+        let first = its.runs.dropLast(past.count).last?.from ?? timer.startedAt
+        var rows = [Route.Row(id: 0, action: kind.begun, at: first, place: .done, minutes: nil)]
+        for one in past {
+            rows.append(.init(id: rows.count, action: one.action, at: one.at, place: one.skipped ? .skipped : .done,
+                              minutes: nil))
+        }
+        // One that is late is done now at the soonest.
+        var at = max(timer.endsAt, ahead.isEmpty ? timer.endsAt : now)
+        for (i, stop) in ahead.enumerated() {
+            rows.append(.init(id: rows.count, action: stop.action, at: at, place: i == 0 ? .next : .ahead,
+                              minutes: stop.minutes))
+            at = at.addingTimeInterval(Double(stop.minutes) * 60)
+        }
+        rows.append(.init(id: rows.count, action: "READY", at: at, place: .end, minutes: nil))
+        let due = timer.isDone(at: now) ? ahead.first : nil
+        let canSkip = due.map { timer.endsAt.addingTimeInterval(Double($0.minutes) * 60) > now } ?? false
+        return Route(rows: rows, readyAt: at, due: due, canSkip: canSkip)
+    }
+
+    /// When each running route is over, by its timer: for the widget.
+    public func readyTimes(at now: Date) -> [UUID: Date] {
+        var times: [UUID: Date] = [:]
+        for kind in Loose.allCases {
+            if let its = timer(of: kind), let way = route(of: kind, at: now) { times[its.id] = way.readyAt }
+        }
+        return times
+    }
+
+    /// It has come to its next stop: what is to be done there is done, now, and
+    /// the leg after it starts, so being late moves the end. Before its leg has
+    /// rung too: then that ends here. Skipped, the next leg counts from when
+    /// this one rang, and the end stays where it was.
+    public func arrive(_ kind: Loose, skip: Bool = false, now: Date = .now) async {
+        guard let timer = self.timer(of: kind), var ahead = state(kind).ahead, !ahead.isEmpty,
+              timer.isDone(at: now) || !skip else { return }
+        let stop = ahead.removeFirst()
+        let from = skip ? timer.endsAt : now
+        guard from.addingTimeInterval(Double(stop.minutes) * 60) > now,
+              let next = await add(title: kind.title, minutes: stop.minutes, now: from, then: ahead.first?.action)
+        else { return }
+        guard self.timer(of: kind) == timer else { return drop(next, now: now) } // taken away meanwhile
+        var its = state(kind)
+        if !timer.isDone(at: now) {
+            its.runs = its.runs.dropLast() + [TimerRun(title: timer.title, from: timer.startedAt, to: max(timer.startedAt, now))]
+        }
+        its.runs += [next.run]
+        its.timer = next.id
+        its.ahead = ahead
+        its.meant = stop.minutes
+        its.past = (its.past ?? []) + [Past(action: stop.action, at: from, skipped: skip)]
+        loose[kind] = its
+        drop(timer, now: now)
+        onStart?(next)
+    }
+
+    /// A stop on the way of one that runs already: its leg ends there, in so
+    /// many minutes, and after the stop it is given `then`.
+    public func addStop(to kind: Loose, in minutes: Int, action: String, then: Int, now: Date = .now) async {
+        guard let timer = self.timer(of: kind), !timer.isDone(at: now), minutes > 0, then > 0 else { return }
+        let gone = Int((now.timeIntervalSince(timer.startedAt) / 60).rounded(.up))
+        let stop = Stop(action: Self.action(action, of: kind), minutes: then)
+        guard await retime(timer, minutes: max(0, gone) + minutes, then: stop.action, now: now) else { return }
+        var its = state(kind)
+        its.ahead = [stop] + (its.ahead ?? [])
+        its.meant = max(0, gone) + minutes
+        loose[kind] = its
     }
 
     private func kind(of timer: KitchenTimer) -> Loose? { Loose.allCases.first { state($0).timer == timer.id } }
@@ -594,11 +750,52 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
     /// Gives one that runs longer, or under 0 less. It is the same step still, counted from the
     /// same start; only its alarm is another.
     public func extend(_ timer: KitchenTimer, by minutes: Int, now: Date = .now) async {
+        await retime(timer, minutes: timer.minutes + minutes, then: timer.then, now: now)
+    }
+
+    /// The same by one's own choice, and not as the box's warmth asks for: what
+    /// it is meant to take is another from here on, so no offer takes it back.
+    public func change(_ timer: KitchenTimer, by minutes: Int, now: Date = .now) async {
+        let (isStep, kind) = (timer.id == stepTimer, kind(of: timer))
+        guard await retime(timer, minutes: timer.minutes + minutes, then: timer.then, now: now) else { return }
+        if isStep {
+            stepOwn = stepOwn.map { max(1, $0 + minutes) }
+            // On top of the step's own time, and not of what the box's warmth added.
+            let own = laps.last.flatMap { lap in Bake.steps.first { $0.id == lap.step }?.minutes } ?? timer.minutes
+            stepGiven = max(1, (stepGiven ?? own) + minutes)
+        }
+        if let kind {
+            var its = state(kind)
+            its.meant = max(1, (its.meant ?? its.minutes) + minutes)
+            loose[kind] = its
+        }
+        save()
+    }
+
+    /// What the leg that runs is meant to take, in a box that is right.
+    public func meant(_ kind: Loose) -> Int { state(kind).meant ?? state(kind).minutes }
+
+    /// Whether it can be given so much longer, or less: it runs, and would still.
+    public func canExtend(_ timer: KitchenTimer, by minutes: Int, now: Date) -> Bool {
+        minutes != 0 && timers.contains(timer) && !timer.isDone(at: now)
+            && timer.endsAt.addingTimeInterval(Double(minutes) * 60) > now
+    }
+
+    /// How much a press of - or + changes one that runs: as when it was set.
+    public static func step(_ timer: KitchenTimer, _ direction: Int) -> Int {
+        Kitchen.adjust(minutes: timer.minutes, by: direction) - timer.minutes
+    }
+
+    @discardableResult
+    private func retime(_ timer: KitchenTimer, minutes: Int, then: String?, now: Date) async -> Bool {
         guard timers.contains(timer), !timer.isDone(at: now),
-              timer.endsAt.addingTimeInterval(Double(minutes) * 60) > now,
-              let longer = await add(title: timer.title, minutes: timer.minutes + minutes, now: timer.startedAt)
-        else { return }
-        guard timers.contains(timer) else { return drop(longer, now: now) } // taken away meanwhile
+              timer.startedAt.addingTimeInterval(Double(minutes) * 60) > now,
+              let longer = await add(title: timer.title, minutes: minutes, now: timer.startedAt, then: then)
+        else { return false }
+        guard timers.contains(timer) else { // taken away meanwhile
+            drop(longer, now: now)
+            return false
+        }
         if timer.id == stepTimer {
             stepTimer = longer.id
             if laps.last?.run == timer.run { laps[laps.count - 1].run = longer.run }
@@ -611,6 +808,7 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
         }
         drop(timer, now: now)
         onStart?(longer)
+        return true
     }
 
     /// Takes a timer away, or puts away one that has rung.
@@ -633,6 +831,7 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
         if let kind = self.kind(of: timer) {
             var its = state(kind)
             its.timer = nil
+            (its.ahead, its.past, its.meant) = (nil, nil, nil)
             if !timer.isDone(at: now) {
                 // Taken away within a minute it was a slip.
                 let isSlip = its.setAt.map { now.timeIntervalSince($0) < 60 } ?? false
@@ -672,14 +871,14 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
         bake.expire(running: running || pause != nil || (bake.isUnderWay && !laps.isEmpty), now: now)
     }
 
-    private func add(title: String, minutes: Int, now: Date) async -> KitchenTimer? {
-        await add(title: title, minutes: minutes, endsAt: now.addingTimeInterval(Double(minutes) * 60))
+    private func add(title: String, minutes: Int, now: Date, then: String? = nil) async -> KitchenTimer? {
+        await add(title: title, minutes: minutes, endsAt: now.addingTimeInterval(Double(minutes) * 60), then: then)
     }
 
-    private func add(title: String, minutes: Int, endsAt: Date) async -> KitchenTimer? {
-        let timer = KitchenTimer(id: UUID(), title: title, minutes: minutes, endsAt: endsAt)
+    private func add(title: String, minutes: Int, endsAt: Date, then: String? = nil) async -> KitchenTimer? {
+        let timer = KitchenTimer(id: UUID(), title: title, minutes: minutes, endsAt: endsAt, then: then)
         do {
-            try await alarms.ring(timer.id, title: title, at: timer.endsAt)
+            try await alarms.ring(timer.id, title: timer.words, at: timer.endsAt)
         } catch {
             trouble = ((error as? AlarmTrouble) ?? .other(error.localizedDescription)).words
             return nil

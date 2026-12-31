@@ -156,6 +156,7 @@ struct BakeSteps: View {
                 .minimumScaleFactor(0.5)
                 .frame(maxWidth: .infinity, minHeight: 96, maxHeight: 96, alignment: .leading)
             StepBar(gone: 1 - left / (Double(timer.minutes) * 60))
+            RetimeRow(book: book, timer: timer, now: now)
             if let pace = book.pace(at: now) {
                 PaceOffer(pace: pace, timer: timer, isBusy: isBusy) { _ in once { await book.follow(pace) } }
                     .id("dough \(timer.id)")
