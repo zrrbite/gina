@@ -164,6 +164,8 @@ struct LooseCard: View {
         let isDone = timer.isDone(at: now)
         let route = book.route(of: kind, at: now)
         let due = route?.due
+        // At a stop it goes on: the round button would end all of it, and is no tick.
+        let isOver = isDone && due == nil
         let age = Kitchen.length(minutes: max(0, Int(now.timeIntervalSince(timer.startedAt) / 60)))
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -175,14 +177,14 @@ struct LooseCard: View {
                 }
                 Spacer()
                 Button { book.remove(timer) } label: {
-                    Image(systemName: isDone ? "checkmark" : "xmark")
+                    Image(systemName: isOver ? "checkmark" : "xmark")
                         .font(.title2.weight(.bold))
                         .frame(width: 52, height: 52)
-                        .foregroundStyle(isDone ? .black : Look.dim)
-                        .background(isDone ? Look.coffee : Look.paper, in: Circle())
+                        .foregroundStyle(isOver ? .black : Look.dim)
+                        .background(isOver ? Look.coffee : Look.paper, in: Circle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("\(isDone && due == nil ? "Put away" : "Stop") the \(kind == .starter ? "levain" : "pizza")'s timer")
+                .accessibilityLabel("\(isOver ? "Put away" : "Stop") the \(kind == .starter ? "levain" : "pizza")'s timer")
             }
             if isLarge {
                 number(due != nil ? "NOW" : isDone ? "DONE" : Kitchen.left(left), size: 96, isDone: isDone)

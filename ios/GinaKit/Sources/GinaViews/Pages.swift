@@ -137,7 +137,9 @@ public struct TimersPage: View {
     }
 
     private func runningRow(_ timer: KitchenTimer, isDone: Bool) -> some View {
-        HStack {
+        // A leg that rang has a stop to come: the round button would end all of it, and is no tick.
+        let isOver = isDone && timer.then == nil
+        return HStack {
             VStack(alignment: .leading, spacing: 0) {
                 Text(isDone ? "DONE" : Kitchen.left(timer.endsAt.timeIntervalSince(now)))
                     .font(.system(size: 58, weight: .bold, design: .rounded).monospacedDigit())
@@ -152,14 +154,14 @@ public struct TimersPage: View {
                 speaker(timer.title, rings: rings) { display.setRings(timer, !rings) }
             }
             Button { book.remove(timer) } label: {
-                Image(systemName: isDone ? "checkmark" : "xmark")
+                Image(systemName: isOver ? "checkmark" : "xmark")
                     .font(.title2.weight(.bold))
                     .frame(width: 56, height: 56)
-                    .foregroundStyle(isDone ? .black : Look.dim)
-                    .background(isDone ? Look.coffee : Look.paper, in: Circle())
+                    .foregroundStyle(isOver ? .black : Look.dim)
+                    .background(isOver ? Look.coffee : Look.paper, in: Circle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(isDone ? "Put \(StepWords.shown(timer.title)) away" : "Stop \(StepWords.shown(timer.title))")
+            .accessibilityLabel(isOver ? "Put \(StepWords.shown(timer.title)) away" : "Stop \(StepWords.shown(timer.title))")
         }
     }
 }
