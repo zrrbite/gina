@@ -120,6 +120,29 @@ static int toldWarm(kitchen::ColdWatch &_w, double _from, double _to, double _ce
     return n;
 }
 
+static void testABoxReaching27IsToldAtOnce()
+{
+    using State = kitchen::Proofing::State;
+    const auto at = [](kitchen::NearWatch &_w, double _celsius, bool _on = true)
+    { return _w.near({State::Ok, _celsius, 25.0, 28.0}, _on); };
+    kitchen::NearWatch w;
+    CHECK(!at(w, 26.94)); // shown as 26.9
+    CHECK(at(w, 26.96));  // shown as 27.0: at once
+    CHECK(!at(w, 27.4));
+    CHECK(!at(w, 26.8)); // to and fro is the same time
+    CHECK(!at(w, 27.1));
+    CHECK(!at(w, 26.5)); // half a degree below: the next is a new time
+    CHECK(at(w, 27.0));
+    CHECK(!w.near({State::Fault, 40.0, 25.0, 28.0}, true));
+    kitchen::NearWatch empty;
+    CHECK(!at(empty, 27.5, false)); // nothing is in it
+    CHECK(at(empty, 27.5));         // and then there is
+    CHECK(!at(empty, 27.5, false));
+    CHECK(at(empty, 27.5)); // each bake has its own
+    kitchen::NearWatch narrow;
+    CHECK(!narrow.near({State::Ok, 27.5, 24.0, 27.0}, true)); // too warm says that
+}
+
 static void testAWarmBoxIsToldOnce()
 {
     kitchen::ColdWatch w;
@@ -228,6 +251,7 @@ int main()
     testAColdBoxIsToldOnce();
     testALidLiftedIsNotCold();
     testAWarmBoxIsToldOnce();
+    testABoxReaching27IsToldAtOnce();
     testOnlyDuringABake();
     testWithoutReadingsNothingIsKnown();
     testTheScriptsLine();

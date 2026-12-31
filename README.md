@@ -568,7 +568,9 @@ While a bake is under way and the box has been below its range for ten
 minutes, the phone gets a push (`PROOFING BOX too cold`, `24.6°, below 25° for
 10 min`), to the same ntfy topic as the timers', and once for each time it gets
 cold. Above its range for ten minutes is told the same way (`PROOFING BOX too
-warm`, `28.6°, above 28° for 10 min`): fresh hot water can do that. A bake is SOURDOUGH's here, until COLD RETARD, or one on the phone whose
+warm`, `28.6°, above 28° for 10 min`): fresh hot water can do that. Before
+that, at the first reading of 27°, comes a word in time (`PROOFING BOX at 27°`,
+`27.0° now: above 28° is too warm`), once until the box has been back at 26.5°. A bake is SOURDOUGH's here, until COLD RETARD, or one on the phone whose
 steps ring here too: while a step's timer runs, and half an hour after it
 rang. The phone's STARTER and PIZZA RISE count as well, while they run. In all that time ten minutes
 without a temperature is a push too (`PROOFING BOX no readings`), which says

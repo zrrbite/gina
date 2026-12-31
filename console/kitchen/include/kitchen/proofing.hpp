@@ -82,6 +82,23 @@ private:
     bool told_ = false;
 };
 
+// When to tell the phone that the box has reached NEAR_C, on its way to too
+// warm: while something is in the box, at the first reading that shows it (no
+// wait: it is a word in time), and once until it has been AGAIN_C below. A box
+// whose range ends at NEAR_C or under is never told so: too warm says it.
+class NearWatch
+{
+public:
+    static constexpr double NEAR_C = 27.0;
+    static constexpr double AGAIN_C = 0.5;
+
+    // A reading, and whether something is in the box. True: tell the phone now.
+    bool near(const Proofing &_p, bool _on);
+
+private:
+    bool told_ = false;
+};
+
 // When to tell the phone that nothing is known of the box: the computer its
 // sensor is on sleeps or is off, the sensor is silent, or says what can't be.
 // While something is in the box, after SILENT_S without a temperature, and

@@ -151,6 +151,30 @@ bool ColdWatch::on(double _now, bool _baking) const
     return _baking || (rangAt_ && _now - *rangAt_ < RANG_S);
 }
 
+bool NearWatch::near(const Proofing &_p, bool _on)
+{
+    if (!_on)
+    {
+        told_ = false;
+        return false;
+    }
+    if (_p.state != Proofing::State::Ok || tenths(_p.high) <= tenths(NEAR_C))
+    {
+        return false;
+    }
+    const long t = tenths(_p.celsius);
+    if (t <= tenths(NEAR_C - AGAIN_C))
+    {
+        told_ = false;
+    }
+    if (told_ || t < tenths(NEAR_C))
+    {
+        return false;
+    }
+    told_ = true;
+    return true;
+}
+
 void SilentWatch::heard(double _now)
 {
     if (!heardAt_ || _now - *heardAt_ > GAP_S)
