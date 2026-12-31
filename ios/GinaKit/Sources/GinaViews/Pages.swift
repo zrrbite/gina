@@ -141,12 +141,14 @@ public struct TimersPage: View {
         let isOver = isDone && timer.then == nil
         return HStack {
             VStack(alignment: .leading, spacing: 0) {
-                Text(isDone ? "DONE" : Kitchen.left(timer.endsAt.timeIntervalSince(now)))
+                Text(isOver ? "DONE" : isDone ? "NOW" : Kitchen.left(timer.endsAt.timeIntervalSince(now)))
                     .font(.system(size: 58, weight: .bold, design: .rounded).monospacedDigit())
                     .foregroundStyle(isDone ? Look.done : .white)
                     .minimumScaleFactor(0.6)
                     .lineLimit(1)
-                Text("\(StepWords.wait(timer.words)) · \(Kitchen.length(minutes: timer.minutes))")
+                // What is due is done on the levain's own card, on DOUGH.
+                Text(isDone && !isOver ? StepWords.due(timer.words)
+                     : "\(StepWords.wait(timer.words)) · \(Kitchen.length(minutes: timer.minutes))")
                     .foregroundStyle(Look.dim)
             }
             Spacer()

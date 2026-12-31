@@ -369,7 +369,7 @@ struct RouteRows: View {
     private func isLate(_ row: Route.Row) -> Bool { row.place == .next && route.due != nil }
 
     private func name(_ row: Route.Row) -> String {
-        let words = StepWords.sentence(row.action)
+        let words = StepWords.sentence(row.place == .done && row.action == "FEED" ? "FED" : row.action)
         guard row.place == .skipped else { return row.minutes.map { "\(words), then \(Kitchen.length(minutes: $0))" } ?? words }
         return "\(words), skipped"
     }
