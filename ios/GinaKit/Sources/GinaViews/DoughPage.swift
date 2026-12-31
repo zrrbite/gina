@@ -54,6 +54,8 @@ struct DoughPage: View {
                 ScrollView {
                     TimelineView(.periodic(from: .now, by: 1)) { page(now: $0.date) }
                 }
+                // Each tab is a page of its own: it opens at its top, not where the last was left.
+                .id(stage)
                 .putsKeyboardAway()
             }
             .background(Look.paper)
