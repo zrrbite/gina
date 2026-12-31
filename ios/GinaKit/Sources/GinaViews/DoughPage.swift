@@ -54,7 +54,7 @@ struct DoughPage: View {
                 ScrollView {
                     TimelineView(.periodic(from: .now, by: 1)) { page(now: $0.date) }
                 }
-                .scrollDismissesKeyboard(.interactively)
+                .putsKeyboardAway()
             }
             .background(Look.paper)
             // Taken out of the fridge, it is in hand again.
