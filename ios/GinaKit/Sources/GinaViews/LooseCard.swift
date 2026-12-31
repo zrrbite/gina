@@ -40,7 +40,7 @@ struct LooseCard: View {
         let ringsAt = from.addingTimeInterval(Double(book.minutes(of: kind)) * 60)
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text(kind.title).font(.title3.weight(.bold))
+                Text(StepWords.shown(kind.title)).font(.title3.weight(.bold))
                 Spacer()
                 Button("NOT NOW") { (isOpen, agoMinutes) = (false, 0) }
                     .buttonStyle(.plain).font(.subheadline.weight(.semibold)).foregroundStyle(Look.dim)
@@ -66,7 +66,7 @@ struct LooseCard: View {
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(kind.title).font(isLarge ? .title3.weight(.bold) : .headline)
+                    Text(StepWords.shown(kind.title)).font(isLarge ? .title3.weight(.bold) : .headline)
                     if !isLarge { number(isDone ? "DONE" : Kitchen.left(left), size: 40, isDone: isDone) }
                 }
                 Spacer()
@@ -78,7 +78,7 @@ struct LooseCard: View {
                         .background(isDone ? Look.coffee : Look.paper, in: Circle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("\(isDone ? "Put away" : "Stop") the \(kind == .starter ? "starter" : "pizza")'s timer")
+                .accessibilityLabel("\(isDone ? "Put away" : "Stop") the \(kind == .starter ? "levain" : "pizza")'s timer")
             }
             if isLarge {
                 number(isDone ? "DONE" : Kitchen.left(left), size: 96, isDone: isDone)

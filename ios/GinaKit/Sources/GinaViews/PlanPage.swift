@@ -171,7 +171,7 @@ struct PlanPage: View {
 
     private static func setting(_ step: PlanStep) -> String {
         switch step {
-        case .starter: "STARTER"
+        case .starter: "LEVAIN"
         case .folds: "FOLDS"
         case .fridge: "IN THE FRIDGE"
         case .dough: "DOUGH RISES"
