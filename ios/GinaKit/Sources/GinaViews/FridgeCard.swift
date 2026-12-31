@@ -29,6 +29,7 @@ struct FridgeCard: View {
                 .frame(minHeight: 44)
                 .background(Look.paper, in: RoundedRectangle(cornerRadius: 12))
                 .accessibilityLabel("Name of this dough")
+                .submitLabel(.done)
             Text(facts).font(.subheadline.monospacedDigit()).foregroundStyle(Look.dim)
                 .fixedSize(horizontal: false, vertical: true)
             if let ferment = bake.fermentation(at: now) { FermentNote(ferment: ferment, now: now) }

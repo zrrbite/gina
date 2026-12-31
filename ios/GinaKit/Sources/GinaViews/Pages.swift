@@ -35,8 +35,10 @@ public struct TimersPage: View {
                         .foregroundStyle(.white)
                         .background(Look.paper, in: RoundedRectangle(cornerRadius: 14))
                         .accessibilityLabel("Name of the new timer")
+                        .submitLabel(.done)
                     StepButton(title: "START", strong: true) {
                         let (title, length) = (name, minutes)
+                        Keyboard.down()
                         Task {
                             if await book.start(title: title, minutes: length) { name = "" }
                         }
@@ -513,6 +515,7 @@ public struct RootView: View {
         }
         .tint(Look.coffee)
         .preferredColorScheme(.dark)
+        .onChange(of: tab) { Keyboard.down() }
         .background { Companion(display: display, feel: feel) }
         .background { BoxForBakes(log: bakes, book: book, box: proofing) }
         .background { BakesToKitchen(backup: backup, log: bakes, display: display) }
@@ -520,7 +523,7 @@ public struct RootView: View {
 
     private func page(@ViewBuilder _ content: () -> some View) -> some View {
         ScrollView { content() }
-            .scrollDismissesKeyboard(.interactively)
+            .putsKeyboardAway()
             .background(Look.paper)
     }
 }
