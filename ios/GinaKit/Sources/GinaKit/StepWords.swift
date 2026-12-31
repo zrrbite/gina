@@ -54,7 +54,7 @@ public enum StepWords {
     /// Over its countdown: "COIL FOLD 2 IN". Any other timer keeps its title.
     public static func wait(_ title: String) -> String {
         if let its = leg(title) { return "\(shown(its.title)) · \(its.then) IN" }
-        switch kind(title) {
+        return switch kind(title) {
         case .preferment: "MIX THE DOUGH IN"
         case .stretch, .fold: "\(title) IN"
         case nil: shown(title)
@@ -64,7 +64,7 @@ public enum StepWords {
     /// When it rings: "Time for coil fold 2". Any other timer is done.
     public static func due(_ title: String) -> String {
         if let its = leg(title) { return "\(sentence(shown(its.title))): \(its.then.lowercased()) now" }
-        switch kind(title) {
+        return switch kind(title) {
         case .preferment: "Time to mix the dough"
         case .stretch: "Time for the first stretch"
         case .fold(let number): "Time for coil fold \(number)"
@@ -75,7 +75,7 @@ public enum StepWords {
     /// Beside the countdown, with the time it ends: "fold at 15.30".
     public static func when(_ title: String, _ time: String) -> String {
         if let its = leg(title) { return "\(its.then.lowercased()) at \(time)" }
-        switch kind(title) {
+        return switch kind(title) {
         case .preferment: "mix at \(time)"
         case .stretch: "stretch at \(time)"
         case .fold: "fold at \(time)"
