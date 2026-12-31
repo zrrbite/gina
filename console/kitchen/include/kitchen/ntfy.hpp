@@ -41,6 +41,10 @@ NtfyPush ntfyCold(const std::string &_server, const std::string &_topic, const P
 
 // "PROOFING BOX too warm", "28.6°, above 28° for 10 min": the same.
 NtfyPush ntfyWarm(const std::string &_server, const std::string &_topic, const Proofing &_p);
+
+// The box has reached NearWatch::NEAR_C: "PROOFING BOX at 27°", "27.1° now:
+// above 28° is too warm".
+NtfyPush ntfyNear(const std::string &_server, const std::string &_topic, const Proofing &_p);
 // "PROOFING BOX no readings", and what to look at: _last is what it said last,
 // or nothing when its computer doesn't answer.
 NtfyPush ntfySilent(const std::string &_server, const std::string &_topic,
