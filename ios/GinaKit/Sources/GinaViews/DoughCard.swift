@@ -228,7 +228,7 @@ struct DoughGraph: View, Equatable {
     /// only the degrees around the green, or its line would be flat.
     private func foot(under top: Double) -> Double {
         guard track.isEmpty else { return 0 }
-        return min(top - 5, ((box.map(\.celsius) + [range.lowerBound]).min() ?? 0).rounded(.down) - 1)
+        return min(top - 5, ((box.map(\.celsius) + [range.lowerBound]).min() ?? 0).rounded(.down))
     }
 
     var body: some View {
@@ -257,6 +257,8 @@ struct DoughGraph: View, Equatable {
             ForEach(folds) { fold in
                 PointMark(x: .value("Time", fold.at), y: .value("Temperature", foot - room / 2))
                     .symbol { Text("\(fold.id)").font(.caption2.weight(.bold)).foregroundStyle(.white) }
+                    .accessibilityLabel("Fold \(fold.id) done") // it isn't at a temperature
+                    .accessibilityValue(fold.at.formatted(date: .omitted, time: .shortened))
             }
             ForEach(jars, id: \.at) { jar in
                 RuleMark(x: .value("Time", jar.at))
