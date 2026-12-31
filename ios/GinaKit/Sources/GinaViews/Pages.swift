@@ -128,14 +128,27 @@ public struct TimersPage: View {
 
     private func running(_ timer: KitchenTimer) -> some View {
         let isDone = timer.isDone(at: now)
+        return VStack(spacing: 10) {
+            runningRow(timer, isDone: isDone)
+            if !isDone { RetimeRow(book: book, timer: timer, now: now, fill: Look.raised) }
+        }
+        .padding()
+        .background(Look.card, in: RoundedRectangle(cornerRadius: 18))
+    }
+
+    private func runningRow(_ timer: KitchenTimer, isDone: Bool) -> some View {
+        // A leg that rang has a stop to come: the round button would end all of it, and is no tick.
+        let isOver = isDone && timer.then == nil
         return HStack {
             VStack(alignment: .leading, spacing: 0) {
-                Text(isDone ? "DONE" : Kitchen.left(timer.endsAt.timeIntervalSince(now)))
+                Text(isOver ? "DONE" : isDone ? "NOW" : Kitchen.left(timer.endsAt.timeIntervalSince(now)))
                     .font(.system(size: 58, weight: .bold, design: .rounded).monospacedDigit())
                     .foregroundStyle(isDone ? Look.done : .white)
                     .minimumScaleFactor(0.6)
                     .lineLimit(1)
-                Text("\(StepWords.shown(timer.title)) · \(Kitchen.length(minutes: timer.minutes))")
+                // What is due is done on the levain's own card, on DOUGH.
+                Text(isDone && !isOver ? StepWords.due(timer.words)
+                     : "\(StepWords.wait(timer.words)) · \(Kitchen.length(minutes: timer.minutes))")
                     .foregroundStyle(Look.dim)
             }
             Spacer()
@@ -143,17 +156,15 @@ public struct TimersPage: View {
                 speaker(timer.title, rings: rings) { display.setRings(timer, !rings) }
             }
             Button { book.remove(timer) } label: {
-                Image(systemName: isDone ? "checkmark" : "xmark")
+                Image(systemName: isOver ? "checkmark" : "xmark")
                     .font(.title2.weight(.bold))
                     .frame(width: 56, height: 56)
-                    .foregroundStyle(isDone ? .black : Look.dim)
-                    .background(isDone ? Look.coffee : Look.paper, in: Circle())
+                    .foregroundStyle(isOver ? .black : Look.dim)
+                    .background(isOver ? Look.coffee : Look.paper, in: Circle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(isDone ? "Put \(StepWords.shown(timer.title)) away" : "Stop \(StepWords.shown(timer.title))")
+            .accessibilityLabel(isOver ? "Put \(StepWords.shown(timer.title)) away" : "Stop \(StepWords.shown(timer.title))")
         }
-        .padding()
-        .background(Look.card, in: RoundedRectangle(cornerRadius: 18))
     }
 }
 
@@ -229,7 +240,7 @@ public struct SourdoughPage: View {
                 // Low, to leave room for how far the bulk is.
                 BoxGlance(box: box, celsius: celsius, now: now, marks: marks, isLow: true, onGraph: onGraph)
             } else if let starter {
-                BoxGlance(box: box, celsius: celsius, name: "Since feeding", since: starter.startedAt, now: now,
+                BoxGlance(box: box, celsius: celsius, name: "Since feeding", since: book.fedAt ?? starter.startedAt, now: now,
                           marks: marks, onGraph: onGraph)
                 LooseCard(.starter, book: book, now: now, box: box, isOpen: isOpen, isLarge: true)
             } else {

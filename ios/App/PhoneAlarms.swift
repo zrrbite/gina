@@ -52,10 +52,10 @@ final class PhoneAlarms: Alarms {
             guard timer.endsAt.timeIntervalSinceNow > 120 else { continue }
             cancel(timer.id)
             do {
-                try await ring(timer.id, title: timer.title, at: timer.endsAt)
+                try await ring(timer.id, title: timer.words, at: timer.endsAt)
             } catch {
                 try? await Task.sleep(for: .seconds(1))
-                do { try await ring(timer.id, title: timer.title, at: timer.endsAt) } catch { lost(timer) }
+                do { try await ring(timer.id, title: timer.words, at: timer.endsAt) } catch { lost(timer) }
             }
         }
     }

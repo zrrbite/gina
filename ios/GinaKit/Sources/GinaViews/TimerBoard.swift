@@ -10,8 +10,11 @@ public struct TimerBoard: Codable, Equatable, Sendable {
         public let title: String
         public let startsAt: Date
         public let endsAt: Date
+        /// When the route it is a leg of is over; nil: it is no leg.
+        public var readyAt: Date? = nil
 
-        public init(id: UUID = UUID(), title: String, startsAt: Date, endsAt: Date) {
+        public init(id: UUID = UUID(), title: String, startsAt: Date, endsAt: Date, readyAt: Date? = nil) {
+            self.readyAt = readyAt
             self.id = id
             self.title = title
             self.startsAt = startsAt
@@ -30,8 +33,10 @@ public struct TimerBoard: Codable, Equatable, Sendable {
 
     public init(lines: [Line] = []) { self.lines = lines.sorted { $0.endsAt < $1.endsAt } }
 
-    public init(_ timers: [KitchenTimer]) {
-        self.init(lines: timers.map { Line(id: $0.id, title: $0.title, startsAt: $0.startedAt, endsAt: $0.endsAt) })
+    public init(_ timers: [KitchenTimer], ready: [UUID: Date] = [:]) {
+        self.init(lines: timers.map {
+            Line(id: $0.id, title: $0.words, startsAt: $0.startedAt, endsAt: $0.endsAt, readyAt: ready[$0.id])
+        })
     }
 
     /// nil: the app is built without its group, and the widget stays empty.
@@ -126,6 +131,10 @@ public struct TimerBoardView: View {
         }
     }
 
+    private func ready(_ line: TimerBoard.Line) -> String {
+        line.readyAt.map { " · ready \($0.formatted(date: .omitted, time: .shortened))" } ?? ""
+    }
+
     private func small(_ line: TimerBoard.Line) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(name(line)).font(.caption2.weight(.semibold)).foregroundStyle(Look.dim)
@@ -141,7 +150,7 @@ public struct TimerBoardView: View {
         return HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(name(line)).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
-                Text(isDone(line) ? "rang at \(time)" : StepWords.when(line.title, time))
+                Text((isDone(line) ? "rang at \(time)" : StepWords.when(line.title, time)) + ready(line))
                     .font(.caption).foregroundStyle(Look.dim)
             }
             Spacer(minLength: 0)

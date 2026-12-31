@@ -11,6 +11,27 @@ public enum StepWords {
         case preferment, stretch, fold(Int)
     }
 
+    /// Between a timer's title and what it runs toward, where both are told in one.
+    private static let mark: Character = "\u{1F}"
+
+    /// A leg of a route in one title: the timer's own, and what is done when it rings.
+    public static func leg(_ title: String, then action: String?) -> String {
+        action.map { "\(title)\(mark)\($0)" } ?? title
+    }
+
+    private static func leg(_ words: String) -> (title: String, then: String)? {
+        let parts = words.split(separator: mark, maxSplits: 1)
+        return parts.count == 2 ? (String(parts[0]), String(parts[1])) : nil
+    }
+
+    /// "INTO THE BOX" as "Into the box".
+    public static func sentence(_ words: String) -> String {
+        words.prefix(1).uppercased() + words.dropFirst().lowercased()
+    }
+
+    /// Whether these are the words of a leg with something to do at its end.
+    public static func isLeg(_ words: String) -> Bool { leg(words) != nil }
+
     private static func kind(_ title: String) -> Kind? {
         if title == Bake.steps[0].name { return .preferment }
         if title == Bake.steps[1].name { return .stretch }
@@ -22,14 +43,18 @@ public enum StepWords {
     /// A timer's title as it is read. The starter's timer is kept, sent and matched as
     /// "STARTER" (the kitchen display and the box's graph know it by that), and
     /// is read as the levain it times.
-    public static func shown(_ title: String) -> String { title == Loose.starter.rawValue ? "LEVAIN" : title }
+    public static func shown(_ title: String) -> String {
+        if let its = leg(title) { return shown(its.title) }
+        return title == Loose.starter.rawValue ? "LEVAIN" : title
+    }
 
     /// Whether a timer of this title is a step of a bake.
     public static func isStep(_ title: String) -> Bool { kind(title) != nil }
 
     /// Over its countdown: "COIL FOLD 2 IN". Any other timer keeps its title.
     public static func wait(_ title: String) -> String {
-        switch kind(title) {
+        if let its = leg(title) { return "\(shown(its.title)) · \(its.then) IN" }
+        return switch kind(title) {
         case .preferment: "MIX THE DOUGH IN"
         case .stretch, .fold: "\(title) IN"
         case nil: shown(title)
@@ -38,7 +63,8 @@ public enum StepWords {
 
     /// When it rings: "Time for coil fold 2". Any other timer is done.
     public static func due(_ title: String) -> String {
-        switch kind(title) {
+        if let its = leg(title) { return "\(sentence(shown(its.title))): \(its.then.lowercased()) now" }
+        return switch kind(title) {
         case .preferment: "Time to mix the dough"
         case .stretch: "Time for the first stretch"
         case .fold(let number): "Time for coil fold \(number)"
@@ -48,7 +74,8 @@ public enum StepWords {
 
     /// Beside the countdown, with the time it ends: "fold at 15.30".
     public static func when(_ title: String, _ time: String) -> String {
-        switch kind(title) {
+        if let its = leg(title) { return "\(its.then.lowercased()) at \(time)" }
+        return switch kind(title) {
         case .preferment: "mix at \(time)"
         case .stretch: "stretch at \(time)"
         case .fold: "fold at \(time)"

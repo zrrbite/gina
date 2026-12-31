@@ -263,6 +263,17 @@ be started late. It then says when it was fed, how long ago that is and when it
 rings. With no bake under way it has the top of the page, in large numbers, with
 the box's temperature, lamp and graph over it. It belongs to no bake: it moves none on, and is in no summary.
 
+**A levain with stops.** One that is fed on its way is one timer still, like a route: + ADD A STOP puts something to do
+(feed, stir, into the box, or one's own words) and a wait after it on its way, and the stops are kept for the next one. Only
+the leg under way has an alarm. When that rings nothing goes on by itself: FED, START THE WAIT counts the next leg from
+then, so being late moves the end, and SKIP counts it from when the alarm rang, which leaves the end where it was. FEED NOW
+does it before its time. + STOP puts one on the way of a levain that runs already. The lock screen and the *Timers* widget
+say `LEVAIN · FEED IN`, and the wide widget when all of it is ready. The timer's title stays STARTER for the kitchen display, which gets
+each leg as a timer. On the graph each leg is a stretch of its own. A pizza's rise can have stops too.
+
+**Longer or shorter.** Every running timer, a bread's steps too, has − and + under it, which change it by as much as they do
+when it is set. It counts from the same start; the alarm, the lock screen, the widget, the graph and the kitchen display's copy move with it.
+
 PIZZA has a timer of the same kind, RISE, which has the top of the page while it runs: two hours at
 first, and started again for the balls. Rises with less than three hours between
 them are of one dough, and three hours after the last they leave the graph. On

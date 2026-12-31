@@ -46,7 +46,7 @@ import WidgetKit
         // Once what is under way in the book is done.
         book.onChange = { [weak book] in
             guard let book else { return }
-            Self.post(book.timers)
+            Self.post(book)
             Task { plans.follow(book) }
         }
         self.plans = plans
@@ -108,8 +108,8 @@ import WidgetKit
     }
 
     /// The running timers to the home screen's widget, when they changed.
-    private static func post(_ timers: [KitchenTimer]) {
-        if TimerBoard(timers).write(to: TimerBoard.shared) {
+    private static func post(_ book: TimerBook) {
+        if TimerBoard(book.timers, ready: book.readyTimes(at: .now)).write(to: TimerBoard.shared) {
             WidgetCenter.shared.reloadTimelines(ofKind: TimerBoard.kind)
         }
     }
@@ -129,7 +129,7 @@ import WidgetKit
         grace = nil
         coffee.resume()
         book.wake()
-        Self.post(book.timers)
+        Self.post(book)
         plans.follow(book)
         if !hasLookedForCards {
             hasLookedForCards = true
