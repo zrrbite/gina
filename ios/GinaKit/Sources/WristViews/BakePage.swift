@@ -34,7 +34,7 @@ public struct BakePage: View {
             Text(state.bake.folds == 0 ? "START A STEP" : "FOLDS SO FAR: \(state.bake.folds)")
                 .words(11, .semibold).foregroundStyle(WristLook.dim).padding(.leading, 4)
             ForEach(state.bake.steps) { step in
-                WristButton(title: step.name.capitalized, detail: step.minutes > 0 ? WristTime.length(step.minutes) : "ends the bake") {
+                WristButton(title: step.name.capitalized, detail: step.minutes > 0 ? WristTime.length(step.minutes) : "finish") {
                     start(step)
                 }
             }
