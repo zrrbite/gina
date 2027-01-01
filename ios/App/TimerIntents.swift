@@ -6,7 +6,7 @@ import Wrist
 /// without showing it, and ask the same desk the watch does.
 struct StartTimerIntent: AppIntent {
     static let title: LocalizedStringResource = "Start a Timer"
-    static let description = IntentDescription("Starts one of Gina's timers. It rings as an alarm.")
+    static let description = IntentDescription("Starts a timer in Gina, with an alarm at the end.")
 
     @Parameter(title: "Minutes", inclusiveRange: (1, 1440), requestValueDialog: "How many minutes?")
     var minutes: Int
@@ -26,7 +26,7 @@ struct StartTimerIntent: AppIntent {
 
 struct TimersLeftIntent: AppIntent {
     static let title: LocalizedStringResource = "Time Left"
-    static let description = IntentDescription("Says how long Gina's timers have left.")
+    static let description = IntentDescription("Tells how much time is left on Gina's timers.")
 
     @Dependency private var desk: WristDesk
 

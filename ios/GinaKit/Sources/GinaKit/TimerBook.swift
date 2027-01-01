@@ -8,8 +8,8 @@ public enum AlarmTrouble: Error, Equatable {
 
     var words: String {
         switch self {
-        case .notAllowed: "Not started: Gina may not set alarms. Allow it in Settings → Apps → Gina."
-        case .tooMany: "Not started: the phone has no room for more alarms."
+        case .notAllowed: "Not started: Gina isn't allowed to set alarms. Turn them on in Settings → Apps → Gina."
+        case .tooMany: "Not started: the phone has reached its alarm limit."
         case .other(let why): "Not started: \(why)"
         }
     }
@@ -57,7 +57,7 @@ public enum Loose: String, Codable, CaseIterable, Sendable {
         self == .starter ? ["FEED", "STIR", "INTO THE BOX"] : ["SHAPE THE BALLS", "INTO THE BOX", "OUT OF THE BOX"]
     }
     /// How its first row reads.
-    var begun: String { self == .starter ? "FED" : "BEGUN" }
+    var begun: String { self == .starter ? "FED" : "STARTED" }
     /// Rises with no more than this between them are of one dough; one that is
     /// over for longer has left the graph.
     var restS: Double { self == .starter ? 0 : 3 * 3600 }
@@ -912,7 +912,7 @@ public struct Route: Equatable, Sendable {
                               stepGiven: stepGiven, stepOwn: stepOwn, warmth: warmth, jars: jars, aim: aim)
             try JSONEncoder().encode(saved).write(to: file, options: .atomic)
         } catch {
-            trouble = "Couldn't save: the timers will ring, but may be missing here next time."
+            trouble = "Couldn't save the timers. The alarms still work, but the timers may be missing here next time."
         }
     }
 }

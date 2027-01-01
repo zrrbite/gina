@@ -156,7 +156,7 @@ import Wrist
     b.hold(5)
     b.coffee.tick()
     #expect(!b.link.isWanted && b.coffee.link == .idle)
-    #expect(b.coffee.note?.contains("Let go") == true)
+    #expect(b.coffee.note?.contains("Disconnected") == true)
 }
 
 @MainActor @Test func aBrewIsntLetGoInItsPause() {
@@ -223,7 +223,7 @@ import Wrist
     #expect(!b.coffee.look.batteryIsLow)
     b.link.onEvent?(.battery(29, isRead: false))
     b.coffee.tick()
-    #expect(b.coffee.look.batteryIsLow && b.coffee.look.batteryText == "battery 29 %, charge her soon")
+    #expect(b.coffee.look.batteryIsLow && b.coffee.look.batteryText == "battery 29 %, charge soon")
 }
 
 /// She drains with nobody listening, and answers 100 at first when she is back.
@@ -235,7 +235,7 @@ import Wrist
     b.link.onEvent?(.battery(100, isRead: true))
     b.hold(1)
     #expect(b.coffee.look.battery == 43 && b.coffee.look.batteryIsOld)
-    #expect(b.coffee.look.batteryText == "battery 43 % when last heard")
+    #expect(b.coffee.look.batteryText == "battery 43 % at last reading")
     b.link.onEvent?(.battery(41, isRead: false))
     b.hold(1)
     #expect(b.coffee.look.battery == 41 && !b.coffee.look.batteryIsOld)

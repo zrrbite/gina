@@ -50,7 +50,7 @@ public struct TimersPage: View {
             .background(Look.card, in: RoundedRectangle(cornerRadius: 18))
 
             if !book.recents.isEmpty {
-                Text("AGAIN").font(.caption.weight(.semibold)).foregroundStyle(Look.dim)
+                Text("RECENT").font(.caption.weight(.semibold)).foregroundStyle(Look.dim)
                 HStack(spacing: 10) {
                     ForEach(book.recents.prefix(3)) { recent in
                         Tile(title: recent.title, detail: Kitchen.length(minutes: recent.minutes)) {
@@ -69,8 +69,8 @@ public struct TimersPage: View {
         if display.isOn {
             Toggle(isOn: $display.ringsThere) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Ring in the kitchen too").foregroundStyle(.white)
-                    if !display.isFound { Text("Not in reach").font(.footnote).foregroundStyle(Look.dim) }
+                    Text("Alarm in the kitchen too").foregroundStyle(.white)
+                    if !display.isFound { Text("Not connected").font(.footnote).foregroundStyle(Look.dim) }
                 }
             }
             .tint(Look.coffee)
@@ -79,7 +79,7 @@ public struct TimersPage: View {
             .background(Look.card, in: RoundedRectangle(cornerRadius: 14))
             .contextMenu { Button("Disconnect", role: .destructive) { display.isOn = false } }
         } else {
-            WideButton(title: "SHOW THE KITCHEN'S TIMERS") {
+            WideButton(title: "SHOW KITCHEN TIMERS") {
                 display.isOn = true
                 Task { await display.refresh() }
             }
@@ -98,7 +98,7 @@ public struct TimersPage: View {
                 .foregroundStyle(rings ? Look.coffee : Look.dim)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(rings ? "Mute \(title) in the kitchen" : "Ring \(title) in the kitchen")
+        .accessibilityLabel(rings ? "Mute \(title) in the kitchen" : "Unmute \(title) in the kitchen")
     }
 
     private func inTheKitchen(_ timer: DisplayTimer) -> some View {
@@ -115,7 +115,7 @@ public struct TimersPage: View {
             Spacer()
             if !isDone {
                 speaker(timer.step, rings: !timer.muted) { display.mute(timer, !timer.muted) }
-                Button("RING HERE TOO") { Task { await book.ringToo(timer) } }
+                Button("ALARM HERE TOO") { Task { await book.ringToo(timer) } }
                     .buttonStyle(.plain)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Look.coffee)
@@ -248,9 +248,9 @@ public struct SourdoughPage: View {
             }
             if sets {
                 HStack {
-                    Text("A NEW BREAD").font(.caption.weight(.semibold)).foregroundStyle(Look.dim)
+                    Text("NEW BREAD").font(.caption.weight(.semibold)).foregroundStyle(Look.dim)
                     Spacer()
-                    if let onClose { small("Not now", Look.dim, action: onClose) }
+                    if let onClose { small("Cancel", Look.dim, action: onClose) }
                 }
                 SmallRecipe(parts: book.bake.parts, isWeighed: false)
                 SetRow(name: "FLOUR", value: "\(book.bake.flourG) g") { book.bake.adjustFlour($0) }
@@ -276,8 +276,8 @@ public struct SourdoughPage: View {
             if starter == nil { LooseCard(.starter, book: book, now: now, box: box, isOpen: isOpen) }
             if !isOn, !sets, starter == nil, counter.isEmpty, !isOpen.wrappedValue {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Nothing in hand").font(.headline).foregroundStyle(.white)
-                    Text("+ starts a bread, a pizza or a levain.").font(.subheadline).foregroundStyle(Look.dim)
+                    Text("No dough in progress").font(.headline).foregroundStyle(.white)
+                    Text("Tap + to start a bread, a pizza or a levain.").font(.subheadline).foregroundStyle(Look.dim)
                 }
                 .padding(.horizontal, 4)
             }
@@ -288,7 +288,7 @@ public struct SourdoughPage: View {
             Button("Stop the bake", role: .destructive) { book.stopBake() }
             Button("Keep going", role: .cancel) {}
         } message: {
-            Text("Its timer stops, and it isn't kept in BAKES.")
+            Text("The timer stops and the bake isn't saved.")
         }
     }
 
@@ -453,7 +453,7 @@ public struct PizzaPage: View {
             if showsMore { ForEach(lines.dropFirst(always)) { row($0) } }
             if rise == nil { LooseCard(.pizza, book: book, now: now, box: box, isOpen: $setsRise) }
             HStack(spacing: 10) {
-                if rise == nil, !setsRise { Tile(title: "RISE", detail: "time it") { setsRise = true } }
+                if rise == nil, !setsRise { Tile(title: "RISE", detail: "start timer") { setsRise = true } }
                 if let plans { PlanButton(kind: .pizza, plans: plans, book: book, now: now) }
             }
         }

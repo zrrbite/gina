@@ -183,7 +183,7 @@ the phone is locked is to be found out there.
 ![The proofing box under the lock screen's clock](iphone-box-widget.png)
 
 **The kitchen display.** *Show the kitchen's timers*, at the bottom of TIMERS, finds
-the Pi on the home Wi-Fi and lists the timers running there; RING HERE TOO
+the Pi on the home Wi-Fi and lists the timers running there; ALARM HERE TOO
 sets the phone's own alarm for one. From then on timers started on the phone
 also show there and ring on its Sonos speakers, unless *Ring in the kitchen
 too* is turned off; a long press on that line disconnects the display. The speaker button on a running
@@ -208,15 +208,15 @@ in the fridge.
 A step's timer runs toward the thing to do: the dough is stretched when FIRST STRETCH rings, not while it counts. So the
 countdown is headed by what is waited for (MIX THE DOUGH IN for the preferment, FIRST STRETCH IN, COIL FOLD 2 IN, with
 *fold at 15.30* beside it), the alarm says *Time for coil fold 2*, and the button that starts the next wait says what was
-just done: FOLD 2 DONE, START THE WAIT. These are words on the screen only (`StepWords.swift`): the timers are still
+just done: FOLD 2 DONE, START TIMER. These are words on the screen only (`StepWords.swift`): the timers are still
 titled PREFERMENT, FIRST STRETCH and COIL FOLD 2, which is what a bake's record, the graph, TIMERS, the watch and the
 kitchen display go by.
 
 **A pause in the fridge** doesn't end the bake, however long it is. The step under way
 keeps what it has left, nothing rings, and a plan sends no reminders. RESUME, as the dough comes out, starts a timer:
 the step goes on with what it had left, or the next one begins, with time on top for the dough
-to warm up. So does each fold after that until the dough is warm. DONE, BAKE IT FROM COLD ends the
-bake instead, as of when it went in. ONLY A PAUSE, GO ON LATER, on a bake that went in as done, makes a pause of it, as
+to warm up. So does each fold after that until the dough is warm. FINISHED, BAKE FROM COLD ends the
+bake instead, as of when it went in. PAUSE ONLY, RESUME LATER, on a bake that went in as done, makes a pause of it, as
 long as NEW BAKE hasn't been pressed. The bulk leaves the time in the fridge
 out, and so does a comparison of two bakes. The watch has no button for a pause; a step started there
 takes the dough out.
@@ -232,7 +232,7 @@ slower, twice as slow for each 5° as with a cold box, so a one-kilo dough strai
 From the pause on, the dough has the top of the page: how warm it should be by now, and a graph of that, dashed, beside
 what the box measured, with the time in the fridge shaded. The bulk's bar has a part for the time it was warm, by the clock, and
 striped, as they are estimates, for what it did while it cooled down and while it warms up. A kilo rises on for about an hour and a half's worth overnight; nothing is taken off the folds for it: one
-fewer may do. *Measured it?* takes what a thermometer in the dough says. The estimate goes by that from then on, the
+fewer may do. *Enter measured* takes what a thermometer in the dough says. The estimate goes by that from then on, the
 one for the next dough too, and if the step under way turns out 10 minutes off or more, its new time is offered; no
 alarm moves by itself. The bake's record keeps the dough's curve and what it rose.
 
@@ -263,9 +263,9 @@ be started late. It then says when it was fed, how long ago that is and when it
 rings. With no bake under way it has the top of the page, in large numbers, with
 the box's temperature, lamp and graph over it. It belongs to no bake: it moves none on, and is in no summary.
 
-**A levain with stops.** One that is fed on its way is one timer still, like a route: + ADD A STOP puts something to do
+**A levain with stops.** One that is fed on its way is one timer still, like a route: + ADD STOP puts something to do
 (feed, stir, into the box, or one's own words) and a wait after it on its way, and the stops are kept for the next one. Only
-the leg under way has an alarm. When that rings nothing goes on by itself: FED, START THE WAIT counts the next leg from
+the leg under way has an alarm. When that rings nothing goes on by itself: FED, START TIMER counts the next leg from
 then, so being late moves the end, and SKIP counts it from when the alarm rang, which leaves the end where it was. FEED NOW
 does it before its time. + STOP puts one on the way of a levain that runs already. The lock screen and the *Timers* widget
 say `LEVAIN · FEED IN`, and the wide widget when all of it is ready. The timer's title stays STARTER for the kitchen display, which gets
@@ -313,7 +313,7 @@ time in the bake's record, so BAKES tells the cold retard, how long the dough wa
 baked, and the list of what happened runs on to BAKED. Nothing is timed there: the Timers page does that. The card is no
 part of the bake under way, so NEW BAKE loses nothing: a new dough can begin while one is in the fridge (its card is then below the
 step's buttons), and two can wait at once, the oldest first, each told by the name typed on its card (rolls, focaccia; BAKES has it too) and by its flour, water, folds and bulk. *Undo* takes the last press back;
-*Put away* takes a dough off the page as it is, and *Not baked yet: show it* in BAKES brings one back. Baked, it
+*Archive* takes a dough off the page as it is, and *Not baked yet: restore* in BAKES brings one back. Baked, it
 is the open row at the top of BAKES and nowhere else on that page: its name can be typed there (as on any bake's open row, and
 never corrected by the keyboard), its stars set, and for six hours *Not baked yet* takes the last press back; one that is never told leaves the page after four days. A bake from before this is simply in the fridge still.
 
@@ -372,7 +372,7 @@ and a starter can ferment at once. Other timers aren't. Each has a
 colour, for its stretch of the box's line, its number there and in the list.
 Where two were on at once, the later one's colour is on top. One that is over,
 as a step is when the next one starts, is summed up in the list. Each has one line there; a tap opens
-its times, average, lowest and highest, and the time in the green. The
+its times, average, lowest and highest, and the time in range. The
 display keeps the ones that are over for two days and tells them in `timers.json`
 (`log`), once *Show the kitchen's timers* is on under TIMERS and the Pi has a console
 that keeps them.
@@ -404,7 +404,7 @@ its app has to be open.
 page, and the phone taps along; or brew with the phone itself. There is nothing
 to press, and the screen stays on. The rules are the wrist's, below, without the
 timers, which ring. The taps are the phone's own: ticks that come faster and
-harder, one long hum for *enough*, knocks for the rest. WHAT YOU FEEL under
+harder, one long hum for *enough*, knocks for the rest. VIBRATIONS under
 BREWS has each of them to try, and a pour that isn't there. iOS lets no app be
 felt while locked or behind another. The hum and the knocks are in
 `ios/App/Haptics.swift`. Not felt in a brew yet.

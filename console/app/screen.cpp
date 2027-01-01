@@ -1413,9 +1413,9 @@ std::vector<std::string> bakingBody(const View &_v, int _cols, int _rows)
     std::vector<RollItem> items(BAKING_RECIPES);
     items[BAKING_SOURDOUGH] = {"SOURDOUGH", "by baker's percentages"};
     items[BAKING_PIZZA] = {"PIZZA", "by the dough ball"};
-    items[BAKING_DOUGHS] = {"DOUGHS", "the iPhone's: now, waiting and the bakes"};
+    items[BAKING_DOUGHS] = {"DOUGHS", "from the iPhone app"};
     return rollingList(_v, _cols, _rows, items, _v.bakingIndex, _v.bakingScroll,
-                       "WHAT ARE WE BAKING?");
+                       "BAKING");
 }
 
 // MUSIC's list: the Sonos favorites, then the Sonos playlists, in the big
@@ -1596,8 +1596,8 @@ std::vector<std::string> doneBody(const View &_v, int _cols, int _rows)
     if (_v.done.phone != kitchen::PhoneTold::Fine)
     {
         headline += _v.done.phone == kitchen::PhoneTold::Trying
-                        ? " \xC2\xB7 THE PHONE ISN'T TOLD YET"
-                        : " \xC2\xB7 THE PHONE WASN'T TOLD";
+                        ? " \xC2\xB7 PHONE NOT NOTIFIED YET"
+                        : " \xC2\xB7 PHONE NOT NOTIFIED";
     }
     // Its message under the headline, as the speakers said it.
     return rollingList(_v, _cols, _rows, {{_v.done.step, label}}, 0, 0.0, headline, false, 3, false,
@@ -5533,14 +5533,14 @@ std::vector<std::string> doughsBody(const View &_v, int _cols, int _rows)
     out.push_back(textkit::emptyRow(_cols, _v.mode));
     if (!_v.phoneKnown)
     {
-        out.push_back(centredRow(_v, _cols, "asking for the doughs...", TEXT));
+        out.push_back(centredRow(_v, _cols, "Loading doughs...", TEXT));
     }
     else
     {
         out.push_back(centredRow(_v, _cols, "No doughs yet.", TEXT));
         out.push_back(textkit::emptyRow(_cols, _v.mode));
         out.push_back(centredRow(_v, _cols,
-                                 "Start a bread in the iPhone app, and it shows up here.", DIM));
+                                 "Doughs from the iPhone app appear here.", DIM));
     }
     centre(out, _v, _cols, _rows);
     return out;
@@ -5605,7 +5605,7 @@ std::vector<std::string> doughBody(const View &_v, int _cols, int _rows)
         {
             if (y == graphRows / 2)
             {
-                const std::string none = "the box has no temperatures for this one";
+                const std::string none = "no temperature data";
                 r.pad(std::max(0, (_cols - textkit::displayWidth(none)) / 2));
                 r.add(none, DIM);
             }

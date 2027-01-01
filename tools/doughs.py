@@ -226,7 +226,7 @@ def bulk_text(d, now):
         return ""
     if d.under_way:
         return "bulk %s%s" % (length(done), " of %s" % length(d.aim_s) if d.aim_s else "")
-    return length(done) + (", aimed at %s" % length(d.aim_s) if d.aim_s else "")
+    return length(done) + (", target %s" % length(d.aim_s) if d.aim_s else "")
 
 
 def folds_text(d):
@@ -248,7 +248,7 @@ def box_text(d, now):
     if not got:
         return ""
     right = sum(1 for c in got if d.low <= round(c, 1) <= d.high)
-    text = "average %.1f\u00b0, %.1f to %.1f\u00b0, in the green %d %%" % (
+    text = "average %.1f\u00b0, %.1f to %.1f\u00b0, in range %d %%" % (
         sum(got) / len(got), min(got), max(got), int(round(100.0 * right / len(got))))
     fresh = d.under_way and d.paused is None and now - minutes[-1][0] < FRESH_S
     return ("now %.1f\u00b0, " % got[-1] if fresh else "") + text
@@ -262,7 +262,7 @@ def facts(d, now):
     out.append(("box", box_text(d, now)))
     waited = d.paused_s(d.start, end(d, now))
     if waited > 0:
-        out.append(("paused", "%s in the fridge on the way" % length(waited)))
+        out.append(("paused", "%s in the fridge" % length(waited)))
     if d.under_way:
         if d.paused is not None:
             out.append(("fridge", "paused since %s, %s so far" % (when(d.paused, now), length(now - d.paused))))
@@ -272,7 +272,7 @@ def facts(d, now):
         out.append(("fridge", "%s, out %s" % (length(left - d.fridge), when(left, now))))
     elif stage(d, now) == "bakes":
         # Put away, or left untold: nobody says it is in there still.
-        out.append(("fridge", "in %s, the rest wasn't told" % when(d.fridge, now)))
+        out.append(("fridge", "in %s, no end time recorded" % when(d.fridge, now)))
     else:
         out.append(("fridge", "since %s, %s so far" % (when(d.fridge, now), length(now - d.fridge))))
     if d.oven is not None and d.baked is not None:
@@ -546,15 +546,15 @@ def selftest():
               "its steps under it, each where its timer ended, and the one to come")
         check([l.split("\t")[2] for l in focaccia if l.startswith("hour\t")][0], "10:40", "and the hours")
         check([l for l in focaccia if l.startswith("fact\t")],
-              ["fact\tbox\taverage 26.0\u00b0, 26.0 to 26.0\u00b0, in the green 100 %"], "what is known of the box")
+              ["fact\tbox\taverage 26.0\u00b0, 26.0 to 26.0\u00b0, in range 100 %"], "what is known of the box")
 
         rolls = got[got.index(next(l for l in got if l.startswith("dough\tbakes"))):]
         check(rolls[1], "title\tROLLS%sBAKED %s%s4 OF 5 STARS" % (DOT, day(base + 1502 * 60).upper(), DOT),
               "a baked one's title")
         check(rolls[2].split(DOT)[-1], "fermented 24 h 20", "the whole fermentation, until the oven")
         check([l for l in rolls[:20] if l.startswith("fact\t")],
-              ["fact\tbulk\t5 h 15, aimed at 5 h 00", "fact\tfolds\t3",
-               "fact\tbox\taverage 26.3\u00b0, 24.0 to 26.5\u00b0, in the green 94 %",
+              ["fact\tbulk\t5 h 15, target 5 h 00", "fact\tfolds\t3",
+               "fact\tbox\taverage 26.3\u00b0, 24.0 to 26.5\u00b0, in range 94 %",
                "fact\tfridge\t17 h 40, out 08:15 on %s" % day(base + 1395 * 60),
                "fact\toven\tin 09:20, out 10:02: 42 min"], "and what it came to")
         check([l.split("\t")[3] for l in rolls[:20] if l.startswith("mark\t")][-1], "FRIDGE", "the fridge ends its graph")
@@ -565,7 +565,7 @@ def selftest():
         put("phone-bakes.json", [cold, done, old, {"id": "broken"}, 7])
         waiting = got[got.index(next(l for l in got if l.startswith("dough\twaiting"))):]
         check([l for l in waiting[:16] if l.startswith("fact\t")],
-              ["fact\tbulk\t49 h 10", "fact\tfolds\t2", "fact\tpaused\t30 min in the fridge on the way",
+              ["fact\tbulk\t49 h 10", "fact\tfolds\t2", "fact\tpaused\t30 min in the fridge",
                "fact\tfridge\tsince 11:00, 1 h 45 so far"], "one in the fridge")
         paused = [l.split("\t") for l in waiting[:16]]
         check([m[3:] for m in paused if m[0] == "mark"],
@@ -613,7 +613,7 @@ def selftest():
             got = lines(d, now, 64, "kitchen-mac.local")
             check(asked, ["http://kitchen-mac.local:8081/temperature.json"], "the box is asked")
             check(next(l for l in got if l.startswith("fact\tbox")),
-                  "fact\tbox\tnow 29.0\u00b0, average 28.5\u00b0, 26.0 to 29.0\u00b0, in the green 17 %",
+                  "fact\tbox\tnow 29.0\u00b0, average 28.5\u00b0, 26.0 to 29.0\u00b0, in range 17 %",
                   "and its minutes follow the phone's")
             fetch = lambda url, timeout=None: (_ for _ in ()).throw(urllib.error.URLError("no"))
             check(next(l for l in lines(d, now, 64, "x") if l.startswith("fact\tbox")).split("\t")[2][:7], "average",

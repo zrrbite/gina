@@ -360,7 +360,7 @@ private func at(_ minutes: Double) -> Date { Date(timeIntervalSince1970: 1_000_0
     #expect(record.dough == track && book.track.isEmpty)
     let rise = try #require(record.rise)
     #expect(rise.warm >= 115 && rise.cooling > 0 && rise.warmingUp > 0)
-    #expect(BakeComparison(record, record).lines.contains { $0.name == "RISEN AS IF WARM" })
+    #expect(BakeComparison(record, record).lines.contains { $0.name == "WARM-BOX TIME" })
     // Not done after all: it is the same dough, back in the cold since.
     #expect(book.reopen(record, now: at(1200)))
     #expect(book.track.readings == track.readings && book.track.heats.dropLast() == track.heats[...])

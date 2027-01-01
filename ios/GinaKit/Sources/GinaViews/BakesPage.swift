@@ -20,7 +20,7 @@ struct BakeSummary: View, Equatable {
                 }
                 // With the parts it came in, if it could be counted.
                 if bake.progress == nil, let rise = bake.rise {
-                    Text("Rose as much as in about \(Kitchen.length(minutes: rise.total)) of warmth")
+                    Text("Rise equal to about \(Kitchen.length(minutes: rise.total)) in a warm box")
                 }
                 Text("\(bake.flourG) g flour, \(bake.waterPct) % water")
                 if let after = FridgeCard.lengths(bake) { Text(after) }
@@ -39,7 +39,7 @@ struct BakeSummary: View, Equatable {
                 DoughGraph.Key(of: bake)
             }
             if let box = bake.boxInBulk {
-                Text("Box \(String(format: "%.1f°", box.celsius)) on average, \(box.right) % in the green")
+                Text("Box \(String(format: "%.1f°", box.celsius)) on average, \(box.right) % in range")
                     .font(.subheadline.monospacedDigit()).foregroundStyle(.white)
             } else {
                 noBox
@@ -51,7 +51,7 @@ struct BakeSummary: View, Equatable {
     }
 
     private var noBox: some View {
-        Text("No temperatures from the proofing box.").font(.subheadline).foregroundStyle(Look.dim)
+        Text("No temperature data from the proofing box.").font(.subheadline).foregroundStyle(Look.dim)
     }
 
     /// One thing that happened after another.
@@ -130,13 +130,13 @@ struct BakesPage: View {
         Group {
             if isSheet { ScrollView { list.padding() }.background(Look.paper) } else { list }
         }
-            .confirmationDialog("Remove this bake for good?", isPresented: isAsking,
+            .confirmationDialog("Remove this bake permanently?", isPresented: isAsking,
                                 titleVisibility: .visible, presenting: asked) { bake in
                 Button("Remove", role: .destructive) {
                     log.remove(bake)
                     asked = nil
                 }
-                Button("Keep it", role: .cancel) { asked = nil }
+                Button("Cancel", role: .cancel) { asked = nil }
             }
     }
 
@@ -153,7 +153,7 @@ struct BakesPage: View {
             }
             if let trouble = log.trouble { Text(trouble).foregroundStyle(Look.done) }
             if log.bakes.isEmpty {
-                Text("None yet. A bake is kept here when it goes into the fridge.").foregroundStyle(Look.dim)
+                Text("No bakes yet. A bake is saved here when it goes into the fridge.").foregroundStyle(Look.dim)
             }
             if log.bakes.count > 1 {
                 WideButton(title: compares ? "ALL BAKES" : "COMPARE TWO") { compares.toggle() }
@@ -206,7 +206,7 @@ struct BakesPage: View {
                     }
                     // One that was put away, or is too old to be asked after.
                     if bake.stage != .baked, !log.afterBulk().contains(where: { $0.id == bake.id }) {
-                        Button("Not baked yet: show it") { log.put(bake, away: false) }
+                        Button("Not baked yet: restore") { log.put(bake, away: false) }
                             .foregroundStyle(Look.coffee)
                     }
                 }
@@ -233,7 +233,7 @@ private struct BackupNote: View {
     @ObservedObject var log: BakeLog
 
     var body: some View {
-        Label(backup.isSaved ? "Backed up in the kitchen" : "Not backed up yet",
+        Label(backup.isSaved ? "Backed up to the kitchen display" : "Not backed up yet",
               systemImage: backup.isSaved ? "checkmark" : "clock")
             .font(.footnote).foregroundStyle(Look.dim)
     }

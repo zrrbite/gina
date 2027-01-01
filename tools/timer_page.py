@@ -285,7 +285,7 @@ function draw() {
     const s = t.endsAt - now;
     const label = t.step + (t.message ? " \u00b7 " + t.message : "") + " \u00b7 " +
                   length(Math.round(t.lengthS / 60)) + (t.muted ? " \u00b7 muted" : "") +
-                  (s > 0 ? " \u00b7 rings at " : " \u00b7 rang at ") + clock(t.endsAt);
+                  (s > 0 ? " \u00b7 ends at " : " \u00b7 ended at ") + clock(t.endsAt);
     row(running, s > 0 ? "" : "done", s > 0 ? left(s) : "DONE", label);
   }
   const recents = document.getElementById("recents");
@@ -330,10 +330,10 @@ function chase(b) {  // the time to have all the water in; null: nothing to race
 }
 function headline(b) {
   switch (b.phase) {
-    case "coffee": return "Put " + short(b.doseMinG) + "\u2013" + short(b.doseMaxG) + " g of coffee in";
-    case "ready": return "Pour: the clock starts with the water";
+    case "coffee": return "Add " + short(b.doseMinG) + "\u2013" + short(b.doseMaxG) + " g of coffee";
+    case "ready": return "Pour: the timer starts with the water";
     case "brewing": return "Brewing";
-    case "done": return b.abandoned ? "Ended: nobody came back" : "Done";
+    case "done": return b.abandoned ? "Ended automatically" : "Done";
     default: return "Waiting for a reading";
   }
 }

@@ -86,7 +86,7 @@ import Wrist
         return after
     }
 
-    private static let gone = "The kitchen display has no such timer now, or is out of reach."
+    private static let gone = "That timer is no longer on the kitchen display, or the display can't be reached."
 
     /// The brew, or why there is none to see; neither: none is on.
     private func look() async -> (WristBrew?, String?) {

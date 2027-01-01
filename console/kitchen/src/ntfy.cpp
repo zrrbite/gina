@@ -42,7 +42,7 @@ NtfyPush ntfyStarted(const std::string &_server, const std::string &_topic, cons
     p.body = formatLength(_t.lengthS / 60) + ", done at " + _ends;
     if (_t.muted)
     {
-        p.body += ", muted: only this phone is told";
+        p.body += ", muted: phone notification only";
     }
     p.priority = "low";
     p.tags = "hourglass_flowing_sand";
@@ -114,10 +114,10 @@ NtfyPush ntfySilent(const std::string &_server, const std::string &_topic,
     NtfyPush p;
     p.url = topicUrl(_server, _topic);
     p.title = "PROOFING BOX no readings";
-    p.body = !_last ? "no answer for " + wait + ": is the computer its sensor is on awake?"
+    p.body = !_last ? "no connection for " + wait + ": check that the sensor's computer is on"
              : _last->state == Proofing::State::Fault
-                 ? "a sensor fault for " + wait + ": a wire may be off"
-                 : "nothing from the sensor for " + wait + ": is its dock plugged in?";
+                 ? "sensor fault for " + wait + ": check the wiring"
+                 : "no readings for " + wait + ": check that the dock is plugged in";
     p.priority = "high";
     p.tags = "warning";
     return p;

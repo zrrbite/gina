@@ -86,7 +86,7 @@ struct DoughPage: View {
         let line = book.line(at: .now)
         let hasBread = line.isBaking
         return Menu {
-            Button(hasBread ? (book.pause == nil ? "Bread: one is under way" : "Bread: one is paused in the fridge") : "Bread",
+            Button(hasBread ? (book.pause == nil ? "Bread (one in progress)" : "Bread (one paused in the fridge)") : "Bread",
                    systemImage: "oven") {
                 // The one that went into the fridge is in WAITING, and stays there.
                 if line.isOver { book.newBake() }
@@ -106,7 +106,7 @@ struct DoughPage: View {
                 .frame(width: 46, height: 46)
                 .background(Look.card, in: Circle())
         }
-        .accessibilityLabel("Start something new")
+        .accessibilityLabel("Add a dough or a plan")
     }
 
     private func open(_ kind: PlanKind) {
@@ -144,7 +144,7 @@ struct DoughPage: View {
                 LooseCard(.starter, book: book, now: now, box: readings, isOpen: $setsStarter)
                 if rise == nil {
                     Button { sets = "" } label: {
-                        Text("Not now").font(.subheadline.weight(.semibold)).foregroundStyle(Look.dim)
+                        Text("Cancel").font(.subheadline.weight(.semibold)).foregroundStyle(Look.dim)
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .trailing)
                             .contentShape(Rectangle())
                     }
@@ -243,7 +243,7 @@ struct WaitingPage: View {
                 // It went in as done, and wasn't: its folds go on later.
                 if line.isOver, bake.id == book.kept, !bake.laps.isEmpty {
                     Button { if book.reopen(bake) { bakes.remove(bake) } } label: {
-                        Text("Only a pause: go on with its folds later")
+                        Text("Pause only: resume the folds later")
                             .font(.subheadline.weight(.semibold)).foregroundStyle(Look.coffee)
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             .padding(.horizontal, 4)
@@ -259,8 +259,8 @@ struct WaitingPage: View {
             }
             if book.pause == nil, cold.isEmpty, planned.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Nothing waits").font(.headline).foregroundStyle(.white)
-                    Text("A dough comes here when it goes into the fridge, and a plan when it is set.")
+                    Text("No doughs waiting").font(.headline).foregroundStyle(.white)
+                    Text("Doughs in the fridge and planned bakes appear here.")
                         .font(.subheadline).foregroundStyle(Look.dim)
                         .fixedSize(horizontal: false, vertical: true)
                 }

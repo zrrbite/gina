@@ -9,21 +9,21 @@ private func length(_ minutes: Int) -> String {
 extension ProofingReading.Summary {
     /// "26.4° to 27.6°, up 0.5°"
     var extent: String {
-        let change = rise == 0 ? "ended as it began" : "\(rise > 0 ? "up" : "down") \(degrees(abs(rise)))"
+        let change = rise == 0 ? "no change" : "\(rise > 0 ? "up" : "down") \(degrees(abs(rise)))"
         return "\(degrees(lowest)) to \(degrees(highest)), \(change)"
     }
 
-    /// "52 min in the green, 8 min too cold", without what there was none of.
+    /// "52 min in range, 8 min too cold", without what there was none of.
     var minutes: String {
-        [(right, "in the green"), (cold, "too cold"), (warm, "too warm")]
+        [(right, "in range"), (cold, "too cold"), (warm, "too warm")]
             .filter { $0.0 > 0 }.map { "\(length($0.0)) \($0.1)" }.joined(separator: ", ")
     }
 }
 
 extension ProofingReading.Marked {
-    /// What the bar's colours come to: "17 min too warm", "✓ all in the green".
+    /// What the bar's colours come to: "17 min too warm", "✓ all in range".
     var verdict: String {
-        guard let summary else { return isOver ? "No readings then" : "" }
+        guard let summary else { return isOver ? "No readings" : "" }
         let (cold, warm) = (summary.cold, summary.warm)
         // "too" twice doesn't fit between the times.
         if cold > 0, warm > 0 { return "\(length(cold)) cold, \(length(warm)) warm" }
@@ -31,7 +31,7 @@ extension ProofingReading.Marked {
         if warm > 0 { return "\(length(warm)) too warm" }
         let missing = Int((mark.to.timeIntervalSince(mark.from) / 60).rounded()) - summary.of
         if isOver, missing > 2 { return "\(length(missing)) without readings" }
-        return "✓ all in the green" + (isOver ? "" : " so far")
+        return "✓ all in range" + (isOver ? "" : " so far")
     }
 }
 
@@ -339,7 +339,7 @@ struct ProofingGraph: View {
             } else if let right, right.of > 0 {
                 (Text(length(right.right)).fontWeight(.semibold).foregroundStyle(Look.right)
                     + Text(" of \(length(right.of))").foregroundStyle(Look.dim))
-                    .accessibilityLabel("In the green \(length(right.right)) of \(length(right.of))")
+                    .accessibilityLabel("In range \(length(right.right)) of \(length(right.of))")
             } else {
                 Text(" ").accessibilityHidden(true) // its place, or the graph would jump when touched
             }

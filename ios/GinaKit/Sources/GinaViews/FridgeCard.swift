@@ -36,13 +36,13 @@ struct FridgeCard: View {
                         if wasCold { onOut?() }
                     }
                 } else {
-                    small("Put away") { log.put(bake, away: true) }
+                    small("Archive") { log.put(bake, away: true) }
                     Spacer()
                 }
                 if bake.stage == .fridge {
-                    small("Put away") { log.put(bake, away: true) }
+                    small("Archive") { log.put(bake, away: true) }
                         .padding(.leading, 6) // not under a thumb that meant the button
-                        .accessibilityHint("It stays in BAKES, as it is")
+                        .accessibilityHint("It stays in BAKES")
                 } else {
                     small("Undo") { log.moveBack(bake) }.accessibilityLabel("Undo \(title.lowercased())")
                 }
@@ -114,7 +114,7 @@ struct DoughName: View {
 
     var body: some View {
         TextField("", text: Binding { bake.name ?? "" } set: { log.name(bake, $0) },
-                  prompt: Text("Name it: rolls, focaccia").foregroundStyle(Look.dim))
+                  prompt: Text("Name, e.g. rolls or focaccia").foregroundStyle(Look.dim))
             .textFieldStyle(.plain)
             .font(.headline)
             .foregroundStyle(.white)
@@ -156,7 +156,7 @@ struct FermentNote: View {
         var lines = [ferment.isOver ? "Fermented \(whole), from \(from) to the oven" : "Fermenting \(whole), since \(from)"]
         guard ferment.coldS >= 60 else { return lines }
         lines.append("\(BakeSummary.length(ferment.warmS)) warm, \(BakeSummary.length(ferment.coldS)) cold retard")
-        lines.append("Slowed in the cold: worth about \(Kitchen.length(minutes: ferment.coldWorth)) warm")
+        lines.append("Cold time equals about \(Kitchen.length(minutes: ferment.coldWorth)) warm")
         return lines
     }
 }

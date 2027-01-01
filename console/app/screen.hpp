@@ -45,7 +45,7 @@ enum class Overlay
     Telemetry  // the figures about the scale and its link
 };
 
-// WHAT ARE WE BAKING?'s recipes, by their place on the list.
+// BAKING's recipes, by their place on the list.
 constexpr int BAKING_SOURDOUGH = 0;
 constexpr int BAKING_PIZZA = 1;
 constexpr int BAKING_DOUGHS = 2; // not a recipe: the iPhone app's doughs
@@ -199,10 +199,10 @@ struct View
     bool timerMode = false;
     std::string kitchenTitle = "TIMER"; // TIMER, BAKING or MUSIC
     // Baking (docs: the baking mode).
-    bool bakingList = false;    // WHAT ARE WE BAKING?: SOURDOUGH or PIZZA
+    bool bakingList = false;    // BAKING: SOURDOUGH or PIZZA
     int bakingIndex = 0;        // BAKING_SOURDOUGH, BAKING_PIZZA or BAKING_DOUGHS
     double bakingScroll = -1.0; // as sizeScroll
-    // DOUGHS, inside WHAT ARE WE BAKING?: the iPhone app's doughs, by where
+    // DOUGHS, inside BAKING: the iPhone app's doughs, by where
     // they are (kitchen/doughs.hpp). 0: the recipes are up; 1: the list of
     // the doughs; 2: one of them, with its graph.
     int phoneLevel = 0;

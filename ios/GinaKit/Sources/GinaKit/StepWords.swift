@@ -79,7 +79,7 @@ public enum StepWords {
         case .preferment: "mix at \(time)"
         case .stretch: "stretch at \(time)"
         case .fold: "fold at \(time)"
-        case nil: "rings at \(time)"
+        case nil: "ends at \(time)"
         }
     }
 
@@ -87,7 +87,7 @@ public enum StepWords {
     /// as far as that is known: `step` is the one to start, `folds` the folds
     /// behind it, and `before` whether the step before it was done or left out.
     public static func start(step: Int, folds: Int, before isDone: Bool) -> String {
-        let wait = "START THE WAIT"
+        let wait = "START TIMER"
         if step == BakeLine.fold, folds > 0 { return "FOLD \(folds) DONE, \(wait)" }
         if step == BakeLine.fold, isDone { return "STRETCH DONE, \(wait)" }
         if step == 1 { return "MIXED, \(wait)" }

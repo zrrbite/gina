@@ -43,10 +43,10 @@ public struct CoffeeLook: Equatable {
     public var isAbandoned = false
     var quietS = 0.0
 
-    /// "battery 27 %, charge her soon"; nil before she has said.
+    /// "battery 27 %, charge soon"; nil before the first reading.
     public var batteryText: String? {
         guard let battery else { return nil }
-        return "battery \(battery) %" + (batteryIsOld ? " when last heard" : "") + (batteryIsLow ? ", charge her soon" : "")
+        return "battery \(battery) %" + (batteryIsOld ? " at last reading" : "") + (batteryIsLow ? ", charge soon" : "")
     }
 }
 
@@ -193,11 +193,11 @@ public struct CoffeeLook: Equatable {
         refresh()
         switch link {
         case .searching where clock() - searchingSince > Self.hintAfterS:
-            note = "Can't find the Gina. Is she switched on? The kitchen display may be using her: "
-                + "she takes one connection at a time."
+            note = "Can't find the Gina. Check that it is switched on and not connected to the kitchen display: "
+                + "it takes one connection at a time."
         case .connected where look.phase != .brewing && look.quietS > Self.letGoAfterS:
             drop()
-            note = "Let go of the Gina: nothing had moved for 5 minutes."
+            note = "Disconnected from the Gina after 5 minutes without activity."
         default:
             break
         }

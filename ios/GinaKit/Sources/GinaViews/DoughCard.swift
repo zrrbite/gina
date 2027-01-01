@@ -54,7 +54,7 @@ struct DoughCard: View {
                     measured = min(40, max(0, set + Double($0) * 0.5))
                 }
                 HStack(spacing: 10) {
-                    StepButton(title: "NOT NOW", strong: false) { measured = nil }
+                    StepButton(title: "CANCEL", strong: false) { measured = nil }
                     StepButton(title: "USE IT", strong: true) {
                         book.measured(set)
                         measured = nil
@@ -67,7 +67,7 @@ struct DoughCard: View {
                     }
                     Spacer()
                     Button { measured = (book.track.celsius(at: now) * 2).rounded() / 2 } label: {
-                        Text("Measured it?").fontWeight(.semibold).foregroundStyle(Look.coffee)
+                        Text("Enter measured").fontWeight(.semibold).foregroundStyle(Look.coffee)
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())
                     }

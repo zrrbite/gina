@@ -138,7 +138,7 @@ import WidgetKit
                 try? await Task.sleep(for: .seconds(2))
                 let now = Date.now
                 await alarms.restoreCards(of: book.timers.filter { !$0.isDone(at: now) }) { timer in
-                    book.trouble = "\(timer.title) lost its alarm. Stop it and start it again."
+                    book.trouble = "The alarm for \(timer.title) is missing. Stop the timer and start it again."
                 }
             }
         }

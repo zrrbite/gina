@@ -363,7 +363,7 @@ in `~/.config/gina/timers` and `recent-timers`, so a restart picks them up;
 one that ended meanwhile is shown as having ended while the console was off.
 The console starts in the mode it was last in (`~/.config/gina/activity`).
 
-**Baking.** BAKING, on WHAT'S ON?, opens WHAT ARE WE BAKING?: SOURDOUGH,
+**Baking.** BAKING, on WHAT'S ON?, opens the BAKING list: SOURDOUGH,
 PIZZA and DOUGHS (the phone's, below). SOURDOUGH works out a loaf in baker's percentages: type the
 flour in grams and the water in percent, and the water in grams, the
 sourdough (20 % of the flour) and the salt (2 %) follow, rounded to the
@@ -482,7 +482,7 @@ why. To hear it without the speakers:
 (`--voice da` for the Danish one), which saves the clip and asks no
 speaker.
 
-**The phone's doughs.** DOUGHS, the third line of WHAT ARE WE BAKING?, shows
+**The phone's doughs.** DOUGHS, the third line of the BAKING list, shows
 the iPhone app's doughs, in the app's own stages: NOW is the bread under way
 and any dough out of the fridge or in the oven, WAITING the ones in the
 fridge, BAKES the ones that are over. ↑↓ choose and Space opens one: the

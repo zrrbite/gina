@@ -197,7 +197,7 @@ import Testing
     measured.measured(14, now: at(900))
     let shots = [
         page("A fold runs", await book(paused: nil), 115),
-        page("Done with the folds?", await book(paused: nil), 115, asked: 3),
+        page("Finish the folds?", await book(paused: nil), 115, asked: 3),
         page("It waits, in a fold", await book(paused: 115), 840),
         page("It waits, between two", await book(paused: 150), 840),
         page("Out again, the fold goes on", await book(paused: 115, out: 840), 860),

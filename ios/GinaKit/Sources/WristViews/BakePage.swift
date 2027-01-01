@@ -34,12 +34,12 @@ public struct BakePage: View {
             Text(state.bake.folds == 0 ? "START A STEP" : "FOLDS SO FAR: \(state.bake.folds)")
                 .words(11, .semibold).foregroundStyle(WristLook.dim).padding(.leading, 4)
             ForEach(state.bake.steps) { step in
-                WristButton(title: step.name.capitalized, detail: step.minutes > 0 ? WristTime.length(step.minutes) : "ends it") {
+                WristButton(title: step.name.capitalized, detail: step.minutes > 0 ? WristTime.length(step.minutes) : "finish") {
                     start(step)
                 }
             }
             if state.bake.steps.isEmpty {
-                Text("The steps come from the phone. Open Gina there once.").words(13).foregroundStyle(WristLook.dim)
+                Text("Open Gina on the phone once to load the steps.").words(13).foregroundStyle(WristLook.dim)
             }
         }
         .padding(.bottom, 10)

@@ -33,7 +33,7 @@ public struct BakeComparison: Equatable, Sendable {
         }
     }
 
-    private static let names = ["BULK", "FRIDGE PAUSE", "RISEN AS IF WARM", "RISEN IN THE JAR", "COIL FOLDS", "BOX AVERAGE", "IN THE GREEN", "FLOUR", "WATER"]
+    private static let names = ["BULK", "FRIDGE PAUSE", "WARM-BOX TIME", "RISE IN THE JAR", "COIL FOLDS", "BOX AVERAGE", "IN RANGE", "FLOUR", "WATER"]
 
     /// The steps of both in the bake's order, a fold that only one has too.
     private static func steps(_ left: BakeRecord, _ right: BakeRecord) -> [String] {
@@ -50,12 +50,12 @@ public struct BakeComparison: Equatable, Sendable {
         facts["BULK"] = bake.bulkS.map(length)
         if bake.pausedS > 0 { facts["FRIDGE PAUSE"] = length(bake.pausedS) }
         if let progress = bake.progress {
-            facts["RISEN AS IF WARM"] = "about " + Kitchen.length(minutes: Int((progress.done / 5).rounded()) * 5)
-        } else if let rise = bake.rise { facts["RISEN AS IF WARM"] = "about " + Kitchen.length(minutes: rise.total) }
-        if let jar = bake.jars?.last { facts["RISEN IN THE JAR"] = "\(jar.risen) %" }
+            facts["WARM-BOX TIME"] = "about " + Kitchen.length(minutes: Int((progress.done / 5).rounded()) * 5)
+        } else if let rise = bake.rise { facts["WARM-BOX TIME"] = "about " + Kitchen.length(minutes: rise.total) }
+        if let jar = bake.jars?.last { facts["RISE IN THE JAR"] = "\(jar.risen) %" }
         if let box = bake.boxInBulk {
             facts["BOX AVERAGE"] = String(format: "%.1f°", box.celsius)
-            facts["IN THE GREEN"] = "\(box.right) %"
+            facts["IN RANGE"] = "\(box.right) %"
         }
         // One step started twice over, after going back: all of its time.
         for (title, laps) in Dictionary(grouping: bake.laps, by: \.run.title) {

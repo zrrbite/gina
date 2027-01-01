@@ -44,7 +44,7 @@ struct LooseCard: View {
                 setting.card()
             }
         }
-        .alert("What happens at the stop", isPresented: naming) {
+        .alert("Name this stop", isPresented: naming) {
             TextField("Stir", text: $typed)
             Button("OK") { name() }
             Button("Cancel", role: .cancel) { named = nil }
@@ -58,21 +58,21 @@ struct LooseCard: View {
             HStack {
                 Text(StepWords.shown(kind.title)).font(.title3.weight(.bold))
                 Spacer()
-                Button("NOT NOW") { (isOpen, agoMinutes) = (false, 0) }
+                Button("CANCEL") { (isOpen, agoMinutes) = (false, 0) }
                     .buttonStyle(.plain).font(.subheadline.weight(.semibold)).foregroundStyle(Look.dim)
                     .frame(minHeight: 44)
             }
             // + is further back, as the value says.
-            SetRow(name: kind == .starter ? "FED" : "BEGUN", value: agoMinutes == 0 ? "now" : "\(Kitchen.length(minutes: agoMinutes)) ago", fill: Look.raised) {
+            SetRow(name: kind == .starter ? "FED" : "STARTED", value: agoMinutes == 0 ? "now" : "\(Kitchen.length(minutes: agoMinutes)) ago", fill: Look.raised) {
                 agoMinutes = min(24 * 60, max(0, agoMinutes + $0 * 15))
             }
-            SetRow(name: "GIVE IT", value: Kitchen.length(minutes: book.minutes(of: kind)), fill: Look.raised) { book.adjust(kind, $0) }
+            SetRow(name: "DURATION", value: Kitchen.length(minutes: book.minutes(of: kind)), fill: Look.raised) { book.adjust(kind, $0) }
             let stops = book.stops(of: kind)
             ForEach(stops) { stop in
                 actionRow(stop.action, pick: change(stop) { $0.action = $1 }, own: { (named, typed) = (stop.id, "") }) {
                     book.setStops(stops.filter { $0.id != stop.id }, of: kind)
                 }
-                SetRow(name: "THEN GIVE IT", value: Kitchen.length(minutes: stop.minutes), fill: Look.raised) { direction in
+                SetRow(name: "THEN WAIT", value: Kitchen.length(minutes: stop.minutes), fill: Look.raised) { direction in
                     let longer = change(stop) { one, _ in one.minutes = Kitchen.adjust(minutes: one.minutes, by: direction) }
                     longer("")
                 }
@@ -80,13 +80,13 @@ struct LooseCard: View {
             Button {
                 book.setStops(stops + [Stop(action: kind.actions[0], minutes: stops.last?.minutes ?? 4 * 60)], of: kind)
             } label: {
-                Text("+ ADD A STOP").font(.subheadline.weight(.bold)).foregroundStyle(Look.coffee)
+                Text("+ ADD STOP").font(.subheadline.weight(.bold)).foregroundStyle(Look.coffee)
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Look.ring, style: StrokeStyle(lineWidth: 2, dash: [6, 5])))
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Something to do on the way, like feeding it, and a wait after it")
+            .accessibilityHint("An action during the timer, such as feeding, then another wait")
             Text(words(ringsAt: ringsAt, stops: stops))
                 .font(.subheadline).foregroundStyle(Look.dim)
             StepButton(title: "START", strong: true) { start() }
@@ -102,7 +102,7 @@ struct LooseCard: View {
         HStack(spacing: 10) {
             Menu {
                 ForEach(kind.actions, id: \.self) { one in Button(one) { pick(one) } }
-                Button("Own words…") { own() }
+                Button("Custom…") { own() }
             } label: {
                 HStack {
                     Image(systemName: "arrow.triangle.turn.up.right.circle.fill").foregroundStyle(Look.coffee)
@@ -120,7 +120,7 @@ struct LooseCard: View {
                     Image(systemName: "xmark").font(.headline).foregroundStyle(Look.dim).frame(width: 48, height: 48)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Take the stop out")
+                .accessibilityLabel("Remove the stop")
             }
         }
     }
@@ -138,8 +138,8 @@ struct LooseCard: View {
     }
 
     private func words(ringsAt: Date, stops: [Stop]) -> String {
-        guard ringsAt > now else { return "That was over at \(clock(ringsAt)). Give it longer." }
-        guard let first = stops.first else { return "Rings at \(clock(ringsAt))." }
+        guard ringsAt > now else { return "That already ended at \(clock(ringsAt)). Set a longer time." }
+        guard let first = stops.first else { return "Ends at \(clock(ringsAt))." }
         let ready = ringsAt.addingTimeInterval(Double(stops.map(\.minutes).reduce(0, +)) * 60)
         return "\(StepWords.sentence(first.action)) at \(clock(ringsAt)). Ready about \(clock(ready))."
     }
@@ -184,7 +184,7 @@ struct LooseCard: View {
                         .background(isOver ? Look.coffee : Look.paper, in: Circle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("\(isOver ? "Put away" : "Stop") the \(kind == .starter ? "levain" : "pizza")'s timer")
+                .accessibilityLabel("\(isOver ? "Dismiss" : "Stop") the \(kind == .starter ? "levain" : "pizza")'s timer")
             }
             if isLarge {
                 number(due != nil ? "NOW" : isDone ? "DONE" : Kitchen.left(left), size: 96, isDone: isDone)
@@ -196,7 +196,7 @@ struct LooseCard: View {
                     if route.canSkip {
                         StepButton(title: "SKIP", strong: false) { arrive(skip: true) }.frame(maxWidth: 96)
                     }
-                    StepButton(title: "\(Self.did(due.action)), START THE WAIT", strong: true) { arrive(skip: false) }
+                    StepButton(title: "\(Self.did(due.action)), START TIMER", strong: true) { arrive(skip: false) }
                 }
                 .disabled(isBusy)
                 .accessibilityHint("\(StepWords.sentence(due.action)), then \(Kitchen.length(minutes: due.minutes)) more")
@@ -209,9 +209,9 @@ struct LooseCard: View {
                 }
             } else {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("\(kind == .starter ? "fed" : "from") \(clock(timer.startedAt))\(isLarge ? "" : ", \(age) ago")")
+                    Text("\(kind == .starter ? "fed" : "started") \(clock(timer.startedAt))\(isLarge ? "" : ", \(age) ago")")
                     Spacer()
-                    Text("\(isDone ? "rang" : "rings") at \(clock(timer.endsAt))")
+                    Text("\(isDone ? "ended" : "ends") at \(clock(timer.endsAt))")
                 }
                 .font(.subheadline).foregroundStyle(Look.dim)
                 .lineLimit(1)
@@ -229,7 +229,7 @@ struct LooseCard: View {
                                 .background(Look.raised, in: RoundedRectangle(cornerRadius: 12))
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Add a stop on the way")
+                        .accessibilityLabel("Add a stop")
                     }
                 }
             }
@@ -256,12 +256,12 @@ struct LooseCard: View {
             }
             actionRow(stopDoes.isEmpty ? kind.actions[0] : stopDoes, pick: { stopDoes = $0 },
                       own: { (named, typed) = (Self.ownStop, "") })
-            SetRow(name: "THEN GIVE IT", value: Kitchen.length(minutes: stopThen), fill: Look.raised) {
+            SetRow(name: "THEN WAIT", value: Kitchen.length(minutes: stopThen), fill: Look.raised) {
                 stopThen = max(1, Kitchen.adjust(minutes: stopThen, by: $0))
             }
-            Text("At \(clock(stopAt)), then until \(clock(stopAt.addingTimeInterval(Double(stopThen) * 60))).")
+            Text("Stop at \(clock(stopAt)), ends at \(clock(stopAt.addingTimeInterval(Double(stopThen) * 60))).")
                 .font(.subheadline).foregroundStyle(Look.dim)
-            StepButton(title: "ADD THE STOP", strong: true) {
+            StepButton(title: "ADD STOP", strong: true) {
                 guard !isBusy else { return }
                 isBusy = true
                 let (after, does, then) = (stopIn, stopDoes, stopThen)
