@@ -2331,7 +2331,7 @@ private:
         saveActivity("baking");
     }
 
-    // DOUGHS, inside WHAT ARE WE BAKING?: the iPhone app's doughs, asked for
+    // DOUGHS, inside BAKING: the iPhone app's doughs, asked for
     // at once and then while it is up (checkDoughs()).
     void openDoughs()
     {
@@ -2414,7 +2414,7 @@ private:
         card_ = -1;
         scale_ = false;
         sourdough_ = true;
-        bakingIndex_ = BAKING_SOURDOUGH; // WHAT ARE WE BAKING? opens on it next
+        bakingIndex_ = BAKING_SOURDOUGH; // BAKING opens on it next
         if (kitchen::expireBake(bake_, kitchen::bakeTimer(timers_.all()).has_value(), unixNow()))
         {
             saveBake(); // forgotten in the fridge: the next bake starts on FLOUR
@@ -2586,7 +2586,7 @@ private:
         card_ = -1;
         scale_ = false;
         pizza_ = true;
-        bakingIndex_ = BAKING_PIZZA; // WHAT ARE WE BAKING? opens on it next
+        bakingIndex_ = BAKING_PIZZA; // BAKING opens on it next
         pizzaIndex_ = 0;
         pizzaScroll_ = 0.0;
         saveActivity("pizza");
@@ -4512,7 +4512,7 @@ private:
     int timerIndex_ = 0;
     double timerScroll_ = 0.0;
     // Baking (kitchen/sourdough.hpp): the steps' timers are timers_'s.
-    bool bakingList_ = false;   // WHAT ARE WE BAKING?
+    bool bakingList_ = false;   // BAKING
     int bakingIndex_ = 0;       // BAKING_SOURDOUGH, BAKING_PIZZA or BAKING_DOUGHS
     double bakingScroll_ = 0.0; // as sizeScroll_
     // DOUGHS, inside it (kitchen/doughs.hpp): the iPhone app's doughs.

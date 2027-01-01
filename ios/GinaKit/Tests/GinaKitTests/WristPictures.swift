@@ -136,7 +136,7 @@ private func brew(_ phase: WristBrew.Phase, _ zone: WristBrew.Zone, _ grams: Dou
         Page("Coffee: none", "Coffee") { NoBrewPage(note: nil) },
         Page("Something wrong", "Gina", scrolls: true) {
             HomePage(state: WristState(recents: recents), brew: nil,
-                     trouble: "No answer from the phone. Check there before trying again.", now: now)
+                     trouble: "No answer from the phone. Check the phone before trying again.", now: now)
         },
     ]
 }

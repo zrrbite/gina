@@ -79,7 +79,7 @@ private func box(_ celsius: (Int) -> Double, to end: Int) -> BoxReadings {
     await book.startStep(Bake.steps[3], now: at(300))
     let record = try JSONDecoder().decode(BakeRecord.self, from: JSONEncoder().encode(try #require(baked.first)))
     #expect(record.jars?.map(\.risen) == [12] && book.jars.isEmpty && book.bulk(at: at(301), box: nil) == nil)
-    #expect(BakeComparison(record, record).lines.contains { $0.name == "RISEN IN THE JAR" })
+    #expect(BakeComparison(record, record).lines.contains { $0.name == "RISE IN THE JAR" })
     #expect(book.reopen(record, now: at(310)) && book.jars == record.jars)
     // The next has none of it.
     book.stopBake(now: at(320))

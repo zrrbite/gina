@@ -30,7 +30,7 @@ struct BulkCard: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(bulk.isReady ? "Bulk" : book.pause == nil ? "Bulk ready" : "Bulk ready, if it comes out now")
+                    Text(bulk.isReady ? "Bulk" : book.pause == nil ? "Bulk ready" : "Bulk ready, if taken out now")
                         .font(.footnote).foregroundStyle(Look.dim)
                     Text(bulk.readyAt.map { "about \(clock($0))" } ?? "about ready")
                         .font(.system(size: 28, weight: .bold, design: .rounded).monospacedDigit())
@@ -60,7 +60,7 @@ struct BulkCard: View {
             if canRead, showsJar { JarRow(book: book, box: box, now: now) }
             if showsAim {
                 SetRow(name: "BULK IN A WARM BOX", value: Kitchen.length(minutes: bulk.aim.minutes), fill: Look.raised) { book.adjustAim(minutes: $0) }
-                SetRow(name: "RISEN BY THEN", value: "\(bulk.aim.risen) %", fill: Look.raised) { book.adjustAim(risen: $0) }
+                SetRow(name: "TARGET RISE", value: "\(bulk.aim.risen) %", fill: Look.raised) { book.adjustAim(risen: $0) }
             }
         }
         .lineLimit(1)
@@ -93,15 +93,15 @@ struct BulkCard: View {
     }
 
     private var note: String? {
-        if bulk.isReady { return "Look at the dough: domed, bubbly, and loose at the edge of the tub?" }
+        if bulk.isReady { return "Check the dough: it should be domed, bubbly and loose at the edge of the tub." }
         if let jar = bulk.jar {
-            let own = book.bulk(at: now, box: box, byJar: false)?.readyAt.map { ". By the clock, \(clock($0))" } ?? ""
+            let own = book.bulk(at: now, box: box, byJar: false)?.readyAt.map { ". By time: \(clock($0))" } ?? ""
             return "Jar at \(PlanPage.time(jar.at, from: now)): \(jar.risen) % risen\(own)"
         }
         guard let readyAt = bulk.readyAt, let warm = book.bulk(at: now, box: nil)?.readyAt else { return nil }
         let more = Int((readyAt.timeIntervalSince(warm) / 300).rounded()) * 5
         guard abs(more) >= 10 else { return nil }
-        return "\(Kitchen.length(minutes: abs(more))) \(more > 0 ? "later than in a warm box" : "sooner: the box is too warm, or was")"
+        return "\(Kitchen.length(minutes: abs(more))) \(more > 0 ? "later than in a warm box" : "earlier: the box has been too warm")"
     }
 }
 
@@ -111,7 +111,7 @@ struct BulkDone: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Fermented, as hours in a warm box").font(.footnote).foregroundStyle(Look.dim)
+            Text("Fermentation, as hours in a warm box").font(.footnote).foregroundStyle(Look.dim)
             BulkBar(bulk: bulk)
             HStack {
                 Text("about \(Kitchen.length(minutes: Int((bulk.done / 5).rounded()) * 5))").fontWeight(.semibold).foregroundStyle(.white)
@@ -136,8 +136,8 @@ private struct BulkPart: Identifiable {
     static func all(_ bulk: BulkProgress) -> [BulkPart] {
         guard bulk.cooling + bulk.warmingUp > 0 else { return [] }
         return [BulkPart(name: "Warm", minutes: bulk.warm, isEstimate: false),
-                BulkPart(name: "While it cooled", minutes: bulk.cooling, isEstimate: true),
-                BulkPart(name: "While it warmed up", minutes: bulk.warmingUp, isEstimate: true)].filter { $0.minutes > 0 }
+                BulkPart(name: "While cooling", minutes: bulk.cooling, isEstimate: true),
+                BulkPart(name: "While warming up", minutes: bulk.warmingUp, isEstimate: true)].filter { $0.minutes > 0 }
     }
 
     /// Striped: an estimate.
@@ -220,7 +220,7 @@ struct JarRow: View {
     var body: some View {
         let jar = book.freshJar(at: now)
         VStack(alignment: .leading, spacing: 0) {
-            SetRow(name: "RISE IN THE JAR", value: jar.map { "\($0.risen) %" } ?? "not read", fill: Look.raised) {
+            SetRow(name: "RISE IN THE JAR", value: jar.map { "\($0.risen) %" } ?? "not measured", fill: Look.raised) {
                 book.adjustJar($0, box: box)
             }
             HStack {
@@ -228,7 +228,7 @@ struct JarRow: View {
                 Spacer()
                 if jar != nil {
                     Button { book.forgetJar() } label: {
-                        Text("Not read").fontWeight(.semibold).foregroundStyle(Look.coffee)
+                        Text("Clear").fontWeight(.semibold).foregroundStyle(Look.coffee)
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())
                     }

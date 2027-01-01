@@ -63,7 +63,7 @@ public struct BrewPage: View {
         let isIn = brew.grams >= brew.doseMinG && brew.grams <= brew.doseMaxG
         let isOver = brew.grams > brew.doseMaxG
         return VStack(spacing: 0) {
-            Text(isIn ? "COFFEE'S IN" : "PUT THE COFFEE IN").words(12, .semibold).foregroundStyle(WristLook.dim)
+            Text(isIn ? "COFFEE ADDED" : "ADD THE COFFEE").words(12, .semibold).foregroundStyle(WristLook.dim)
             Text(String(format: "%.1f g", brew.grams)).words(40, .bold)
                 .foregroundStyle(isIn ? WristLook.on : isOver ? WristLook.over : .white)
             Text("\(number(brew.doseMinG))–\(number(brew.doseMaxG)) g").words(16).foregroundStyle(WristLook.dim)
@@ -180,7 +180,7 @@ public struct NoBrewPage: View {
     public var body: some View {
         VStack(spacing: 8) {
             Image(systemName: "cup.and.saucer").words(30).foregroundStyle(WristLook.dim)
-            Text(note ?? "No brew now. Put the coffee on the Gina, and it shows here.")
+            Text(note ?? "No brew in progress. It appears here when you add coffee to the Gina.")
                 .words(13).foregroundStyle(WristLook.dim).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

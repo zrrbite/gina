@@ -82,7 +82,7 @@ public struct HomePage: View {
             .card()
         }
         .buttonStyle(.plain)
-        .accessibilityHint(isDone ? "Puts it away" : "Opens it")
+        .accessibilityHint(isDone ? "Dismisses it" : "Opens it")
     }
 
     /// Outlined: it rings there, not here.

@@ -125,10 +125,10 @@ private func record(_ fridge: Double) -> BakeRecord {
                          fridgeAt: at(1200))
     let both = BakeComparison(one, two)
     func line(_ name: String) -> [String?]? { both.lines.first { $0.name == name }.map { [$0.left, $0.right] } }
-    #expect(both.lines.map(\.name) == ["BULK", "COIL FOLDS", "BOX AVERAGE", "IN THE GREEN", "FLOUR", "WATER",
+    #expect(both.lines.map(\.name) == ["BULK", "COIL FOLDS", "BOX AVERAGE", "IN RANGE", "FLOUR", "WATER",
                                        "PREFERMENT", "FIRST STRETCH", "COIL FOLD 1", "COIL FOLD 2"])
     #expect(line("BULK") == [Kitchen.length(minutes: 150), Kitchen.length(minutes: 200)])
-    #expect(line("BOX AVERAGE") == ["26.0°", nil] && line("IN THE GREEN") == ["75 %", nil]) // 24.96 reads 25.0
+    #expect(line("BOX AVERAGE") == ["26.0°", nil] && line("IN RANGE") == ["75 %", nil]) // 24.96 reads 25.0
     #expect(line("FIRST STRETCH") == [Kitchen.length(minutes: 30), Kitchen.length(minutes: 45)])
     #expect(line("COIL FOLD 2") == [Kitchen.length(minutes: 60), nil])
     #expect(both.lines.first { $0.name == "FLOUR" }?.isSame == true)

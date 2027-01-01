@@ -20,7 +20,7 @@ struct PlanButton: View {
     }
 
     private var detail: String {
-        guard let plan = plans.plans[kind], plan.isOn else { return "ready when?" }
+        guard let plan = plans.plans[kind], plan.isOn else { return "set a time" }
         let next = plan.entries(at: now).first { !$0.isBehind }
         return next.map { "\($0.step.name) \(PlanPage.time($0.at, from: now))" } ?? "ready \(PlanPage.time(plan.ready(at: now), from: now))"
     }
@@ -76,7 +76,7 @@ struct PlanPage: View {
         let isLate = at > plan.readyAt.addingTimeInterval(60)
         return VStack(alignment: .leading, spacing: 4) {
             if plan.isPaused == true {
-                Text("The dough waits in the fridge: if it comes out now. No reminders until then.")
+                Text("These times assume the dough comes out of the fridge now. Reminders are off until it does.")
                     .font(.footnote).foregroundStyle(Look.time).lineLimit(2)
             }
             Text(isLate ? "Ready, instead of \(Self.day(plan.readyAt)) \(Self.clock(plan.readyAt))" : "Ready")
@@ -110,7 +110,7 @@ struct PlanPage: View {
                     .allowsHitTesting(plan.isOn)
             }
             if !plan.isOn, entries.contains(where: { !$0.isBehind && $0.at < now }) {
-                Text("What is red should have begun by now.").font(.footnote).foregroundStyle(Look.dim).padding(.top, 8)
+                Text("Steps in red are overdue.").font(.footnote).foregroundStyle(Look.dim).padding(.top, 8)
             }
         }
         .planCard()

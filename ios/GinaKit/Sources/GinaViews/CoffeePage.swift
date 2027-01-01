@@ -40,10 +40,10 @@ public struct CoffeePage: View {
             case .idle where kitchens != nil:
                 reading
                 if let brew = kitchens, look.phase == .ready || look.phase == .brewing { kitchenStep(brew) }
-                Text("Brew there, with the phone in your hand.")
+                Text("Brew at the kitchen display. Hold the phone to feel the vibrations.")
                     .font(.footnote).foregroundStyle(Look.dim)
                 if let battery = look.batteryText {
-                    Text("Her " + battery).font(.footnote).foregroundStyle(look.batteryIsLow ? Look.done : Look.dim)
+                    Text("Gina's " + battery).font(.footnote).foregroundStyle(look.batteryIsLow ? Look.done : Look.dim)
                 }
             case .idle:
                 if look.phase == .brewing || look.phase == .done { reading }
@@ -56,7 +56,7 @@ public struct CoffeePage: View {
                 }
                 .padding()
                 if display.brew != nil {
-                    Text("The kitchen display has her now. Cancel to watch its brew here.")
+                    Text("The Gina is connected to the kitchen display. Cancel to follow its brew here.")
                         .font(.subheadline).foregroundStyle(Look.dim)
                 }
                 WideButton(title: "CANCEL") { coffee.letGo() }
@@ -70,11 +70,11 @@ public struct CoffeePage: View {
                 if coffee.profile == nil { sizes }
             }
             if coffee.link == .connected {
-                WideButton(title: "LET GO OF THE GINA", detail: look.batteryIsLow ? "" : look.batteryText ?? "") {
+                WideButton(title: "DISCONNECT THE GINA", detail: look.batteryIsLow ? "" : look.batteryText ?? "") {
                     coffee.letGo()
                 }
                 if look.batteryIsLow, let battery = look.batteryText {
-                    Text("Her " + battery).font(.subheadline).foregroundStyle(Look.done)
+                    Text("Gina's " + battery).font(.subheadline).foregroundStyle(Look.done)
                 }
             }
             if look.phase != .brewing {
@@ -131,7 +131,7 @@ public struct CoffeePage: View {
         case .noReading:
             EmptyView()
         case .weighingCoffee:
-            WideButton(title: "THE COFFEE'S IN", detail: "then pour", strong: true) { coffee.coffeeIsIn() }
+            WideButton(title: "COFFEE ADDED", detail: "then pour", strong: true) { coffee.coffeeIsIn() }
             WideButton(title: "TARE") { coffee.tare() }
         case .ready:
             WideButton(title: "START OVER", detail: "tares") { coffee.tare() }
@@ -220,11 +220,11 @@ public struct CoffeePage: View {
         case .noReading: "Waiting for a reading"
         case .weighingCoffee:
             kitchens == nil && coffee.profile == nil && coffee.size == Coffee.sizes.count - 1
-                ? "Put the coffee in"
-                : "Put \(number(look.doseRange.lowerBound))–\(number(look.doseRange.upperBound)) g of coffee in"
-        case .ready: "Pour: the clock starts with the water"
+                ? "Add the coffee"
+                : "Add \(number(look.doseRange.lowerBound))–\(number(look.doseRange.upperBound)) g of coffee"
+        case .ready: "Pour: the timer starts with the water"
         case .brewing: "Brewing"
-        case .done: look.isAbandoned ? "Ended: nobody came back" : "Done"
+        case .done: look.isAbandoned ? "Ended automatically" : "Done"
         }
     }
 

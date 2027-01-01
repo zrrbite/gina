@@ -49,7 +49,7 @@ struct Dough
     struct Fact
     {
         std::string name; // "bulk"
-        std::string text; // "5 h 15, aimed at 5 h 00"
+        std::string text; // "5 h 15, target 5 h 00"
     };
 
     Stage stage = Stage::Bakes;

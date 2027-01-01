@@ -150,7 +150,7 @@ public struct TimerBoardView: View {
         return HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(name(line)).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
-                Text((isDone(line) ? "rang at \(time)" : StepWords.when(line.title, time)) + ready(line))
+                Text((isDone(line) ? "ended at \(time)" : StepWords.when(line.title, time)) + ready(line))
                     .font(.caption).foregroundStyle(Look.dim)
             }
             Spacer(minLength: 0)

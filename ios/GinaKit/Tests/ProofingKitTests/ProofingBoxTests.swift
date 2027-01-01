@@ -136,7 +136,7 @@ private func mark(_ name: String, _ from: Double, _ to: Double) -> ProofingMark 
     #expect(r.spans([]).isEmpty)
     let hour = r.marked([mark("FOLD 1", 50, 45), mark("FOLD 2", 45, 30), mark("FOLD 3", 21, 19)], hours: 1, now: now)
     #expect(hour.map(\.spans.count) == [3, 0, 1])
-    #expect(hour.map(\.verdict) == ["1 min cold, 1 min warm", "No readings then", "✓ all in the green"])
+    #expect(hour.map(\.verdict) == ["1 min cold, 1 min warm", "No readings", "✓ all in range"])
 }
 
 @Test func aMarkHasItsStretchOfTheLine() throws {

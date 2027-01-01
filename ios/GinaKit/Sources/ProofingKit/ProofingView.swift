@@ -83,7 +83,7 @@ public struct ProofingView: View {
     private var searching: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Looking for the box…").font(.title2.weight(.semibold)).foregroundStyle(.white)
-            Text("The Shimmer's dock has to be plugged into the Mac or the Pi, with proofing_box.py running there, and the phone on the same Wi-Fi. If the phone asked about the local network, it needs a yes (Settings → Privacy & Security → Local Network).")
+            Text("Check that the Shimmer's dock is plugged in, proofing_box.py is running on that computer, and the phone is on the same Wi-Fi. The app also needs Local Network access (Settings → Privacy & Security).")
                 .foregroundStyle(Look.dim)
         }
     }
@@ -177,7 +177,7 @@ public struct ProofingView: View {
     @ViewBuilder private func lastSeen(_ sensor: ProofingReading.Sensor) -> some View {
         if let at = sensor.seenAt {
             let day: Date.FormatStyle.DateStyle = Calendar.current.isDateInToday(at) ? .omitted : .abbreviated
-            Text("Last seen \(at.formatted(date: day, time: .shortened))")
+            Text("Last reading \(at.formatted(date: day, time: .shortened))")
                 .font(.subheadline.monospacedDigit())
                 .foregroundStyle(Look.dim)
         }
@@ -205,9 +205,9 @@ func whole(_ celsius: Double) -> String { String(format: "%g", celsius) }
 func degrees(_ celsius: Double) -> String { String(format: "%.1f°", ProofingReading.shown(celsius)) }
 
 func silence(_ sensor: ProofingReading.Sensor, isFound: Bool) -> String {
-    guard isFound else { return "Not in reach" }
+    guard isFound else { return "Not connected" }
     if sensor.isFaulty { return "Sensor fault" }
-    return sensor.seenAt == nil ? "No reading yet" : "Silent"
+    return sensor.seenAt == nil ? "No reading yet" : "No signal"
 }
 
 /// Lit green while the box is where it should be, dark while it isn't.
@@ -226,7 +226,7 @@ public struct Lamp: View {
             .overlay { Circle().strokeBorder(isLit ? .clear : Look.rule, lineWidth: 1.5) }
             .frame(width: size, height: size)
             .shadow(color: isLit ? Look.right.opacity(0.9) : .clear, radius: size * 0.45)
-            .accessibilityLabel(isLit ? "Just right" : "")
+            .accessibilityLabel(isLit ? "In range" : "")
             .accessibilityHidden(!isLit)
     }
 }
@@ -238,7 +238,7 @@ private struct Verdict: View {
 
     var body: some View {
         switch isFound ? reading.state : nil {
-        case .right: word("Just right", "checkmark.circle.fill", Look.right)
+        case .right: word("In range", "checkmark.circle.fill", Look.right)
         case .cold: word("Too cold", "thermometer.snowflake", Look.cold)
         case .warm: word("Too warm", "thermometer.sun.fill", Look.warm)
         case nil: word(silence(reading.main, isFound: isFound), "exclamationmark.triangle.fill", Look.unsure)

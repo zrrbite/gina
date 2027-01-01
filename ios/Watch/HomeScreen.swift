@@ -111,8 +111,8 @@ private struct BakeScreen: View {
         .navigationTitle("Bread")
         .confirmationDialog("End this bake?", isPresented: .init(get: { isEnding != nil }, set: { if !$0 { isEnding = nil } }),
                             titleVisibility: .visible, presenting: isEnding) { step in
-            Button("\(step.name.capitalized), end it") { start(step) }
-            Button("Not yet", role: .cancel) {}
+            Button("\(step.name.capitalized), end bake") { start(step) }
+            Button("Cancel", role: .cancel) {}
         }
     }
 

@@ -29,18 +29,18 @@ struct BrewLogPage: View {
 
                 if let trouble = log.trouble { Text(trouble).foregroundStyle(Look.done) }
                 if log.brews.isEmpty {
-                    Text("None yet. A brew is kept here when it is done.").foregroundStyle(Look.dim)
+                    Text("No brews yet. Finished brews appear here.").foregroundStyle(Look.dim)
                 } else {
                     HStack {
                         number("brews", log.count.brews)
                         number("on time", log.count.onTime)
                         number("in a row", log.count.streak)
-                        number("best run", log.count.bestStreak)
+                        number("best streak", log.count.bestStreak)
                     }
                     .padding(.vertical, 12)
                     .background(Look.card, in: RoundedRectangle(cornerRadius: 18))
                 }
-                WideButton(title: "WHAT YOU FEEL", detail: "while pouring") { showsFeel = true }
+                WideButton(title: "VIBRATIONS", detail: "while pouring") { showsFeel = true }
                 LazyVStack(spacing: 12) { ForEach(log.brews) { row($0) } }
             }
             .padding()
@@ -53,7 +53,7 @@ struct BrewLogPage: View {
                 log.remove(brew)
                 asked = nil
             }
-            Button("Keep it", role: .cancel) { asked = nil }
+            Button("Cancel", role: .cancel) { asked = nil }
         }
     }
 

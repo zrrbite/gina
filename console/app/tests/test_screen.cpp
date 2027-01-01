@@ -4553,12 +4553,12 @@ static void testAPhoneNotToldIsSaid()
     View d = doneScreen();
     CHECK(!contains(gina::render(d), "PHONE"));
     d.done.phone = kitchen::PhoneTold::Trying;
-    CHECK(contains(gina::render(d), "TIME'S UP \xC2\xB7 THE PHONE ISN'T TOLD YET"));
+    CHECK(contains(gina::render(d), "TIME'S UP \xC2\xB7 PHONE NOT NOTIFIED YET"));
     checkSize(d);
     d.done.phone = kitchen::PhoneTold::Failed;
-    CHECK(contains(gina::render(d), "TIME'S UP \xC2\xB7 THE PHONE WASN'T TOLD"));
+    CHECK(contains(gina::render(d), "TIME'S UP \xC2\xB7 PHONE NOT NOTIFIED"));
     d.done.late = true;
-    CHECK(contains(gina::render(d), "CONSOLE WAS OFF \xC2\xB7 THE PHONE WASN'T TOLD"));
+    CHECK(contains(gina::render(d), "CONSOLE WAS OFF \xC2\xB7 PHONE NOT NOTIFIED"));
     checkSize(d);
     d.cols = 40;
     checkSize(d);
@@ -4861,7 +4861,7 @@ static void testTheBakingListHasSourdough()
     v.kitchenTitle = "BAKING";
     v.bakingList = true;
     const auto rows = gina::render(v);
-    CHECK(contains(rows, "WHAT ARE WE BAKING?"));
+    CHECK(contains(rows, "BAKING"));
     CHECK(contains(rows, "by baker's percentages"));
     CHECK(rows.front().find("BAKING") != std::string::npos);
     CHECK(rows.back().find("open") != std::string::npos);
@@ -5062,7 +5062,7 @@ static int bigScale(const std::vector<std::string> &_rows, const std::string &_t
     return 0;
 }
 
-// DOUGHS: the iPhone app's doughs, inside WHAT ARE WE BAKING?.
+// DOUGHS: the iPhone app's doughs, inside BAKING.
 static View doughsUp()
 {
     View v = quiet();
@@ -5089,7 +5089,7 @@ static View doughsUp()
         "title\tROLLS \xC2\xB7 WAITING\n"
         "sub\t600 g flour \xC2\xB7 75 % water\n"
         "mark\t63\t58\tFRIDGE\tfridge\n"
-        "fact\tbulk\t5 h 15, aimed at 5 h 00\n"
+        "fact\tbulk\t5 h 15, target 5 h 00\n"
         "fact\tfolds\t3\n"
         "dough\tbakes\tBREAD\t28 Dec \xC2\xB7 4 of 5 stars\n");
     CHECK(said.has_value());
@@ -5173,9 +5173,9 @@ static void testADoughHasItsGraph()
     v.phoneIndex = 1;
     const auto rolls = gina::render(v);
     CHECK(contains(rolls, "ROLLS \xC2\xB7 WAITING"));
-    CHECK(contains(rolls, "the box has no temperatures for this one"));
+    CHECK(contains(rolls, "no temperature data"));
     CHECK(contains(rolls, "FRIDGE"));
-    CHECK(contains(rolls, "5 h 15, aimed at 5 h 00"));
+    CHECK(contains(rolls, "5 h 15, target 5 h 00"));
     // In every size it is the screen's size, and never more.
     for (int rows_ : {12, 16, 24, 30})
     {
@@ -5196,7 +5196,7 @@ static void testTheBakingListHasPizza()
     v.kitchenTitle = "BAKING";
     v.bakingList = true;
     const auto first = gina::render(v);
-    CHECK(contains(first, "WHAT ARE WE BAKING?"));
+    CHECK(contains(first, "BAKING"));
     CHECK(contains(first, "by baker's percentages"));
     CHECK(contains(first, "by the dough ball"));
     CHECK(bigScale(first, "SOURDOUGH") > bigScale(first, "PIZZA")); // the chosen one is the big one

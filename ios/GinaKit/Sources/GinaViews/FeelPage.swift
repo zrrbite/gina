@@ -10,29 +10,29 @@ struct FeelPage: View {
 
     /// In the order they come in a brew, and then what can go wrong.
     static let all: [(buzz: Buzz, name: String, meaning: String)] = [
-        (.near, "Tick", "Getting close. They come faster and harder."),
-        (.enough, "Stop", "Enough: the coffee is in, or the water."),
-        (.next, "Go on", "Pour now, or the recipe's next step."),
-        (.clockStarts, "Clock", "The water was noticed: the clock runs."),
-        (.windowOpens, "Hurry", "1:45: the water should soon be in."),
-        (.timeIsUp, "Late", "2:00: it should be in now."),
+        (.near, "Tick", "Close to the target. The ticks get faster and stronger."),
+        (.enough, "Stop", "Target reached, for coffee or water."),
+        (.next, "Next", "Pour now, or do the recipe's next step."),
+        (.clockStarts, "Clock", "Water detected: the timer has started."),
+        (.windowOpens, "Hurry", "1:45: finish pouring soon."),
+        (.timeIsUp, "Late", "2:00: all the water should be in."),
         (.done, "Done", "The brew is finished."),
         (.over, "Too much", "Past the target."),
-        (.back, "Back", "That was no pour: the clock is off again."),
-        (.lost, "Lost", "No weight any more: look at the screen."),
+        (.back, "Back", "No pour detected: the timer was reset."),
+        (.lost, "Lost", "No weight reading: check the screen."),
     ]
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Text("WHAT YOU FEEL").font(.title.weight(.bold)).foregroundStyle(.white)
+                    Text("VIBRATIONS").font(.title.weight(.bold)).foregroundStyle(.white)
                     Spacer()
                     Button("Close") { dismiss() }.frame(minHeight: 44).foregroundStyle(Look.coffee)
                 }
                 .buttonStyle(.plain)
-                Text("Brew on the kitchen display or here, and hold the phone in the hand without the kettle. "
-                     + "It is felt while this app is on the screen, not behind another or locked.")
+                Text("Hold the phone in your free hand while brewing, here or at the kitchen display. "
+                     + "Vibrations work only while this app is open and the phone is unlocked.")
                     .font(.subheadline).foregroundStyle(Look.dim)
                 WideButton(title: feel.triedG == nil ? "TRY A POUR" : "POURING",
                            detail: "\(Int(feel.triedG ?? PourFeel.triedTargetG - 45)) of \(Int(PourFeel.triedTargetG)) g",

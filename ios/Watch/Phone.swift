@@ -33,7 +33,7 @@ import Wrist
         defer { isAsking = false }
         guard let new = await send(ask) else {
             // It may have got there and only the answer been lost.
-            if ask != .look { fail("No answer from the phone. Check there before trying again.") }
+            if ask != .look { fail("No answer from the phone. Check the phone before trying again.") }
             return false
         }
         state = new

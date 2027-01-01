@@ -52,7 +52,7 @@ struct BakeCompare: View {
                     column(b, $right, but: a, Self.colours.right)
                 }
                 if both.left.isEmpty && both.right.isEmpty {
-                    Text("No temperatures from the proofing box.").font(.subheadline).foregroundStyle(Look.dim)
+                    Text("No temperature data from the proofing box.").font(.subheadline).foregroundStyle(Look.dim)
                 } else {
                     graph(both, a.box ?? b.box)
                 }

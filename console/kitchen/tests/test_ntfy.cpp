@@ -46,7 +46,7 @@ static void testAMutedTimersPushes()
     kitchen::Timer t{"FOLD", 1800, 0.0};
     t.muted = true;
     const NtfyPush started = kitchen::ntfyStarted("https://ntfy.sh", "kitchen-abc", t, "14:35");
-    CHECK(started.body == "30 min, done at 14:35, muted: only this phone is told");
+    CHECK(started.body == "30 min, done at 14:35, muted: phone notification only");
     CHECK(started.priority == "low");
     kitchen::TimerDone d{"FOLD", 1800, 0.0, false};
     d.muted = true;
@@ -102,12 +102,12 @@ static void testTheSilentBoxsPush()
     const NtfyPush p = push(std::nullopt);
     CHECK(p.url == "https://ntfy.sh/kitchen-abc");
     CHECK(p.title == "PROOFING BOX no readings");
-    CHECK(p.body == "no answer for 10 min: is the computer its sensor is on awake?");
+    CHECK(p.body == "no connection for 10 min: check that the sensor's computer is on");
     CHECK(p.priority == "high" && p.tags == "warning");
     CHECK(push(kitchen::Proofing{State::Silent, 0.0, 25.0, 29.0}).body ==
-          "nothing from the sensor for 10 min: is its dock plugged in?");
+          "no readings for 10 min: check that the dock is plugged in");
     CHECK(push(kitchen::Proofing{State::Fault, 0.0, 25.0, 29.0}).body ==
-          "a sensor fault for 10 min: a wire may be off");
+          "sensor fault for 10 min: check the wiring");
 }
 
 static void testATestPush()
