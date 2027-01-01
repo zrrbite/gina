@@ -5106,7 +5106,7 @@ static void testTheBakingListLeadsToTheDoughs()
     v.bakingIndex = gina::BAKING_DOUGHS;
     const auto rows = gina::render(v);
     CHECK(bigScale(rows, "DOUGHS") > 0);
-    CHECK(contains(rows, "now, waiting and the bakes"));
+    CHECK(contains(rows, "from the iPhone app"));
     CHECK(rows.back().find("open") != std::string::npos);
 }
 
@@ -5139,10 +5139,10 @@ static void testNoDoughsSaysHowOneGetsHere()
     CHECK(contains(none, "iPhone app"));
     CHECK(none.back().find("open") == std::string::npos);
     v.phoneKnown = false;
-    CHECK(contains(gina::render(v), "asking for the doughs"));
+    CHECK(contains(gina::render(v), "Loading doughs..."));
     // A dough's own screen with no dough left: the same.
     v.phoneLevel = 2;
-    CHECK(contains(gina::render(v), "asking for the doughs"));
+    CHECK(contains(gina::render(v), "Loading doughs..."));
 }
 
 static void testADoughHasItsGraph()
